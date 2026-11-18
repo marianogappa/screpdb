@@ -270,17 +270,6 @@ minisign -Vm SHA256SUMS -P 'RWS9gPPOydPD/tR8JBOelXKhif526NoAKY18dau7QHR4dqg84QMh
 
 </details>
 
-## Code signing policy
-
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
-
-- **Committers and reviewers:** [marianogappa](https://github.com/marianogappa)
-- **Approvers:** [marianogappa](https://github.com/marianogappa)
-
-Windows binaries are built from this repository by the [Release workflow](.github/workflows/release.yml) on GitHub-hosted runners and signed only after a manual approval of each release.
-
-**Privacy:** screpdb processes your replays locally and sends no replay data or personal information to the author. Its only network calls are the ones listed under [Security / I/O model](#security--io-model): checking GitHub Releases for updates, and, when StarCraft: Remastered is running, its local Battle.net bridge and Blizzard's replay storage.
-
 ## Security / I/O model
 
 screpdb minimizes its attack surface by routing all I/O through facades and keeping dependencies small (see [#135](https://github.com/marianogappa/screpdb/issues/135)). On **macOS and Linux** this is a best-effort, in-process guard; on **Windows** a Low-integrity worker adds a real OS write boundary.
@@ -304,18 +293,18 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 
 <!-- IO-AUDIT:START -->
 ```
-2026-11-27  OK. Insights become one trait card computed in Go from an embedded norms file (internal/dashboard/trait_norms.json) and the engine digests already cached, shown only for card types on an approved list; parsing also records how many army hotkey groups each player uses; the game Supply tab becomes Economy (supply, idle resources against income, workers) from the engine digest already in memory; the built-in pro Hotkeys tab shows each pro's late-game production style from an embedded data file (internal/propack/data/production_styles.json); the Hotkeys chart reads a time mark and a player from the URL; dev-only research tooling (scripts/corpus-warm, scripts/procorpus digests, scripts/production-styles, env-gated miner tests) never ships in the binary. No new app paths, network calls or allowlist changes.
+2026-11-28  OK. Removes the unused SignPath Windows signing steps from the release workflow and the code signing policy from the docs; CI and docs only, Windows binaries still ship unsigned with checksums and minisign as before, no runtime code, paths, network calls or allowlists change.
 ```
 
 <details>
 <summary>Older I/O safety audit entries (click to expand, five most recent)</summary>
 
 ```
+2026-11-27  OK. Insights become one trait card computed in Go from an embedded norms file (internal/dashboard/trait_norms.json) and the engine digests already cached, shown only for card types on an approved list; parsing also records how many army hotkey groups each player uses; the game Supply tab becomes Economy (supply, idle resources against income, workers) from the engine digest already in memory; the built-in pro Hotkeys tab shows each pro's late-game production style from an embedded data file (internal/propack/data/production_styles.json); the Hotkeys chart reads a time mark and a player from the URL; dev-only research tooling (scripts/corpus-warm, scripts/procorpus digests, scripts/production-styles, env-gated miner tests) never ships in the binary. No new app paths, network calls or allowlist changes.
 2026-11-26  OK. Mech transition: a new engine game event, games list chip and player pill for a TvZ Terran who stops making bio and builds Factories, detected from the engine digests the library already holds; detector and UI only, no new paths, network calls, writes or allowlist changes.
 2026-11-26  OK. The website gains a drafts folder (site/drafts) for articles merged ahead of their release, holding a first article on late-game production hotkeys; make pages leaves the folder out of the deployed site. Site and docs only, no app code, paths, network calls or allowlist changes.
 2026-11-26  OK. Private feedback: internal/feedbackfacade is the only new network path. Only when the user presses Send in the feedback dialog, it makes one HTTPS POST of a JSON document (the typed message, an optional contact, the UI language, the app version, GOOS/GOARCH, at most four PNG or JPEG screenshots and at most three .rep replays the user picked in the browser, 9 MB in total, with replay names reduced to a safe base name) to https://screpdb-feedback.screpdb.workers.dev/ (exact URL, no redirects, 60 second timeout, 4 KB reply cap, no credentials or cookies); that Cloudflare Worker (feedback-worker/) relays it to a private Discord channel. The new POST /api/custom/feedback route only accepts application/json, so a cross-site form cannot trigger it. The footer, landing page and README also link to the author's Discord profile. No files are read or written and no allowlists change. The embedded ShieldBattery pro list is refreshed from the TL.net thread (Speed's account is now named SpeedTube); data only.
 2026-11-25  OK. Replay dates are sent to the dashboard as RFC3339 instead of Go's time.String(), which browsers could not parse for zones like CET or KST; formatting only, no paths, network calls or allowlist changes.
-2026-11-25  OK. Engine digests (EngineVersion 14) record every unit type a hotkey assign held; older digests are redone only when their game is opened, through the existing engine pass and digest cache. No new paths, network calls or allowlist changes.
 ```
 
 </details>
