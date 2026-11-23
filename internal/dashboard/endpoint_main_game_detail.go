@@ -319,21 +319,22 @@ func (d *Dashboard) buildWorkflowPlayerLastGames(playerKey string) ([]workflowGa
 	result := []workflowGameListItem{}
 	for _, row := range recentRows {
 		g := workflowGameListItem{
-			ReplayID:           row.ReplayID,
-			ReplayDate:         row.ReplayDate,
-			FileName:           row.FileName,
-			MapName:            row.MapName,
-			MapKind:            row.MapKind,
-			GameSource:         row.GameSource,
-			LobbyKind:          row.LobbyKind,
-			DurationSeconds:    row.DurationSeconds,
-			GameType:           row.GameType,
-			TeamFormat:         row.TeamFormat,
-			Matchup:            row.Matchup,
-			TeamStacking:       row.TeamStacking,
-			TeamInfoIncomplete: row.TeamInfoIncomplete,
-			PlayersLabel:       row.PlayersLabel,
-			WinnersLabel:       row.WinnersLabel,
+			ReplayID:            row.ReplayID,
+			ReplayDate:          row.ReplayDate,
+			FileName:            row.FileName,
+			MapName:             row.MapName,
+			MapKind:             row.MapKind,
+			GameSource:          row.GameSource,
+			LobbyKind:           row.LobbyKind,
+			DurationSeconds:     row.DurationSeconds,
+			FullDurationSeconds: row.FullDurationSeconds,
+			GameType:            row.GameType,
+			TeamFormat:          row.TeamFormat,
+			Matchup:             row.Matchup,
+			TeamStacking:        row.TeamStacking,
+			TeamInfoIncomplete:  row.TeamInfoIncomplete,
+			PlayersLabel:        row.PlayersLabel,
+			WinnersLabel:        row.WinnersLabel,
 		}
 		result = append(result, g)
 	}

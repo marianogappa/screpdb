@@ -87,7 +87,7 @@ func (c FilterConfig) Matches(r *Replay) bool {
 	if r == nil || r.MapKind == MapKindUseMapSettings || r.Flags.Has(FlagSuperseded) {
 		return false
 	}
-	if c.ExcludeShortGames && int(r.Duration) < ShortGameSeconds {
+	if c.ExcludeShortGames && int(r.YourDuration()) < ShortGameSeconds {
 		return false
 	}
 	if c.ExcludeComputers && r.HasNonObserverComputer() {

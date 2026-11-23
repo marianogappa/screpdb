@@ -77,21 +77,23 @@ type PlayerOverviewSummaryRow struct {
 }
 
 type PlayerRecentGameRow struct {
-	ReplayID           int64
-	ReplayDate         string
-	FileName           string
-	MapName            string
-	MapKind            string
-	GameSource         string
-	LobbyKind          string
-	DurationSeconds    int64
-	GameType           string
-	TeamFormat         string
-	Matchup            string
-	TeamStacking       bool
-	TeamInfoIncomplete bool
-	PlayersLabel       string
-	WinnersLabel       string
+	ReplayID        int64
+	ReplayDate      string
+	FileName        string
+	MapName         string
+	MapKind         string
+	GameSource      string
+	LobbyKind       string
+	DurationSeconds int64
+	// FullDurationSeconds is the complete copy's length when DurationSeconds is the user's own, shorter one.
+	FullDurationSeconds int64
+	GameType            string
+	TeamFormat          string
+	Matchup             string
+	TeamStacking        bool
+	TeamInfoIncomplete  bool
+	PlayersLabel        string
+	WinnersLabel        string
 }
 
 type PlayerApmAggregateRow struct {

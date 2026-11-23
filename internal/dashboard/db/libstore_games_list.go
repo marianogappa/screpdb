@@ -280,7 +280,7 @@ func (f libGamesFilter) matches(r *library.Replay) bool {
 			return false
 		}
 	}
-	if len(f.durations) > 0 && !anyDurationBucket(f.durations, r.Duration) {
+	if len(f.durations) > 0 && !anyDurationBucket(f.durations, r.YourDuration()) {
 		return false
 	}
 	if len(f.features) > 0 {
@@ -385,19 +385,28 @@ func (s *LibStore) ListGames(ctx context.Context, query GamesQuery, limit, offse
 
 func gameListRow(r *library.Replay) WorkflowGameListRow {
 	return WorkflowGameListRow{
-		ReplayID:           r.ID,
-		ReplayDate:         formatReplayDate(r.Date),
-		FileName:           r.FileName(),
-		MapName:            library.Strings.Name(r.Map),
-		MapKind:            r.MapKind.String(),
-		GameSource:         library.Strings.Name(r.GameSource),
-		LobbyKind:          library.Strings.Name(r.LobbyKind),
-		DurationSeconds:    int64(r.Duration),
-		GameType:           library.Strings.Name(r.GameType),
-		Matchup:            library.Strings.Name(r.Matchup),
-		TeamStacking:       r.Flags.Has(library.FlagTeamStacking),
-		TeamInfoIncomplete: r.Flags.Has(library.FlagTeamInfoIncomplete),
+		ReplayID:            r.ID,
+		ReplayDate:          formatReplayDate(r.Date),
+		FileName:            r.FileName(),
+		MapName:             library.Strings.Name(r.Map),
+		MapKind:             r.MapKind.String(),
+		GameSource:          library.Strings.Name(r.GameSource),
+		LobbyKind:           library.Strings.Name(r.LobbyKind),
+		DurationSeconds:     int64(r.YourDuration()),
+		FullDurationSeconds: fullDurationSeconds(r),
+		GameType:            library.Strings.Name(r.GameType),
+		Matchup:             library.Strings.Name(r.Matchup),
+		TeamStacking:        r.Flags.Has(library.FlagTeamStacking),
+		TeamInfoIncomplete:  r.Flags.Has(library.FlagTeamInfoIncomplete),
 	}
+}
+
+// fullDurationSeconds is a complete copy's length when the user left before its end, and zero otherwise.
+func fullDurationSeconds(r *library.Replay) int64 {
+	if r.YourDuration() == r.Duration {
+		return 0
+	}
+	return int64(r.Duration)
 }
 
 func (s *LibStore) ListReplayPlayers(ctx context.Context, replayIDs []int64) ([]WorkflowGamePlayerRow, error) {
@@ -712,7 +721,7 @@ func (s *LibStore) ListDistinctMarkerLabels(ctx context.Context, featureKey stri
 func (s *LibStore) CountWorkflowDurationBuckets(ctx context.Context) (int64, int64, int64, int64, int64, error) {
 	var under10m, m1020, m2030, m3045, m45Plus int64
 	for _, r := range s.view().Replays() {
-		switch seconds := r.Duration; {
+		switch seconds := r.YourDuration(); {
 		case seconds < 600:
 			under10m++
 		case seconds < 1200:

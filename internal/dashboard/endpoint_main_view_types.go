@@ -27,25 +27,28 @@ var topPlayerPalette = []string{
 }
 
 type workflowGameListItem struct {
-	ReplayID           int64                     `json:"replay_id"`
-	ReplayDate         string                    `json:"replay_date"`
-	FileName           string                    `json:"file_name"`
-	MapName            string                    `json:"map_name"`
-	MapKind            string                    `json:"map_kind,omitempty"`
-	GameSource         string                    `json:"game_source"`
-	LobbyKind          string                    `json:"lobby_kind"`
-	DurationSeconds    int64                     `json:"duration_seconds"`
-	GameType           string                    `json:"game_type"`
-	TeamFormat         string                    `json:"team_format,omitempty"`
-	PlayersLabel       string                    `json:"players_label"`
-	WinnersLabel       string                    `json:"winners_label"`
-	Matchup            string                    `json:"matchup"`
-	TeamStacking       bool                      `json:"team_stacking"`
-	TeamInfoIncomplete bool                      `json:"team_info_incomplete"`
-	Players            []workflowGameListPlayer  `json:"players"`
-	Featuring          []string                  `json:"featuring"`
-	FeaturingKeys      []string                  `json:"featuring_keys,omitempty"`
-	CurrentPlayer      *workflowRecentGamePlayer `json:"current_player,omitempty"`
+	ReplayID        int64  `json:"replay_id"`
+	ReplayDate      string `json:"replay_date"`
+	FileName        string `json:"file_name"`
+	MapName         string `json:"map_name"`
+	MapKind         string `json:"map_kind,omitempty"`
+	GameSource      string `json:"game_source"`
+	LobbyKind       string `json:"lobby_kind"`
+	DurationSeconds int64  `json:"duration_seconds"`
+	// FullDurationSeconds is set on a complete copy the user left before its end: DurationSeconds is then
+	// how long they played, and this how long the game ran.
+	FullDurationSeconds int64                     `json:"full_duration_seconds,omitempty"`
+	GameType            string                    `json:"game_type"`
+	TeamFormat          string                    `json:"team_format,omitempty"`
+	PlayersLabel        string                    `json:"players_label"`
+	WinnersLabel        string                    `json:"winners_label"`
+	Matchup             string                    `json:"matchup"`
+	TeamStacking        bool                      `json:"team_stacking"`
+	TeamInfoIncomplete  bool                      `json:"team_info_incomplete"`
+	Players             []workflowGameListPlayer  `json:"players"`
+	Featuring           []string                  `json:"featuring"`
+	FeaturingKeys       []string                  `json:"featuring_keys,omitempty"`
+	CurrentPlayer       *workflowRecentGamePlayer `json:"current_player,omitempty"`
 	workflowEngineFields
 }
 
