@@ -291,6 +291,18 @@ type workflowGamePlayer struct {
 	SkillLeftEarly bool `json:"skill_left_early,omitempty"`
 	// SupplyCurve is the real supply used and cap at each second either changes; null in fast mode.
 	SupplyCurve []workflowSupplyPoint `json:"supply_curve"`
+	// EconomyCurve samples workers, money in the bank and income every economyStepSeconds; null in fast mode.
+	EconomyCurve []workflowEconomyPoint `json:"economy_curve"`
+}
+
+type workflowEconomyPoint struct {
+	Second  int64 `json:"second"`
+	Workers int32 `json:"workers"`
+	// Bank is unspent minerals plus gas.
+	Bank int32 `json:"bank"`
+	// IncomePerMinute is what was gathered over the last minute, or the game so far scaled to a minute.
+	IncomePerMinute int32 `json:"income_per_minute"`
+	ProductionIdle  int32 `json:"production_idle"`
 }
 
 type workflowSupplyPoint struct {

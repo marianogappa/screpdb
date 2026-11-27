@@ -276,7 +276,7 @@ func (a *analyzer) step(c repcmd.Cmd) {
 		a.hotkey(c, f)
 		return
 	}
-	if t, ok := c.(*repcmd.TrainCmd); ok && a.zerg && a.larvaSel && b.Type.ID == repcmd.TypeIDUnitMorph && t.Unit != nil && larvaMorph[t.Unit.ID] {
+	if t, ok := c.(*repcmd.TrainCmd); ok && a.zerg && a.larvaSel && b.Type.ID == repcmd.TypeIDUnitMorph && t.Unit != nil && LarvaMorph[t.Unit.ID] {
 		army := !worker[t.Unit.ID]
 		class := byte('P')
 		if !army {
@@ -514,7 +514,8 @@ func kindOf(g group, es []evidence) byte {
 // worker are the SCV, Probe, Drone and Overlord unit IDs: production that is not army.
 var worker = map[uint16]bool{0x07: true, 0x40: true, 0x29: true, 0x2A: true}
 
-var larvaMorph = map[uint16]bool{0x29: true, 0x25: true, 0x26: true, 0x2B: true, 0x2A: true, 0x2E: true, 0x27: true,
+// LarvaMorph are the units a larva morphs into.
+var LarvaMorph = map[uint16]bool{0x29: true, 0x25: true, 0x26: true, 0x2B: true, 0x2A: true, 0x2E: true, 0x27: true,
 	0x2D: true, 0x2F: true, 0x32: true}
 
 var addonClass = map[uint16]byte{0x6B: 'H', 0x6C: 'H', 0x78: 'P', 0x73: 'P', 0x75: 'T', 0x76: 'T'}

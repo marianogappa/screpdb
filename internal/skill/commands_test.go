@@ -109,3 +109,26 @@ func TestStartedCadenceHoldsClicksToStartedUnits(t *testing.T) {
 		t.Fatalf("no engine pass: %v, want 0.4", got)
 	}
 }
+
+func TestZergHatcheryRecallThenLarvaMorphIsProduction(t *testing.T) {
+	const drone, zergling = 0x29, 0x25
+	at := func(s int) int { return fromFrame + s*sec }
+	sel := func(frame int) repcmd.Cmd {
+		return &repcmd.SelectCmd{Base: base(frame, repcmd.TypeIDSelect), UnitTags: []repcmd.UnitTag{1, 2, 3}}
+	}
+	morph := func(frame int, unit uint16) repcmd.Cmd {
+		return &repcmd.TrainCmd{Base: base(frame, repcmd.TypeIDUnitMorph), Unit: repcmd.UnitByID(unit)}
+	}
+	cmds := []repcmd.Cmd{
+		recall(at(10), 4), sel(at(10) + 6), morph(at(10)+10, zergling),
+		recall(at(20), 4), sel(at(20) + 6), morph(at(20)+10, drone),
+		recall(at(30), 4), sel(at(30) + 3*sec), morph(at(30)+3*sec+5, zergling),
+		recall(at(40), 4), sel(at(40) + 6), order(at(40) + 10),
+	}
+	end := int32(at(120))
+	got := CommandsOf(cmds, end)[1]
+	minutes := float64(end-fromFrame) * millisPerFrame / 60000
+	if math.Abs(got.ProductionRecalls-2/minutes) > 1e-9 || math.Abs(got.CheckRecalls-4/minutes) > 1e-9 || got.UsedRecalls != 0 {
+		t.Fatalf("production %v checks %v used %v, want 2, 4 and 0: S right after a Hatchery recall then a larva morph is production, a slow select or a move is not, and none is a used recall", got.ProductionRecalls*minutes, got.CheckRecalls*minutes, got.UsedRecalls*minutes)
+	}
+}

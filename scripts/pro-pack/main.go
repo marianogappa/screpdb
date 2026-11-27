@@ -231,7 +231,7 @@ func main() {
 			AuroraIDs:    r.auroraIDs,
 			Toons:        toonsByName[name],
 			Races:        m.Races,
-			MainRace:     mainRace(m.Races),
+			MainRace:     mainRace(r.id, m.Races),
 			GamesSampled: m.GamesSampled,
 			APM:          m.APM,
 			Hotkeys:      m.Hotkeys,
@@ -411,7 +411,15 @@ func recentToons(sides []procorpus.ProSide) map[string][]propack.Toon {
 	return out
 }
 
-func mainRace(races map[string]int) string {
+// curatedMainRace pins pros whose ladder sample is dominated by off-race games.
+var curatedMainRace = map[string]string{
+	"soulkey": "Zerg",
+}
+
+func mainRace(id string, races map[string]int) string {
+	if race, ok := curatedMainRace[id]; ok {
+		return race
+	}
 	best, bestGames := "", -1
 	for race, games := range races {
 		if games > bestGames || (games == bestGames && race < best) {

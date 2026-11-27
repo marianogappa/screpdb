@@ -83,7 +83,7 @@ func (d *Dashboard) playerSkill(playerKey string) *workflowPlayerSkillSummary {
 // playerSkillAs is playerSkill over the games a player played as race only, or every game when race is empty.
 // recent reads only the games within skillWindow.
 func (d *Dashboard) playerSkillAs(playerKey, race string, recent bool) *workflowPlayerSkillSummary {
-	if d.library == nil {
+	if d.library == nil || d.playerIsBot(playerKey) {
 		return nil
 	}
 	model, err := skill.Load()

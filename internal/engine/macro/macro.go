@@ -149,6 +149,8 @@ type facilityTimeline struct {
 	armyBusy, armyAlive, steadySeconds float64
 	// busyByMinute and aliveByMinute are armyBusy and armyAlive up to the end of each minute.
 	busyByMinute, aliveByMinute []float64
+	// idleAt is the share of production idle each second, NaN while the player has none.
+	idleAt []float64
 }
 
 // ProductionByMinute is a Terran or Protoss player's army production building-seconds from 2:00, busy and
@@ -157,6 +159,19 @@ func ProductionByMinute(d *engine.Digest, slot int8) (busy, owned []float64) {
 	end := playerEnds(d)[slot]
 	t := buildingTimeline(d, slot, len(economyOf(d, slot, end)))
 	return t.busyByMinute, t.aliveByMinute
+}
+
+// ProductionIdleSeries is the share of the player's production left idle each second: army production
+// buildings for Terran and Protoss, waiting larva for Zerg. NaN while the player has nothing to produce from.
+func ProductionIdleSeries(d *engine.Digest, slot int8) []float64 {
+	end := playerEnds(d)[slot]
+	samples := economyOf(d, slot, end)
+	for _, pl := range d.Players {
+		if pl.Slot == slot && pl.Race == raceZerg {
+			return zergTimeline(d, slot, samples).idleAt
+		}
+	}
+	return buildingTimeline(d, slot, len(samples)).idleAt
 }
 
 // incomePerBuilding is the income one Terran or Protoss production building turns into army when kept busy.
@@ -368,7 +383,9 @@ func buildingTimeline(d *engine.Digest, slot int8, seconds int) facilityTimeline
 
 	t := facilityTimeline{productionFree: make([]bool, seconds), steadySeconds: float64(max(0, seconds-steadyFromSecond))}
 	var hallIdle, hallSeconds float64
+	t.idleAt = make([]float64, seconds)
 	for i := range seconds {
+		var alive, busyNow float64
 		for _, b := range byUnit {
 			if i < b.alive.from || i >= b.alive.to {
 				continue
@@ -379,6 +396,10 @@ func buildingTimeline(d *engine.Digest, slot int8, seconds int) facilityTimeline
 			}
 			switch {
 			case b.army:
+				alive++
+				if !idle {
+					busyNow++
+				}
 				if i >= steadyFromSecond {
 					t.armyAlive++
 					if !idle {
@@ -391,6 +412,10 @@ func buildingTimeline(d *engine.Digest, slot int8, seconds int) facilityTimeline
 					hallIdle++
 				}
 			}
+		}
+		t.idleAt[i] = math.NaN()
+		if alive > 0 {
+			t.idleAt[i] = 1 - busyNow/alive
 		}
 		if (i+1)%secondsPerMin == 0 {
 			t.busyByMinute = append(t.busyByMinute, t.armyBusy)
@@ -434,10 +459,11 @@ func zergTimeline(d *engine.Digest, slot int8, samples []engine.EconomySample) f
 			addHall(pr.Unit, second(pr.Complete))
 		}
 	}
-	t := facilityTimeline{productionFree: make([]bool, len(samples)), workerIdle: math.NaN()}
+	t := facilityTimeline{productionFree: make([]bool, len(samples)), workerIdle: math.NaN(), idleAt: make([]float64, len(samples))}
 	var waiting, counted float64
 	for i, s := range samples {
 		t.productionFree[i] = s.Larva > 0
+		t.idleAt[i] = math.NaN()
 		n := 0
 		for _, h := range halls {
 			if i >= h.from && i < h.to {
@@ -448,7 +474,8 @@ func zergTimeline(d *engine.Digest, slot int8, samples []engine.EconomySample) f
 			continue
 		}
 		counted++
-		waiting += min(1, float64(s.Larva)/float64(larvaPerHatch*n))
+		t.idleAt[i] = min(1, float64(s.Larva)/float64(larvaPerHatch*n))
+		waiting += t.idleAt[i]
 	}
 	t.productionIdle = share(waiting, counted)
 	return t

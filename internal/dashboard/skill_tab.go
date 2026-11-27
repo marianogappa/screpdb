@@ -111,7 +111,7 @@ func rateGame(model *skill.Model, rec *library.Replay) ratedGame {
 	}
 	for _, ordinal := range humans {
 		p := &rec.Players[ordinal]
-		if p.APM < skill.MinAPM {
+		if p.APM < skill.MinAPM || p.IsBot() {
 			continue
 		}
 		race := skillRace(p.Race)

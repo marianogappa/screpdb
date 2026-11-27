@@ -4,6 +4,8 @@ import (
 	"math"
 
 	"github.com/icza/screp/rep/repcmd"
+
+	"github.com/marianogappa/screpdb/internal/prodstyle"
 )
 
 // Commands are the skill metrics read from one player's command stream, from MeasuredFromSecond to the end.
@@ -15,7 +17,8 @@ type Commands struct {
 	CheckRecalls float64
 	// ArmyRecalls and ProductionRecalls split UsedRecalls by the command that followed: moving or fighting with
 	// the group, or training, researching or rallying from it. Recalls followed by anything else, like a worker
-	// build, are in neither.
+	// build, are in neither. A Zerg's Hatchery recall followed by selecting larvae is a production recall but a
+	// check recall too.
 	ArmyRecalls       float64
 	ProductionRecalls float64
 	// ArmyCadence is the share of 10-second windows in which the player started army production.
@@ -88,6 +91,9 @@ func recalls(cmds []repcmd.Cmd) (out recallCounts) {
 		switch {
 		case !ok:
 			out.checks++
+			if larvaMorphAfterRecall(cmds[j:], int32(last)) {
+				out.production++
+			}
 		case productionAction(action):
 			out.used++
 			out.production++
@@ -112,6 +118,35 @@ func actionBeforeReselecting(cmds []repcmd.Cmd) (repcmd.Cmd, bool) {
 		}
 	}
 	return nil, false
+}
+
+// larvaSelectFrames is how soon after recalling Hatcheries a Zerg presses S to select their larvae.
+const larvaSelectFrames = 2 * 1000 / millisPerFrame
+
+// larvaMorphAfterRecall treats recalling Hatcheries, selecting their larvae and morphing them as one production
+// recall, so Zerg production hotkeys count the way the other races' do: the larvae themselves are never on a hotkey.
+// It stays a check recall too, because the skill model was fitted on used recalls that never followed the larvae.
+func larvaMorphAfterRecall(cmds []repcmd.Cmd, recallFrame int32) bool {
+	for k, c := range cmds {
+		if !selectionChanger(c) {
+			if isAction(c) {
+				return false
+			}
+			continue
+		}
+		id := c.BaseCmd().Type.ID
+		if (id != repcmd.TypeIDSelect && id != repcmd.TypeIDSelect121) || int32(c.BaseCmd().Frame)-recallFrame > larvaSelectFrames {
+			return false
+		}
+		action, ok := actionBeforeReselecting(cmds[k+1:])
+		return ok && larvaMorph(action)
+	}
+	return false
+}
+
+func larvaMorph(c repcmd.Cmd) bool {
+	t, ok := c.(*repcmd.TrainCmd)
+	return ok && t.BaseCmd().Type.ID == repcmd.TypeIDUnitMorph && t.Unit != nil && prodstyle.LarvaMorph[t.Unit.ID]
 }
 
 func productionAction(c repcmd.Cmd) bool {

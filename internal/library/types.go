@@ -15,6 +15,7 @@ import (
 
 	"github.com/marianogappa/screpdb/internal/botdetect"
 	"github.com/marianogappa/screpdb/internal/models"
+	"github.com/marianogappa/screpdb/internal/prodstyle"
 )
 
 // ErrNotFound is returned by lookups for ids that are not in the corpus.
@@ -178,6 +179,7 @@ const (
 	// PlayerSaver marks whoever recorded the file: the chat lines a replay keeps
 	// are the ones its saver received.
 	PlayerSaver
+	PlayerHasRecallHabits
 )
 
 func (f PlayerFlags) Has(flag PlayerFlags) bool { return f&flag != 0 }
@@ -446,10 +448,14 @@ type Player struct {
 	ProductionRecalls float32
 	ArmyCadence       float32
 	MicroActions      float32
-	HotkeyStream      []byte
-	Fingerprint       *Fingerprint
-	Cadence           *Cadence
-	BotSignals        botdetect.Signal
+	// ArmyGroups is skill.RecallHabits, set with PlayerHasRecallHabits.
+	ArmyGroups uint8
+	// ProductionStyle is how the player kept producing after 14:00, Unknown when the game says too little.
+	ProductionStyle prodstyle.Style
+	HotkeyStream    []byte
+	Fingerprint     *Fingerprint
+	Cadence         *Cadence
+	BotSignals      botdetect.Signal
 }
 
 func (p *Player) IsObserver() bool { return p.Flags.Has(PlayerObserver) }

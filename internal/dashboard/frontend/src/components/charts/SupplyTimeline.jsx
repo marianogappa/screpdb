@@ -43,6 +43,7 @@ const LABEL_LINE_H = 15;
 // lines bunch up.
 const X_EARLY_SECONDS = 600; // first 10 min...
 const X_EARLY_FRAC = 0.6; // ...gets 60% of the plot width
+const MIN_X_TICK_PX = 52;
 const Y_MIN = 4; // y-axis baseline (just below the starting-supply seed)
 const Y_LOW_SUPPLY = 100; // the 4-100 supply band...
 const Y_LOW_FRAC = 0.55; // ...gets 55% of the plot height
@@ -129,7 +130,7 @@ const buildEngineSeries = (curve, endSec) => {
   return { points, used, blocks, total: prevCap || 0, last: used.length ? used[used.length - 1].cum : 0 };
 };
 
-function SupplyTimeline({ players, timeline, durationSeconds, playerColor }) {
+function SupplyTimeline({ players, timeline, durationSeconds, playerColor, title }) {
   const t = useT();
   const duration = Math.max(1, Math.floor(Number(durationSeconds) || 0));
   const [hoveredId, setHoveredId] = useState(null);
@@ -198,8 +199,11 @@ function SupplyTimeline({ players, timeline, durationSeconds, playerColor }) {
   const yDodge = (s) => (nSeries > 1 ? (s.dodgeIdx - (nSeries - 1) / 2) * dodgePx : 0);
 
   const xStep = duration <= 600 ? 60 : 120;
+  // The late game is squeezed, so ticks keep a minimum spacing instead of a fixed step.
   const xTicks = [];
-  for (let t = 0; t <= duration; t += xStep) xTicks.push(t);
+  for (let t = 0; t <= duration; t += xStep) {
+    if (!xTicks.length || xAt(t) - xAt(xTicks[xTicks.length - 1]) >= MIN_X_TICK_PX) xTicks.push(t);
+  }
   const yTicks = [Y_MIN, 50, 100, 150, 200, 250, 300].filter((v, i) => i === 0 || v <= yMax);
 
   const stepPath = (points, endSec, dodge = 0) => {
@@ -307,6 +311,7 @@ function SupplyTimeline({ players, timeline, durationSeconds, playerColor }) {
 
   return (
     <div className="workflow-card workflow-card-chat-summary">
+      {title ? <div className="workflow-card-title">{title}</div> : null}
       {fromEngine ? null : (
         <div className="workflow-section-warning">
           {t('chart.supply.warning')}

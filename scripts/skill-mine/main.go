@@ -14,7 +14,6 @@ package main
 
 import (
 	"bufio"
-	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -41,6 +40,13 @@ import (
 	"github.com/marianogappa/screpdb/internal/skill"
 	"github.com/marianogappa/screpdb/scripts/procorpus"
 )
+
+var digests *procorpus.Digests
+
+func enginePass(b []byte) (*engine.Digest, error) {
+	d, _, err := digests.Pass(b)
+	return d, err
+}
 
 type side struct {
 	Toon    string `json:"toon"`
@@ -85,12 +91,17 @@ func main() {
 	workers := flag.Int("workers", max(1, runtime.NumCPU()-1), "parallel games")
 	dir := flag.String("dir", "", "instead of the harvest, measure unlabelled replays under this folder (for map kinds and team games)")
 	perKind := flag.Int("per-kind", 300, "with -dir: games per map kind (regular, money)")
+	digestsPath := flag.String("digests", procorpus.DefaultDigestsPath(), "engine digest cache shared by research scripts")
 	flag.Parse()
+	data, err := engine.LoadData(*bwdata)
+	if err != nil {
+		log.Fatalf("game data: %v", err)
+	}
+	if digests, err = procorpus.OpenDigests(*digestsPath, data); err != nil {
+		log.Fatalf("digests: %v", err)
+	}
+	defer digests.Close()
 	if *dir != "" {
-		data, err := engine.LoadData(*bwdata)
-		if err != nil {
-			log.Fatalf("game data: %v", err)
-		}
 		mineDir(*dir, *out, data, *perKind, *minDuration, *workers)
 		return
 	}
@@ -113,11 +124,6 @@ func main() {
 	}
 	jobs := pick(strings.Split(*harvestDirs, ","), pros, *perBin, *minDuration, done(*out))
 	log.Printf("%d games to run (%d pro sides labelled)", len(jobs), len(pros))
-
-	data, err := engine.LoadData(*bwdata)
-	if err != nil {
-		log.Fatalf("game data: %v", err)
-	}
 	f, err := os.OpenFile(*out, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 	if err != nil {
 		log.Fatal(err)
@@ -281,7 +287,7 @@ func run(j job, data *engine.Data) []sample {
 	var at8 map[int8]engine.EconomySample
 	var windowed map[int8]map[string]float64
 	engineState := ""
-	d, err := engine.Pass(context.Background(), b, data)
+	d, err := enginePass(b)
 	switch {
 	case err != nil:
 		engineState = "error"
@@ -699,7 +705,7 @@ func measureUnlabelled(b []byte, rec *library.Replay, humans []*library.Player, 
 	scorecards := map[uint8]macro.Player{}
 	var windowed map[int8]map[string]float64
 	var d *engine.Digest
-	if dg, err := engine.Pass(context.Background(), b, data); err != nil {
+	if dg, err := enginePass(b); err != nil {
 		engineState = "error"
 	} else if dg.Confidence() != engine.ConfidenceHigh {
 		engineState = "low"

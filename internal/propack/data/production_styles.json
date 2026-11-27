@@ -1,0 +1,474 @@
+{
+  "source": "late-game production habits in each pro's main race, from the screpharvest ladder corpus (scripts/production-styles)",
+  "pros": {
+    "aaaa": {
+      "Terran": {
+        "style": "key_then_click",
+        "share": 1,
+        "games": 27
+      }
+    },
+    "alen": {
+      "Zerg": {
+        "style": "keys_all_game",
+        "share": 1,
+        "games": 34
+      }
+    },
+    "ample": {
+      "Terran": {
+        "style": "keys_to_army",
+        "share": 0.38,
+        "games": 21
+      }
+    },
+    "artosis": {
+      "Terran": {
+        "style": "keys_left_behind",
+        "share": 0.72,
+        "games": 90
+      }
+    },
+    "best": {
+      "Protoss": {
+        "style": "keys_all_game",
+        "share": 0.93,
+        "games": 14
+      }
+    },
+    "bishop": {
+      "Terran": {
+        "style": "key_then_click",
+        "share": 0.82,
+        "games": 28
+      }
+    },
+    "bliss": {
+      "Zerg": {
+        "style": "keys_all_game",
+        "share": 1,
+        "games": 55
+      }
+    },
+    "byul": {
+      "Terran": {
+        "style": "key_then_click",
+        "share": 0.92,
+        "games": 36
+      }
+    },
+    "core": {
+      "Protoss": {
+        "style": "keys_left_behind",
+        "share": 0.73,
+        "games": 22
+      }
+    },
+    "dewalt": {
+      "Protoss": {
+        "style": "keys_plus_clicks",
+        "share": 0.64,
+        "games": 169
+      }
+    },
+    "effort": {
+      "Zerg": {
+        "style": "keys_all_game",
+        "share": 1,
+        "games": 19
+      }
+    },
+    "famas2": {
+      "Terran": {
+        "style": "keys_to_army",
+        "share": 0.45,
+        "games": 123
+      }
+    },
+    "fantasy": {
+      "Terran": {
+        "style": "key_then_click",
+        "share": 0.8,
+        "games": 15
+      }
+    },
+    "free": {
+      "Protoss": {
+        "style": "keys_all_game",
+        "share": 0.64,
+        "games": 11
+      }
+    },
+    "freyja": {
+      "Zerg": {
+        "style": "keys_all_game",
+        "share": 0.97,
+        "games": 29
+      }
+    },
+    "ggaemo": {
+      "Zerg": {
+        "style": "keys_all_game",
+        "share": 1,
+        "games": 21
+      }
+    },
+    "gunwook": {
+      "Zerg": {
+        "style": "keys_all_game",
+        "share": 1,
+        "games": 15
+      }
+    },
+    "hbq": {
+      "Zerg": {
+        "style": "keys_all_game",
+        "share": 0.75,
+        "games": 51
+      }
+    },
+    "hero": {
+      "Zerg": {
+        "style": "keys_all_game",
+        "share": 1,
+        "games": 16
+      }
+    },
+    "hm": {
+      "Zerg": {
+        "style": "keys_all_game",
+        "share": 0.98,
+        "games": 90
+      }
+    },
+    "hope": {
+      "Protoss": {
+        "style": "keys_left_behind",
+        "share": 0.76,
+        "games": 38
+      }
+    },
+    "hyuk": {
+      "Zerg": {
+        "style": "keys_all_game",
+        "share": 1,
+        "games": 9
+      }
+    },
+    "jiter": {
+      "Terran": {
+        "style": "keys_to_army",
+        "share": 0.64,
+        "games": 36
+      }
+    },
+    "judge": {
+      "Zerg": {
+        "style": "keys_all_game",
+        "share": 1,
+        "games": 73
+      }
+    },
+    "jyj": {
+      "Terran": {
+        "style": "key_then_click",
+        "share": 0.4,
+        "games": 15
+      }
+    },
+    "kante": {
+      "Zerg": {
+        "style": "keys_all_game",
+        "share": 1,
+        "games": 14
+      }
+    },
+    "larva": {
+      "Zerg": {
+        "style": "keys_all_game",
+        "share": 1,
+        "games": 14
+      }
+    },
+    "leta": {
+      "Terran": {
+        "style": "key_then_click",
+        "share": 0.8,
+        "games": 75
+      }
+    },
+    "light": {
+      "Terran": {
+        "style": "keys_to_army",
+        "share": 0.53,
+        "games": 32
+      }
+    },
+    "mayd": {
+      "Terran": {
+        "style": "key_then_click",
+        "share": 0.84,
+        "games": 106
+      }
+    },
+    "mighty": {
+      "Protoss": {
+        "style": "keys_left_behind",
+        "share": 0.77,
+        "games": 13
+      }
+    },
+    "mind": {
+      "Terran": {
+        "style": "key_then_click",
+        "share": 0.94,
+        "games": 16
+      }
+    },
+    "motive": {
+      "Protoss": {
+        "style": "key_then_click",
+        "share": 0.57,
+        "games": 42
+      }
+    },
+    "nada": {
+      "Terran": {
+        "style": "keys_to_army",
+        "share": 0.37,
+        "games": 68
+      }
+    },
+    "noel": {
+      "Terran": {
+        "style": "keys_to_army",
+        "share": 0.38,
+        "games": 16
+      }
+    },
+    "noob": {
+      "Protoss": {
+        "style": "keys_all_game",
+        "share": 0.8,
+        "games": 35
+      }
+    },
+    "noob13": {
+      "Protoss": {
+        "style": "keys_left_behind",
+        "share": 0.54,
+        "games": 87
+      }
+    },
+    "paralyze": {
+      "Protoss": {
+        "style": "keys_all_game",
+        "share": 0.77,
+        "games": 39
+      }
+    },
+    "prime": {
+      "Terran": {
+        "style": "key_then_click",
+        "share": 0.68,
+        "games": 90
+      }
+    },
+    "promise": {
+      "Protoss": {
+        "style": "no_system",
+        "share": 0.27,
+        "games": 22
+      }
+    },
+    "queen": {
+      "Zerg": {
+        "style": "keys_all_game",
+        "share": 1,
+        "games": 23
+      }
+    },
+    "rich": {
+      "Protoss": {
+        "style": "key_then_click",
+        "share": 0.67,
+        "games": 27
+      }
+    },
+    "royal": {
+      "Terran": {
+        "style": "key_then_click",
+        "share": 0.65,
+        "games": 20
+      }
+    },
+    "ruin": {
+      "Protoss": {
+        "style": "keys_all_game",
+        "share": 0.6,
+        "games": 10
+      }
+    },
+    "saber": {
+      "Zerg": {
+        "style": "keys_all_game",
+        "share": 1,
+        "games": 27
+      }
+    },
+    "sacsri": {
+      "Zerg": {
+        "style": "keys_all_game",
+        "share": 1,
+        "games": 17
+      }
+    },
+    "sai": {
+      "Zerg": {
+        "style": "keys_all_game",
+        "share": 0.99,
+        "games": 137
+      }
+    },
+    "scan": {
+      "Terran": {
+        "style": "key_then_click",
+        "share": 0.69,
+        "games": 74
+      }
+    },
+    "sharp": {
+      "Terran": {
+        "style": "key_then_click",
+        "share": 0.65,
+        "games": 31
+      }
+    },
+    "shine": {
+      "Terran": {
+        "style": "key_then_click",
+        "share": 0.95,
+        "games": 73
+      }
+    },
+    "shinee": {
+      "Terran": {
+        "style": "no_system",
+        "share": 0.34,
+        "games": 29
+      }
+    },
+    "shuttle": {
+      "Protoss": {
+        "style": "keys_left_behind",
+        "share": 0.89,
+        "games": 9
+      }
+    },
+    "skey": {
+      "Terran": {
+        "style": "keys_to_army",
+        "share": 0.84,
+        "games": 51
+      }
+    },
+    "sky": {
+      "Protoss": {
+        "style": "keys_left_behind",
+        "share": 0.47,
+        "games": 60
+      }
+    },
+    "snow": {
+      "Protoss": {
+        "style": "key_then_click",
+        "share": 0.47,
+        "games": 15
+      }
+    },
+    "soma": {
+      "Zerg": {
+        "style": "keys_all_game",
+        "share": 1,
+        "games": 13
+      }
+    },
+    "soo": {
+      "Zerg": {
+        "style": "keys_all_game",
+        "share": 0.97,
+        "games": 67
+      }
+    },
+    "soulkey": {
+      "Zerg": {
+        "style": "keys_all_game",
+        "share": 1,
+        "games": 8
+      }
+    },
+    "speed": {
+      "Terran": {
+        "style": "key_then_click",
+        "share": 0.96,
+        "games": 46
+      }
+    },
+    "ssak": {
+      "Terran": {
+        "style": "key_then_click",
+        "share": 0.8,
+        "games": 25
+      }
+    },
+    "stork": {
+      "Protoss": {
+        "style": "keys_all_game",
+        "share": 1,
+        "games": 13
+      }
+    },
+    "stryker": {
+      "Zerg": {
+        "style": "keys_all_game",
+        "share": 1,
+        "games": 162
+      }
+    },
+    "timeisgold": {
+      "Zerg": {
+        "style": "keys_all_game",
+        "share": 1,
+        "games": 162
+      }
+    },
+    "true": {
+      "Zerg": {
+        "style": "keys_all_game",
+        "share": 1,
+        "games": 21
+      }
+    },
+    "xiaoshuai": {
+      "Zerg": {
+        "style": "keys_all_game",
+        "share": 1,
+        "games": 79
+      }
+    },
+    "yoon": {
+      "Zerg": {
+        "style": "keys_all_game",
+        "share": 0.91,
+        "games": 32
+      }
+    },
+    "zelot": {
+      "Zerg": {
+        "style": "keys_all_game",
+        "share": 0.94,
+        "games": 36
+      }
+    }
+  }
+}

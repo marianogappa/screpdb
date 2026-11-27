@@ -207,13 +207,48 @@ function SignatureStats({ rates }) {
   );
 }
 
+const LATE_GAME_MINUTE = 14;
+
+const STYLE_ICON = {
+  keys_all_game: '⌨️',
+  key_then_click: '🖱️',
+  keys_to_army: '⚔️',
+  keys_left_behind: '💤',
+  keys_plus_clicks: '➕',
+  no_system: '🔀',
+};
+
+function LateGameStyle({ style }) {
+  const t = useT();
+  if (!style || !STYLE_ICON[style.style]) return null;
+  return (
+    <div className="hk-sig-late">
+      <div />
+      <div className="hk-sig-late-in">
+        <div
+          className="hk-sig-late-span"
+          style={{ marginLeft: `${pct(LATE_GAME_MINUTE)}%` }}
+          title={t(`chart.hotkey.productionStyle.${style.style}.tip`)}
+        >
+          <span className="hk-sig-late-when">{t('chart.hotkey.productionStyle.when', { minute: LATE_GAME_MINUTE })}</span>
+          <span className="hk-sig-late-what">
+            <span aria-hidden="true">{STYLE_ICON[style.style]}</span>
+            <b>{t(`chart.hotkey.productionStyle.${style.style}.name`)}</b>
+            <span className="hk-sig-note-quiet">{t('chart.hotkey.productionStyle.share', { percent: Math.round(style.share * 100), games: style.games })}</span>
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 const sharePercent = (uses, total) => {
   if (!uses || !total) return '';
   const pct = (uses / total) * 100;
   return pct < 1 ? '<1%' : `${Math.round(pct)}%`;
 };
 
-function SignatureCard({ card, twin, oddities, rates, onOpenPlayer }) {
+function SignatureCard({ card, twin, oddities, rates, productionStyle, onOpenPlayer }) {
   const t = useT();
   const keysByNumber = new Map((card.keys || []).map((k) => [k.key, k]));
   const totalUses = (card.keys || []).reduce((sum, k) => sum + (k.uses || 0), 0);
@@ -285,6 +320,7 @@ function SignatureCard({ card, twin, oddities, rates, onOpenPlayer }) {
           ))}
         </div>
       </div>
+      <LateGameStyle style={productionStyle} />
     </div>
   );
 }
@@ -301,7 +337,7 @@ export default function HotkeySignature({ payload, loadingNotice = '', onOpenPla
   }
   return (
     <div className="hk-sigs">
-      {cards.map((card) => <SignatureCard key={card.race} card={card} twin={payload?.twins?.[card.race]} oddities={payload?.oddities?.[card.race]} rates={payload?.rates?.[card.race]} onOpenPlayer={onOpenPlayer} />)}
+      {cards.map((card) => <SignatureCard key={card.race} card={card} twin={payload?.twins?.[card.race]} oddities={payload?.oddities?.[card.race]} rates={payload?.rates?.[card.race]} productionStyle={payload?.production_styles?.[card.race]} onOpenPlayer={onOpenPlayer} />)}
     </div>
   );
 }

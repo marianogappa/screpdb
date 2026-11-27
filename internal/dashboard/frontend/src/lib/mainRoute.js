@@ -1,3 +1,4 @@
+import { chartFocusSpec, chartMarkSecond } from './chartFocus.js';
 /** Main workflow SPA route (query string). */
 
 export const MAIN_VIEWS = ['games', 'players', 'session', 'game', 'player'];
@@ -8,7 +9,7 @@ export const MAIN_GAME_TABS = [
   'units',
   'hotkeys',
   'skill',
-  'supply-timeline',
+  'economy',
   'timings',
   'build-orders',
   'mutalisk-timing',
@@ -77,7 +78,7 @@ export function parseMainRouteSearch(search) {
   let playerKey = view === 'player' ? normalizePlayerKeyParam(playerRaw) : '';
   // The Skill tab replaced Macro and the Skill proxies views; their old links open it, on the game and the
   // Players page alike.
-  const legacyGameTab = { macro: 'skill', 'first-unit-efficiency': 'skill', 'unit-production-cadence': 'skill', 'viewport-multitasking': 'skill' };
+  const legacyGameTab = { 'supply-timeline': 'economy', macro: 'skill', 'first-unit-efficiency': 'skill', 'unit-production-cadence': 'skill', 'viewport-multitasking': 'skill' };
   let gameTab = pickEnum(legacyGameTab[gameTabRaw] || gameTabRaw, MAIN_GAME_TABS, 'summary');
   let buildOrder = gameTab === 'build-orders' ? String(buildOrderRaw || '').trim() : '';
   const legacyPlayersTab = { 'apm-histogram': 'skill', 'unit-production-cadence': 'skill', 'viewport-multitasking': 'skill' };
@@ -138,6 +139,14 @@ export function buildMainRouteSearch(s) {
     const tab = pickEnum(s.mainGameTab, MAIN_GAME_TABS, 'summary');
     if (tab !== 'summary') {
       params.set('gameTab', tab);
+    }
+    const focus = chartFocusSpec(s.selectedReplayId);
+    if (focus) {
+      params.set('focus', focus);
+    }
+    const mark = chartMarkSecond(s.selectedReplayId);
+    if (mark != null) {
+      params.set('mark', String(mark));
     }
     const buildOrder = String(s.mainGameBuildOrder || '').trim();
     if (tab === 'build-orders' && buildOrder) {

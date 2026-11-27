@@ -40,6 +40,7 @@ type Dashboard struct {
 	enginePass          enginePassHolder
 	enginePassEnabled   bool
 	digests             digestMemo
+	traitSeries         traitSeriesCache
 	sampleSetAutoLoaded bool
 	headless            bool
 	debug               bool
