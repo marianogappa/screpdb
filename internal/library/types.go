@@ -195,14 +195,26 @@ type FileRef struct {
 // Replay is one parsed game. Records are immutable once committed to a
 // snapshot; the committer replaces them with shallow copies when file paths
 // change.
+// YourDuration is how long the user played the game: their own recording's
+// length when this is a complete copy that kept recording after they left.
+func (r *Replay) YourDuration() uint16 {
+	if r.OwnDuration > 0 {
+		return r.OwnDuration
+	}
+	return r.Duration
+}
+
 type Replay struct {
 	ID       int64
 	Checksum [32]byte
 	Paths    []FileRef
 	Date     time.Time
 	Duration uint16
-	Frames   uint32
-	Flags    Flags
+	// OwnDuration is, on a complete copy, the length of the user's own
+	// recording of the game: how long they were in it. Zero otherwise.
+	OwnDuration uint16
+	Frames      uint32
+	Flags       Flags
 	// TeamOutcomeReason and BnetOutcomeSource explain the coalition results and
 	// what Battle.net contributed, for the debug overlay.
 	TeamOutcomeReason string

@@ -484,9 +484,10 @@ func (r *Runner) enqueue(records []*library.Replay) {
 		if rec.EngineData != nil && !engine.UpgradeInBackground(rec.EngineData.EngineVersion) {
 			continue
 		}
-		// The user's own copy of a game whose complete copy is in the library is hidden: its pass would be
-		// work nobody sees.
-		if rec.Flags.Has(library.FlagSuperseded) {
+		// The user's own copy of a game whose complete copy is in the library is hidden, so its pass is
+		// only worth running when the complete copy's gave nothing usable: then it is the game's only
+		// engine data, and Skill reads it.
+		if rec.Flags.Has(library.FlagSuperseded) && !r.completeUnusable(rec) {
 			continue
 		}
 		upgrade := rec.EngineData != nil
@@ -505,6 +506,36 @@ func (r *Runner) enqueue(records []*library.Replay) {
 	}
 	if queued > 0 {
 		r.signal()
+	}
+}
+
+// completeUnusable reports whether own is the user's copy of a game whose complete copy the engine settled
+// without usable data: it could not run it, or it drifted.
+func (r *Runner) completeUnusable(own *library.Replay) bool {
+	complete, ok := r.lib.Snapshot().ByPath(library.CompletePathFor(own.Path()))
+	if !ok || complete == own {
+		return false
+	}
+	if complete.EngineData != nil {
+		return complete.EngineData.LowConfidence
+	}
+	entry, _, ok, err := r.cached(r.cache, complete.Checksum)
+	return err == nil && ok && entry.Failed != ""
+}
+
+// enqueueOwnCopy queues the user's own copy of a complete copy whose pass just settled unusable.
+func (r *Runner) enqueueOwnCopy(completeChecksum [32]byte) {
+	snap := r.lib.Snapshot()
+	complete, ok := snap.ByChecksum(completeChecksum)
+	if !ok {
+		return
+	}
+	ownPath, isComplete := library.CompleteBasePath(complete.Path())
+	if !isComplete {
+		return
+	}
+	if own, ok := snap.ByPath(ownPath); ok && own.EngineData == nil {
+		r.enqueue([]*library.Replay{own})
 	}
 }
 
@@ -656,6 +687,7 @@ func (r *Runner) passJob(j *job) {
 		if putErr := r.cache.Put(r.key(j.checksum), digestcache.Entry{Failed: err.Error()}); putErr != nil {
 			r.opts.Logf("Engine pass: %v", putErr)
 		}
+		r.enqueueOwnCopy(j.checksum)
 		return
 	}
 	encoded, err := engine.Encode(d)
@@ -665,7 +697,11 @@ func (r *Runner) passJob(j *job) {
 	if err := r.cache.Put(r.key(j.checksum), digestcache.Entry{Digest: encoded}); err != nil {
 		r.opts.Logf("Engine pass: %v", err)
 	}
-	r.lib.SetEngineData(j.checksum, r.summarize(j.checksum, d))
+	data := r.summarize(j.checksum, d)
+	r.lib.SetEngineData(j.checksum, data)
+	if data.LowConfidence {
+		r.enqueueOwnCopy(j.checksum)
+	}
 }
 
 func (r *Runner) summarize(checksum [32]byte, d *engine.Digest) *library.EngineData {

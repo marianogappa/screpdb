@@ -77,7 +77,7 @@ func (d *Dashboard) playersSkill() workflowPlayersSkill {
 
 func (d *Dashboard) librarySkillPlayersMemo(model *skill.Model) []workflowLibrarySkill {
 	view := d.library.lib.View()
-	return view.Memo("players-skill", func() any { return librarySkillPlayers(model, view.Replays()) }).([]workflowLibrarySkill)
+	return view.Memo("players-skill", func() any { return librarySkillPlayers(model, view.Snapshot(), view.Replays()) }).([]workflowLibrarySkill)
 }
 
 // skillByPlayer is each library player's Skill average for the list columns; nil while the engine is off,
@@ -125,11 +125,11 @@ func proSkillRace(mainRace string) string {
 }
 
 // librarySkillPlayers is every player's Skill average, for the players with enough rated games.
-func librarySkillPlayers(model *skill.Model, replays []*library.Replay) []workflowLibrarySkill {
+func librarySkillPlayers(model *skill.Model, snap *library.Snapshot, replays []*library.Replay) []workflowLibrarySkill {
 	byPlayer := map[string][]ratedPlayer{}
 	names := map[string]string{}
 	for _, rec := range replays {
-		for ordinal, r := range rateGame(model, rec).players {
+		for ordinal, r := range rateGameOrOwnCopy(model, snap, rec).players {
 			if r.result.Combined != nil {
 				key := rec.Players[ordinal].Key
 				byPlayer[key] = append(byPlayer[key], r)

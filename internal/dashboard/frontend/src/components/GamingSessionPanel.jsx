@@ -3,7 +3,7 @@ import { getWorkerIconForRace } from '../lib/gameAssets';
 import { slugKey } from '../lib/i18n';
 import { t, useT } from '../lib/i18nContext';
 import NoValue from './NoValue';
-import { SkillTierChip } from './SkillTab';
+import { SkillTierChip, tierLabel } from './SkillTab';
 
 const formatDuration = (seconds) => {
   const total = Math.max(0, Math.round(Number(seconds) || 0));
@@ -75,6 +75,31 @@ function ApmByRace({ apmByRace }) {
           </span>
         );
       })}
+    </span>
+  );
+}
+
+// SessionSkill is the session's tier, with a mark when it reads differently from the player's usual one:
+// a profile tier reads months of games and barely moves, so a good night is otherwise invisible.
+function SessionSkill({ skill, usual }) {
+  const t = useT();
+  const tonight = tierLabel(t, { combined: skill });
+  const typical = usual ? tierLabel(t, { combined: usual }) : '';
+  const above = typical && tonight !== typical && skill.position > usual.position;
+  const below = typical && tonight !== typical && skill.position < usual.position;
+  return (
+    <span className="session-skill">
+      <SkillTierChip placement={skill} />
+      {above || below ? (
+        <span
+          className={`session-skill-trend session-skill-trend--${above ? 'up' : 'down'}`}
+          data-tip={t(above ? 'session.stat.skillAboveUsual' : 'session.stat.skillBelowUsual', { tier: typical })}
+        >
+          <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+            <path d={above ? 'M6 2 L11 9 L1 9 Z' : 'M6 10 L11 3 L1 3 Z'} fill="currentColor" />
+          </svg>
+        </span>
+      ) : null}
     </span>
   );
 }
@@ -373,12 +398,19 @@ function GamingSessionPanel({ session, loading, error, renderName, renderBadge, 
           sub={(stats.games || 0) > 0 ? t('session.stat.winRate', { value: Math.round((stats.win_rate || 0) * 100) }) : null}
         />
         <StatTile
-          label={t('session.stat.avgApm')}
-          value={(stats.average_apm || 0).toFixed(0)}
+          label={t('session.stat.medianApm')}
+          value={(stats.median_apm || 0).toFixed(0)}
           sub={hasRaceSplit
             ? <ApmByRace apmByRace={stats.apm_by_race} />
-            : t('session.stat.eapm', { value: (stats.average_eapm || 0).toFixed(0) })}
+            : t('session.stat.eapm', { value: (stats.median_eapm || 0).toFixed(0) })}
         />
+        {stats.skill ? (
+          <StatTile
+            label={t('session.stat.medianSkill')}
+            value={<SessionSkill skill={stats.skill} usual={stats.profile_skill} />}
+            sub={t('session.stat.skillGames', { count: stats.skill_games })}
+          />
+        ) : null}
         <StatTile
           label={t('session.stat.timePlayed')}
           value={formatDuration(stats.played_seconds)}

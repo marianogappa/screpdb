@@ -2,8 +2,10 @@ package dashboard
 
 import (
 	"testing"
+	"time"
 
 	"github.com/marianogappa/screpdb/internal/library"
+	"github.com/marianogappa/screpdb/internal/library/librarytest"
 	"github.com/marianogappa/screpdb/internal/skill"
 )
 
@@ -29,5 +31,44 @@ func TestPlayersOutBeforeEightMinutesAreNotRated(t *testing.T) {
 	}
 	if !g.leftEarly[3] || len(g.leftEarly) != 1 {
 		t.Fatalf("leftEarly %v, want only the player out at 4:47, so the page can say why they have no tier", g.leftEarly)
+	}
+}
+
+func TestCompleteCopyWithoutEngineDataIsRatedFromTheOwnCopy(t *testing.T) {
+	model, err := skill.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	date := time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)
+	players := func(names ...string) []librarytest.Option {
+		var out []librarytest.Option
+		for _, name := range names {
+			out = append(out, librarytest.WithPlayer(name, librarytest.Race(library.RaceProtoss), librarytest.APM(150, 120)))
+		}
+		return out
+	}
+	own := librarytest.Replay(append([]librarytest.Option{librarytest.WithDate(date), librarytest.WithDuration(1200), librarytest.WithMapKind(library.MapKindRegular), librarytest.WithPath("/replays/game.rep", date)}, players("Me", "Foe")...)...)
+	own.EngineData = &library.EngineData{Players: []library.EnginePlayer{{Slot: 0, Seconds: 1200}, {Slot: 1, Seconds: 1200}}}
+	complete := librarytest.Replay(append([]librarytest.Option{librarytest.WithDate(date), librarytest.WithDuration(2400), librarytest.WithMapKind(library.MapKindRegular), librarytest.WithPath("/replays/game-complete.rep", date)}, players("Foe", "Me")...)...)
+	lib := library.New(library.Options{})
+	t.Cleanup(lib.Close)
+	lib.Add(0, own, complete)
+	lib.Flush()
+	snap := lib.Snapshot()
+	completeRec, _ := snap.ByPath("/replays/game-complete.rep")
+
+	if g := rateGame(model, completeRec); len(g.players) != 0 {
+		t.Fatalf("the complete copy has no engine data, yet rated %d players", len(g.players))
+	}
+	g := rateGameOrOwnCopy(model, snap, completeRec)
+	if len(g.players) != 2 {
+		t.Fatalf("rated %d players from the own copy, want 2", len(g.players))
+	}
+	// The complete copy lists Foe first: ratings are keyed by its ordinals, not the own copy's.
+	if completeRec.Players[1].Key != own.Players[0].Key {
+		t.Fatal("fixture: Me must be ordinal 1 in the complete copy")
+	}
+	if _, ok := g.players[1]; !ok {
+		t.Fatal("Me is not rated at their complete-copy ordinal")
 	}
 }

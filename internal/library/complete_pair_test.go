@@ -168,3 +168,30 @@ func TestOwnChatIdempotent(t *testing.T) {
 		t.Fatal("second call reported a change")
 	}
 }
+
+func TestCompletePairCarriesTheUsersOwnLength(t *testing.T) {
+	lib := newTestLibrary(t, library.Options{})
+	if err := lib.SetFilter(library.FilterConfig{ExcludeShortGames: true}); err != nil {
+		t.Fatal(err)
+	}
+	own, complete := pairFixtures(time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC))
+	own.Duration, complete.Duration = 78, 856
+	lib.Add(0, own, complete)
+	lib.Flush()
+
+	completeRec, _ := lib.Snapshot().ByPath("/replays/game-complete.rep")
+	if completeRec.OwnDuration != 78 || completeRec.YourDuration() != 78 {
+		t.Fatalf("own duration = %d, your duration = %d, want 78", completeRec.OwnDuration, completeRec.YourDuration())
+	}
+	// The user left at 1:18: the game they played was a short one, whatever the complete copy recorded.
+	if lib.View().Contains(completeRec.ID) {
+		t.Fatal("a complete copy of a game the user left at 1:18 passes the short-game filter")
+	}
+
+	lib.Remove(0, "/replays/game.rep")
+	lib.Flush()
+	completeRec, _ = lib.Snapshot().ByPath("/replays/game-complete.rep")
+	if completeRec.OwnDuration != 0 {
+		t.Fatalf("own duration = %d after the own copy was removed, want 0", completeRec.OwnDuration)
+	}
+}

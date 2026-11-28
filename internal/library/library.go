@@ -678,11 +678,17 @@ func (w *workingSet) reconcileComplete(path string) {
 			base = w.mutate(base, func(r *Replay) { r.Flags |= FlagSuperseded })
 		}
 		if chat, changed := OwnChat(complete, base); changed {
-			w.mutate(complete, func(r *Replay) { r.Chat = chat })
+			complete = w.mutate(complete, func(r *Replay) { r.Chat = chat })
+		}
+		if complete.OwnDuration != base.Duration {
+			w.mutate(complete, func(r *Replay) { r.OwnDuration = base.Duration })
 		}
 		return
 	}
 	if baseOK && base.Flags.Has(FlagSuperseded) {
 		w.mutate(base, func(r *Replay) { r.Flags &^= FlagSuperseded })
+	}
+	if completeOK && complete.OwnDuration != 0 {
+		w.mutate(complete, func(r *Replay) { r.OwnDuration = 0 })
 	}
 }

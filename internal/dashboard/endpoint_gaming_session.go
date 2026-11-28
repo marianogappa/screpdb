@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/marianogappa/screpdb/internal/crashreport"
 	"github.com/marianogappa/screpdb/internal/models"
 	"github.com/marianogappa/screpdb/internal/skill"
 )
@@ -66,22 +67,33 @@ type gamingSessionStats struct {
 	// separate outcome from Undecided: a dropped game often does resolve, and
 	// the resolution is a loss, but losing the link is not losing the game and
 	// booking it as one would make a flaky night read as a bad one.
-	Dropped     int     `json:"dropped"`
-	WinRate     float64 `json:"win_rate"`
-	AverageAPM  float64 `json:"average_apm"`
-	AverageEAPM float64 `json:"average_eapm"`
-	// APMByRace is the user's mean APM in each race they played this session.
-	// A race-switching session hides more than it shows behind one average:
-	// Zerg and Protoss APM are not the same quantity, and averaging them makes
+	Dropped int     `json:"dropped"`
+	WinRate float64 `json:"win_rate"`
+	// MedianAPM and MedianEAPM are medians rather than means because a game
+	// the user quit in its first minute or two carries opening spam that reads
+	// as 250+ APM and drags a mean far from how they actually played.
+	MedianAPM  float64 `json:"median_apm"`
+	MedianEAPM float64 `json:"median_eapm"`
+	// APMByRace is the user's median APM in each race they played this session.
+	// A race-switching session hides more than it shows behind one number:
+	// Zerg and Protoss APM are not the same quantity, and pooling them makes
 	// a number that describes neither.
-	APMByRace       map[string]float64 `json:"apm_by_race,omitempty"`
-	DurationSeconds int64              `json:"duration_seconds"`
-	PlayedSeconds   int64              `json:"played_seconds"`
-	StartedAt       string             `json:"started_at"`
-	EndedAt         string             `json:"ended_at"`
-	Matchups        map[string]int     `json:"matchups"`
-	RacesPlayed     map[string]int     `json:"races_played"`
-	Maps            map[string]int     `json:"maps"`
+	APMByRace map[string]float64 `json:"apm_by_race,omitempty"`
+	// Skill is the median of the user's per-game Skill this session, once
+	// sessionSkillMinGames of its games are rated. A player's profile tier
+	// reads months of games and barely moves in one night; this one does.
+	Skill      *skill.Placement `json:"skill,omitempty"`
+	SkillGames int              `json:"skill_games,omitempty"`
+	// ProfileSkill is the tier the user's profile reads, so the session's can
+	// say whether tonight went above or below it.
+	ProfileSkill    *skill.Placement `json:"profile_skill,omitempty"`
+	DurationSeconds int64            `json:"duration_seconds"`
+	PlayedSeconds   int64            `json:"played_seconds"`
+	StartedAt       string           `json:"started_at"`
+	EndedAt         string           `json:"ended_at"`
+	Matchups        map[string]int   `json:"matchups"`
+	RacesPlayed     map[string]int   `json:"races_played"`
+	Maps            map[string]int   `json:"maps"`
 }
 
 type gamingSessionResponse struct {
@@ -220,10 +232,54 @@ func (d *Dashboard) gamingSession(ctx context.Context) (*gamingSessionResponse, 
 	resp.PlayerKey = sessionRows[0].PlayerKey
 	resp.Games = games
 	resp.Stats = summarizeGamingSession(sessionRows, games, apmByGamePlayer, youKeys)
+	resp.Stats.Skill, resp.Stats.SkillGames = d.sessionSkill(replayIDs, youKeys)
+	if resp.Stats.Skill != nil {
+		if profile := d.playerSkill(resp.PlayerKey); profile != nil {
+			resp.Stats.ProfileSkill = &profile.Combined
+		}
+	}
 	opponents, allies := gamingSessionPlayers(games, apmByGamePlayer, youKeys)
 	resp.Opponents = d.withBnetProfiles(ctx, opponents)
 	resp.Allies = d.withBnetProfiles(ctx, allies)
 	return resp, nil
+}
+
+// sessionSkillMinGames is how many rated games a session needs before it shows
+// a Skill tier: fewer and one unusual game decides it.
+const sessionSkillMinGames = 3
+
+// sessionSkill is the median of the user's per-game Skill over the session's
+// rated games, and how many games were rated. It is nil below
+// sessionSkillMinGames, and while the engine is off, since Skill is an engine
+// feature.
+func (d *Dashboard) sessionSkill(replayIDs []int64, youKeys map[string]struct{}) (*skill.Placement, int) {
+	if d.library == nil || !d.enginePassEnabled {
+		return nil, 0
+	}
+	model, err := skill.Load()
+	if err != nil {
+		crashreport.Handle(err, nil, false)
+		return nil, 0
+	}
+	view := d.library.lib.View()
+	var placements []skill.Placement
+	for _, id := range replayIDs {
+		rec, ok := view.ByID(id)
+		if !ok {
+			continue
+		}
+		for ordinal, rated := range rateGameOrOwnCopy(model, view.Snapshot(), rec).players {
+			if _, mine := youKeys[rec.Players[ordinal].Key]; mine && rated.result.Combined != nil {
+				placements = append(placements, *rated.result.Combined)
+				break
+			}
+		}
+	}
+	if len(placements) < sessionSkillMinGames {
+		return nil, len(placements)
+	}
+	placement := gamesPlacement(model, "", placements)
+	return &placement, len(placements)
 }
 
 // gamingSessionCandidateLimit bounds the newest-first scan the session builder
@@ -286,17 +342,10 @@ func summarizeGamingSession(rows []sessionGameRow, games []workflowGameListItem,
 	stats.Games = len(games)
 	first, last := rows[len(rows)-1], rows[0]
 	stats.StartedAt = first.PlayedAt.Format(time.RFC3339)
-	// A replay is dated from its start, so the sitting runs to the end of the
-	// last game, not to the moment it began. Without the final game's own
-	// length the elapsed total reads as shorter than the time in game.
-	sessionEnd := last.PlayedAt.Add(time.Duration(replayDurationSeconds(games, last.ReplayID)) * time.Second)
-	stats.EndedAt = sessionEnd.Format(time.RFC3339)
-	stats.DurationSeconds = int64(sessionEnd.Sub(first.PlayedAt).Seconds())
 
-	var apmSum, eapmSum float64
-	var apmCount int
-	apmSumByRace := map[string]float64{}
-	apmCountByRace := map[string]int{}
+	userSeconds := map[int64]int64{}
+	var apms, eapms []float64
+	apmsByRace := map[string][]float64{}
 	for _, game := range games {
 		if game.MapName != "" {
 			stats.Maps[game.MapName]++
@@ -328,25 +377,35 @@ func summarizeGamingSession(rows []sessionGameRow, games []workflowGameListItem,
 				stats.Undecided++
 			}
 			if haveOwn && own.APM > 0 {
-				apmSum += float64(own.APM)
-				eapmSum += float64(own.EAPM)
-				apmCount++
+				apms = append(apms, float64(own.APM))
+				eapms = append(eapms, float64(own.EAPM))
 				if player.Race != "" {
-					apmSumByRace[player.Race] += float64(own.APM)
-					apmCountByRace[player.Race]++
+					apmsByRace[player.Race] = append(apmsByRace[player.Race], float64(own.APM))
 				}
 			}
-			stats.PlayedSeconds += playerTimeInGame(game.DurationSeconds, own.LeaveSec)
+			userSeconds[game.ReplayID] = playerTimeInGame(game.DurationSeconds, own.LeaveSec)
+			stats.PlayedSeconds += userSeconds[game.ReplayID]
 		}
 	}
-	if apmCount > 0 {
-		stats.AverageAPM = apmSum / float64(apmCount)
-		stats.AverageEAPM = eapmSum / float64(apmCount)
+	// A replay is dated from its start, so the sitting runs to when the user
+	// left the last game, not to the moment it began. That is their own time in
+	// it, not the replay's length: a complete copy keeps recording long after
+	// they quit.
+	lastSeconds, ok := userSeconds[last.ReplayID]
+	if !ok {
+		lastSeconds = replayDurationSeconds(games, last.ReplayID)
 	}
-	if len(apmCountByRace) > 1 {
-		stats.APMByRace = make(map[string]float64, len(apmCountByRace))
-		for race, count := range apmCountByRace {
-			stats.APMByRace[race] = apmSumByRace[race] / float64(count)
+	sessionEnd := last.PlayedAt.Add(time.Duration(lastSeconds) * time.Second)
+	stats.EndedAt = sessionEnd.Format(time.RFC3339)
+	stats.DurationSeconds = int64(sessionEnd.Sub(first.PlayedAt).Seconds())
+	if len(apms) > 0 {
+		stats.MedianAPM = medianFloat(apms)
+		stats.MedianEAPM = medianFloat(eapms)
+	}
+	if len(apmsByRace) > 1 {
+		stats.APMByRace = make(map[string]float64, len(apmsByRace))
+		for race, values := range apmsByRace {
+			stats.APMByRace[race] = medianFloat(values)
 		}
 	}
 	// Over every game the user actually played out, undecided ones included,
@@ -543,20 +602,21 @@ func (d *Dashboard) workflowGameListItemsByReplayIDs(replayIDs []int64) ([]workf
 	items := make([]workflowGameListItem, 0, len(rows))
 	for _, row := range rows {
 		items = append(items, workflowGameListItem{
-			ReplayID:           row.ReplayID,
-			ReplayDate:         row.ReplayDate,
-			FileName:           row.FileName,
-			MapName:            row.MapName,
-			MapKind:            row.MapKind,
-			GameSource:         row.GameSource,
-			LobbyKind:          row.LobbyKind,
-			DurationSeconds:    row.DurationSeconds,
-			GameType:           row.GameType,
-			Matchup:            row.Matchup,
-			TeamStacking:       row.TeamStacking,
-			TeamInfoIncomplete: row.TeamInfoIncomplete,
-			Players:            []workflowGameListPlayer{},
-			Featuring:          []string{},
+			ReplayID:            row.ReplayID,
+			ReplayDate:          row.ReplayDate,
+			FileName:            row.FileName,
+			MapName:             row.MapName,
+			MapKind:             row.MapKind,
+			GameSource:          row.GameSource,
+			LobbyKind:           row.LobbyKind,
+			DurationSeconds:     row.DurationSeconds,
+			FullDurationSeconds: row.FullDurationSeconds,
+			GameType:            row.GameType,
+			Matchup:             row.Matchup,
+			TeamStacking:        row.TeamStacking,
+			TeamInfoIncomplete:  row.TeamInfoIncomplete,
+			Players:             []workflowGameListPlayer{},
+			Featuring:           []string{},
 		})
 	}
 	if err := d.populateWorkflowGameListPlayers(items); err != nil {

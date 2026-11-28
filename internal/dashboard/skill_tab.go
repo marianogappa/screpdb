@@ -141,6 +141,49 @@ func rateGame(model *skill.Model, rec *library.Replay) ratedGame {
 	return g
 }
 
+// rateGameOrOwnCopy is rateGame, except that a complete copy without usable engine data is rated from the
+// user's own recording of the game when the engine could run that one. Players stay keyed by rec's ordinals.
+func rateGameOrOwnCopy(model *skill.Model, snap *library.Snapshot, rec *library.Replay) ratedGame {
+	own, ok := ownCopyForSkill(snap, rec)
+	if !ok {
+		return rateGame(model, rec)
+	}
+	g := rateGame(model, own)
+	ordinalByKey := make(map[string]int, len(rec.Players))
+	for i := range rec.Players {
+		ordinalByKey[rec.Players[i].Key] = i
+	}
+	players := make(map[int]ratedPlayer, len(g.players))
+	for ownOrdinal, r := range g.players {
+		if ordinal, ok := ordinalByKey[own.Players[ownOrdinal].Key]; ok {
+			players[ordinal] = r
+		}
+	}
+	leftEarly := make(map[int]bool, len(g.leftEarly))
+	for ownOrdinal := range g.leftEarly {
+		if ordinal, ok := ordinalByKey[own.Players[ownOrdinal].Key]; ok {
+			leftEarly[ordinal] = true
+		}
+	}
+	g.players, g.leftEarly = players, leftEarly
+	return g
+}
+
+func ownCopyForSkill(snap *library.Snapshot, rec *library.Replay) (*library.Replay, bool) {
+	if snap == nil || !rec.Flags.Has(library.FlagIsCompleteCopy) || rec.EngineData != nil && !rec.EngineData.LowConfidence {
+		return nil, false
+	}
+	ownPath, ok := library.CompleteBasePath(rec.Path())
+	if !ok {
+		return nil, false
+	}
+	own, ok := snap.ByPath(ownPath)
+	if !ok || own == rec || own.EngineData == nil || own.EngineData.LowConfidence {
+		return nil, false
+	}
+	return own, true
+}
+
 // skillValues are the fast-pass metrics, measured as scripts/skill-mine measured them.
 func skillValues(p *library.Player) map[string]float64 {
 	values := map[string]float64{skill.EAPM: float64(p.EAPM)}

@@ -123,6 +123,7 @@ func (d *Dashboard) GamesList(ctx context.Context, request apigen.GamesListReque
 			GameSource:           row.GameSource,
 			LobbyKind:            row.LobbyKind,
 			DurationSeconds:      row.DurationSeconds,
+			FullDurationSeconds:  row.FullDurationSeconds,
 			GameType:             row.GameType,
 			Matchup:              row.Matchup,
 			TeamStacking:         row.TeamStacking,

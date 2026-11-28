@@ -93,6 +93,7 @@
   "sb.tip.idle": "No recent ShieldBattery games",
   "games.filterPlaceholder": "Filter games by player name or pick a filter...",
   "games.loading": "Loading games...",
+  "games.fullLength": "Game ran to {full} after you left",
   "games.table.played": "Played",
   "games.table.players": "Players",
   "games.noMarkers": "no markers",
