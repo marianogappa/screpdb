@@ -8160,6 +8160,13 @@ button.skill-compare-marker:hover { color: #fff; }
 .skill-tug-axis > span { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: rgba(255,255,255,0.8); }
 .skill-tug-axis > span:last-child { flex-direction: row-reverse; }
 .skill-tug-axis span:last-child::after { content: none; }
+.skill-div-row { display: grid; gap: 10px; }
+.skill-div-head { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 0.78rem; font-weight: 600; color: rgba(255,255,255,0.8); }
+.skill-div-cell { position: relative; height: 22px; border-radius: 4px; background: rgba(255,255,255,0.03); }
+.skill-div-cell::after { content: ''; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: rgba(255,255,255,0.3); }
+.skill-div-bar { position: absolute; top: 5px; bottom: 5px; border-radius: 3px; }
+.skill-div-bar--behind { opacity: 0.45; }
+.skill-div-top { position: absolute; top: 50%; transform: translate(-50%, -50%); font-size: 14px; line-height: 1; color: #f0c674; text-shadow: 0 0 3px #0d0e12, 0 0 3px #0d0e12; z-index: 1; }
 .skill-tug { position: relative; height: 14px; margin: 9px 0; border-radius: 7px; background: rgba(255,255,255,0.06); }
 .skill-tug::after { content: ''; position: absolute; left: 50%; top: -4px; bottom: -4px; width: 1px; background: rgba(255,255,255,0.35); }
 .skill-tug-bar { position: absolute; top: 0; bottom: 0; background: #8fb3e8; }
