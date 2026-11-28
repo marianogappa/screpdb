@@ -5,6 +5,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/marianogappa/screpdb/internal/crashreport"
 )
 
 // Options tune the committer. Zero values take the defaults below.
@@ -289,8 +291,19 @@ type mutation struct {
 	done     chan struct{}
 }
 
+// applyMutation is workingSet.apply behind a panic guard: a record that blows
+// up while being indexed is dropped rather than taking the committer with it.
+func applyMutation(target *workingSet, m mutation) {
+	defer crashreport.GuardQuietly()
+	target.apply(m)
+}
+
 func (l *Library) run() {
 	defer close(l.done)
+	// Backstop only: mutations and commits are guarded individually so one bad
+	// record is skipped. If the committer still dies, the dashboard keeps serving
+	// the last good snapshot and senders unblock on l.done.
+	defer crashreport.GuardNonFatal(nil)
 
 	live := newWorkingSet(0)
 	var staging *workingSet
@@ -312,6 +325,7 @@ func (l *Library) run() {
 		if !live.dirty {
 			return
 		}
+		defer crashreport.GuardQuietly()
 		version++
 		snap := live.build(version, l.Progress())
 		l.snap.Store(snap)
@@ -349,7 +363,8 @@ func (l *Library) run() {
 					commit()
 				}
 			case opEngine, opBnet:
-				set := func(w *workingSet) bool {
+				set := func(w *workingSet) (changed bool) {
+					defer crashreport.GuardQuietly()
 					if m.kind == opBnet {
 						return w.setBnet(m.checksum, m.bnet, m.source)
 					}
@@ -376,7 +391,7 @@ func (l *Library) run() {
 					}
 					target = staging
 				}
-				target.apply(m)
+				applyMutation(target, m)
 				if target != live {
 					continue
 				}

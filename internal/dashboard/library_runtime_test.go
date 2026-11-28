@@ -81,7 +81,7 @@ func TestLibraryRuntimeLoadsTheGivenFolder(t *testing.T) {
 	if got := runtime.Folder(); got != folder {
 		t.Fatalf("folder = %q, want %q", got, folder)
 	}
-	if runtime.sampleSetAutoLoaded {
+	if runtime.sampleSetAutoLoaded.Load() {
 		t.Fatal("an explicit folder is not the example replays")
 	}
 	if err := runtime.Start(context.Background()); err != nil {
@@ -103,7 +103,7 @@ func TestLibraryRuntimeRemembersTheFolderAcrossRestarts(t *testing.T) {
 	if got := second.Folder(); got != folder {
 		t.Fatalf("a restart forgot the folder: %q", got)
 	}
-	if second.sampleSetAutoLoaded {
+	if second.sampleSetAutoLoaded.Load() {
 		t.Fatal("a remembered folder is not the example replays")
 	}
 }

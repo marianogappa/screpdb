@@ -5,6 +5,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/marianogappa/screpdb/internal/crashreport"
 	"github.com/marianogappa/screpdb/internal/fileops"
 	"github.com/marianogappa/screpdb/internal/iofacade"
 	"github.com/marianogappa/screpdb/internal/library"
@@ -140,6 +141,10 @@ func (m *Manager) restart(folder string, staged bool) error {
 
 	go func() {
 		defer close(done)
+		// The scan and the watcher both run here. A panic in either must not
+		// kill the process: the corpus already in memory keeps serving, and the
+		// user gets a crash report instead of a vanished window.
+		defer crashreport.GuardQuietly()
 		if err := loader.Run(runCtx); err != nil || runCtx.Err() != nil {
 			return
 		}
@@ -175,6 +180,9 @@ func (m *Manager) watch(ctx context.Context, folder string, generation uint64, l
 }
 
 func (m *Manager) apply(ctx context.Context, generation uint64, loader *Loader, change watch.Change) {
+	// The watcher calls this for every filesystem change it sees; one bad
+	// change must not stop it watching.
+	defer crashreport.GuardQuietly()
 	for _, path := range change.Removed {
 		m.lib.Remove(generation, path)
 	}

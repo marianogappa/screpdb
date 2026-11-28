@@ -67,6 +67,13 @@ jobs:
       - name: Run tests
         run: go test ./...
 
+      # Concurrency bugs in the shared in-memory corpus (races, concurrent map
+      # writes) only surface under -race, which is too slow for the whole module.
+      - name: Run concurrency tests with the race detector
+        run: |
+          go test -race -count=1 ./internal/crashreport/...
+          go test -race -count=1 -run 'Chaos|Concurren|Recovery|Panic|Memo|Guard|Bounded|Reconcile|Survives|KeepsServing' ./internal/library/... ./internal/dashboard/...
+
       - name: Save Go build and module cache
         if: github.ref == 'refs/heads/main'
         uses: actions/cache/save@v4

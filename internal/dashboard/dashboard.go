@@ -41,7 +41,7 @@ type Dashboard struct {
 	enginePassEnabled   bool
 	digests             digestMemo
 	traitSeries         traitSeriesCache
-	sampleSetAutoLoaded bool
+	sampleSetAutoLoaded atomic.Bool
 	headless            bool
 	debug               bool
 	shutdown            func()
@@ -141,7 +141,7 @@ func New(ctx context.Context, opts Options) (*Dashboard, error) {
 	dashboard.library = runtime
 	dashboard.sbProfiles = newSBProfiles(runtime.root)
 	dashboard.dbStore = runtime.store
-	dashboard.sampleSetAutoLoaded = runtime.sampleSetAutoLoaded
+	dashboard.sampleSetAutoLoaded.Store(runtime.sampleSetAutoLoaded.Load())
 	dashboard.refreshYouKeysBestEffort(ctx)
 	return dashboard, nil
 }
@@ -188,7 +188,8 @@ func (d *Dashboard) invalidateFingerprintCache() {
 // console, so the report file (and the prefilled issue link logged with it) is
 // their only way to surface the bug. Browser-open is deliberately suppressed
 // here (unlike goroutine Guards): a repeatedly-panicking request must not spawn
-// a new issue tab on every retry.
+// a new issue tab on every retry, and the page polls, so the report itself is
+// deduplicated per panic site too.
 func recoveryMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
@@ -199,7 +200,7 @@ func recoveryMiddleware(next http.Handler) http.Handler {
 			if rec == http.ErrAbortHandler {
 				panic(rec) // net/http's own sentinel — let it handle it
 			}
-			crashreport.Handle(rec, debug.Stack(), false)
+			crashreport.ReportPanicQuietly(rec, debug.Stack())
 			http.Error(w, "internal server error", http.StatusInternalServerError)
 		}()
 		next.ServeHTTP(w, r)

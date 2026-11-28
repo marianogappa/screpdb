@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/marianogappa/screpdb/internal/appdata"
 )
@@ -113,6 +114,8 @@ func TestSetOpenBrowserUpdatesDefault(t *testing.T) {
 
 func TestGuardNonFatalRecoversAndRunsCleanup(t *testing.T) {
 	setTestAppData(t)
+	resetReportedSites()
+	t.Cleanup(resetReportedSites)
 
 	cleaned := false
 	func() {
@@ -165,4 +168,69 @@ func TestFirstLine(t *testing.T) {
 			t.Errorf("firstLine(%q) = %q, want %q", in, got, want)
 		}
 	}
+}
+
+func TestReportPanicDeduplicatesTheSameSite(t *testing.T) {
+	dir := setTestAppData(t)
+	resetReportedSites()
+	t.Cleanup(resetReportedSites)
+
+	stack := []byte("goroutine 9 [running]:\nlibrary.commit()\n\t/src/library.go:1 +0x1")
+	for range 25 {
+		ReportPanicQuietly("the same bug", stack)
+	}
+	if got := countCrashReports(t, dir); got != 1 {
+		t.Fatalf("repeats of one panic wrote %d crash reports, want 1", got)
+	}
+
+	ReportPanicQuietly("a different bug", stack)
+	if got := countCrashReports(t, dir); got != 2 {
+		t.Fatalf("a distinct panic should still be reported: got %d reports, want 2", got)
+	}
+}
+
+func TestReportPanicCapsTheNumberOfReports(t *testing.T) {
+	resetReportedSites()
+	t.Cleanup(resetReportedSites)
+
+	accepted := 0
+	for i := range maxDistinctReports * 3 {
+		if firstOfItsKind(fmt.Sprintf("bug %d", i), []byte("goroutine 1 [running]:\nmain.main()")) {
+			accepted++
+		}
+	}
+	if accepted != maxDistinctReports {
+		t.Fatalf("accepted %d distinct reports, want %d", accepted, maxDistinctReports)
+	}
+}
+
+func TestReportNamesDoNotCollideWithinOneSecond(t *testing.T) {
+	setTestAppData(t)
+	when := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	first, err := Report{When: when}.write()
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := Report{When: when}.write()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first == second {
+		t.Fatalf("two reports in the same second share the name %s", first)
+	}
+}
+
+func countCrashReports(t *testing.T, dir string) int {
+	t.Helper()
+	entries, err := os.ReadDir(filepath.Join(dir, crashSubdir))
+	if err != nil {
+		t.Fatalf("read crash dir: %v", err)
+	}
+	n := 0
+	for _, entry := range entries {
+		if strings.HasPrefix(entry.Name(), crashPrefix) {
+			n++
+		}
+	}
+	return n
 }

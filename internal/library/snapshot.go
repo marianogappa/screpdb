@@ -57,9 +57,18 @@ type Snapshot struct {
 	byPath     map[string]*Replay
 	players    map[string][]PlayerRef
 
-	viewsMu sync.Mutex
-	views   map[uint64]*View
+	viewsMu   sync.Mutex
+	views     map[uint64]*View
+	viewOrder []uint64
 }
+
+// maxCachedViews bounds how many filter versions one snapshot keeps views for.
+// A view retains a filtered replay slice and every aggregate memoised on top of
+// it, which on a large corpus is the biggest single allocation the dashboard
+// makes; caching every filter the user has ever tried would grow without bound
+// for as long as the corpus sits still. Four covers toggling between filters
+// and stepping back, which is the whole of the reuse in practice.
+const maxCachedViews = 4
 
 func newSnapshot(generation, version uint64, records []*Replay, progress ProgressState) *Snapshot {
 	replays := make([]*Replay, len(records))
@@ -131,9 +140,37 @@ func (s *Snapshot) view(f filterState, progress func() ProgressState) *View {
 	s.viewsMu.Lock()
 	defer s.viewsMu.Unlock()
 	if v, ok := s.views[f.version]; ok {
+		s.touchView(f.version)
 		return v
 	}
 	v := newView(s, f.config, f.version, progress)
 	s.views[f.version] = v
+	s.viewOrder = append(s.viewOrder, f.version)
+	for len(s.viewOrder) > maxCachedViews {
+		delete(s.views, s.viewOrder[0])
+		s.viewOrder = s.viewOrder[1:]
+	}
 	return v
+}
+
+// touchView moves version to the most-recently-used end of the eviction order.
+// Callers already hold viewsMu. Evicting a view a request is still holding is
+// harmless: it keeps its pointer, and only the cache entry goes.
+func (s *Snapshot) touchView(version uint64) {
+	for i, v := range s.viewOrder {
+		if v != version {
+			continue
+		}
+		s.viewOrder = append(s.viewOrder[:i], s.viewOrder[i+1:]...)
+		s.viewOrder = append(s.viewOrder, version)
+		return
+	}
+}
+
+// CachedViews is the number of filter versions this snapshot currently holds
+// views for. Tests use it to pin the cache bound.
+func (s *Snapshot) CachedViews() int {
+	s.viewsMu.Lock()
+	defer s.viewsMu.Unlock()
+	return len(s.views)
 }

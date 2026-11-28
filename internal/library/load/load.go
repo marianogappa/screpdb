@@ -13,6 +13,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/marianogappa/screpdb/internal/crashreport"
 	"github.com/marianogappa/screpdb/internal/fileops"
 	"github.com/marianogappa/screpdb/internal/library"
 )
@@ -192,6 +193,7 @@ func (l *Loader) runPhaseWith(ctx context.Context, files []fileops.FileInfo, wor
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
+			defer crashreport.GuardQuietly()
 			for file := range jobs {
 				l.handle(ctx, file)
 			}
@@ -211,6 +213,9 @@ func (l *Loader) runPhaseWith(ctx context.Context, files []fileops.FileInfo, wor
 }
 
 func (l *Loader) handle(ctx context.Context, file fileops.FileInfo) {
+	// A panic in the bookkeeping around the parse would kill the worker, and a
+	// dead worker stops draining the job channel, which wedges the whole scan.
+	defer crashreport.GuardQuietly()
 	if ctx.Err() != nil {
 		return
 	}
@@ -242,6 +247,7 @@ func (l *Loader) publishPeriodically(ctx context.Context) func() {
 	stopped := make(chan struct{})
 	go func() {
 		defer close(stopped)
+		defer crashreport.GuardQuietly()
 		ticker := time.NewTicker(l.opts.PublishRate)
 		defer ticker.Stop()
 		for {

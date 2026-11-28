@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/marianogappa/screpdb/internal/fileops"
@@ -94,6 +95,11 @@ type Watcher struct {
 	corpus   Corpus
 	onChange func(Change)
 
+	// mu guards everything below. A walk runs both from Run's own tickers and
+	// from Rescan, which an HTTP handler drives, so two walks really do overlap.
+	// These are plain maps: concurrent writes to one are a runtime fatal error
+	// that no recover can catch, which would take the whole app down.
+	mu      sync.Mutex
 	native  iofacade.DirWatcher
 	watched map[string]bool
 	pending map[string]pending
@@ -122,14 +128,18 @@ func New(opts Options, corpus Corpus, onChange func(Change)) *Watcher {
 func (w *Watcher) Run(ctx context.Context) error {
 	interval := w.opts.ReconcileInterval
 	if native, err := w.opts.NewNativeWatcher(); err == nil {
+		w.mu.Lock()
 		w.native = native
+		w.mu.Unlock()
 		interval = w.opts.NativeReconcileInterval
 		defer native.Close()
 	} else if !errors.Is(err, iofacade.ErrWatchUnsupported) {
 		w.logf("Watching the replay folder for changes fell back to periodic checks: %v", err)
 	}
 
+	w.mu.Lock()
 	w.watchDir(w.opts.Folder)
+	w.mu.Unlock()
 	w.Reconcile()
 
 	ticker := time.NewTicker(interval)
@@ -153,7 +163,7 @@ func (w *Watcher) Run(ctx context.Context) error {
 		case <-ticker.C:
 			w.Reconcile()
 		case <-settle.C:
-			if len(w.pending) > 0 {
+			if w.pendingCount() > 0 {
 				w.Reconcile()
 			}
 		case <-debounce:
@@ -185,10 +195,18 @@ func (w *Watcher) Run(ctx context.Context) error {
 }
 
 func (w *Watcher) nativeChannels() (<-chan iofacade.FSEvent, <-chan error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
 	if w.native == nil {
 		return nil, nil
 	}
 	return w.native.Events(), w.native.Errors()
+}
+
+func (w *Watcher) pendingCount() int {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return len(w.pending)
 }
 
 // interesting filters the notification stream down to replay files and to
@@ -202,12 +220,25 @@ func (w *Watcher) interesting(event iofacade.FSEvent) bool {
 }
 
 // Reconcile walks the folder and reports what changed. It is exported so a
-// manual rescan and the tests can drive one pass directly.
+// manual rescan and the tests can drive one pass directly. Overlapping calls
+// serialise on the walk; the change is handed over after the lock is dropped,
+// because applying it re-parses files and can take a long time.
 func (w *Watcher) Reconcile() {
+	change := w.walk()
+	if !change.empty() && w.onChange != nil {
+		w.onChange(change)
+	}
+}
+
+// walk is the bookkeeping half of Reconcile, under the lock.
+func (w *Watcher) walk() Change {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
 	files, err := fileops.ScanReplayFolder(w.opts.Folder)
 	if err != nil {
 		w.logf("Could not read the replay folder: %v", err)
-		return
+		return Change{}
 	}
 	if !w.opts.Since.IsZero() {
 		kept := files[:0]
@@ -282,9 +313,7 @@ func (w *Watcher) Reconcile() {
 		}
 	}
 
-	if !change.empty() && w.onChange != nil {
-		w.onChange(change)
-	}
+	return change
 }
 
 func (w *Watcher) underFolder(path string) bool {
@@ -292,6 +321,7 @@ func (w *Watcher) underFolder(path string) bool {
 	return err == nil && !strings.HasPrefix(rel, "..")
 }
 
+// watchDir registers a directory with the native watcher. Callers hold mu.
 func (w *Watcher) watchDir(dir string) {
 	if w.native == nil || w.watched[dir] {
 		return
