@@ -1,7 +1,7 @@
 import React from 'react';
 import { useT } from '../lib/i18nContext';
 import SkillExplainerLink from './SkillExplainer';
-import { spreadShares, tugOf } from '../lib/skillRank';
+import { divergeOf, spreadShares, tugOf } from '../lib/skillRank';
 
 // SkillTab places each player on four tiers fitted to ladder MMR (internal/skill). Positions are on a shared
 // tier axis, 0 to 4, where each whole number is a cut between tiers, so players of different races compare
@@ -211,11 +211,58 @@ function TugStrip({ left, right }) {
   );
 }
 
+// DivergeGrid sets the players of a team game against each other: a column each, and on every submetric a bar
+// from the game's average toward whether they were ahead or behind, with the one ahead of everyone starred.
+function DivergeGrid({ shown, columns }) {
+  const t = useT();
+  const grid = { gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))` };
+  return (
+    <div className="skill-subs">
+      <div className="skill-submetrics-head skill-submetrics-head--label">{t('skill.submetrics.title')}</div>
+      <div className="skill-div-row" style={grid}>
+        {columns.map((c) => (
+          <span key={c.key} className="skill-div-head" title={c.name}>
+            <span className="skill-compare-dot" style={{ background: c.color }} />
+            {c.name}
+          </span>
+        ))}
+      </div>
+      {shown.map(({ m, entries }) => {
+        const shares = divergeOf(entries.map((e) => e.placement.position));
+        const bars = new Map(entries.map((e, i) => [e.key, shares[i]]));
+        return (
+          <React.Fragment key={m.key}>
+            <MetricLabel metric={m} />
+            <div className="skill-div-row" style={grid}>
+              {columns.map((c) => {
+                const bar = bars.get(c.key);
+                if (!bar) return <span key={c.key} />;
+                const half = Math.abs(bar.share) * 50;
+                return (
+                  <span key={c.key} className="skill-div-cell" title={c.name}>
+                    <span
+                      className={`skill-div-bar${bar.share < 0 ? ' skill-div-bar--behind' : ''}`}
+                      style={{ background: c.color, left: `${bar.share < 0 ? 50 - half : 50}%`, width: `${half}%` }}
+                    />
+                    {bar.top ? <span className="skill-div-top" style={{ left: `${50 + half}%` }}>★</span> : null}
+                  </span>
+                );
+              })}
+            </div>
+          </React.Fragment>
+        );
+      })}
+    </div>
+  );
+}
+
 // Submetrics are the rows that compare players on each part of the Skill estimate. Two players, as in a 1v1,
-// pull a tug bar each row instead: on a strip they would always sit on opposite edges, however close.
-function Submetrics({ metrics, entriesFor, focus, onOpen, pair }) {
+// pull a tug bar each row instead: on a strip they would always sit on opposite edges, however close. A team
+// game gets a column per player instead, so one player can be read down every row.
+function Submetrics({ metrics, entriesFor, focus, onOpen, pair, columns }) {
   const shown = metrics.map((m) => ({ m, entries: entriesFor(m.key) })).filter((r) => r.entries.length);
   if (!shown.length) return null;
+  if (columns) return <DivergeGrid shown={shown} columns={columns} />;
   const pairOf = (entries) => (pair && entries.length === 2
     ? pair.map((p) => entries.find((e) => e.key === p.key)).filter(Boolean)
     : null);
@@ -289,6 +336,7 @@ export default function SkillTab({ game, players, playerColor }) {
             metrics={METRICS}
             entriesFor={(key) => entriesFor(key).map(asEntry)}
             pair={pair}
+            columns={rated.length > 2 ? [...combined].sort((a, b) => b.placement.position - a.placement.position).map(asEntry) : null}
           />
         </div>
       ) : null}
