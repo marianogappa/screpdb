@@ -13,6 +13,7 @@ import (
 	"runtime/debug"
 	"sort"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -100,12 +101,90 @@ func GuardNonFatal(cleanup func()) {
 // the prefilled issue link (opening the browser per SetOpenBrowser) WITHOUT
 // exiting. Use it for inline recovery where the surrounding loop should skip
 // the failed item and keep going (the caller captures the stack in its own
-// recover).
+// recover). Repeats of a panic already reported this run are dropped.
 func ReportPanic(recovered any, stack []byte) {
-	if recovered == nil {
+	if recovered == nil || !firstOfItsKind(recovered, stack) {
 		return
 	}
 	Handle(recovered, stack, openBrowserDefault.Load())
+}
+
+// GuardQuietly is deferred around one unit of work that must survive a panic
+// and recurs on its own — a committer mutation, a loader worker, a progress
+// tick, an event fan-out. It reports the panic (once per site, without opening
+// a browser tab) and lets the caller carry on with the next unit:
+//
+//	defer crashreport.GuardQuietly()
+//
+// Use GuardNonFatal instead for a one-shot goroutine, where opening the issue
+// link is the only way the user learns the work died.
+func GuardQuietly() {
+	recovered := recover()
+	if recovered == nil {
+		return
+	}
+	ReportPanicQuietly(recovered, debug.Stack())
+}
+
+// ReportPanicQuietly is ReportPanic for surfaces that recover in a loop the
+// user drives — an HTTP handler the page polls, the library committer — where
+// opening a browser tab per occurrence would be worse than the bug. It still
+// writes the report file and logs the prefilled issue link.
+func ReportPanicQuietly(recovered any, stack []byte) {
+	if recovered == nil || !firstOfItsKind(recovered, stack) {
+		return
+	}
+	Handle(recovered, stack, false)
+}
+
+// maxDistinctReports caps how many crash reports one run may write: past it,
+// retention would start evicting the earliest report, which is usually the
+// root cause.
+const maxDistinctReports = 20
+
+var (
+	seenMu    sync.Mutex
+	seenSites = map[string]struct{}{}
+	// Report filenames are second-granular, and a recovered loop can panic
+	// several times in one second; without this they would overwrite each other.
+	reportSeq atomic.Uint64
+)
+
+// firstOfItsKind reports whether this panic site has not been reported yet.
+// Recovered goroutines and handlers keep running, so the same bug can recur
+// every tick or every poll; without this a single bug would write a crash file
+// per occurrence and bury the report that matters.
+func firstOfItsKind(recovered any, stack []byte) bool {
+	key := panicSite(recovered, stack)
+	seenMu.Lock()
+	defer seenMu.Unlock()
+	if _, ok := seenSites[key]; ok {
+		return false
+	}
+	if len(seenSites) >= maxDistinctReports {
+		return false
+	}
+	seenSites[key] = struct{}{}
+	return true
+}
+
+// panicSite identifies a panic by its cause and the first few frames of its
+// stack, so the same bug hit twice collapses to one report while a different
+// bug with the same message still gets its own.
+func panicSite(recovered any, stack []byte) string {
+	const frameLines = 8
+	lines := strings.SplitN(string(stack), "\n", frameLines+1)
+	if len(lines) > frameLines {
+		lines = lines[:frameLines]
+	}
+	return firstLine(fmt.Sprint(recovered)) + "\x00" + strings.Join(lines, "\n")
+}
+
+// resetReportedSites clears the reported-panic set. Tests only.
+func resetReportedSites() {
+	seenMu.Lock()
+	defer seenMu.Unlock()
+	seenSites = map[string]struct{}{}
 }
 
 // newIssueURL is the GitHub endpoint that opens a blank issue editor. We
@@ -232,7 +311,7 @@ func (r Report) issueBody() string {
 // If the app-data root cannot be resolved it falls back to a working-directory-
 // relative name so the panic handler never fails hard.
 func (r Report) write() (string, error) {
-	name := crashPrefix + r.When.Format("20060102-150405") + crashSuffix
+	name := fmt.Sprintf("%s%s-%06d%s", crashPrefix, r.When.Format("20060102-150405"), reportSeq.Add(1), crashSuffix)
 	target := name
 	var crashDir string
 	if dir, err := appdata.Dir(); err == nil {

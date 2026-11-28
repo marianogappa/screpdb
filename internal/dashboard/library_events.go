@@ -257,15 +257,7 @@ func (h *libraryHub) Watch(lib *library.Library) {
 		defer crashreport.GuardNonFatal(nil)
 		defer cancel()
 		for event := range events {
-			switch event.Kind {
-			case library.EventProgress:
-				h.publishProgress(event.Progress)
-			case library.EventCorpus:
-				h.publishCorpus(event)
-				if len(event.Upgraded) > 0 {
-					h.publishEngine(event.Upgraded)
-				}
-			}
+			h.dispatch(event)
 		}
 	}()
 }
@@ -377,6 +369,22 @@ func (h *libraryHub) subscribe() (libraryEventMessage, chan libraryEventMessage,
 	return h.snapshotMessage(), ch, unsubscribe
 }
 
+// dispatch fans one library event out to the open pages. A panic in one event
+// must not stop the hub consuming the rest, or the page would silently stop
+// receiving progress for the remainder of the run.
+func (h *libraryHub) dispatch(event library.Event) {
+	defer crashreport.GuardQuietly()
+	switch event.Kind {
+	case library.EventProgress:
+		h.publishProgress(event.Progress)
+	case library.EventCorpus:
+		h.publishCorpus(event)
+		if len(event.Upgraded) > 0 {
+			h.publishEngine(event.Upgraded)
+		}
+	}
+}
+
 // broadcast drops messages for a subscriber that has fallen behind rather than
 // stalling the loader; the next snapshot brings a reconnecting page up to date.
 func (h *libraryHub) broadcast(message libraryEventMessage) {
@@ -407,6 +415,7 @@ func (d *Dashboard) handlerLibraryEvents(w http.ResponseWriter, r *http.Request)
 	closed := make(chan struct{})
 	go func() {
 		defer close(closed)
+		defer crashreport.GuardNonFatal(nil)
 		for {
 			if _, _, err := conn.ReadMessage(); err != nil {
 				return

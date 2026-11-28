@@ -32,8 +32,9 @@ type View struct {
 }
 
 type memoEntry struct {
-	once sync.Once
-	val  any
+	mu    sync.Mutex
+	built bool
+	val   any
 }
 
 func newView(snap *Snapshot, filter FilterConfig, filterVersion uint64, progress func() ProgressState) *View {
@@ -126,6 +127,11 @@ func (v *View) Corpus() CorpusStamp {
 
 // Memo builds a value once per key for the lifetime of the view. Concurrent
 // callers for the same key block until the first build finishes.
+//
+// A build that panics leaves the entry unbuilt, so the panic reaches the caller
+// that triggered it and the next caller retries. Marking it built would poison
+// the key for the life of the view: every later caller would silently receive a
+// nil aggregate instead of an error.
 func (v *View) Memo(key string, build func() any) any {
 	v.memoMu.Lock()
 	e, ok := v.memos[key]
@@ -134,6 +140,13 @@ func (v *View) Memo(key string, build func() any) any {
 		v.memos[key] = e
 	}
 	v.memoMu.Unlock()
-	e.once.Do(func() { e.val = build() })
-	return e.val
+
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.built {
+		return e.val
+	}
+	val := build()
+	e.val, e.built = val, true
+	return val
 }

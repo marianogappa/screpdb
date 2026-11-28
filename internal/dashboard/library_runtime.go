@@ -7,6 +7,7 @@ import (
 	"log"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	dashboarddb "github.com/marianogappa/screpdb/internal/dashboard/db"
@@ -36,7 +37,7 @@ type libraryRuntime struct {
 
 	// sampleSetAutoLoaded records that no replay folder could be found and the
 	// bundled example replays were used instead, so the browser can say so.
-	sampleSetAutoLoaded bool
+	sampleSetAutoLoaded atomic.Bool
 }
 
 type libraryRuntimeOptions struct {
@@ -152,7 +153,7 @@ func (r *libraryRuntime) resolveFolder(ctx context.Context, override string) (st
 	if err := r.settings.SetIngestInputDir(ctx, globalReplayFilterConfigKey, sample); err != nil {
 		return "", err
 	}
-	r.sampleSetAutoLoaded = true
+	r.sampleSetAutoLoaded.Store(true)
 	log.Printf("No StarCraft replay folder found; using the example replays in %s", sample)
 	return sample, nil
 }
@@ -180,7 +181,7 @@ func (r *libraryRuntime) SetFolder(ctx context.Context, folder string) error {
 	if err := r.settings.SetIngestInputDir(ctx, globalReplayFilterConfigKey, folder); err != nil {
 		return err
 	}
-	r.sampleSetAutoLoaded = false
+	r.sampleSetAutoLoaded.Store(false)
 	return r.manager.SetFolder(ctx, folder)
 }
 

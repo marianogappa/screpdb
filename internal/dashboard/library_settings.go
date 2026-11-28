@@ -26,9 +26,9 @@ func (d *Dashboard) librarySettings(_ context.Context) librarySettingsResponse {
 	}
 	// sample_auto_loaded is read once: it exists so the first page load after a
 	// first run can explain why it is showing example replays, and it must not
-	// keep saying so on every later load.
-	autoLoaded := d.sampleSetAutoLoaded
-	d.sampleSetAutoLoaded = false
+	// keep saying so on every later load. Swap rather than read-then-write so
+	// two page loads racing each other cannot both see it.
+	autoLoaded := d.sampleSetAutoLoaded.Swap(false)
 	return librarySettingsResponse{
 		ReplayDir:         d.library.Folder(),
 		IsSampleSet:       d.library.IsSampleSetActive(),
