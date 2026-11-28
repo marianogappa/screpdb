@@ -185,7 +185,7 @@ function HoverCard({ hover, buildingNames, unitNames, race }) {
   );
 }
 
-export default function HotkeyTimeline({ payload }) {
+export default function HotkeyTimeline({ payload, chartFocus = null, markSecond = null }) {
   const t = useT();
   const players = payload?.players || [];
   const buildingNames = payload?.buildings || {};
@@ -213,6 +213,20 @@ export default function HotkeyTimeline({ payload }) {
   }, []);
   const pxPerMin = laneWidth > 0 ? laneWidth / minutesTotal : 1;
   const totalW = Math.ceil(minutesTotal * pxPerMin);
+  const markX = markSecond != null && markSecond <= durationSeconds ? (markSecond / 60) * pxPerMin : null;
+  const markLine = markX != null ? <span className="hk-mark-line" style={{ left: `${markX}px` }} aria-hidden="true" /> : null;
+
+  const playerRefs = useRef(new Map());
+  const scrolledToPlayer = useRef(false);
+  useEffect(() => {
+    const wanted = String(chartFocus?.player || '').toLowerCase();
+    if (!wanted || scrolledToPlayer.current) return;
+    const match = players.find((p) => String(p.name || '').toLowerCase() === wanted);
+    const node = match && playerRefs.current.get(match.player_id);
+    if (!node) return;
+    scrolledToPlayer.current = true;
+    requestAnimationFrame(() => node.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+  });
 
   const [hover, setHover] = useState(null);
   const onRowHover = (ev, row, events) => {
@@ -282,6 +296,7 @@ export default function HotkeyTimeline({ payload }) {
       <div />
       <div className="hk-viewport hk-axis">
         <div className="hk-track" style={{ width: `${totalW}px` }}>
+          {markLine}
           {axisLabels.map((m) => (
             <span key={m} className="hk-axis-label" style={{ left: `${m * pxPerMin}px` }}>{t('chart.hotkey.minuteTick', { minute: m })}</span>
           ))}
@@ -301,7 +316,7 @@ export default function HotkeyTimeline({ payload }) {
       {rowsByPlayer.map((row) => {
         const { player, groups, byGroup } = row;
         return (
-        <div key={player.player_id} className="hk-player">
+        <div key={player.player_id} className="hk-player" ref={(node) => { if (node) playerRefs.current.set(player.player_id, node); }}>
           <div className="hk-player-head">
             <span className="hk-player-name">{player.name}</span>
             {player.legacy ? <span className="hk-player-stat">{t('chart.hotkey.legacyStream')}</span> : null}
@@ -320,6 +335,7 @@ export default function HotkeyTimeline({ payload }) {
                       pxPerMin={pxPerMin}
                       rowHeight={rowHeight}
                     />
+                    {markLine}
                     {events.map((e, i) => {
                       const x = (e[EV_SEC] / 60) * pxPerMin;
                       if (e[EV_TYPE] === TYPE_ASSIGN_BUILDING) {

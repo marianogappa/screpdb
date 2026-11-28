@@ -16,6 +16,7 @@ import (
 	"github.com/icza/screp/rep/repcmd"
 	"github.com/marianogappa/scmapanalyzer/lib/scmapanalyzer"
 	"github.com/marianogappa/screpdb/internal/engine"
+	"github.com/marianogappa/screpdb/internal/engine/macro"
 	"github.com/marianogappa/screpdb/internal/engine/moments"
 	"github.com/marianogappa/screpdb/internal/library"
 )
@@ -105,6 +106,71 @@ func (d *Dashboard) applyEngineToGameDetail(detail *workflowGameDetail) {
 	}
 	buildUnitsBySlice(detail, rows)
 	populateSupplyCurves(detail, dg, playerBySlot)
+	populateEconomyCurves(detail, dg, playerBySlot)
+}
+
+const (
+	economyStepSeconds = 5
+	// incomeWindowSamples is about a minute of economy samples, which the engine takes every second.
+	incomeWindowSamples = 60
+)
+
+func populateEconomyCurves(detail *workflowGameDetail, dg *engine.Digest, playerBySlot map[int8]int64) {
+	samples := map[int64][]engine.EconomySample{}
+	for _, s := range dg.Economy {
+		if playerID, ok := playerBySlot[s.Owner]; ok {
+			samples[playerID] = append(samples[playerID], s)
+		}
+	}
+	idle := map[int64][]float64{}
+	for slot, playerID := range playerBySlot {
+		idle[playerID] = macro.ProductionIdleSeries(dg, slot)
+	}
+	for i := range detail.Players {
+		ss := samples[detail.Players[i].PlayerID]
+		if len(ss) == 0 {
+			continue
+		}
+		idleAt := idle[detail.Players[i].PlayerID]
+		gathered := func(s engine.EconomySample) int32 { return s.GatheredMinerals + s.GatheredGas }
+		var curve []workflowEconomyPoint
+		nextSecond := int64(economyStepSeconds)
+		for j, s := range ss {
+			second := frameSecond(s.Frame)
+			if second < nextSecond {
+				continue
+			}
+			nextSecond = second + economyStepSeconds
+			back := ss[max(0, j-incomeWindowSamples)]
+			span := max(1, second-frameSecond(back.Frame))
+			curve = append(curve, workflowEconomyPoint{
+				Second:          second,
+				Workers:         s.Workers,
+				Bank:            s.Minerals + s.Gas,
+				IncomePerMinute: int32(int64(gathered(s)-gathered(back)) * 60 / span),
+				ProductionIdle:  windowShare(idleAt, int(second), productionIdleWindowSeconds),
+			})
+		}
+		detail.Players[i].EconomyCurve = curve
+	}
+}
+
+const productionIdleWindowSeconds = 30
+
+// windowShare is the mean of the last window seconds of series as a percentage, or -1 when none are known.
+func windowShare(series []float64, end, window int) int32 {
+	var sum float64
+	n := 0
+	for i := max(0, end-window); i < min(end, len(series)); i++ {
+		if !math.IsNaN(series[i]) {
+			sum += series[i]
+			n++
+		}
+	}
+	if n == 0 {
+		return -1
+	}
+	return int32(math.Round(100 * sum / float64(n)))
 }
 
 const supplyCapDoubled = 400

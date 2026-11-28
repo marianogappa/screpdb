@@ -128,6 +128,8 @@ type hotkeySignaturePayload struct {
 	Oddities map[string][]propack.HotkeyOddity `json:"oddities,omitempty"`
 	// Rates are the player's median hotkey tempo, by race.
 	Rates map[string]hotkeystream.Rates `json:"rates,omitempty"`
+	// ProductionStyles are a built-in pro's late-game production habit, by race.
+	ProductionStyles map[string]propack.ProductionStyle `json:"production_styles,omitempty"`
 }
 
 type hotkeyTwin struct {
@@ -188,6 +190,7 @@ func (d *Dashboard) PlayerHotkeySignature(ctx context.Context, request apigen.Pl
 		payload.Twins = d.hotkeyTwins(payload.Cards, pro.ID)
 		payload.Oddities = pro.HotkeyOddities
 		payload.Rates = pro.HotkeyRates
+		payload.ProductionStyles = pro.ProductionStyles
 		return payload, nil
 	}
 	payload, err := d.localHotkeySignature(ctx, playerKey)

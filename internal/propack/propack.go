@@ -88,6 +88,8 @@ type Pro struct {
 	HotkeyOddities map[string][]HotkeyOddity `json:"-"`
 	// HotkeyRates come from the same file: the pro's median hotkey tempo, keyed by race name.
 	HotkeyRates map[string]hotkeystream.Rates `json:"-"`
+	// ProductionStyles come from data/production_styles.json, keyed by race name.
+	ProductionStyles map[string]ProductionStyle `json:"-"`
 	// ShieldBattery is attached from data/shieldbattery.json at load time,
 	// kept out of pros.json because scripts/sb-pros maintains it separately.
 	ShieldBattery []SBAccount `json:"-"`
@@ -158,6 +160,9 @@ func parse() (*Pack, error) {
 		pack.byLabel[strings.ToLower(strings.TrimSpace(p.Label))] = p
 	}
 	if err := attachOddities(&pack); err != nil {
+		return nil, err
+	}
+	if err := attachProductionStyles(&pack); err != nil {
 		return nil, err
 	}
 	if err := pack.attachShieldBattery(); err != nil {

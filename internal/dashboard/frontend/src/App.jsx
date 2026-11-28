@@ -26,6 +26,7 @@ import TimingScatterRows from './components/charts/TimingScatterRows';
 import BuildOrderTimelineRows from './components/charts/BuildOrderTimelineRows';
 import MutaliskTimingChart from './components/charts/MutaliskTimingChart';
 import SupplyTimeline from './components/charts/SupplyTimeline';
+import EconomyTab from './components/charts/EconomyTab';
 import { baseOutline } from './lib/baseOutline';
 import HotkeyTimeline from './components/charts/HotkeyTimeline';
 import HotkeyMaps from './components/charts/HotkeyMaps';
@@ -33,6 +34,8 @@ import HotkeySignature from './components/charts/HotkeySignature';
 import OneRowPills from './components/OneRowPills';
 import YouAlsoPlayAs from './components/YouAlsoPlayAs';
 import PlayerInsights from './components/PlayerInsights';
+import OtherTimings from './components/charts/OtherTimings';
+import { useChartFocus, chartMarkSecond } from './lib/chartFocus';
 import AllianceTimeline from './components/charts/AllianceTimeline';
 import { getUnitIcon, getWorkerIconForRace, normalizeUnitName } from './lib/gameAssets';
 import {
@@ -3647,6 +3650,11 @@ function App() {
 
   // The Hotkeys tab only exists for a player with hotkey cards; landing on it without any goes to Summary.
   const mainPlayerHasHotkeys = (mainPlayerHotkeySig?.cards || []).some((card) => card.keys?.length);
+  const chartFocus = useChartFocus(selectedReplayId);
+  const timingFocus = chartFocus?.tab === 'timings' ? chartFocus : null;
+  useEffect(() => {
+    if (timingFocus) setMainTimingCategory(timingFocus.target);
+  }, [timingFocus?.target, selectedReplayId, mainGame?.replay_id]);
   const mainPlayerInsights = Array.isArray(mainPlayer?.insights) ? mainPlayer.insights : [];
   const mainPlayerInsightsImproved = Array.isArray(mainPlayer?.insights_improved) ? mainPlayer.insights_improved : [];
   const mainPlayerInsightsStrengths = Array.isArray(mainPlayer?.insights_strengths) ? mainPlayer.insights_strengths : [];
@@ -4574,12 +4582,12 @@ function App() {
     && mainGamePlayers.every((p) => Array.isArray(p.supply_curve) && p.supply_curve.length > 0);
   useEffect(() => {
     if (!mainGame || mainGame.replay_id !== selectedReplayId) return;
-    if (mainGameTab === 'supply-timeline' && !mainSupplyFromEngine) {
+    if (mainGameTab === 'economy' && !mainSupplyFromEngine) {
       setMainGameTab('timings');
       setMainTimingCategory('supply');
     } else if (mainGameTab === 'timings' && mainTimingCategory === 'supply' && mainSupplyFromEngine) {
       setMainTimingCategory('expansion_gas');
-      setMainGameTab('supply-timeline');
+      setMainGameTab('economy');
     }
   }, [mainGame, selectedReplayId, mainGameTab, mainTimingCategory, mainSupplyFromEngine]);
   // A team game has a turning point per losing team; the summary shows the last, the one that ended it.
@@ -6413,12 +6421,12 @@ function App() {
                       <button
                         type="button"
                         role="tab"
-                        aria-selected={mainGameTab === 'supply-timeline'}
-                        className={`workflow-production-tab ${mainGameTab === 'supply-timeline' ? 'workflow-production-tab-active' : ''}`}
+                        aria-selected={mainGameTab === 'economy'}
+                        className={`workflow-production-tab ${mainGameTab === 'economy' ? 'workflow-production-tab-active' : ''}`}
                         data-tab="supply-timeline"
-                        onClick={() => setMainGameTab('supply-timeline')}
+                        onClick={() => setMainGameTab('economy')}
                       >
-                        {t('game.tabs.supply')}
+                        {t('game.tabs.economy')}
                       </button>
                     ) : null}
                     <button
@@ -7218,7 +7226,7 @@ function App() {
                     {!mainGameHotkeysLoading && mainGameHotkeysError ? <div className="chart-empty">{mainGameHotkeysError}</div> : null}
                     {!mainGameHotkeysLoading && !mainGameHotkeysError && mainGameHotkeys ? (
                       <>
-                        <HotkeyTimeline payload={mainGameHotkeys} />
+                        <HotkeyTimeline key={`hk-${selectedReplayId}-${chartFocus?.target || ''}`} payload={mainGameHotkeys} chartFocus={chartFocus?.tab === 'hotkeys' ? chartFocus : null} markSecond={chartMarkSecond(selectedReplayId)} />
                         <HotkeyMaps
                           replayId={selectedReplayId}
                           players={mainGameHotkeys.players || []}
@@ -7231,8 +7239,13 @@ function App() {
                   </div>
                 )}
 
-                {mainGameTab === 'supply-timeline' && mainSupplyFromEngine && (
-                  <SupplyTimeline
+                {mainGameTab === 'economy' && mainSupplyFromEngine && (
+                  <EconomyTab
+                    key={`economy-${selectedReplayId}-${chartFocus?.target || ''}`}
+                    chartFocus={chartFocus?.tab === 'economy' ? chartFocus : null}
+                    fileName={mainGame?.file_name}
+                    markSecond={chartMarkSecond(selectedReplayId)}
+                    mapKind={mainGame?.map_kind}
                     players={mainGamePlayers}
                     timeline={mainGame.production_timeline || []}
                     durationSeconds={mainGame.duration_seconds || 0}
@@ -7259,6 +7272,15 @@ function App() {
                             {t(cfg.labelKey)}
                           </button>
                         ))}
+                        <button
+                          key="others"
+                          className={`workflow-production-tab ${mainTimingCategory === 'others' ? 'workflow-production-tab-active' : ''}`}
+                          onClick={() => setMainTimingCategory('others')}
+                          role="tab"
+                          aria-selected={mainTimingCategory === 'others'}
+                        >
+                          {t('timings.category.others')}
+                        </button>
                         {/* Without the engine, supply is a command-inferred estimate plotted
                             against the game clock, so it sits with the other timings. It is
                             listed by hand because the config above drives the scatter charts. */}
@@ -7278,7 +7300,16 @@ function App() {
                         <div className="workflow-section-warning">{mainTimingNotice}</div>
                       ) : null}
                     </div>
-                    {isSupplyTiming ? (
+                    {mainTimingCategory === 'others' ? (
+                      <OtherTimings
+                        key={`others-${selectedReplayId}-${timingFocus?.units || ''}`}
+                        timeline={mainGame.production_timeline || []}
+                        durationSeconds={mainGame.duration_seconds || 0}
+                        playerColor={playerColorToCss}
+                        gamePlayers={mainGamePlayers}
+                        focus={timingFocus?.target === 'others' ? timingFocus : null}
+                      />
+                    ) : isSupplyTiming ? (
                       <SupplyTimeline
                         players={mainGamePlayers}
                         timeline={mainGame.production_timeline || []}

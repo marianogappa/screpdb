@@ -305,6 +305,8 @@ func ParseReplayWithOptions(filePath string, fileInfo *models.Replay, opts Optio
 	if rep.Commands != nil {
 		data.SkillCommands = skill.CommandsOf(rep.Commands.Cmds, int32(rep.Header.Frames))
 		data.BotSignals = botdetect.Detect(rep.Commands.Cmds, int32(rep.Header.Frames))
+		data.ProductionStyles = productionStyles(rep)
+		data.RecallHabits = skill.RecallHabitsOf(rep.Commands.Cmds, int32(rep.Header.Frames))
 	}
 	data.HotkeyStreams = map[byte][]byte{}
 	for pid, events := range hotkeystream.Extract(rep) {

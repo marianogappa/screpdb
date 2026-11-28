@@ -228,3 +228,30 @@ func TestDigestMemoCachesAndEvictsOldest(t *testing.T) {
 		t.Fatal("failed load was cached")
 	}
 }
+
+func TestPopulateEconomyCurvesSamplesEveryStepWithMinuteIncome(t *testing.T) {
+	var economy []engine.EconomySample
+	for sec := int32(0); sec <= 130; sec++ {
+		frame := sec * 24
+		economy = append(economy, engine.EconomySample{Frame: frame, Owner: 0, Minerals: 50 + sec, Gas: 10, Workers: 4 + sec/12, GatheredMinerals: frame * 2})
+	}
+	detail := workflowGameDetail{Players: []workflowGamePlayer{{PlayerID: 10}, {PlayerID: 11}}}
+	populateEconomyCurves(&detail, &engine.Digest{Economy: economy}, map[int8]int64{0: 10})
+
+	c := detail.Players[0].EconomyCurve
+	for i := 1; i < len(c); i++ {
+		if c[i].Second-c[i-1].Second < economyStepSeconds {
+			t.Fatalf("points %d and %d are %d s apart", i-1, i, c[i].Second-c[i-1].Second)
+		}
+	}
+	last := c[len(c)-1]
+	if last.Bank != 50+130+10 || last.Workers != 4+130/12 {
+		t.Fatalf("last point = %+v", last)
+	}
+	if want := int32(48 * 60 * 1000 / 1008); last.IncomePerMinute < want-60 || last.IncomePerMinute > want+60 {
+		t.Fatalf("income = %d, want about %d (48 per frame-second over a minute)", last.IncomePerMinute, want)
+	}
+	if detail.Players[1].EconomyCurve != nil {
+		t.Fatalf("player without samples got %+v", detail.Players[1].EconomyCurve)
+	}
+}

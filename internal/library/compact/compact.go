@@ -261,8 +261,13 @@ func compactPlayers(data *models.ReplayData, ords *ordinals) []library.Player {
 			lp.MicroActions = float32(c.MicroActions)
 			lp.ArmyRecalls, lp.ProductionRecalls = float32(c.ArmyRecalls), float32(c.ProductionRecalls)
 		}
+		if h, ok := data.RecallHabits[p.PlayerID]; ok {
+			lp.Flags |= library.PlayerHasRecallHabits
+			lp.ArmyGroups = library.ClampU8(h.ArmyGroups)
+		}
 		if !p.IsObserver && lp.IsHuman() {
 			lp.BotSignals = data.BotSignals[p.PlayerID]
+			lp.ProductionStyle = data.ProductionStyles[p.PlayerID]
 		}
 		if blob, ok := data.HotkeyStreams[p.PlayerID]; ok && len(blob) > 0 && !streamClaimed[p.PlayerID] {
 			streamClaimed[p.PlayerID] = true

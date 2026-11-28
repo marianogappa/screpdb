@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/marianogappa/screpdb/internal/botdetect"
+	"github.com/marianogappa/screpdb/internal/prodstyle"
 	"github.com/marianogappa/screpdb/internal/skill"
 )
 
@@ -221,19 +222,21 @@ type PlayerFingerprintVector struct {
 
 // ReplayData represents the complete parsed replay data
 type ReplayData struct {
-	Replay              *Replay                   `json:"replay"`
-	Players             []*Player                 `json:"players"`
-	Commands            []*Command                `json:"commands"`
-	FingerprintVectors  []PlayerFingerprintVector `json:"-"`
-	HotkeyStreams       map[byte][]byte           `json:"-"` // Encoded players.hotkey_stream blobs keyed by replay player ID
-	SkillCommands       map[byte]skill.Commands   `json:"-"` // Skill metrics from each player's commands, keyed by replay player ID
-	BotSignals          map[byte]botdetect.Signal `json:"-"` // Players whose commands no human can produce, keyed by replay player ID
-	AllianceSnapshots   []AllianceSnapshot        `json:"-"` // Alliance topology timeline for multi-player melee; empty otherwise. Not persisted.
-	MapContext          *ReplayMapContext         `json:"-"` // Runtime-only map context (not persisted)
-	PatternOrchestrator any                       `json:"-"` // Pattern orchestrator (type *patterns.Orchestrator), not serialized
-	SaverDisconnect     *SaverDisconnect          `json:"-"` // Set when the replay ended because the saver's connection died. Not persisted.
-	ShieldBattery       *ShieldBatteryGame        `json:"-"` // Set for games played on ShieldBattery. Not persisted.
-	SaverPlayerID       *byte                     `json:"-"` // Replay player ID of whoever recorded the file, when chat reveals it. Not persisted.
+	Replay              *Replay                     `json:"replay"`
+	Players             []*Player                   `json:"players"`
+	Commands            []*Command                  `json:"commands"`
+	FingerprintVectors  []PlayerFingerprintVector   `json:"-"`
+	HotkeyStreams       map[byte][]byte             `json:"-"` // Encoded players.hotkey_stream blobs keyed by replay player ID
+	SkillCommands       map[byte]skill.Commands     `json:"-"` // Skill metrics from each player's commands, keyed by replay player ID
+	BotSignals          map[byte]botdetect.Signal   `json:"-"` // Players whose commands no human can produce, keyed by replay player ID
+	RecallHabits        map[byte]skill.RecallHabits `json:"-"` // How each player uses hotkeys beyond how often, keyed by replay player ID
+	ProductionStyles    map[byte]prodstyle.Style    `json:"-"` // Late-game production style of each player's game, keyed by replay player ID
+	AllianceSnapshots   []AllianceSnapshot          `json:"-"` // Alliance topology timeline for multi-player melee; empty otherwise. Not persisted.
+	MapContext          *ReplayMapContext           `json:"-"` // Runtime-only map context (not persisted)
+	PatternOrchestrator any                         `json:"-"` // Pattern orchestrator (type *patterns.Orchestrator), not serialized
+	SaverDisconnect     *SaverDisconnect            `json:"-"` // Set when the replay ended because the saver's connection died. Not persisted.
+	ShieldBattery       *ShieldBatteryGame          `json:"-"` // Set for games played on ShieldBattery. Not persisted.
+	SaverPlayerID       *byte                       `json:"-"` // Replay player ID of whoever recorded the file, when chat reveals it. Not persisted.
 }
 
 // ShieldBatteryGame names a ShieldBattery game the way its server does: the game's id, and each player's

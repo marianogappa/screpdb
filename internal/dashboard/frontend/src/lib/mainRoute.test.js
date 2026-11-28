@@ -25,3 +25,8 @@ test('build order permalink round-trips on the Build Orders tab only', () => {
   assert.equal(buildMainRouteSearch({ ...state, mainGameTab: 'summary' }), 'view=game&replay=42');
   assert.equal(parseMainRouteSearch('view=game&replay=42&gameTab=timings&bo=7:x').buildOrder, '');
 });
+
+test('old Supply tab links open Economy', () => {
+  assert.equal(parseMainRouteSearch('?view=game&replay=1&gameTab=supply-timeline').gameTab, 'economy');
+  assert.equal(parseMainRouteSearch('?view=game&replay=1&gameTab=economy').gameTab, 'economy');
+});
