@@ -93,11 +93,12 @@ func (d *Dashboard) playerSkillAs(playerKey, race string, recent bool) *workflow
 	}
 	var rated []ratedPlayer
 	var timeline []workflowSkillPoint
-	for _, ref := range d.library.lib.View().PlayerGames(playerKey) {
+	view := d.library.lib.View()
+	for _, ref := range view.PlayerGames(playerKey) {
 		if ref.Player().IsObserver() || race != "" && ref.Player().Race.String() != race {
 			continue
 		}
-		if r, ok := rateGame(model, ref.Replay).players[int(ref.Ordinal)]; ok && r.result.Combined != nil {
+		if r, ok := rateGameOrOwnCopy(model, view.Snapshot(), ref.Replay).players[int(ref.Ordinal)]; ok && r.result.Combined != nil {
 			rated = append(rated, r)
 			timeline = append(timeline, workflowSkillPoint{ReplayID: ref.Replay.ID, Date: ref.Replay.Date.UTC().Format(time.RFC3339), Position: r.result.Combined.Position})
 		}

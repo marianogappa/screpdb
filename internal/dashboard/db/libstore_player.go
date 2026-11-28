@@ -95,21 +95,22 @@ func (s *LibStore) ListPlayerRecentGames(_ context.Context, playerKey string) ([
 		}
 		r := ref.Replay
 		out = append(out, PlayerRecentGameRow{
-			ReplayID:           r.ID,
-			ReplayDate:         formatReplayDate(r.Date),
-			FileName:           r.FileName(),
-			MapName:            library.Strings.Name(r.Map),
-			MapKind:            r.MapKind.String(),
-			GameSource:         library.Strings.Name(r.GameSource),
-			LobbyKind:          library.Strings.Name(r.LobbyKind),
-			DurationSeconds:    int64(r.Duration),
-			GameType:           library.Strings.Name(r.GameType),
-			TeamFormat:         library.Strings.Name(r.TeamFormat),
-			Matchup:            library.Strings.Name(r.Matchup),
-			TeamStacking:       r.Flags.Has(library.FlagTeamStacking),
-			TeamInfoIncomplete: r.Flags.Has(library.FlagTeamInfoIncomplete),
-			PlayersLabel:       playersLabel(r),
-			WinnersLabel:       winnersLabel(r),
+			ReplayID:            r.ID,
+			ReplayDate:          formatReplayDate(r.Date),
+			FileName:            r.FileName(),
+			MapName:             library.Strings.Name(r.Map),
+			MapKind:             r.MapKind.String(),
+			GameSource:          library.Strings.Name(r.GameSource),
+			LobbyKind:           library.Strings.Name(r.LobbyKind),
+			DurationSeconds:     int64(r.YourDuration()),
+			FullDurationSeconds: fullDurationSeconds(r),
+			GameType:            library.Strings.Name(r.GameType),
+			TeamFormat:          library.Strings.Name(r.TeamFormat),
+			Matchup:             library.Strings.Name(r.Matchup),
+			TeamStacking:        r.Flags.Has(library.FlagTeamStacking),
+			TeamInfoIncomplete:  r.Flags.Has(library.FlagTeamInfoIncomplete),
+			PlayersLabel:        playersLabel(r),
+			WinnersLabel:        winnersLabel(r),
 		})
 		if len(out) == playerRecentGamesLimit {
 			break

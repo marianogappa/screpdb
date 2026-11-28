@@ -119,6 +119,19 @@ import {
 import { applyShownNames, rawName, shownNamesByPlayerID } from './lib/shownNames';
 import './styles.css';
 
+// GameLength is how long the user played a game. A complete copy kept recording after they left, so the
+// game's own length sits behind an asterisk instead.
+function GameLength({ game }) {
+  const t = useT();
+  const full = Number(game?.full_duration_seconds) || 0;
+  if (!full) return formatDuration(game?.duration_seconds);
+  return (
+    <span className="game-length-partial" data-tip={t('games.fullLength', { full: formatDuration(full) })}>
+      {formatDuration(game.duration_seconds)}*
+    </span>
+  );
+}
+
 const getRaceIcon = (race) => {
   const value = String(race || '').toLowerCase();
   if (value === 'protoss') return getUnitIcon('probe');
@@ -3777,7 +3790,14 @@ function App() {
 
           if (message.type === 'engine') {
             if (message.engine) setEngineCoverage(message.engine);
-            void applyEngineUpgradesRef.current?.(message.engine?.upgraded || []);
+            const upgraded = message.engine?.upgraded || [];
+            void applyEngineUpgradesRef.current?.(upgraded);
+            // The session's Skill is computed from engine data, which lands after the session first loads.
+            const session = gamingSessionRef.current;
+            if (session?.has_session && upgraded.length > 0
+              && ((!session.stats?.skill && activeViewRef.current === 'session') || upgraded.some((id) => session.games?.some((g) => g.replay_id === id)))) {
+              void loadGamingSessionRef.current?.({ silent: true });
+            }
             return;
           }
 
@@ -4439,7 +4459,7 @@ function App() {
               <td className="workflow-games-list-players">{renderMainGameListPlayers(game, false)}</td>
               <td className="workflow-games-list-map">{renderMapNameWithKind(game.map_name, game.map_kind)}</td>
               <td className="workflow-games-list-duration">
-                {formatDuration(game.duration_seconds)}
+                <GameLength game={game} />
               </td>
               <td className="workflow-games-list-featuring">
                 <FeaturingCell featuring={game.featuring} featuringKeys={game.featuring_keys} />
@@ -7785,7 +7805,7 @@ function App() {
                                       return matchup;
                                     })()}
                                   </span>
-                                  <span className="wlg-len">{formatDuration(g.duration_seconds)}</span>
+                                  <span className="wlg-len"><GameLength game={g} /></span>
                                   <span className="wlg-map">{renderMapNameWithKind(g.map_name, g.map_kind)}</span>
                                   <span className="wlg-result" title={resultTitle}>{resultEmoji}</span>
                                   <span className="wlg-apm" title="APM">{cp?.apm ?? ''}</span>

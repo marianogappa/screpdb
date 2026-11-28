@@ -8629,3 +8629,29 @@ button.skill-compare-marker:hover { color: #fff; }
 .other-timings-overlay { position: absolute; left: 140px; right: 0; top: 0; bottom: 20px; pointer-events: none; }
 .other-timings-aim { position: absolute; top: 0; bottom: 0; border-left: 1.5px dashed rgba(134, 239, 172, 0.8); }
 .other-timings-aim span { position: absolute; top: 0; left: 4px; font-size: 11px; font-weight: 600; color: rgba(134, 239, 172, 0.95); white-space: nowrap; }
+
+.session-skill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.session-skill-trend {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  line-height: 0;
+}
+
+.session-skill-trend--up {
+  color: rgb(74, 222, 128);
+  background: rgba(74, 222, 128, 0.14);
+}
+
+.session-skill-trend--down {
+  color: rgb(248, 113, 113);
+  background: rgba(248, 113, 113, 0.14);
+}

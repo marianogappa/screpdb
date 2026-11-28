@@ -643,3 +643,43 @@ func TestSessionRegularIsLiveFromAnotherAccountsArchivedGame(t *testing.T) {
 		t.Fatalf("freshness = %q, want %q from the game the archive already holds", regulars[0].Freshness, regularFreshnessNow)
 	}
 }
+
+func TestSummarizeGamingSessionAPMIsTheMedian(t *testing.T) {
+	// A game quit in its first minute carries opening spam at 270 APM; a mean
+	// would lift a ~150 APM night to 180.
+	now := time.Date(2026, 8, 30, 20, 0, 0, 0, time.UTC)
+	me := []workflowGameListPlayer{{PlayerKey: "me", Team: 1, Race: "Protoss"}}
+	games := []workflowGameListItem{{ReplayID: 1, Players: me}, {ReplayID: 2, Players: me}, {ReplayID: 3, Players: me}}
+	apm := map[gamePlayerKey]sessionAPM{
+		{ReplayID: 1, PlayerKey: "me"}: {APM: 150, EAPM: 120},
+		{ReplayID: 2, PlayerKey: "me"}: {APM: 140, EAPM: 110},
+		{ReplayID: 3, PlayerKey: "me"}: {APM: 270, EAPM: 140},
+	}
+
+	stats := summarizeGamingSession(rowsAt(now, 0, time.Hour, 2*time.Hour), games, apm, map[string]struct{}{"me": {}})
+
+	if stats.MedianAPM != 150 || stats.MedianEAPM != 120 {
+		t.Fatalf("APM = %v / EAPM = %v, want the medians 150 / 120", stats.MedianAPM, stats.MedianEAPM)
+	}
+}
+
+func TestSummarizeGamingSessionEndsWhenTheUserLeftTheLastGame(t *testing.T) {
+	// The last game is a complete copy that kept recording 40 minutes after the
+	// user quit at 10:00: the sitting ended when they left, not when it did.
+	now := time.Date(2026, 8, 30, 20, 0, 0, 0, time.UTC)
+	rows := rowsAt(now, 0, 30*time.Minute)
+	games := []workflowGameListItem{
+		{ReplayID: 1, DurationSeconds: 3000, Players: []workflowGameListPlayer{{PlayerKey: "me", Team: 1}}},
+		{ReplayID: 2, DurationSeconds: 1200, Players: []workflowGameListPlayer{{PlayerKey: "me", Team: 1}}},
+	}
+	apm := map[gamePlayerKey]sessionAPM{{ReplayID: 1, PlayerKey: "me"}: {LeaveSec: 600}}
+
+	stats := summarizeGamingSession(rows, games, apm, map[string]struct{}{"me": {}})
+
+	if stats.DurationSeconds != 2400 {
+		t.Fatalf("duration = %ds, want 2400 (30 minutes between starts plus 10 in the last game)", stats.DurationSeconds)
+	}
+	if stats.EndedAt != now.Add(10*time.Minute).Format(time.RFC3339) {
+		t.Errorf("ended_at = %s, want when the user left the last game", stats.EndedAt)
+	}
+}

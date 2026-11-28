@@ -672,7 +672,7 @@ export function PlayersSkillTab({ data, loading, error, emptyNotice, showFeature
     <div className="workflow-card skill-tab skill-players-tab">
       <div className="skill-rows">
         <HeroLabel model={data?.model} />
-        <PopulationStrip median={data?.combined} players={playersFor('combined')} stars={starsFor('combined')} hero tierLabels focus={focus} onFocus={setFocus} onOpenPlayer={onOpenPlayer} />
+        <PopulationStrip median={data?.combined} players={playersFor('combined')} stars={starsFor('combined')} describe={(p) => tierLabel(t, { combined: { ...p, tier: Math.min(PRO_TIER, Math.floor(p.position)) } })} hero tierLabels focus={focus} onFocus={setFocus} onOpenPlayer={onOpenPlayer} />
         <div className="skill-players-legend skill-players-legend--under">
           {data?.combined ? (
             <span className="skill-players-legend-median">{t('skill.players.median', { count: data.combined.players })}</span>

@@ -69,18 +69,19 @@ func (s *LibStore) ListReplaysByIDs(_ context.Context, replayIDs []int64) ([]Ses
 			continue
 		}
 		out = append(out, SessionReplayRow{
-			ReplayID:           r.ID,
-			ReplayDate:         formatReplayDate(r.Date),
-			FileName:           r.FileName(),
-			MapName:            library.Strings.Name(r.Map),
-			MapKind:            r.MapKind.String(),
-			GameSource:         library.Strings.Name(r.GameSource),
-			LobbyKind:          library.Strings.Name(r.LobbyKind),
-			DurationSeconds:    int64(r.Duration),
-			GameType:           library.Strings.Name(r.GameType),
-			Matchup:            library.Strings.Name(r.Matchup),
-			TeamStacking:       r.Flags.Has(library.FlagTeamStacking),
-			TeamInfoIncomplete: r.Flags.Has(library.FlagTeamInfoIncomplete),
+			ReplayID:            r.ID,
+			ReplayDate:          formatReplayDate(r.Date),
+			FileName:            r.FileName(),
+			MapName:             library.Strings.Name(r.Map),
+			MapKind:             r.MapKind.String(),
+			GameSource:          library.Strings.Name(r.GameSource),
+			LobbyKind:           library.Strings.Name(r.LobbyKind),
+			DurationSeconds:     int64(r.YourDuration()),
+			FullDurationSeconds: fullDurationSeconds(r),
+			GameType:            library.Strings.Name(r.GameType),
+			Matchup:             library.Strings.Name(r.Matchup),
+			TeamStacking:        r.Flags.Has(library.FlagTeamStacking),
+			TeamInfoIncomplete:  r.Flags.Has(library.FlagTeamInfoIncomplete),
 		})
 	}
 	return out, nil
