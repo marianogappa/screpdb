@@ -293,7 +293,7 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 
 <!-- IO-AUDIT:START -->
 ```
-2026-11-28  OK. Removes the unused SignPath Windows signing steps from the release workflow and the code signing policy from the docs; CI and docs only, Windows binaries still ship unsigned with checksums and minisign as before, no runtime code, paths, network calls or allowlists change.
+2026-11-28  OK. Removes the unused SignPath Windows signing steps from the release workflow and the code signing policy from the docs; CI and docs only, Windows binaries still ship unsigned with checksums and minisign as before, no runtime code, paths, network calls or allowlists change. The embedded ShieldBattery pro list is refreshed from the TL.net thread (RoyaL added, Rich's accounts no longer listed there); data only.
 ```
 
 <details>
