@@ -241,4 +241,3 @@ func parallel(items []string, workers int, f func(string)) {
 	close(ch)
 	wg.Wait()
 }
-
