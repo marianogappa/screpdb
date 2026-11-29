@@ -1,6 +1,13 @@
 [
   {
     "date": "2026-11-29",
+    "kind": "article",
+    "title": "How progamers keep making units when they run out of hotkeys",
+    "summary": "Around 14 minutes, buildings outnumber hotkeys. Progamers deal with it in six ways, and almost every one of them sticks to theirs.",
+    "url": "https://marianogappa.github.io/screpdb/articles/late-game-hotkeys/"
+  },
+  {
+    "date": "2026-11-29",
     "kind": "release",
     "version": "2.6.0",
     "title": "Send feedback from inside the app",
