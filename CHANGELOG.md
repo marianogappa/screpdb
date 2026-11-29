@@ -1,5 +1,24 @@
 # Changelog
 
+## [2.6.0](https://github.com/marianogappa/screpdb/compare/v2.5.0...v2.6.0) (2026-11-29)
+
+
+### New
+
+* Game Events show when a Terran transitions from bio to mech in TvZ ([#552](https://github.com/marianogappa/screpdb/issues/552)) ([0a7beee](https://github.com/marianogappa/screpdb/commit/0a7beee3d2196f2aa137da538572ff2ecca42009))
+* hotkey chart shows every key, fits the screen and names the units on each hotkey ([#546](https://github.com/marianogappa/screpdb/issues/546)) ([b726261](https://github.com/marianogappa/screpdb/commit/b726261709b1dd400297d12b46f535aee3b1eb9f))
+* send private feedback with screenshots and replays from the app ([#550](https://github.com/marianogappa/screpdb/issues/550)) ([d1ec30f](https://github.com/marianogappa/screpdb/commit/d1ec30ff567004e2ae2e4cdfffe9eabd61f20eab))
+* session median APM and Skill, and complete copies measured by your own play ([#556](https://github.com/marianogappa/screpdb/issues/556)) ([770dfce](https://github.com/marianogappa/screpdb/commit/770dfce098f597937ca0e33624f2ce283b4cdf43))
+* team game Skill tab shows how far each player is ahead or behind on every submetric ([#559](https://github.com/marianogappa/screpdb/issues/559)) ([ea76686](https://github.com/marianogappa/screpdb/commit/ea76686b49822becc8e80e4b2a46c775bd90fbc4))
+
+
+### Fixed
+
+* FlaSh is no longer a built-in progamer profile ([#561](https://github.com/marianogappa/screpdb/issues/561)) ([f4b34b4](https://github.com/marianogappa/screpdb/commit/f4b34b4493bc0f489c3d691e5b35001a81e26b59))
+* harden the in-memory dashboard against concurrent map writes and goroutine panics ([#557](https://github.com/marianogappa/screpdb/issues/557)) ([ba5c121](https://github.com/marianogappa/screpdb/commit/ba5c121152a6e0b2a45ff4c730ff86bce6ad465f))
+* old replays are no longer mistaken for FlaSh, and a progamer match now needs a clear lead ([#560](https://github.com/marianogappa/screpdb/issues/560)) ([ce48598](https://github.com/marianogappa/screpdb/commit/ce48598493b963950513505c72a9c1c593b53ba4))
+* show game dates in the games list for every timezone ([#549](https://github.com/marianogappa/screpdb/issues/549)) ([f766b3a](https://github.com/marianogappa/screpdb/commit/f766b3ad7e84525d5137615f44aec9e60816a851))
+
 ## [2.5.0](https://github.com/marianogappa/screpdb/compare/v2.4.0...v2.5.0) (2026-11-22)
 
 
