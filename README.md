@@ -293,18 +293,18 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 
 <!-- IO-AUDIT:START -->
 ```
-2026-11-29  OK. Publishes the late-game hotkeys article on the website (site/drafts moved to site/articles, news entry added) with corrected player lists; static website content only, no app code, paths, network calls or allowlists change.
+2026-11-29  OK. Gives the late-game hotkeys article a 1200x630 PNG share card in its og and twitter image tags; static website content only, no app code, paths, network calls or allowlists change.
 ```
 
 <details>
 <summary>Older I/O safety audit entries (click to expand, five most recent)</summary>
 
 ```
+2026-11-29  OK. Publishes the late-game hotkeys article on the website (site/drafts moved to site/articles, news entry added) with corrected player lists; static website content only, no app code, paths, network calls or allowlists change.
 2026-11-28  OK. The Skill tab of a game with three or more rated players shows each submetric as a bar per player growing from the game average, with a star on the player ahead of everyone; frontend only, no new paths, network calls or allowlist changes.
 2026-11-28  OK. Concurrency hardening of the in-memory dashboard: only locks, panic guards and a cache bound, no new I/O surface. The replay-folder watcher's bookkeeping maps were written from both its own tickers and the rescan handler (an unrecoverable concurrent map write), so the walk is now serialised under a mutex and the change is applied after the lock drops. The library committer, loader workers and progress ticker, the load/watch goroutine, the watcher callback, the event hub fan-out and the websocket read pump now recover and report through crashreport. ReportPanic deduplicates per panic site and stops after 20 distinct reports per run, and report filenames gained a sequence suffix so same-second crashes no longer overwrite each other; the existing crash/ subdir and 10-file retention are unchanged. View.Memo no longer poisons a key after a panicking build, a snapshot keeps at most four filter views, and the read-once sample-set flag is atomic. CI gains a -race step over internal/crashreport and the concurrency and panic tests in internal/library and internal/dashboard. No new os/net calls, roots, hosts, endpoints, facade changes, enforcement-test change, or AlgorithmVersion bump.
 2026-11-28  OK. Dev only research scripts, not in the binary: scripts/team-corpus sorts local replay folders into team, money and Big Game Hunters buckets under ~/screpdb-corpus/team and engine passes them into the shared research digest cache (scripts/procorpus/digests.go), allowing those dirs through iofacade.AllowDir; scripts/sb-team-harvest makes anonymous GETs to https://shieldbattery.net/api/1 ladder and match history, paced 1.6 s apart with a 30 s growing backoff on 429 or 5xx, and downloads the replay urls those responses return into ~/screpdb-corpus/sb-raw. No app code, paths or allowlists change.
 2026-11-28  OK. Session totals use median APM, end when the user left their last game, and show the session's Skill tier from 3 rated games. Complete copies show and filter by the user's own length, and Skill falls back to the own copy when the engine cannot run the complete one; the engine pass now reads own copies already in the library. No new paths, network calls or allowlist changes.
-2026-11-28  OK. Removes the unused SignPath Windows signing steps from the release workflow and the code signing policy from the docs; CI and docs only, Windows binaries still ship unsigned with checksums and minisign as before, no runtime code, paths, network calls or allowlists change. The embedded ShieldBattery pro list is refreshed from the TL.net thread (RoyaL added, Rich's accounts no longer listed there); data only.
 ```
 
 </details>
