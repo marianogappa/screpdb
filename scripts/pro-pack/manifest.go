@@ -30,9 +30,8 @@ type manifestIdentity struct {
 //
 // The main pass attributes a replay to a pro by looking its toon up in the
 // registry, which cannot work for a pro whose games were never played on a
-// registered toon: FlaSh is enrolled upstream from community replay archives,
-// and SoulKey has no registry toons at all. Both still carry a replay_manifest
-// naming the exact files they were enrolled from, so this pass reads those
+// registered toon: SoulKey has no registry toons at all. It still carries a
+// replay_manifest naming the exact files it was enrolled from, so this pass reads those
 // directly and settles which slot is the pro by scoring each side against that
 // identity's own enrolled fingerprint — the same evidence that enrolled them.
 func metricsFromManifests(

@@ -82,7 +82,7 @@ func (d *Dashboard) loadProPack() *propack.Pack {
 var featuredVisibleIDs = map[string]bool{
 	"action": true, "ample": true, "artosis": true, "barracks": true,
 	"best": true, "bisu": true, "dewalt": true, "effort": true,
-	"flash": true, "ggaemo": true, "hero": true, "jaedong": true,
+	"ggaemo": true, "hero": true, "jaedong": true,
 	"jyj": true, "larva": true, "leta": true, "light": true,
 	"mind": true, "mong": true, "queen": true, "royal": true,
 	"rush": true, "sharp": true, "shuttle": true, "snow": true,
