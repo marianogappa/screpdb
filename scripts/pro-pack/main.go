@@ -283,9 +283,6 @@ var liquipediaOverrides = map[string]string{
 	// Upstream points at the disambiguation-free title, which is the Protoss
 	// unit, not the player.
 	"shuttle": "https://liquipedia.net/starcraft/Shuttle_(Player)",
-	// Absent upstream entirely: FlaSh is enrolled from community archives
-	// rather than the ladder harvest that seeds that table.
-	"flash": "https://liquipedia.net/starcraft/Flash",
 }
 
 func loadRoster(datasetDir string, reg *procorpus.Registry) (map[string]roster, error) {
