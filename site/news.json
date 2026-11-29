@@ -1,5 +1,21 @@
 [
   {
+    "date": "2026-11-29",
+    "kind": "release",
+    "version": "2.6.0",
+    "title": "Send feedback from inside the app",
+    "items": [
+      "You can now send feedback from inside the app with a simple form. No GitHub account needed, your contact details are optional, and you can attach screenshots and replays. Please send feedback, it really helps. Thank you!",
+      "Game Events now catch a Terran switching from bio to mech in TvZ, and the games list marks those games.",
+      "The Hotkeys tab shows every key from 1 to 0 and fits the whole game on screen. Hover a hotkey to see which units were on it. Thanks to zimp for helping review it!",
+      "Progamer profiles now show how each pro keeps making units after 14:00, when buildings outnumber hotkeys: from production keys all game, to one key and then clicks, to handing the production keys over to the army.",
+      "The session page now shows your median APM instead of the average, so one unusual game no longer skews it. It also shows your median Skill for the session next to your usual Skill, so you can see at a glance whether you are improving.",
+      "The Skill tab is clearer in games with three or more players. The overall Skill level is a rating of its own, but each part below it compares the players in that game. The bars now show exactly that: how far each player is ahead or behind, with a star on the leader.",
+      "Progamer matches are more trustworthy. Replays from before Remastered are no longer mistaken for FlaSh, and a match only shows when it clearly beats the next closest progamer. FlaSh is no longer a built-in profile until there are enough recent games to verify it.",
+      "The Insights tab (beta) is more reliable. Its example games can open the new Economy tab, which replaces the Supply tab and shows idle resources, idle production and worker counts, so you can see what each insight is about."
+    ]
+  },
+  {
     "date": "2026-11-22",
     "kind": "release",
     "version": "2.5.0",
