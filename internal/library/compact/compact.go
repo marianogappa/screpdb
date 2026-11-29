@@ -288,6 +288,7 @@ func compactPlayers(data *models.ReplayData, ords *ordinals) []library.Player {
 				Race:           library.ParseRace(fp.Race),
 				FeatureVersion: library.ClampU16(fp.FeatureVersion),
 				ModelTag:       library.Strings.Intern(fp.ModelTag),
+				Archive:        fp.Archive,
 				Frames:         int32(fp.Frames),
 				CmdCount:       int32(fp.CmdCount),
 				Vector:         fp.Vector,

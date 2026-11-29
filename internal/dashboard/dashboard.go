@@ -48,6 +48,9 @@ type Dashboard struct {
 	fpDatasetOnce       sync.Once
 	fpDataset           *scfingerprint.Dataset
 	fpDatasetErr        error
+	fpArchiveOnce       sync.Once
+	fpArchiveDataset    *scfingerprint.Dataset
+	fpArchiveErr        error
 	fpMatchCacheMu      sync.RWMutex
 	fpMatchCacheView    *library.View
 	fpMatchCache        map[string]fingerprintOutcome

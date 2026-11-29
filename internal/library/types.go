@@ -538,6 +538,7 @@ type Fingerprint struct {
 	Race           Race
 	FeatureVersion uint16
 	ModelTag       uint16
+	Archive        bool
 	Frames         int32
 	CmdCount       int32
 	Vector         []float64

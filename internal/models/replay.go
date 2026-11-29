@@ -218,6 +218,9 @@ type PlayerFingerprintVector struct {
 	CmdCount       int       `json:"cmd_count"`
 	FeatureVersion int       `json:"feature_version"`
 	ModelTag       string    `json:"model_tag"`
+	// Archive marks a pre-Remastered replay. Its Vector is scfingerprint's
+	// ArchiveVector, which only the archive model and catalog can score.
+	Archive bool `json:"archive,omitempty"`
 }
 
 // ReplayData represents the complete parsed replay data

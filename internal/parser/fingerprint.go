@@ -29,10 +29,15 @@ func extractFingerprintVectors(r *scfingerprint.Replay) []models.PlayerFingerpri
 	}
 	out := make([]models.PlayerFingerprintVector, 0, len(pvs))
 	for _, pv := range pvs {
+		vector := pv.Vector
+		if pv.Archive {
+			vector = pv.ArchiveVector
+		}
 		out = append(out, models.PlayerFingerprintVector{
 			PlayerID:       pv.PlayerID,
 			Race:           pv.Race,
-			Vector:         pv.Vector,
+			Vector:         vector,
+			Archive:        pv.Archive,
 			Frames:         pv.Frames,
 			CmdCount:       pv.CmdCount,
 			FeatureVersion: scfingerprint.FeatureVersion(),

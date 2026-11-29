@@ -1182,6 +1182,12 @@ const (
 
 	fingerprintMatchMinVectors = 3
 
+	// scfingerprint's verdict.MarginLead: a top match that does not pull this
+	// far ahead of the runner up resembles a crowded style, not one person.
+	// When no runner up survives MatchMany's default minZ, that floor stands in.
+	fingerprintMinLeadZ         = 1.5
+	fingerprintMatchDefaultMinZ = 2.0
+
 	// Why a player carries no fingerprint match. These are different answers
 	// and read differently: "we could not try" is not "we tried and it is not
 	// you". Empty means a match was found.
@@ -1201,8 +1207,19 @@ const (
 // rather than like that person. Neither is worth a name: attaching one to a
 // player tells them they play like a progamer they have never been compared
 // to, and the whole feature is only worth having if a badge can be trusted.
-func fingerprintTier(m scfingerprint.MatchResult) string {
+func fingerprintTier(results []scfingerprint.MatchResult) string {
+	if len(results) == 0 {
+		return ""
+	}
+	m := results[0]
 	if m.ModelIsSynthetic || !m.ClearsIdentityBar {
+		return ""
+	}
+	runnerUpZ := fingerprintMatchDefaultMinZ
+	if len(results) > 1 {
+		runnerUpZ = results[1].Z
+	}
+	if m.Z-runnerUpZ < fingerprintMinLeadZ {
 		return ""
 	}
 	clearsStrict := m.OperatingPoints[fingerprintOperatingPointStrict]
@@ -1222,6 +1239,13 @@ func (d *Dashboard) fingerprintDataset() (*scfingerprint.Dataset, error) {
 		d.fpDataset, d.fpDatasetErr = scfingerprint.BuiltinDataset(scfingerprint.ConfidenceHigh)
 	})
 	return d.fpDataset, d.fpDatasetErr
+}
+
+func (d *Dashboard) fingerprintArchiveDataset() (*scfingerprint.Dataset, error) {
+	d.fpArchiveOnce.Do(func() {
+		d.fpArchiveDataset, d.fpArchiveErr = scfingerprint.BuiltinArchiveDataset(scfingerprint.ConfidenceHigh)
+	})
+	return d.fpArchiveDataset, d.fpArchiveErr
 }
 
 func (d *Dashboard) fingerprintRegistry() *scfingerprint.Registry {
@@ -1292,22 +1316,16 @@ func (d *Dashboard) computeFingerprintMatch(playerKey string, featureVersion int
 		return notEnough, nil
 	}
 
-	games := make([]scfingerprint.PlayerGame, 0, len(rows))
-	for _, row := range rows {
-		if len(row.Vector) == 0 {
-			continue
-		}
-		games = append(games, scfingerprint.PlayerGame{
-			Vector: row.Vector,
-			Race:   row.Race,
-			Toon:   row.Name,
-		})
-	}
+	games, archive := fingerprintGamesOfOneEra(rows)
 	if len(games) < fingerprintMatchMinVectors {
 		return notEnough, nil
 	}
 
-	dataset, err := d.fingerprintDataset()
+	loadDataset := d.fingerprintDataset
+	if archive {
+		loadDataset = d.fingerprintArchiveDataset
+	}
+	dataset, err := loadDataset()
 	if err != nil {
 		return fingerprintOutcome{}, fmt.Errorf("loading fingerprint dataset: %w", err)
 	}
@@ -1327,7 +1345,7 @@ func (d *Dashboard) computeFingerprintMatch(playerKey string, featureVersion int
 	}
 
 	top := results[0]
-	tier := fingerprintTier(top)
+	tier := fingerprintTier(results)
 	if tier == "" {
 		return fingerprintOutcome{reason: fingerprintNoMatchBelowBar}, nil
 	}
@@ -1356,4 +1374,26 @@ func (d *Dashboard) computeFingerprintMatch(playerKey string, featureVersion int
 		match.Confidence = fingerprintTierHigh
 	}
 	return fingerprintOutcome{match: match}, nil
+}
+
+// fingerprintGamesOfOneEra keeps the era a player has more games in. A
+// pre-Remastered vector is only comparable to the archive catalog, and the
+// library keeps one vector per game, so the eras cannot be pooled.
+func fingerprintGamesOfOneEra(rows []db.PlayerFingerprintVectorRow) ([]scfingerprint.PlayerGame, bool) {
+	var modern, archive []scfingerprint.PlayerGame
+	for _, row := range rows {
+		if len(row.Vector) == 0 {
+			continue
+		}
+		g := scfingerprint.PlayerGame{Vector: row.Vector, Race: row.Race, Toon: row.Name}
+		if row.Archive {
+			archive = append(archive, g)
+		} else {
+			modern = append(modern, g)
+		}
+	}
+	if len(archive) > len(modern) {
+		return archive, true
+	}
+	return modern, false
 }

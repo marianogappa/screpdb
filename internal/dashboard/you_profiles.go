@@ -244,7 +244,7 @@ func (d *Dashboard) youFingerprintGames(keys []string, limit int) []scfingerprin
 			continue
 		}
 		for _, row := range rows {
-			if len(row.Vector) == 0 {
+			if len(row.Vector) == 0 || row.Archive {
 				continue
 			}
 			games = append(games, scfingerprint.PlayerGame{Vector: row.Vector, Race: row.Race, Toon: row.Name})
