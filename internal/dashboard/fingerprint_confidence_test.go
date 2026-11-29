@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/marianogappa/scfingerprint"
+	db "github.com/marianogappa/screpdb/internal/dashboard/db"
 )
 
 func TestFingerprintTier(t *testing.T) {
@@ -79,11 +80,57 @@ func TestFingerprintTier(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got := fingerprintTier(tc.m)
+			m := tc.m
+			m.Z = 10
+			got := fingerprintTier([]scfingerprint.MatchResult{m})
 			if got != tc.want {
 				t.Fatalf("fingerprintTier = %q, want %q", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestFingerprintTierNeedsAClearLead(t *testing.T) {
+	strong := scfingerprint.MatchResult{
+		OperatingPoints:   map[string]bool{"fpr_1e2": true, "fpr_1e3": true, "fpr_1e4": true},
+		ClearsIdentityBar: true,
+		EvidenceN:         5,
+	}
+	at := func(z float64) scfingerprint.MatchResult {
+		m := strong
+		m.Z = z
+		return m
+	}
+	for _, tc := range []struct {
+		name    string
+		results []scfingerprint.MatchResult
+		want    string
+	}{
+		{"clear lead over the runner up", []scfingerprint.MatchResult{at(6), at(4.4)}, fingerprintTierConfirmed},
+		{"runner up too close", []scfingerprint.MatchResult{at(6), at(4.6)}, ""},
+		{"alone and well above the floor", []scfingerprint.MatchResult{at(3.6)}, fingerprintTierConfirmed},
+		{"alone but near the floor", []scfingerprint.MatchResult{at(3.4)}, ""},
+		{"no results", nil, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := fingerprintTier(tc.results); got != tc.want {
+				t.Fatalf("fingerprintTier = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestFingerprintGamesOfOneEra(t *testing.T) {
+	row := func(archive bool) db.PlayerFingerprintVectorRow {
+		return db.PlayerFingerprintVectorRow{Vector: []float64{1}, Archive: archive}
+	}
+	games, archive := fingerprintGamesOfOneEra([]db.PlayerFingerprintVectorRow{row(false), row(true), row(true), {}})
+	if !archive || len(games) != 2 {
+		t.Fatalf("got %d games, archive=%v; want the 2 archive games", len(games), archive)
+	}
+	games, archive = fingerprintGamesOfOneEra([]db.PlayerFingerprintVectorRow{row(false), row(true)})
+	if archive || len(games) != 1 {
+		t.Fatalf("got %d games, archive=%v; a tie keeps the modern game", len(games), archive)
 	}
 }
 
