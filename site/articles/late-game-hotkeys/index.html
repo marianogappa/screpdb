@@ -10,7 +10,7 @@
   <link rel="icon" type="image/png" href="../../icon.png">
   <meta property="og:type" content="article">
   <meta property="og:title" content="How progamers keep making units when they run out of hotkeys">
-  <meta property="og:description" content="Six late-game production habits from about 19,000 ladder games. Which one is yours?">
+  <meta property="og:description" content="Around 14 minutes, buildings outnumber hotkeys. Progamers deal with it in six ways, and almost every one of them sticks to theirs.">
   <meta property="og:image" content="https://marianogappa.github.io/screpdb/articles/late-game-hotkeys/speed.webp">
   <meta property="og:url" content="https://marianogappa.github.io/screpdb/articles/late-game-hotkeys/">
   <meta name="twitter:card" content="summary_large_image">
@@ -43,14 +43,15 @@
     <header>
       <p class="eyebrow">screpdb research</p>
       <h1>How progamers keep making units when they run out of hotkeys</h1>
-      <p class="dek">Eight Barracks, ten keys. I read about 19,000 ladder games to see what progamers do about it, and found six habits. Which one is yours?</p>
+      <p class="dek">Around 14 minutes, buildings outnumber hotkeys. Progamers deal with it in six ways, and almost every one of them sticks to theirs.</p>
       <p class="byline">Mariano Gappa · November 2026 · 3 minute read</p>
     </header>
 
-    <p><a href="https://tl.net/forum/profile.php?user=zimp">zimp</a>'s <a href="https://tl.net/forum/brood-war/645718-screpdb-new-starcraft-reporting-tool?page=2#31">review of screpdb on TL.net</a> got me staring at hotkey reports. One thing kept showing up: around the middle of the game, strong players' Barracks keys go quiet. So I went and checked why.</p>
+    <p>After <a href="https://tl.net/forum/brood-war/645718-screpdb-new-starcraft-reporting-tool?page=2#31">zimp's screpdb hotkey review</a>, I kept thinking about the value of hotkey reports, and started musing about whether they could be turned into insights and advice.</p>
+    <p>Looking at the data, I noticed that around 14 minutes, hotkey usage changes. Buildings outnumber hotkeys by then, and armies are bigger. That's not news. What was interesting is how differently players deal with it.</p>
 
     <h2>Three ways it could go</h2>
-    <p>Early on, almost everyone puts production on keys: press 4, train, press 5, train. Then you have 8 Barracks and only 10 keys, and something has to give.</p>
+    <p>Early on, almost everyone puts production on keys: press 4, train, press 5, train. Then you have 8 production buildings and only 10 keys, and something has to give.</p>
     <figure>
       <svg viewBox="0 0 720 280" role="img" aria-label="Early game: production on keys. After 14:00: more buildings than keys. Three ways out: keep a key per building group and click the rest, keep one key as a shortcut and click nearby, or switch to function keys and give the keys to the army or leave them unused.">
         <rect x="10" y="100" width="170" height="80" rx="10" fill="#12141c" stroke="#262a35"/>
@@ -58,7 +59,7 @@
         <text class="quiet" x="95" y="156" text-anchor="middle" font-size="13">press 4, train, press 5</text>
         <rect x="240" y="100" width="170" height="80" rx="10" fill="#12141c" stroke="#2ab2a3"/>
         <text x="325" y="132" text-anchor="middle" font-size="15" font-weight="600">After 14:00</text>
-        <text class="quiet" x="325" y="156" text-anchor="middle" font-size="13">8 Barracks, 10 keys</text>
+        <text class="quiet" x="325" y="156" text-anchor="middle" font-size="13">8 buildings, 10 keys</text>
         <path d="M180 140 H236" stroke="#8b93a3" stroke-width="2" fill="none"/>
         <path d="M410 140 C440 140 440 50 466 50" stroke="#8b93a3" stroke-width="2" fill="none"/>
         <path d="M410 140 H466" stroke="#8b93a3" stroke-width="2" fill="none"/>
@@ -88,21 +89,22 @@
     <p>Once the game goes long, each player settles into one of these:</p>
     <div class="habits">
       <div class="habit" style="--c:#5aa6cc"><b>⌨️ Production keys, all game</b><span>Every production building stays on a key, and units keep coming from those keys to the end.</span></div>
-      <div class="habit" style="--c:#e0a04a"><b>🖱️ One key, then clicks around</b><span>Press one production key to jump there, then click the buildings next to it one by one.</span></div>
-      <div class="habit" style="--c:#a98bd0"><b>⚔️ Keys handed to army</b><span>The production keys become army groups, and the buildings get clicked.</span></div>
-      <div class="habit" style="--c:#e07a72"><b>💤 Keys left unused</b><span>The keys stay bound but are never pressed again. The camera gets there some other way.</span></div>
-      <div class="habit" style="--c:#6cc08c"><b>➕ Keys plus clicks</b><span>Keep producing from the keys, and click the extra buildings that didn't fit.</span></div>
+      <div class="habit" style="--c:#e0a04a"><b>🖱️ One key, then clicks around</b><span>Press one production key to jump to the buildings, then click the ones next to it.</span></div>
+      <div class="habit" style="--c:#a98bd0"><b>⚔️ Clicks, production keys handed to army</b><span>The production keys get reassigned to army groups. Replays don't show function keys, but that's the likely way back to the buildings.</span></div>
+      <div class="habit" style="--c:#e07a72"><b>💤 Clicks, production keys left unused</b><span>The production keys stay assigned but are never pressed again. The camera likely gets there with function keys.</span></div>
+      <div class="habit" style="--c:#6cc08c"><b>➕ Production keys plus clicks</b><span>Keeps the keys, but also clicks: units keep coming from the keys, and the extra buildings that didn't fit on one get clicked.</span></div>
       <div class="habit" style="--c:#8b93a3"><b>🔀 No fixed way</b><span>A bit of everything. Common below 1800 MMR, rare among pros.</span></div>
     </div>
 
     <h2>Who does what</h2>
-    <p>Some of the best-known progamers in screpdb. Each one sticks to their habit: split a pro's games in two at random and both halves land on the same habit for 23 of 31 Terrans, 15 of 16 Protoss and every Zerg.</p>
+    <p>66 progamers and top players in screpdb, from about 3,000 long ladder games played between August and November 2026, about 45 each. Each one sticks to their habit: split a pro's games in two at random and both halves land on the same habit for 23 of 31 Terrans, 15 of 16 Protoss and every Zerg.</p>
     <div class="roster">
-      <div style="--c:#e0a04a"><b>🖱️ One key, then clicks around</b><span>RoyaL, Sharp, Mind, JyJ, Leta, sSak, Speed, Scan, BishOp, Snow</span></div>
-      <div style="--c:#a98bd0"><b>⚔️ Keys handed to army</b><span>Light, Ample</span></div>
-      <div style="--c:#5aa6cc"><b>⌨️ Production keys, all game</b><span>Best, Stork, Paralyze, and every Zerg: Soulkey, Soma, herO, Queen, Effort, Larva, ggaemo, True, Hm</span></div>
-      <div style="--c:#e07a72"><b>💤 Keys left unused</b><span>Shuttle</span></div>
-      <div style="--c:#8b93a3"><b>🔀 No fixed way</b><span>Shinee</span></div>
+      <div style="--c:#e0a04a"><b>🖱️ One key, then clicks around</b><span>Prime, Leta, Scan, Speed, Motive, ByuL, Sharp, BishOp, sSak, RoyaL, Mind, FantaSy, JyJ, SnOw, Mayd, AAAA, Rich</span></div>
+      <div style="--c:#a98bd0"><b>⚔️ Clicks, production keys handed to army</b><span>NaDa, Skey, Light, Ample, Famas2, Jiter, Noel</span></div>
+      <div style="--c:#5aa6cc"><b>⌨️ Production keys, all game</b><span>Paralyze, nOOB, Best, Stork, Free, Ruin, and every Zerg: Hm, SoO, HBQ, ZeLoT, Alen, Yoon, Saber, Queen, ggaemo, True, EffOrt, Sacsri, herO, Kante, Larva, Soma, Hyuk, Soulkey, Stryker, TimeisGold, Sai, xiaoshuai, Judge, BliSs, Freyja, Gunwook</span></div>
+      <div style="--c:#e07a72"><b>💤 Clicks, production keys left unused</b><span>Sky, Mighty, Shuttle, Artosis, Noob13, Hope, Core</span></div>
+      <div style="--c:#6cc08c"><b>➕ Production keys plus clicks</b><span>Dewalt</span></div>
+      <div style="--c:#8b93a3"><b>🔀 No fixed way</b><span>Shinee, ProMise</span></div>
     </div>
 
     <h2>Does it matter?</h2>
@@ -162,7 +164,7 @@
     <ul>
       <li><b>Put production on keys.</b> Below 1800 MMR, about a third of long Terran games have no production key at 12:00.</li>
       <li><b>Keeping them late is fine.</b> At the same number of buildings, games still made from keys produced 9 to 21% more units per building.</li>
-      <li><b>Don't leave keys unused.</b> Virtually none of the top progamers keeps production keys bound and never presses them. Press one to jump to your buildings, or give it to the army.</li>
+      <li><b>Put unused keys to work.</b> A production key you never press again is a key wasted. Press one to jump to your buildings, or give it to the army.</li>
       <li><b>Pick one habit and stick to it.</b> It barely matters which.</li>
     </ul>
 
