@@ -8676,3 +8676,102 @@ button.skill-compare-marker:hover { color: #fff; }
 .timing-suggestion-plus { color: var(--e-accent); font-weight: 600; }
 .timing-explorer-players { display: flex; flex-wrap: wrap; gap: 4px; }
 .timing-explorer-players .chart-overlay-toggle { margin-left: 0; margin-right: 12px; }
+/* Starring sits beside the map with the turning point: one control, and a short
+   note that becomes the game's Featuring pill. */
+.game-star-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.game-star-card--on {
+  width: 44ch;
+  max-width: 100%;
+  padding: 4px 6px 4px 10px;
+  border-left: 3px solid var(--e-accent);
+  border-radius: 0 8px 8px 0;
+  background: var(--e-mark-fill);
+}
+
+.game-star-card--on .game-star-note-input {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 8px;
+}
+
+.game-star-glyph--on {
+  color: var(--e-accent);
+}
+
+.game-star-unstar {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--e-quiet);
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.game-star-unstar:hover,
+.game-star-unstar:focus-visible {
+  color: var(--e-strong);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.game-star {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  color: var(--e-quiet);
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+.game-star:hover,
+.game-star:focus-visible {
+  color: var(--e-strong);
+}
+
+.game-star-glyph {
+  font-size: 1.05rem;
+  line-height: 1;
+}
+
+.game-star--on,
+.game-star--on:hover {
+  color: var(--e-mark-ink);
+}
+
+.game-star--on .game-star-glyph {
+  color: var(--e-accent);
+}
+
+.game-star-note-input {
+  width: 100%;
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid var(--e-line);
+  border-radius: 6px;
+  color: var(--e-base);
+  font-size: 0.85rem;
+  padding: 5px 9px;
+}
+
+.game-star-note-input:focus {
+  outline: none;
+  border-color: var(--e-mark-line);
+}
+
+.workflow-games-list-table .workflow-feature-pill.game-star-pill {
+  background: var(--e-mark-fill);
+  border-color: var(--e-mark-line);
+  color: var(--e-mark-ink);
+}

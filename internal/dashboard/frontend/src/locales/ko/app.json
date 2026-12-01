@@ -699,5 +699,8 @@
   "timings.muta.moreTurrets": "평소보다 터렛이 많음",
   "timings.muta.building": "{count}기 건설 중",
   "timings.muta.arriveTip": "프로게이머는 첫 뮤탈리스크 도착 시 보통 터렛 {low}~{high}기를 갖춤",
-  "timings.tip.started": "{time} 시작"
+  "timings.tip.started": "{time} 시작",
+  "games.star.add": "이 게임 즐겨찾기",
+  "games.star.remove": "즐겨찾기 해제",
+  "games.star.notePlaceholder": "짧은 메모 추가"
 }

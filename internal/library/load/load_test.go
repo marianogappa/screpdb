@@ -238,3 +238,30 @@ func TestProcessAddsFilesToALoadedCorpus(t *testing.T) {
 		t.Fatalf("progress = %+v", progress)
 	}
 }
+
+func TestRunKeepsPinnedFilesPastTheCap(t *testing.T) {
+	dir := corpusDir(t)
+	files, err := fileops.ScanReplayFolder(dir)
+	if err != nil || len(files) < 3 {
+		t.Skipf("need at least 3 replays, got %d (%v)", len(files), err)
+	}
+	pinned := files[len(files)-1].Path
+	lib := newLibrary(t)
+	run(t, lib, dir, Options{MaxReplays: 1, KeepPastCap: func(path string) bool { return path == pinned }})
+
+	snap := lib.Snapshot()
+	if snap.Len() != 2 {
+		t.Fatalf("loaded %d replays, want the newest plus the pinned one", snap.Len())
+	}
+	found := false
+	for _, r := range snap.Replays {
+		for _, ref := range r.Paths {
+			if ref.Path == pinned {
+				found = true
+			}
+		}
+	}
+	if !found {
+		t.Errorf("pinned replay %s was not loaded", pinned)
+	}
+}

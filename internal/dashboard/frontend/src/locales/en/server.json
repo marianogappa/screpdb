@@ -756,5 +756,6 @@
   "server.marker.bo_9_gas_9_pool.name": "9 Gas 9 Pool",
   "server.marker.bo_9_gas_9_pool.summary_player.label": "9 Gas 9 Pool",
   "server.game_event.carrier_spotted.label": "Carriers spotted",
-  "server.game_event.muta_arrival.label": "Mutalisks arrive"
+  "server.game_event.muta_arrival.label": "Mutalisks arrive",
+  "server.chip.starred.starred.label": "Starred"
 }

@@ -40,6 +40,7 @@ const defaultAxes = () => [
   { id: 'player', label: t('omnibar.axis.player'), state: 'player', source: 'players' },
   { id: 'bo', label: t('omnibar.axis.buildOrder'), state: 'featuring', source: 'featuring', group: 'bo' },
   { id: 'tactic', label: t('omnibar.axis.tactic'), state: 'featuring', source: 'featuring', group: 'marker' },
+  { id: 'starred', label: t('omnibar.axis.starred'), state: 'starred', source: 'starred' },
 ];
 
 // One label per state key, for the chip groups.
@@ -50,11 +51,12 @@ const defaultStateLabels = () => ({
   map: t('omnibar.axis.map'),
   player: t('omnibar.axis.player'),
   featuring: t('omnibar.state.featuring'),
+  starred: t('omnibar.axis.starred'),
 });
 
 const NAME_SOURCES = new Set(['players', 'maps']);
 
-const STATE_ORDER = ['duration', 'mapKind', 'matchup', 'map', 'player', 'featuring'];
+const STATE_ORDER = ['starred', 'duration', 'mapKind', 'matchup', 'map', 'player', 'featuring'];
 
 // Words players type that are not the label in the data. Data, not logic, so
 // adding one is a one-line change.

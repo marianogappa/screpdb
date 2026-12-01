@@ -206,6 +206,7 @@ type GamesListParams struct {
 	Map       *[]string `form:"map,omitempty" json:"map,omitempty"`
 	Duration  *[]string `form:"duration,omitempty" json:"duration,omitempty"`
 	Featuring *[]string `form:"featuring,omitempty" json:"featuring,omitempty"`
+	Starred   *[]string `form:"starred,omitempty" json:"starred,omitempty"`
 	Matchup   *[]string `form:"matchup,omitempty" json:"matchup,omitempty"`
 	MapKind   *[]string `form:"map_kind,omitempty" json:"map_kind,omitempty"`
 	Name      *string   `form:"name,omitempty" json:"name,omitempty"`
@@ -768,6 +769,19 @@ func (siw *ServerInterfaceWrapper) GamesList(w http.ResponseWriter, r *http.Requ
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "featuring"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "featuring", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "starred" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "starred", r.URL.Query(), &params.Starred, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "starred"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "starred", Err: err})
 		}
 		return
 	}
@@ -2415,13 +2429,13 @@ var swaggerSpec = []string{
 	"Cg6crfSiB5TwrnPEWFlP8bevulXre3TeX0bn/RGJ/zBlczSNH1a72/WsDn2z/d9h3IiPqeFbbLoYK4Fh",
 	"O4JUVy8yvJtPQDvoDqkAvZu+LPh7om+jNp140PVp+1/F2o6q3c5j7JRCqgZ3i46yEiupY0PpiZpuLqaM",
 	"bqVSO0PiXcc1ikynZqd1hrKZdebqos3s1LDZNpOgtgoHhJwpA+U2g4/ezYLqzU7qVtdajmz9iRSoryWx",
-	"SNduK9fzq8Rnj665v0soWcvA+jUXh7RflKkqwiPJ6iJkTdZyzjo4TPWLDJ32mPJK36F+VKEVAvu45bim",
-	"czH19thwxmnzqELjY9/d+OZk6kDMwvVhcHdCXiCDVCfR0dZLQp/Ie5ZsYV13ae21ezFE7LX/5ZznSQJA",
-	"iJufhr5KcCqsoR3AjeKV+gF1/A6cBL1efRcXUvNFizR+yFLI2HMfPaG0miIonu4MppeRXEyxuD2dkaBr",
-	"VoPCKOPowDjzomM6Md0Paf3tDxQHO8suHbRq8l9zqzw9ZjuFjzbjpjct5yo5KMJj8WUHbC1SoYA4j74p",
-	"+/J132mldL3HARWii4WvkLiqxzEbfTCajiqxw+148hb+eITEm1PL7my2/CWiPZDp3+qksjRwpVP3WJ8V",
-	"U+AB+boG1xwq1VPg0ZzzyeLRTW8DkhMdbh54AJNukBstuZ8sLqHwDfbftDtEXgPx5bxWPAEs4of5Q6PM",
-	"KDCdzCTTtv8MAA==",
+	"SNduK9fzq8Rnj665v0soWcvA+jUXh7RflKkqwiPJ6iJkTdZyzjo4TPWLDJ32mPJK36F+VKEVAvu45ZhS",
+	"icGFLnRcOLmYentsF8UJ9qhC42PfffvmZGpLzOz1AXN3kl8gg1Qn0SXXy0yfyHuWbGFddxHutXsxmOy1",
+	"/+Wc50kCQIibn5u+SnAqrKEdwI3iNf0BveEOnAS9XtEXl1zzRYs0fhxTyNhzxz2htJoiKJ7uDKaXkVxM",
+	"sbg9nTGja4CDwijj6MCI9KJjOjHdD2n97Q8pBzvLLh20avJfc6s8PWY7hQ9B46Y3LecqOSjCY/G1CGwt",
+	"UqGAOI++Kfvydd9ppXS9xwEVoouFr5C4qscxG30wmo4qscPtePIW/niExJtTy+5stvx1oz2Q6d/qpLI0",
+	"cKVT91ifFVPgAfm6BtccKtVT4NGc88ni0U1vA5ITHW4zeACTbpAbLbmfLC6h8A323947RF4D8eW8VjwB",
+	"LOLH/kOjzCgwncwk07b/DAA=",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

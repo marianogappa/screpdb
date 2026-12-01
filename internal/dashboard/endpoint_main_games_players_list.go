@@ -248,6 +248,7 @@ func parseWorkflowGamesListFilters(r *http.Request) workflowGamesListFilters {
 		MatchupKeys:     parseCSVQueryValues(r.URL.Query()["matchup"], true),
 		MapKindKeys:     parseCSVQueryValues(r.URL.Query()["map_kind"], true),
 		NameContains:    strings.TrimSpace(r.URL.Query().Get("name")),
+		OnlyStarred:     len(parseCSVQueryValues(r.URL.Query()["starred"], true)) > 0,
 	}
 }
 
@@ -273,8 +274,13 @@ func parseCSVQueryValues(values []string, forceLower bool) []string {
 	return out
 }
 
-func buildGamesQuery(filters workflowGamesListFilters) dashboarddb.GamesQuery {
+func (d *Dashboard) buildGamesQuery(filters workflowGamesListFilters) dashboarddb.GamesQuery {
+	var onlyIDs map[int64]struct{}
+	if filters.OnlyStarred {
+		onlyIDs = d.starredReplayIDs()
+	}
 	return dashboarddb.GamesQuery{
+		OnlyReplayIDs:   onlyIDs,
 		PlayerKeys:      filters.PlayerKeys,
 		MapNames:        filters.MapNames,
 		DurationBuckets: filters.DurationBuckets,
@@ -575,6 +581,11 @@ func (d *Dashboard) workflowGamesListFilterOptions() (workflowGamesListFilterOpt
 		Featuring: []workflowGamesListFilterOption{},
 		Matchups:  []workflowGamesListFilterOption{},
 		MapKinds:  []workflowGamesListFilterOption{},
+		Starred: []workflowGamesListFilterOption{{
+			Key:   starredFilterKey,
+			Label: "Starred",
+			Games: int64(len(d.starredReplayIDs())),
+		}},
 	}
 
 	rowsPlayers, err := d.dbStore.ListWorkflowFilterPlayers(d.ctx)

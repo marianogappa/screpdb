@@ -41,6 +41,8 @@ type Options struct {
 	// MaxReplays caps how many of the newest replays are read. Zero means
 	// DefaultMaxReplays; a negative value reads the whole folder.
 	MaxReplays int
+	// KeepPastCap reads a file the cap would drop, so pinned games stay.
+	KeepPastCap func(path string) bool
 	// Staged loads into a hidden working set and promotes it once the recent
 	// phase commits, so a folder change never blanks the running dashboard.
 	Staged bool
@@ -107,8 +109,16 @@ func (l *Loader) Run(ctx context.Context) error {
 	found := len(files)
 	l.found.Store(int64(found))
 	if l.opts.MaxReplays > 0 && found > l.opts.MaxReplays {
-		files = files[:l.opts.MaxReplays]
-		l.setCutoff(files[len(files)-1].ModTime)
+		kept := files[:l.opts.MaxReplays]
+		l.setCutoff(kept[len(kept)-1].ModTime)
+		if l.opts.KeepPastCap != nil {
+			for _, f := range files[l.opts.MaxReplays:] {
+				if l.opts.KeepPastCap(f.Path) {
+					kept = append(kept, f)
+				}
+			}
+		}
+		files = kept
 	}
 	l.total.Store(int64(len(files)))
 	if len(files) < found {

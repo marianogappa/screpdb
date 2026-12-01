@@ -18,6 +18,8 @@ type GamesQuery struct {
 	MatchupKeys     []string
 	MapKindKeys     []string
 	NameContains    string
+	// OnlyReplayIDs restricts the selection to these games when non-nil.
+	OnlyReplayIDs map[int64]struct{}
 }
 
 // PlayersQuery is the players-list selection, including its sort, because the

@@ -104,6 +104,7 @@ func RunDashboardWithContext(ctx context.Context, opts dashboardrun.Options) err
 		Headless:     opts.Headless,
 		EnginePass:   true,
 		Debug:        opts.Debug,
+		Anonymise:    opts.Anonymise,
 	})
 	if err != nil {
 		return err

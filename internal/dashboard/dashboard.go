@@ -43,6 +43,7 @@ type Dashboard struct {
 	traitSeries         traitSeriesCache
 	sampleSetAutoLoaded atomic.Bool
 	headless            bool
+	anonymise           bool
 	debug               bool
 	shutdown            func()
 	fpDatasetOnce       sync.Once
@@ -120,6 +121,8 @@ type Options struct {
 	EnginePass bool
 	// Debug turns on background-work console diagnostics (the --debug flag).
 	Debug bool
+	// Anonymise swaps non-pro player names for fake nicknames in every API response.
+	Anonymise bool
 }
 
 func New(ctx context.Context, opts Options) (*Dashboard, error) {
@@ -128,6 +131,7 @@ func New(ctx context.Context, opts Options) (*Dashboard, error) {
 		libraryHub:        newLibraryHub(),
 		bnetOutcomesKick:  make(chan struct{}, 1),
 		headless:          opts.Headless,
+		anonymise:         opts.Anonymise,
 		debug:             opts.Debug,
 		enginePassEnabled: opts.EnginePass,
 	}
@@ -322,6 +326,7 @@ func (d *Dashboard) setupRouter() *mux.Router {
 	r.HandleFunc("/api/custom/feature-flags", d.handlerFeatureFlags).Methods(http.MethodGet)
 	r.HandleFunc("/api/custom/feature-flags", d.handlerSetFeatureFlag).Methods(http.MethodPut)
 	r.HandleFunc("/api/custom/gaming-session", d.handlerGamingSession).Methods(http.MethodGet)
+	r.HandleFunc("/api/custom/games/{replayID}/star", d.handlerSetStar).Methods(http.MethodPut)
 	r.HandleFunc("/api/custom/quit", d.handlerQuit).Methods(http.MethodPost)
 	r.HandleFunc("/api/custom/feedback", d.handlerFeedback).Methods(http.MethodPost)
 	apigen.HandlerFromMux(strictHandler, r)
@@ -379,7 +384,7 @@ func (d *Dashboard) Run(port int) error {
 	addr := fmt.Sprintf("localhost:%d", port)
 
 	srv := &http.Server{
-		Handler: r,
+		Handler: d.withAnonymiser(r),
 		Addr:    addr,
 		// WriteTimeout: 60 * time.Second,
 		// ReadTimeout:  60 * time.Second,
@@ -397,7 +402,7 @@ func (d *Dashboard) StartAsync(port int) <-chan error {
 	addr := fmt.Sprintf("localhost:%d", port)
 
 	srv := &http.Server{
-		Handler: r,
+		Handler: d.withAnonymiser(r),
 		Addr:    addr,
 		// Aggregate dashboard queries (player summary outliers, per-race
 		// segmented pills) can run for over a minute on large corpora —

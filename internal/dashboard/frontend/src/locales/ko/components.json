@@ -227,5 +227,6 @@
   "spicy.cap.cost": "많이 불러올수록 시작과 분석이 느려집니다.",
   "spicy.cap.all": "전체",
   "spicy.error": "저장하지 못했습니다. 다시 시도해 주세요.",
-  "spicy.update.checking": "이전 버전으로 분석된 게임을 확인하는 중…"
+  "spicy.update.checking": "이전 버전으로 분석된 게임을 확인하는 중…",
+  "omnibar.axis.starred": "즐겨찾기"
 }

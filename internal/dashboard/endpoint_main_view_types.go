@@ -49,6 +49,8 @@ type workflowGameListItem struct {
 	Featuring           []string                  `json:"featuring"`
 	FeaturingKeys       []string                  `json:"featuring_keys,omitempty"`
 	CurrentPlayer       *workflowRecentGamePlayer `json:"current_player,omitempty"`
+	Starred             bool                      `json:"starred,omitempty"`
+	StarNote            string                    `json:"star_note,omitempty"`
 	workflowEngineFields
 }
 
@@ -93,6 +95,7 @@ type workflowGamesListFilters struct {
 	MatchupKeys     []string
 	MapKindKeys     []string
 	NameContains    string
+	OnlyStarred     bool
 }
 
 type workflowGamesListFilterOption struct {
@@ -114,6 +117,7 @@ type workflowGamesListFilterOptions struct {
 	Featuring []workflowGamesListFilterOption `json:"featuring"`
 	Matchups  []workflowGamesListFilterOption `json:"matchups"`
 	MapKinds  []workflowGamesListFilterOption `json:"map_kinds"`
+	Starred   []workflowGamesListFilterOption `json:"starred"`
 }
 
 // TvZ==ZvT and PvZ==ZvP, so the key is always the alphabetically-sorted form.
@@ -352,7 +356,9 @@ type workflowGameDetail struct {
 	// not run the game's complete copy.
 	CompleteCopyUnplayable bool `json:"complete_copy_unplayable,omitempty"`
 	// CanStage is true when the replay folder is one StarCraft lists, so a staged replay shows up in game.
-	CanStage bool `json:"can_stage,omitempty"`
+	CanStage bool   `json:"can_stage,omitempty"`
+	Starred  bool   `json:"starred,omitempty"`
+	StarNote string `json:"star_note,omitempty"`
 	// SkillStatus says whether the skill tiers apply: ok, too_short or custom_rules (empty: no humans to rate).
 	SkillStatus string `json:"skill_status"`
 	// SkillModel feeds the Skill explainer; set with SkillStatus ok.
