@@ -414,7 +414,7 @@ func (d *Dashboard) populateWorkflowGameListFeaturing(items []workflowGameListIt
 		eventType := strings.ToLower(strings.TrimSpace(row.EventType))
 		switch eventType {
 		case "zergling_rush", "cannon_rush", "bunker_rush",
-			"proxy_gate", "proxy_rax", "proxy_factory", "proxy_starport", "manner_pylon", "mech_transition":
+			"proxy_gate", "proxy_rax", "proxy_factory", "proxy_starport", "manner_pylon", "mech_transition", "carrier_switch":
 			featureSets[replayID][eventType] = struct{}{}
 		case "drop", "cliff_drop", "reaver_drop", "dt_drop", "ht_drop", "lurker_drop":
 			// Every drop variant lights up the generic "drop" chip; the
@@ -428,6 +428,11 @@ func (d *Dashboard) populateWorkflowGameListFeaturing(items []workflowGameListIt
 		}
 	}
 	for replayID, set := range featureSets {
+		for key, lesser := range supersededChips {
+			if _, ok := set[key]; ok {
+				delete(set, lesser)
+			}
+		}
 		idx, ok := itemIndexByReplayID[replayID]
 		if !ok {
 			continue
@@ -710,4 +715,16 @@ func outcomeTrace(row dashboarddb.WorkflowGamePlayerRow) []string {
 		lines = append(lines, "", "BATTLE.NET — "+row.BnetOutcomeSource)
 	}
 	return lines
+}
+
+// supersededChips are games-list chips that make another redundant: a Carrier switch says the game had
+// Carriers, a Maelstrom on Mutas that it had a Maelstrom, and a Reaver drop that it had a drop.
+var supersededChips = map[string]string{
+	"carrier_switch": "carriers",
+	"maelstrom":      "made_maelstrom",
+	"cliff_drop":     "drop",
+	"reaver_drop":    "drop",
+	"dt_drop":        "drop",
+	"ht_drop":        "drop",
+	"lurker_drop":    "drop",
 }

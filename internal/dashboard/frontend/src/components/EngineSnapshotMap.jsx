@@ -89,6 +89,10 @@ function ProgressBar({ cx, top, width, progress, scale, segmentsId }) {
   );
 }
 
+// A Maelstromed unit wears a swirl about its own size, as the game paints one over it.
+const MAELSTROM_RADIUS = 18;
+const MAELSTROM_SWIRL = 'M0,-14A14,14 0 0 1 14,0M0,14A14,14 0 0 1 -14,0M-7,-7A9,9 0 0 1 7,-7M7,7A9,9 0 0 1 -7,7';
+
 function Sprite({ href, x, y, w, h, opacity = 1, filter, title, className }) {
   if (!href) return null;
   return (
@@ -493,6 +497,7 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
   const nukePoint = event?.type === 'nuke' && engine?.point ? engine.point : null;
   const insightPath = Array.isArray(event?.path) ? event.path : [];
   const pathNumbered = event?.type === 'elevator';
+  const pathMaelstrom = event?.type === 'maelstrom';
   const pathColor = color(event?.actor?.player_id);
   const ghost = nukePoint ? nukeGhost(snapshot?.units, event?.actor?.player_id, nukePoint) : null;
 
@@ -577,6 +582,11 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
                   <g key={`hop-${i}`}>
                     <circle cx={p.x} cy={p.y} r={11 * uiScale} fill={pathColor} stroke="#fff" strokeWidth={2 * uiScale} />
                     <text x={p.x} y={p.y} fontSize={12 * uiScale}>{i + 1}</text>
+                  </g>
+                ) : pathMaelstrom ? (
+                  <g key={`maelstrom-${i}`} className="engine-maelstrom" transform={`translate(${p.x} ${p.y})`}>
+                    <circle r={MAELSTROM_RADIUS} />
+                    <path d={MAELSTROM_SWIRL} />
                   </g>
                 ) : (
                   <path

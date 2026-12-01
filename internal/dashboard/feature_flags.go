@@ -30,7 +30,8 @@ const featureFlagEnginePassAllCores = "engine_pass_all_cores"
 // insightFeatures are the insight event types the games list lights a chip for and filters on.
 var insightFeatures = map[string]bool{
 	"elevator": true, "eraser": true, "defilers_irradiated": true, "nydus_denied": true,
-	"overlord_hunt": true, "undetected_cloak": true, "undefended_air_harass": true, "lurker_contain": true,
+	"undefended_air_harass": true, "lurker_contain": true,
+	"hydra_bust": true, "vulture_runby": true, "zergling_runby": true, "maelstrom": true,
 }
 
 // knownFeatureFlags is the allowlist. Writes to anything outside it are

@@ -81,3 +81,23 @@ func TestHitsOnOneBaseChainIntoOnePushButAnotherBaseStaysApart(t *testing.T) {
 		t.Fatalf("the two hits on the main are one push, the natural and the much later hit their own: %+v", got)
 	}
 }
+
+func TestTheAttackARunbyTellsFoldsIntoIt(t *testing.T) {
+	vulture := ut(bwgame.UnitTypesTerranVulture)
+	attack := Event{Type: "attack", Second: 481, Actor: 0, Target: 3, Base: 0, Units: []uint16{vulture}, Outcome: Outcome{Killed: 1700, Workers: 27}}
+	runby := Event{Type: InsightVultureRunby, Insight: true, Second: 485, Seconds: 19, Actor: 0, Target: 3, Base: 0, Units: []uint16{vulture}, Members: []uint32{7}, Outcome: Outcome{Killed: 1700, Workers: 27}}
+	events, why := Combine([]Event{attack, runby}, 0)
+	if len(events) != 1 || events[0].Type != InsightVultureRunby || why != 0 {
+		t.Fatalf("the turning point attack is the runby: %+v why %d", events, why)
+	}
+	elsewhere := attack
+	elsewhere.Base = 1
+	if events, _ := Combine([]Event{elsewhere, runby}, -1); len(events) != 2 {
+		t.Fatal("an attack on another base is its own event")
+	}
+	dragoons := attack
+	dragoons.Units = []uint16{ut(bwgame.UnitTypesProtossDragoon)}
+	if events, _ := Combine([]Event{dragoons, runby}, -1); len(events) != 2 {
+		t.Fatal("another army's attack is its own event")
+	}
+}

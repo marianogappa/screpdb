@@ -731,5 +731,21 @@
   "server.chip.featuring.lurker_drop.label": "Lurker drop",
   "server.chip.featuring.mech_transition.label": "Mech transition",
   "server.game_event.mech_transition.label": "Mech transition",
-  "server.game_event.lurker_drop.label": "Lurker drop"
+  "server.game_event.lurker_drop.label": "Lurker drop",
+  "server.game_event.hydra_bust.label": "Hydra bust",
+  "server.game_event.vulture_runby.label": "Vulture run-by",
+  "server.game_event.zergling_runby.label": "Zergling run-by",
+  "server.game_event.maxed_out.label": "Maxed out",
+  "server.game_event.carrier_switch.label": "Carrier switch",
+  "server.chip.featuring.hydra_bust.label": "Hydra bust",
+  "server.chip.featuring.hydra_bust.icon_label": "Bust",
+  "server.chip.featuring.vulture_runby.label": "Vulture run-by",
+  "server.chip.featuring.vulture_runby.icon_label": "Run-by",
+  "server.chip.featuring.zergling_runby.label": "Zergling run-by",
+  "server.chip.featuring.zergling_runby.icon_label": "Run-by",
+  "server.chip.featuring.carrier_switch.label": "Carrier switch",
+  "server.chip.featuring.carrier_switch.icon_label": "Switch",
+  "server.game_event.maelstrom.label": "Maelstrom",
+  "server.chip.featuring.maelstrom.label": "Maelstrom on Mutas",
+  "server.chip.featuring.maelstrom.icon_label": "On Mutas"
 }

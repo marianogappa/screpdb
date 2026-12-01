@@ -210,7 +210,7 @@ func TestSupplyBlocks(t *testing.T) {
 
 	d = digest()
 	d.Economy = []engine.EconomySample{economy(100, 0, 400, 400, 500), economy(200, 0, 400, 400, 500)}
-	if got := Detect(d, testBases, zvp); len(got) != 0 {
+	if got := Detect(d, testBases, zvp); len(got) != 1 || got[0].Type != "maxed_out" {
 		t.Fatalf("maxed out is not supply blocked: %+v", got)
 	}
 

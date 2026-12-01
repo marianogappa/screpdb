@@ -13,7 +13,7 @@ package engine
 // read (aggregates, the games list); leave it when a bump only adds to one game's page, and a game with an
 // older digest is redone when someone opens it.
 const (
-	EngineVersion               = 14
+	EngineVersion               = 15
 	OldestReadableEngineVersion = 7
 	BackgroundUpgradeBelow      = 11
 )
@@ -52,6 +52,7 @@ type Digest struct {
 	Teleports     []Teleport
 	Casts         []Cast
 	Hotkeys       []HotkeyAssign
+	SpellHits     []SpellHit
 	Drift         Drift
 }
 
@@ -196,6 +197,22 @@ type Cast struct {
 	Target      uint32
 	TargetType  uint16
 	TargetOwner int8
+}
+
+// SpellHit is a spell landing, with the units it caught: Maelstroms, from EngineVersion 15.
+type SpellHit struct {
+	Frame int32
+	Owner int8
+	Order uint8
+	X, Y  int32
+	Units []SpellTarget
+}
+
+// SpellTarget is a unit a spell caught, where it stood.
+type SpellTarget struct {
+	ID   uint32
+	Type uint16
+	X, Y int32
 }
 
 const NoOwner = int8(-1)

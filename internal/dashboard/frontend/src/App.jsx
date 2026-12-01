@@ -221,6 +221,17 @@ const dropTransportIconForRace = (race, opts) => {
   return getUnitIcon('dropship', opts);
 };
 
+// HEADLINE_EVENT_PILLS lead a player's pills: the events that decide games. A pill's key also names the marker
+// pills it replaces.
+const HEADLINE_EVENT_PILLS = [
+  { type: 'hydra_bust', icon: 'hydralisk', label: 'insight.hydra_bust' },
+  { type: 'vulture_runby', icon: 'vulture', label: 'events.runby' },
+  { type: 'zergling_runby', icon: 'zergling', label: 'events.runby' },
+  { type: 'maelstrom', icon: 'darkarchon', label: 'insight.maelstromMutas', replaces: ['made_maelstrom'] },
+  { type: 'carrier_switch', icon: 'carrier', label: 'events.carrierSwitch', replaces: ['carriers'] },
+  { type: 'recall', icon: 'arbiter', label: 'events.recall', replaces: ['made_recalls'] },
+];
+
 const playerGameSummarySignalParts = (player, gameEvents) => {
   const positive = [];
   const pid = player?.player_id;
@@ -229,6 +240,20 @@ const playerGameSummarySignalParts = (player, gameEvents) => {
   const hasGameEvents = Array.isArray(gameEvents) && gameEvents.length > 0;
   if (!hasGameEvents) {
     return { positive: [], noScout: null };
+  }
+
+  for (const pill of HEADLINE_EVENT_PILLS) {
+    if (playerIsActorForGameEventTypes(events, pid, [pill.type])) {
+      positive.push({
+        event: pillEvent(events, pid, [pill.type]),
+        key: pill.type,
+        replaces: pill.replaces,
+        domKey: `ge-${pill.type}-${pid}`,
+        icon: getUnitIcon(pill.icon),
+        label: t(pill.label),
+        className: 'workflow-pattern-pill workflow-pattern-pill-strong',
+      });
+    }
   }
 
   // Drop pills — one per variant the player was the actor for. Filter UI
@@ -345,7 +370,7 @@ const playerGameSummarySignalParts = (player, gameEvents) => {
   const transport = { terran: 'dropship', protoss: 'shuttle', zerg: 'overlord' }[String(player?.race || '').toLowerCase()] || 'dropship';
   for (const [type, icon] of [
     ['elevator', transport], ['eraser', 'sciencevessel'], ['defilers_irradiated', 'sciencevessel'],
-    ['nydus_denied', 'nyduscanal'], ['overlord_hunt', 'overlord'], ['lurker_contain', 'lurker'],
+    ['nydus_denied', 'nyduscanal'], ['lurker_contain', 'lurker'],
   ]) {
     if (playerIsActorForGameEventTypes(events, pid, [type])) {
       positive.push({
@@ -493,8 +518,9 @@ const fightSentence = (event, eventType, hasActor, hasTarget, location) => {
 // INSIGHT_TYPES are the insight events: techniques and mistakes the engine proved, each with
 // the sentence that says what happened. insightSentence returns null for any other type.
 const INSIGHT_TYPES = new Set([
-  'elevator', 'eraser', 'defilers_irradiated', 'nydus_denied',
+  'elevator', 'eraser', 'defilers_irradiated', 'nydus_denied', 'maelstrom',
   'undetected_cloak', 'undefended_air_harass', 'overlord_hunt', 'lurker_contain', 'overrun',
+  'hydra_bust', 'vulture_runby', 'zergling_runby',
 ]);
 
 const insightUnitName = (event) => {
@@ -538,6 +564,20 @@ const insightSentence = (event, eventType, hasActor, location) => {
     }
     case 'lurker_contain':
       return { key: 'insight.sentence.lurkerContain', params: { count, duration: formatDuration(Number(event?.duration_seconds || 0)) } };
+    case 'hydra_bust': {
+      const how = ['busted', 'held', 'traded_well', 'traded_poorly'].includes(event?.result) ? event.result : 'traded_poorly';
+      return { key: `insight.sentence.hydraBust.${how}`, params: { count } };
+    }
+    case 'maelstrom': {
+      const killed = Number(o.killed_units || 0);
+      return killed > 0
+        ? { key: 'insight.sentence.maelstrom', params: { count, killed } }
+        : { key: 'insight.sentence.maelstromNoKills', params: { count } };
+    }
+    case 'vulture_runby':
+      return { key: 'insight.sentence.vultureRunby', params: { workers: Number(o.workers || 0) } };
+    case 'zergling_runby':
+      return { key: 'insight.sentence.zerglingRunby', params: { workers: Number(o.workers || 0) } };
     case 'overrun': {
       if (!locationClause) return { fallback };
       const raw = String(event?.attack_unit_types?.[0] || '').trim();
@@ -738,6 +778,14 @@ const nukeSentence = (event) => {
 
 const RECALL_WORKERS_WORTH_NAMING = 5;
 
+const DROP_RESULT_KEYS = {
+  traded_well: 'events.drop.tradedWell',
+  big_trade: 'events.drop.bigTrade',
+  traded_poorly: 'events.drop.tradedPoorly',
+};
+
+const dropOutcomeSuffix = (event) => (DROP_RESULT_KEYS[event?.result] ? t(DROP_RESULT_KEYS[event.result]) : '');
+
 const RECALL_RESULT_KEYS = {
   razed_base: 'events.recall.razedBase',
   razed: 'events.recall.razed',
@@ -825,7 +873,8 @@ const gameEventLeadDescription = (event, registry) => {
     const count = Number(event?.drop_count || 0) > 1 ? t('events.fragment.transports', { count: event.drop_count }) : '';
     const from = sourceLabel ? t('events.fragment.from', { location: sourceLabel }) : '';
     const params = { actor, target, location, icon: '', count, from };
-    return t(DROP_TEXT[eventType].sentence, params);
+    if (event?.result === 'devastating') return t('events.sentence.devastatingDrop', { ...params, kind: t(`events.dropKind.${eventType}`) });
+    return t(DROP_TEXT[eventType].sentence, params) + dropOutcomeSuffix(event);
   }
   if (eventType === 'recall') {
     // CastRecall's X/Y is the *source* of the teleport; the destination is
@@ -877,6 +926,8 @@ const gameEventLeadDescription = (event, registry) => {
   if (eventType === 'became_terran') return actor ? t('events.sentence.becameTerran', { actor }) : t('events.becameTerran');
   if (eventType === 'became_zerg') return actor ? t('events.sentence.becameZerg', { actor }) : t('events.becameZerg');
   if (eventType === 'mech_transition') return actor ? t('events.sentence.mechTransition', { actor, count: Number(event?.unit_count || 0) }) : t('events.mechTransition');
+  if (eventType === 'carrier_switch') return actor ? t('events.sentence.carrierSwitch', { actor, count: Number(event?.unit_count || 0) }) : t('events.carrierSwitch');
+  if (eventType === 'maxed_out') return actor ? t('events.sentence.maxedOut', { actor }) : t('events.maxedOut');
   return fallbackEventName(event);
 };
 
@@ -1518,7 +1569,8 @@ const renderGameEventLeadDescription = (event, registry, playerRaceByID) => {
       <img src={vesselURL} alt={vesselName} title={vesselName} className="workflow-event-row-recall-arbiter" />
     ) : null;
     const parts = { actor: actorSpan, target: targetSpan, location, icon: vesselIcon, count, from };
-    return fill(DROP_TEXT[eventType].sentence, parts);
+    if (event?.result === 'devastating') return fill('events.sentence.devastatingDrop', { ...parts, kind: t(`events.dropKind.${eventType}`) });
+    return <>{fill(DROP_TEXT[eventType].sentence, parts)}{dropOutcomeSuffix(event)}</>;
   }
   if (eventType === 'recall') {
     if (!actorName) return t('events.recall');
@@ -1568,21 +1620,9 @@ const renderGameEventLeadDescription = (event, registry, playerRaceByID) => {
   if (eventType === 'became_terran') return actorName ? fill('events.sentence.becameTerran', { actor: actorSpan }) : t('events.becameTerran');
   if (eventType === 'became_zerg') return actorName ? fill('events.sentence.becameZerg', { actor: actorSpan }) : t('events.becameZerg');
   if (eventType === 'mech_transition') return actorName ? fill('events.sentence.mechTransition', { actor: actorSpan, count: Number(event?.unit_count || 0) }) : t('events.mechTransition');
+  if (eventType === 'carrier_switch') return actorName ? fill('events.sentence.carrierSwitch', { actor: actorSpan, count: Number(event?.unit_count || 0) }) : t('events.carrierSwitch');
+  if (eventType === 'maxed_out') return actorName ? fill('events.sentence.maxedOut', { actor: actorSpan }) : t('events.maxedOut');
   return fallbackEventName(event);
-};
-
-const gameEventSearchText = (event, registry) => {
-  const parts = [
-    gameEventDescription(event, registry),
-    event?.type,
-    String(event?.type || '').replace(/_/g, ' '),
-    event?.actor?.name,
-    event?.target?.name,
-    gameEventLocationLabel(event),
-    event?.actor_start_clock != null ? String(event.actor_start_clock) : '',
-    event?.base?.natural_of_clock != null ? String(event.base.natural_of_clock) : '',
-  ];
-  return parts.filter(Boolean).join(' ');
 };
 
 const gameEventTopicKey = (topicIndex) => `game-event-${topicIndex}`;
@@ -2342,34 +2382,8 @@ const DEFENSIVE_BUILDING_KEYS = new Set([
   'missileturret',
 ]);
 
-const DEFAULT_SUMMARY_FILTERS = {
-  attack: false,
-  expansion: false,
-  leaves: false,
-  nuke: false,
-  drop: false,
-  recall: false,
-  becameRace: false,
-  rush: false,
-  alliance: false,
-  scout: false,
-};
-
 // Engine event views are 4:3 (regionAspect on the server) and fill the viewport's height; the title sits on the map.
 const ENGINE_EVENT_ASPECT = 4 / 3;
-
-const SUMMARY_TOPIC_PATTERNS = {
-  attack: /\battacks?\b|\bworker kills\b/i,
-  expansion: /\bexpands?\b|\bexpansion\b/i,
-  leaves: /\bleaves the game\b|\bstops playing\b|\bleave game\b|\bplayer dropped\b|\bmass disconnect\b|\bstopped playing\b/i,
-  nuke: /\bnuke|nuclear\b/i,
-  drop: /\bdrop|dropship|shuttle\b/i,
-  recall: /\brecall\b/i,
-  becameRace: /\b(became|becomes)\s+(terran|zerg)\b|\bbecame_(terran|zerg)\b/i,
-  rush: /\brush|all[\s-]?in|cheese\b/i,
-  alliance: /\bform(s)? an alliance\b|\ballies with\b|\balliance\b/i,
-  scout: /\bscouts?\b|\bscout\b/i,
-};
 
 // prettyPatternName titles an event_type ("zergling_rush" → "Zergling Rush") for
 // timeline entries with no dedicated phrase.
@@ -2452,7 +2466,7 @@ const renderPlayerFeaturingPills = (game, player, registry, links) => {
   const parts = playerGameSummarySignalParts(player, game?.game_events);
   const patterns = filterSummaryPillPatterns(player?.detected_patterns, events.length > 0);
   const bo = patterns.filter((p) => isOpenerEventType(p?.event_type));
-  const shownAsEvent = new Set(parts.positive.map((pill) => pill.key));
+  const shownAsEvent = new Set(parts.positive.flatMap((pill) => [pill.key, ...(pill.replaces || [])]));
   const rest = patterns.filter((p) => !isOpenerEventType(p?.event_type) && !shownAsEvent.has(p?.event_type));
   const phases = Array.isArray(game?.unit_composition_markers)
     ? game.unit_composition_markers.filter((m) => m.player_id === player?.player_id)
@@ -2462,8 +2476,8 @@ const renderPlayerFeaturingPills = (game, player, registry, links) => {
     <OneRowPills className="workflow-pattern-pills">
       {bo.map((pattern, idx) => renderPatternPill(pattern, `${prefix}-bo-${idx}`, undefined, registry, links.buildOrder(pattern)))}
       {parts.positive.filter(isStrongPill).map((pill) => renderGameSummarySignalPill(pill, links.openEvent))}
-      {parts.positive.filter((p) => !isStrongPill(p)).map((pill) => renderGameSummarySignalPill(pill, links.openEvent))}
       {rest.map((pattern, idx) => renderPatternPill(pattern, `${prefix}-${idx}`, undefined, registry, links.patternEvent(pattern), true))}
+      {parts.positive.filter((p) => !isStrongPill(p)).map((pill) => renderGameSummarySignalPill(pill, links.openEvent))}
       <SpellcastsPill spells={collectPlayerSpells(phases)} />
     </OneRowPills>
   );
@@ -2797,7 +2811,6 @@ function App() {
   // the actual map lives at module scope (see scPlayerColorMap above) so the
   // module-level helpers (playerColorToCss) can consume it.
   const [, setScColorMapLoaded] = useState(false);
-  const [mainSummaryFilters, setMainSummaryFilters] = useState(DEFAULT_SUMMARY_FILTERS);
   const [productionView, setProductionView] = useState('all');
   const [productionSubFilter, setProductionSubFilter] = useState('all');
   const [productionNameFilter, setProductionNameFilter] = useState('');
@@ -3056,7 +3069,6 @@ function App() {
       );
       setMainSelectedGameEventKey('');
       setSelectedReplayId(replayId);
-      setMainSummaryFilters(DEFAULT_SUMMARY_FILTERS);
       setProductionView('all');
       setProductionSubFilter('all');
       setProductionNameFilter('');
@@ -4472,28 +4484,15 @@ function App() {
   };
 
 
-  const summaryTextMatches = (text) => {
-    const value = String(text || '').toLowerCase();
-    const activeTopics = Object.entries(SUMMARY_TOPIC_PATTERNS)
-      .filter(([key]) => mainSummaryFilters[key])
-      .map(([, matcher]) => matcher);
-    if (activeTopics.length > 0 && !activeTopics.some((matcher) => matcher.test(value))) {
-      return false;
-    }
-    return true;
-  };
-
   const topicFilteredGameEvents = useMemo(() => {
     const allEvents = Array.isArray(mainGame?.game_events) ? mainGame.game_events : [];
-    // A type filter asks for every event of that type, key or not.
-    const onlyKey = !Object.values(mainSummaryFilters).some(Boolean);
     const isOpeners = (event) => normalizeEventType(event?.type) === 'bo_openers';
     const openersFirst = [...allEvents.filter(isOpeners), ...allEvents.filter((event) => !isOpeners(event))];
     const visibleEvents = openersFirst.filter((event) => {
       if (isStructuralGameEventType(event?.type)) {
         return false;
       }
-      if (onlyKey && event?.key === false) {
+      if (event?.key === false) {
         return false;
       }
       if (normalizeEventType(event?.type) === 'takeover') {
@@ -4506,7 +4505,7 @@ function App() {
       if (normalizeEventType(event?.type) === 'scout') {
         return false;
       }
-      return summaryTextMatches(gameEventSearchText(event, markerRegistry));
+      return true;
     });
     const deduped = [];
     for (let idx = 0; idx < visibleEvents.length; idx += 1) {
@@ -4522,7 +4521,7 @@ function App() {
       deduped.push(event);
     }
     return deduped;
-  }, [mainGame?.game_events, mainSummaryFilters, markerRegistry, t]);
+  }, [mainGame?.game_events, markerRegistry, t]);
 
   const filteredGameEvents = useMemo(() => (
     topicFilteredGameEvents.filter((event) => {
@@ -4533,18 +4532,6 @@ function App() {
       return true;
     })
   ), [topicFilteredGameEvents, mainEventsPlayerEnabledById]);
-  const gameEventTopicCounts = useMemo(() => {
-    const counts = Object.fromEntries(Object.keys(SUMMARY_TOPIC_PATTERNS).map((key) => [key, 0]));
-    for (const event of mainGame?.game_events || []) {
-      const nt = normalizeEventType(event?.type);
-      if (isStructuralGameEventType(event?.type) || nt === 'takeover' || nt === 'scout') continue;
-      const text = gameEventSearchText(event, markerRegistry);
-      for (const [key, matcher] of Object.entries(SUMMARY_TOPIC_PATTERNS)) {
-        if (matcher.test(text)) counts[key] += 1;
-      }
-    }
-    return counts;
-  }, [mainGame?.game_events, markerRegistry, t]);
   const mainEngineEventSeconds = useMemo(() => {
     const seconds = (mainGame?.game_events || []).filter((e) => e?.engine).map((e) => e.engine.snapshot_second);
     if (seconds.length === 0) return [];
@@ -7069,36 +7056,6 @@ function App() {
                         </div>
                         <div className="workflow-events-column">
                           <div className="workflow-events-filters">
-                            <div className="workflow-events-filter-row" role="group" aria-label={t('events.filterByTypeAria')}>
-                              <svg className="workflow-events-filter-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                <path d="M3 5h18l-7 8v6l-4-2v-4z" />
-                              </svg>
-                              {[
-                                { key: 'attack', label: t('events.attack') },
-                                { key: 'expansion', label: t('events.expansion') },
-                                { key: 'drop', label: t('events.drop') },
-                                { key: 'rush', label: t('events.rush') },
-                                { key: 'leaves', label: t('events.filter.leaves') },
-                                { key: 'recall', label: t('events.recall') },
-                                { key: 'nuke', label: t('events.nuke') },
-                                { key: 'becameRace', label: t('events.filter.becameRace') },
-                                { key: 'alliance', label: t('events.alliance') },
-                              ].filter(({ key }) => gameEventTopicCounts[key] > 0).map(({ key, label }) => {
-                                const active = mainSummaryFilters[key];
-                                return (
-                                  <button
-                                    key={key}
-                                    type="button"
-                                    aria-pressed={active}
-                                    className={`workflow-events-filter-chip${active ? ' workflow-events-filter-chip--active' : ''}`}
-                                    onClick={() => setMainSummaryFilters((prev) => ({ ...prev, [key]: !active }))}
-                                  >
-                                    {label}
-                                    <span className="workflow-events-filter-count">{gameEventTopicCounts[key]}</span>
-                                  </button>
-                                );
-                              })}
-                            </div>
                           {mainGamePlayers.length > 0 ? (
                             <div className="workflow-events-filter-row workflow-events-player-filters" role="group" aria-label={t('events.filterByPlayerAria')}>
                               {mainGamePlayers.map((player) => {

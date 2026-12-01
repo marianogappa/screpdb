@@ -4226,41 +4226,10 @@ html.events-snap .workflow-nav-app {
   max-width: none;
 }
 
-.workflow-events-column .workflow-events-player-filters {
-  margin-top: 4px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-}
-
 .workflow-events-player-bulk {
   display: inline-flex;
   gap: 4px;
   margin-left: auto;
-}
-
-.workflow-events-filter-icon {
-  width: 16px;
-  height: 16px;
-  margin-right: 2px;
-  fill: rgba(255, 255, 255, 0.55);
-  flex: 0 0 auto;
-}
-
-.workflow-events-filter-chip {
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  font: inherit;
-  font-size: 0.8rem;
-  font-weight: 600;
-}
-
-.workflow-events-filter-count {
-  min-width: 18px;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.1);
-  font-size: 0.72rem;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
 }
 
 .workflow-events-filters {
@@ -4278,8 +4247,7 @@ html.events-snap .workflow-nav-app {
   gap: 4px;
 }
 
-/* Borderless toggle chips — a soft fill marks the active/hovered state. */
-.workflow-events-filter-chip,
+/* Borderless toggle chips — a soft fill marks the hovered state. */
 .workflow-events-player-chip {
   display: inline-flex;
   align-items: center;
@@ -4297,28 +4265,13 @@ html.events-snap .workflow-nav-app {
   transition: background 120ms ease, opacity 120ms ease;
 }
 
-.workflow-events-filter-chip input,
 .workflow-events-player-chip input {
   margin: 0;
   cursor: inherit;
 }
 
-.workflow-events-filter-chip:hover,
 .workflow-events-player-chip:hover {
   background: rgba(255, 255, 255, 0.06);
-}
-
-.workflow-events-filter-chip--active,
-.workflow-events-filter-chip--active:hover {
-  background: rgba(100, 150, 255, 0.18);
-  color: #fff;
-}
-
-.workflow-events-filter-chip--disabled,
-.workflow-events-filter-chip--disabled:hover {
-  opacity: 0.32;
-  cursor: not-allowed;
-  background: transparent;
 }
 
 /* Warnings column: to the right of the filter rows, vertically centred so a
@@ -4392,12 +4345,6 @@ html.events-snap .workflow-nav-app {
 .workflow-legend-bulk-btn:hover {
   background: rgba(100, 150, 255, 0.22);
   color: #fff;
-}
-
-.workflow-events-filter-cluster {
-  flex: 1 1 280px;
-  min-width: 0;
-  margin-bottom: 0;
 }
 
 .workflow-event-map-image {
@@ -8248,6 +8195,31 @@ button.skill-compare-marker:hover { color: #fff; }
 
 .insight-why-watch-text:hover {
   color: #fff;
+}
+
+.engine-maelstrom circle {
+  fill: #5b5cff;
+  fill-opacity: 0.4;
+  stroke: #b9a8ff;
+  stroke-width: 1.5;
+}
+
+.engine-maelstrom path {
+  fill: none;
+  stroke: #e2d8ff;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: engine-maelstrom-spin 3s linear infinite;
+}
+
+@keyframes engine-maelstrom-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .engine-maelstrom path { animation: none; }
 }
 
 .engine-insight-path text {

@@ -147,6 +147,11 @@ var workflowFeaturingFilters = []struct {
 	// The former Terran style markers (mech / sk_terran / one_one_one /
 	// mech_transition) are now first-class composition BOs in the "bo" group
 	// below (issue #155).
+	{Key: "hydra_bust", Label: "Hydra bust", Group: "marker", IconKey: "hydralisk", IconLabel: "Bust"},
+	{Key: "vulture_runby", Label: "Vulture run-by", Group: "marker", IconKey: "vulture", IconLabel: "Run-by"},
+	{Key: "zergling_runby", Label: "Zergling run-by", Group: "marker", IconKey: "zergling", IconLabel: "Run-by"},
+	{Key: "maelstrom", Label: "Maelstrom on Mutas", Group: "marker", IconKey: "darkarchon", IconLabel: "On Mutas"},
+	{Key: "carrier_switch", Label: "Carrier switch", Group: "marker", IconKey: "carrier", IconLabel: "Switch"},
 	{Key: "cannon_rush", Label: "Cannon Rush", Group: "marker", IconKey: "photoncannon", IconLabel: "Rush"},
 	{Key: "bunker_rush", Label: "Bunker Rush", Group: "marker", IconKey: "bunker", IconLabel: "Rush"},
 	{Key: "zergling_rush", Label: "Zergling Rush", Group: "marker", IconKey: "zergling", IconLabel: "Rush"},
@@ -181,8 +186,6 @@ var workflowFeaturingFilters = []struct {
 	{Key: "eraser", Label: "Eraser", Group: "marker", IconKey: "sciencevessel", IconLabel: "Eraser"},
 	{Key: "defilers_irradiated", Label: "Irradiated Defilers", Group: "marker", IconKey: "defiler", IconLabel: "Irradiated"},
 	{Key: "nydus_denied", Label: "Nydus denied", Group: "marker", IconKey: "nyduscanal", IconLabel: "Denied"},
-	{Key: "overlord_hunt", Label: "Overlord hunt", Group: "marker", IconKey: "overlord", IconLabel: "Hunt"},
-	{Key: "undetected_cloak", Label: "No detection", Group: "marker", IconKey: "darktemplar", IconLabel: "No detection"},
 	{Key: "undefended_air_harass", Label: "No anti-air", Group: "marker", IconKey: "mutalisk", IconLabel: "No anti-air"},
 	{Key: "lurker_contain", Label: "Lurker contain", Group: "marker", IconKey: "lurker", IconLabel: "Contain"},
 	{Key: "mech_transition", Label: "Mech transition", Group: "marker", IconKey: "factory", IconLabel: "Mech"},

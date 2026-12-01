@@ -52,3 +52,9 @@ test('a player with one base loses their base, not one of their bases', () => {
   const event = { type: 'attack', actor: enemy, target: you, outcome: { town_hall: true }, why_you: you, why_target_bases: 1, why_force: lings };
   assert.equal(told(event), 'fdfdfdfd destroys your base with Zerglings');
 });
+
+test('a run-by or a Hydra bust that turns the game is told as what it was', () => {
+  assert.equal(told({ type: 'vulture_runby', actor: enemy, target: you, outcome: { workers: 27 }, why_you: you, why_force: lings }), 'fdfdfdfd kills 27 of your workers with a Vulture run-by');
+  assert.equal(told({ type: 'hydra_bust', result: 'busted', actor: you, target: enemy, outcome: {}, why_you: you }), "You break fdfdfdfd's natural with a Hydra bust");
+  assert.equal(told({ type: 'hydra_bust', result: 'held', actor: enemy, target: you, outcome: {}, why_you: you }), 'fdfdfdfd loses a Hydra bust against you');
+});

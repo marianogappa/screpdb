@@ -731,5 +731,21 @@
   "server.chip.featuring.lurker_drop.label": "럴커 드랍",
   "server.chip.featuring.mech_transition.label": "메카닉 전환",
   "server.game_event.mech_transition.label": "메카닉 전환",
-  "server.game_event.lurker_drop.label": "럴커 드랍"
+  "server.game_event.lurker_drop.label": "럴커 드랍",
+  "server.game_event.hydra_bust.label": "히드라 찌르기",
+  "server.game_event.vulture_runby.label": "벌처 난입",
+  "server.game_event.zergling_runby.label": "저글링 난입",
+  "server.game_event.maxed_out.label": "인구 200 달성",
+  "server.game_event.carrier_switch.label": "캐리어 전환",
+  "server.chip.featuring.hydra_bust.label": "히드라 찌르기",
+  "server.chip.featuring.hydra_bust.icon_label": "찌르기",
+  "server.chip.featuring.vulture_runby.label": "벌처 난입",
+  "server.chip.featuring.vulture_runby.icon_label": "난입",
+  "server.chip.featuring.zergling_runby.label": "저글링 난입",
+  "server.chip.featuring.zergling_runby.icon_label": "난입",
+  "server.chip.featuring.carrier_switch.label": "캐리어 전환",
+  "server.chip.featuring.carrier_switch.icon_label": "전환",
+  "server.game_event.maelstrom.label": "마엘스트롬",
+  "server.chip.featuring.maelstrom.label": "뮤탈 마엘스트롬",
+  "server.chip.featuring.maelstrom.icon_label": "뮤탈"
 }

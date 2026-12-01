@@ -202,3 +202,28 @@ func TestLurkersHeldOutsideTheChokeAreAContain(t *testing.T) {
 		t.Fatal("Lurkers walking past the choke are not holding it")
 	}
 }
+
+func TestMaelstromIsTheSecondItLandsOnEnoughMutalisks(t *testing.T) {
+	d := tvzDigest()
+	muta := ut(bwgame.UnitTypesZergMutalisk)
+	var caught []engine.SpellTarget
+	for i := range 5 {
+		id := uint32(900 + i)
+		d.Productions = append(d.Productions, engine.Production{Owner: 0, Type: muta, Unit: id, Start: f(300), Complete: f(340), Cancel: engine.NoFrame})
+		caught = append(caught, engine.SpellTarget{ID: id, Type: muta, X: 2000 + int32(i)*10, Y: 2000})
+	}
+	for i := range 3 {
+		d.Deaths = append(d.Deaths, killed(604+i, uint32(900+i), bwgame.UnitTypesZergMutalisk, 0, 2000, 2000, bwgame.UnitTypesProtossArchon, 1))
+	}
+	d.SpellHits = []engine.SpellHit{{Frame: f(600), Owner: 1, Order: uint8(bwgame.OrdersCastMaelstrom), X: 2010, Y: 2000, Units: caught}}
+	in := DetectInsights(d, testBases, tvz)
+	i := slices.IndexFunc(in.Events, func(e Event) bool { return e.Type == InsightMaelstrom })
+	if i < 0 || in.Events[i].Second != 600 || in.Events[i].Count != 5 || in.Events[i].Outcome.KilledUnits != 3 || len(in.Events[i].Path) != 5 {
+		t.Fatalf("maelstrom %+v", in.Events)
+	}
+
+	d.SpellHits[0].Units = caught[:3]
+	if slices.ContainsFunc(DetectInsights(d, testBases, tvz).Events, func(e Event) bool { return e.Type == InsightMaelstrom }) {
+		t.Fatal("three Mutalisks are not enough")
+	}
+}
