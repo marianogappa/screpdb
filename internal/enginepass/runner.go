@@ -89,6 +89,8 @@ type Runner struct {
 	snapNone map[[32]byte]map[int]bool
 	limit    int
 	active   int
+	// settled turns true once every replay loaded at startup has its cached digest applied or is queued.
+	settled bool
 
 	wake     chan struct{}
 	stop     chan struct{}
@@ -426,6 +428,9 @@ func (r *Runner) run() {
 	_, events, cancel := r.lib.Subscribe()
 	defer cancel()
 	r.enqueue(r.lib.Snapshot().Replays)
+	r.mu.Lock()
+	r.settled = true
+	r.mu.Unlock()
 	for range AllWorkers() {
 		r.wg.Go(r.work)
 	}

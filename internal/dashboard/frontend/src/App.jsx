@@ -2631,6 +2631,7 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [showGlobalReplayFilter, setShowGlobalReplayFilter] = useState(false);
+  const [settingsInitialTab, setSettingsInitialTab] = useState('folder');
   const [replayCount, setReplayCount] = useState(null);
   const [currentVersion, setCurrentVersion] = useState('');
   const [currentCommit, setCurrentCommit] = useState('');
@@ -2644,7 +2645,8 @@ function App() {
   const [loudUpdateDismissed, setLoudUpdateDismissed] = useState(false);
   const [stopped, setStopped] = useState(false);
   const [bnetStatus, setBnetStatus] = useState(null);
-  const emptyDbAutoOpenRef = useRef(false);
+  // A link to a built-in profile works without replays, so it is not hidden behind the empty-library prompt.
+  const emptyDbAutoOpenRef = useRef(initialMainRoute.view === 'player' && isFeaturedPlayerKey(initialMainRoute.playerKey));
   const [globalReplayFilterConfig, setGlobalReplayFilterConfig] = useState(null);
   const [globalReplayFilterSaving, setGlobalReplayFilterSaving] = useState(false);
   const [globalReplayFilterError, setGlobalReplayFilterError] = useState('');
@@ -3915,6 +3917,7 @@ function App() {
       }
       if (totalReplays === 0 && !isLibraryLoading(library?.status) && !emptyDbAutoOpenRef.current) {
         emptyDbAutoOpenRef.current = true;
+        setSettingsInitialTab('folder');
         setShowGlobalReplayFilter(true);
       }
       return data;
@@ -4075,8 +4078,7 @@ function App() {
     <EngineProgressNote
       coverage={engineCoverage}
       allCores={Boolean(featureFlags?.engine_pass_all_cores)}
-      saving={featureFlagsSaving}
-      onEnableAllCores={() => handleFeatureFlagToggle('engine_pass_all_cores', true)}
+      onSpeedUp={() => openSettings('spicy')}
     />
   );
   const libraryWasLoadingRef = useRef(libraryLoading);
@@ -4086,6 +4088,15 @@ function App() {
     if (finished && mainPlayersSkill) loadMainPlayersSkill();
     if (finished && activeView === 'player' && selectedPlayerKey) loadMainPlayerHotkeySignature(selectedPlayerKey);
   }, [libraryLoading]);
+
+  const openSettings = (tab) => {
+    setGlobalReplayFilterError('');
+    loadGlobalReplayFilterConfig().catch((err) => {
+      console.error('Failed to refresh global replay filter config:', err);
+    });
+    setSettingsInitialTab(tab);
+    setShowGlobalReplayFilter(true);
+  };
 
   const handleSaveGlobalReplayFilter = async (nextConfig) => {
     try {
@@ -5996,13 +6007,7 @@ function App() {
             ) : null}
             <button
               type="button"
-              onClick={() => {
-                setGlobalReplayFilterError('');
-                loadGlobalReplayFilterConfig().catch((err) => {
-                  console.error('Failed to refresh global replay filter config:', err);
-                });
-                setShowGlobalReplayFilter(true);
-              }}
+              onClick={() => openSettings('folder')}
               className="workflow-nav-text-action"
             >
               {t('nav.settings')}
@@ -7855,7 +7860,7 @@ function App() {
                       {mainPlayerHotkeySigLoading ? <div className="chart-empty">{t('hotkeys.loadingSignature')}</div> : null}
                       {!mainPlayerHotkeySigLoading && mainPlayerHotkeySigError ? <div className="chart-empty">{mainPlayerHotkeySigError}</div> : null}
                       {!mainPlayerHotkeySigLoading && !mainPlayerHotkeySigError && mainPlayerHotkeySig ? (
-                        <HotkeySignature payload={mainPlayerHotkeySig} loadingNotice={libraryLoadingCopy} onOpenPlayer={openMainPlayer} />
+                        <HotkeySignature payload={mainPlayerHotkeySig} loadingNotice={libraryLoadingCopy} />
                       ) : null}
                     </div>
                   )}
@@ -7933,6 +7938,7 @@ function App() {
           onLoadSampleSet={handleLoadSampleSet}
           onUseDetectedFolder={handleUseDetectedFolder}
           onDismissMessage={() => setLibraryMessage('')}
+          initialTab={settingsInitialTab}
         />
       )}
 

@@ -144,3 +144,24 @@ func enginePassState(r *enginepass.Runner) string {
 		return engineStateRunning
 	}
 }
+
+func (d *Dashboard) engineRerunStatus() engineRerun {
+	runner := d.enginePass.get()
+	if runner == nil {
+		return engineRerun{State: engineStateOff}
+	}
+	s := runner.RerunStatus()
+	return engineRerun{State: enginePassState(runner), Outdated: s.Outdated, Queued: s.Queued, Checking: s.Checking}
+}
+
+func (d *Dashboard) startEngineRerun() {
+	if runner := d.enginePass.get(); runner != nil {
+		runner.Rerun()
+	}
+}
+
+func (d *Dashboard) stopEngineRerun() {
+	if runner := d.enginePass.get(); runner != nil {
+		runner.StopRerun()
+	}
+}

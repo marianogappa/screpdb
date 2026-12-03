@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import LabsSettingsPanel, { LABS_FEATURES } from './LabsSettingsPanel';
+import SpicySettingsPanel from './SpicySettingsPanel';
 import { useT } from '../lib/i18nContext';
 
 const GAME_TYPE_OPTIONS = [
@@ -106,10 +107,11 @@ function GlobalReplayFilterModal({
   onLoadSampleSet,
   onUseDetectedFolder,
   onDismissMessage,
+  initialTab = 'folder',
 }) {
   const t = useT();
   const [formState, setFormState] = useState(DEFAULT_CONFIG);
-  const [settingsTab, setSettingsTab] = useState('folder');
+  const [settingsTab, setSettingsTab] = useState(initialTab);
   // Labs is hidden while there is nothing in it, rather than removed: an empty
   // tab invites a click that goes nowhere, and the next preview brings it back
   // with no further work here.
@@ -187,6 +189,17 @@ function GlobalReplayFilterModal({
             >
               {t('globalFilter.tab.scope')}
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={settingsTab === 'spicy'}
+              aria-label={t('globalFilter.tab.spicy')}
+              title={t('globalFilter.tab.spicy')}
+              className={`workflow-production-tab${settingsTab === 'spicy' ? ' workflow-production-tab-active' : ''}`}
+              onClick={() => setSettingsTab('spicy')}
+            >
+              <span aria-hidden="true">🌶️</span>
+            </button>
             {labsAvailable ? (
               <button
                 type="button"
@@ -254,15 +267,6 @@ function GlobalReplayFilterModal({
                   onChange={(e) => onFeatureFlagToggle('disable_complete_replays', e.target.checked)}
                 />
                 <span>{t('library.completeGamesOptOut')}</span>
-              </label>
-              <label className="global-filter-toggle">
-                <input
-                  type="checkbox"
-                  checked={Boolean(featureFlags?.engine_pass_all_cores)}
-                  disabled={featureFlagsSaving}
-                  onChange={(e) => onFeatureFlagToggle('engine_pass_all_cores', e.target.checked)}
-                />
-                <span>{t('labs.feature.enginePassAllCores')}</span>
               </label>
               {featureFlagsMessage ? (
                 <span className={featureFlagsMessageIsError ? 'error-message' : 'ingest-helper-text'}>
@@ -363,6 +367,15 @@ function GlobalReplayFilterModal({
               selectedValues={expandForDisplay(formState.map_kinds, ALL_MAP_KINDS)}
               onToggle={(value) => toggleArrayValue('map_kinds', value, ALL_MAP_KINDS)}
             />
+          </div>
+        ) : settingsTab === 'spicy' ? (
+          <div className="edit-form settings-modal-tab-panel">
+            <SpicySettingsPanel
+              allCores={Boolean(featureFlags?.engine_pass_all_cores)}
+              flagsSaving={featureFlagsSaving}
+              onFeatureFlagToggle={onFeatureFlagToggle}
+            />
+            {featureFlagsMessage && featureFlagsMessageIsError ? <div className="error-message">{featureFlagsMessage}</div> : null}
           </div>
         ) : (
           <div className="edit-form ingest-form settings-modal-tab-panel">

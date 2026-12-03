@@ -357,6 +357,37 @@ export const api = {
     return response.json();
   },
 
+  getSpicySettings: async () => {
+    const response = await fetch(`${API_CUSTOM}/spicy-settings`);
+    if (!response.ok) {
+      const text = await response.text();
+      throw new Error(text || 'Failed to load spicy settings');
+    }
+    return response.json();
+  },
+
+  setEngineRerun: async (running) => {
+    const response = await fetch(`${API_CUSTOM}/engine/rerun${running ? '' : '/stop'}`, { method: 'POST' });
+    if (!response.ok) {
+      const text = await response.text();
+      throw new Error(text || 'Failed to change the engine rerun');
+    }
+    return response.json();
+  },
+
+  setMaxReplays: async (maxReplays) => {
+    const response = await fetch(`${API_CUSTOM}/library/max-replays`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ max_replays: maxReplays }),
+    });
+    if (!response.ok) {
+      const text = await response.text();
+      throw new Error(text || 'Failed to save the replay limit');
+    }
+    return response.json();
+  },
+
   getGamingSession: async () => {
     const response = await fetch(`${API_CUSTOM}/gaming-session`);
     if (!response.ok) {

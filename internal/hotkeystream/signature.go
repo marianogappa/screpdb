@@ -44,8 +44,8 @@ type KeyRun struct {
 	StartMin int     `json:"start_min"`
 	EndMin   int     `json:"end_min"`
 	Category string  `json:"category"`
-	Share    float64 `json:"share"`
-	Presses  int     `json:"presses"`
+	Share    float64 `json:"share,omitempty"`
+	Presses  int     `json:"presses,omitempty"`
 	// Unit is the main unit type of a units run when the engine saw the assigns, and MedianCount the
 	// median number of units assigned in it.
 	Unit        string `json:"unit,omitempty"`
@@ -78,7 +78,7 @@ type KeySignature struct {
 	// aggregated across games; Category is always "assign".
 	AssignRuns []KeyRun `json:"assign_runs"`
 	Uses       int      `json:"uses"`
-	UsedGames  int      `json:"used_games"`
+	UsedGames  int      `json:"used_games,omitempty"`
 	// MedianCount is the median selection size of unit assigns on this key.
 	MedianCount int `json:"median_count"`
 }
@@ -92,6 +92,11 @@ type Signature struct {
 	// modal content of their key.
 	TemporalScore float64 `json:"temporal_score"`
 	Prose         string  `json:"prose"`
+	// MedianAPM is the player's median APM over these games.
+	MedianAPM int          `json:"median_apm,omitempty"`
+	Typical   *TypicalGame `json:"typical,omitempty"`
+	// Alternate is a second style, present when fewer than half the games resemble Typical.
+	Alternate *TypicalGame `json:"alternate,omitempty"`
 }
 
 // ComputeSignature aggregates one player's games (all the same race) into a

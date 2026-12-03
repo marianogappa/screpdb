@@ -32,6 +32,9 @@ func TestSetupRouter_JSONEndpoints(t *testing.T) {
 		{"global replay filter get", http.MethodGet, "/api/custom/global-replay-filter", nil},
 		{"ingest settings get", http.MethodGet, "/api/custom/library/settings", nil},
 		{"bnet status", http.MethodGet, "/api/custom/bnet/status", nil},
+		{"spicy settings", http.MethodGet, "/api/custom/spicy-settings", nil},
+		{"engine rerun", http.MethodPost, "/api/custom/engine/rerun", nil},
+		{"engine rerun stop", http.MethodPost, "/api/custom/engine/rerun/stop", nil},
 	}
 
 	for _, tt := range tests {

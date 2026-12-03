@@ -328,10 +328,12 @@ func (d *Dashboard) buildFeaturedPlayerOverview(playerKey string) (workflowPlaye
 }
 
 func (d *Dashboard) featuredHotkeySignature(pro *propack.Pro) hotkeySignaturePayload {
-	payload := hotkeySignaturePayload{Cards: pro.Hotkeys, GamesByRace: map[string]int{}}
-	if payload.Cards == nil {
-		payload.Cards = []*hotkeystream.Signature{}
-	}
+	cards := append([]*hotkeystream.Signature{}, pro.Hotkeys...)
+	// A progamer's off-race games are practice, so their main race leads even when they sampled more off-race games.
+	sort.SliceStable(cards, func(i, j int) bool {
+		return cards[i].Race == pro.MainRace && cards[j].Race != pro.MainRace
+	})
+	payload := hotkeySignaturePayload{Cards: cards, GamesByRace: map[string]int{}}
 	for race, games := range pro.Races {
 		payload.GamesByRace[race] = games
 	}

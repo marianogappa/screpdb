@@ -2,11 +2,12 @@
 // ShieldBattery accounts of the built-in progamers, from a public TeamLiquid
 // post, verifying every account against ShieldBattery's public user API.
 //
-//	go run ./scripts/sb-pros          # rewrite the committed file
-//	go run ./scripts/sb-pros -check   # CI: fail when the committed file is stale
+//	go run ./scripts/sb-pros -page saved.html   # rewrite the committed file
+//	go run ./scripts/sb-pros -page saved.html -check
 //
-// Network failures only warn: the list must not block unrelated PRs because a
-// third-party site is down.
+// TeamLiquid sends scripted requests to a bot check, so the post is read from
+// a copy saved from a browser; without -page it is fetched, which usually
+// fails.
 package main
 
 import (
@@ -63,9 +64,10 @@ func main() {
 	check := flag.Bool("check", false, "write nothing; exit nonzero when the committed file differs from a fresh scrape")
 	out := flag.String("out", "internal/propack/data/shieldbattery.json", "file to write or check")
 	packPath := flag.String("pack", "internal/propack/data/pros.json", "embedded pro pack to map TL labels onto")
+	pagePath := flag.String("page", "", "TeamLiquid post saved from a browser, read instead of fetching it")
 	flag.Parse()
 
-	if err := run(*check, *out, *packPath); err != nil {
+	if err := run(*check, *out, *packPath, *pagePath); err != nil {
 		var netErr networkError
 		if errors.As(err, &netErr) {
 			fmt.Printf("::warning::sb-pros skipped, network failure: %v\n", err)
@@ -76,10 +78,10 @@ func main() {
 	}
 }
 
-func run(check bool, outPath, packPath string) error {
-	page, err := get(sourceURL)
+func run(check bool, outPath, packPath, pagePath string) error {
+	page, err := readPage(pagePath)
 	if err != nil {
-		return networkError{fmt.Errorf("fetching %s: %w", sourceURL, err)}
+		return err
 	}
 	entries, err := parsePage(string(page))
 	if err != nil {
@@ -130,6 +132,17 @@ func run(check bool, outPath, packPath string) error {
 	return nil
 }
 
+func readPage(path string) ([]byte, error) {
+	if path != "" {
+		return os.ReadFile(path)
+	}
+	page, err := get(sourceURL)
+	if err != nil {
+		return nil, networkError{fmt.Errorf("fetching %s (save it from a browser and pass -page): %w", sourceURL, err)}
+	}
+	return page, nil
+}
+
 func get(rawURL string) ([]byte, error) {
 	req, err := http.NewRequest(http.MethodGet, rawURL, nil)
 	if err != nil {
@@ -144,6 +157,9 @@ func get(rawURL string) ([]byte, error) {
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("HTTP %d", resp.StatusCode)
+	}
+	if got := resp.Request.URL.Path; got != req.URL.Path {
+		return nil, fmt.Errorf("redirected to %s, likely a bot check", got)
 	}
 	return io.ReadAll(io.LimitReader(resp.Body, 8<<20))
 }
