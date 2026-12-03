@@ -1,7 +1,5 @@
 package hotkeystream
 
-import "math"
-
 const (
 	layoutBucketMinutes = 3
 	layoutBuckets       = 5
@@ -40,20 +38,4 @@ func LayoutVector(sig *Signature) []float64 {
 		}
 	}
 	return v
-}
-
-// LayoutSimilarity is the cosine between two signatures' layout vectors: 1 for the same keys holding the
-// same things at the same time, 0 for nothing in common.
-func LayoutSimilarity(a, b *Signature) float64 {
-	va, vb := LayoutVector(a), LayoutVector(b)
-	var dot, na, nb float64
-	for i := range va {
-		dot += va[i] * vb[i]
-		na += va[i] * va[i]
-		nb += vb[i] * vb[i]
-	}
-	if na == 0 || nb == 0 {
-		return 0
-	}
-	return dot / math.Sqrt(na*nb)
 }

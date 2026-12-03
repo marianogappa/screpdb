@@ -143,33 +143,13 @@ function OddityBullet({ oddity }) {
   return <span className="hk-sig-bullet" aria-hidden="true">{ODDITY_ICON[oddity.kind] || '•'}</span>;
 }
 
-function TwinMatch({ twin, onOpenPlayer }) {
+function SignatureHeader({ card, oddities, rates, apm }) {
   const t = useT();
-  const who = (
-    <span className="hk-sig-twin-who">
-      {twin.photo_url
-        ? <img className="pro-photo" src={twin.photo_url} alt="" loading="lazy" />
-        : <span className="pro-photo-placeholder" aria-hidden="true">★</span>}
-      <span className="hk-sig-twin-name">{twin.player_name}</span>
-    </span>
-  );
-  return (
-    <div className="hk-sig-twin">
-      <span className="hk-sig-note-quiet">{t('chart.hotkey.twin')}</span>
-      {onOpenPlayer ? (
-        <button type="button" className="hk-sig-twin-btn" onClick={() => onOpenPlayer(twin.player_key, { initialPlayerTab: 'hotkeys' })}>{who}</button>
-      ) : who}
-    </div>
-  );
-}
-
-function SignatureHeader({ card, twin, oddities, rates, onOpenPlayer }) {
-  const t = useT();
-  if (!twin && !oddities?.length && !rates) return null;
+  if (!oddities?.length && !rates && !apm) return null;
   return (
     <div className="hk-sig-head">
       <div className="hk-sig-head-main">
-        <SignatureStats rates={rates} />
+        <SignatureStats rates={rates} apm={apm} />
         {oddities?.length ? (
           <ul className="hk-sig-oddities">
             {oddities.map((oddity) => {
@@ -184,18 +164,18 @@ function SignatureHeader({ card, twin, oddities, rates, onOpenPlayer }) {
           </ul>
         ) : null}
       </div>
-      {twin ? <TwinMatch twin={twin} onOpenPlayer={onOpenPlayer} /> : null}
     </div>
   );
 }
 
-function SignatureStats({ rates }) {
+function SignatureStats({ rates, apm }) {
   const t = useT();
-  if (!rates) return null;
+  if (!rates && !apm) return null;
   const stats = [
-    { value: rates.presses_per_minute, label: t('chart.hotkey.pressesPerMinute'), tip: t('chart.hotkey.pressesPerMinuteTip') },
-    { value: rates.rebinds_per_minute, label: t('chart.hotkey.rebindsPerMinute'), tip: t('chart.hotkey.rebindsPerMinuteTip') },
-  ];
+    apm ? { value: apm, label: t('chart.hotkey.medianApm'), tip: t('chart.hotkey.medianApmTip') } : null,
+    rates ? { value: rates.presses_per_minute, label: t('chart.hotkey.pressesPerMinute'), tip: t('chart.hotkey.pressesPerMinuteTip') } : null,
+    rates ? { value: rates.rebinds_per_minute, label: t('chart.hotkey.rebindsPerMinute'), tip: t('chart.hotkey.rebindsPerMinuteTip') } : null,
+  ].filter(Boolean);
   return (
     <div className="hk-sig-stats">
       {stats.map((s) => (
@@ -248,13 +228,54 @@ const sharePercent = (uses, total) => {
   return pct < 1 ? '<1%' : `${Math.round(pct)}%`;
 };
 
-function SignatureCard({ card, twin, oddities, rates, productionStyle, onOpenPlayer }) {
+const versusLabel = (t, opponents) => {
+  const races = opponents.map((race) => t(`race.${race.toLowerCase()}`));
+  return races.length === 1
+    ? t('chart.hotkey.typical.versusOne', { race: races[0] })
+    : t('chart.hotkey.typical.versusTwo', { first: races[0], second: races[1] });
+};
+
+function TypicalPicker({ card, view, onView }) {
   const t = useT();
-  const keysByNumber = new Map((card.keys || []).map((k) => [k.key, k]));
-  const totalUses = (card.keys || []).reduce((sum, k) => sum + (k.uses || 0), 0);
+  const shown = view === 'alternate' ? card.alternate : card.typical;
+  const byMatchup = card.typical?.opponents?.length && card.alternate?.opponents?.length;
+  const options = !card.alternate ? [] : byMatchup
+    ? [['typical', versusLabel(t, card.typical.opponents)], ['alternate', versusLabel(t, card.alternate.opponents)]]
+    : [['typical', t('chart.hotkey.typical.mostTypical')], ['alternate', t('chart.hotkey.typical.secondStyle')]];
+  return (
+    <div className="hk-sig-typical" title={t('chart.hotkey.typical.tip')}>
+      {options.length ? (
+        <div className="hk-sig-typical-tabs" role="tablist">
+          {options.map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              role="tab"
+              aria-selected={view === value}
+              className={`hk-sig-typical-tab ${view === value ? 'is-active' : ''}`}
+              onClick={() => onView(value)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      ) : <b>{t('chart.hotkey.typical.mostTypical')}</b>}
+      <span className="hk-sig-note-quiet">{t('chart.hotkey.typical.matches', { matches: shown.matches, games: card.games })}</span>
+    </div>
+  );
+}
+
+function SignatureCard({ card, oddities, rates, productionStyle }) {
+  const t = useT();
+  const [view, setView] = React.useState('typical');
+  const shown = (view === 'alternate' && card.alternate) || card.typical;
+  const keys = shown ? shown.keys || [] : card.keys || [];
+  const keysByNumber = new Map(keys.map((k) => [k.key, k]));
+  const totalUses = keys.reduce((sum, k) => sum + (k.uses || 0), 0);
   return (
     <div className="hk-sig-card">
-      <SignatureHeader card={card} twin={twin} oddities={oddities} rates={rates} onOpenPlayer={onOpenPlayer} />
+      <SignatureHeader card={card} oddities={oddities} rates={rates} apm={card.median_apm} />
+      {card.typical ? <TypicalPicker card={card} view={shown === card.alternate ? 'alternate' : 'typical'} onView={setView} /> : null}
       {KEY_ORDER.map((n) => {
         const key = keysByNumber.get(n);
         if (!key || !(key.runs || []).length) return null;
@@ -325,7 +346,7 @@ function SignatureCard({ card, twin, oddities, rates, productionStyle, onOpenPla
   );
 }
 
-export default function HotkeySignature({ payload, loadingNotice = '', onOpenPlayer = null }) {
+export default function HotkeySignature({ payload, loadingNotice = '' }) {
   const t = useT();
   const cards = payload?.cards || [];
   if (!cards.length) {
@@ -337,7 +358,7 @@ export default function HotkeySignature({ payload, loadingNotice = '', onOpenPla
   }
   return (
     <div className="hk-sigs">
-      {cards.map((card) => <SignatureCard key={card.race} card={card} twin={payload?.twins?.[card.race]} oddities={payload?.oddities?.[card.race]} rates={payload?.rates?.[card.race]} productionStyle={payload?.production_styles?.[card.race]} onOpenPlayer={onOpenPlayer} />)}
+      {cards.map((card) => <SignatureCard key={card.race} card={card} oddities={payload?.oddities?.[card.race]} rates={payload?.rates?.[card.race]} productionStyle={payload?.production_styles?.[card.race]} />)}
     </div>
   );
 }

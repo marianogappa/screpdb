@@ -2644,7 +2644,8 @@ function App() {
   const [loudUpdateDismissed, setLoudUpdateDismissed] = useState(false);
   const [stopped, setStopped] = useState(false);
   const [bnetStatus, setBnetStatus] = useState(null);
-  const emptyDbAutoOpenRef = useRef(false);
+  // A link to a built-in profile works without replays, so it is not hidden behind the empty-library prompt.
+  const emptyDbAutoOpenRef = useRef(initialMainRoute.view === 'player' && isFeaturedPlayerKey(initialMainRoute.playerKey));
   const [globalReplayFilterConfig, setGlobalReplayFilterConfig] = useState(null);
   const [globalReplayFilterSaving, setGlobalReplayFilterSaving] = useState(false);
   const [globalReplayFilterError, setGlobalReplayFilterError] = useState('');
@@ -7855,7 +7856,7 @@ function App() {
                       {mainPlayerHotkeySigLoading ? <div className="chart-empty">{t('hotkeys.loadingSignature')}</div> : null}
                       {!mainPlayerHotkeySigLoading && mainPlayerHotkeySigError ? <div className="chart-empty">{mainPlayerHotkeySigError}</div> : null}
                       {!mainPlayerHotkeySigLoading && !mainPlayerHotkeySigError && mainPlayerHotkeySig ? (
-                        <HotkeySignature payload={mainPlayerHotkeySig} loadingNotice={libraryLoadingCopy} onOpenPlayer={openMainPlayer} />
+                        <HotkeySignature payload={mainPlayerHotkeySig} loadingNotice={libraryLoadingCopy} />
                       ) : null}
                     </div>
                   )}

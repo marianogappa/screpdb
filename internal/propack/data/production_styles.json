@@ -43,6 +43,13 @@
         "games": 28
       }
     },
+    "bisu": {
+      "Protoss": {
+        "style": "keys_all_game",
+        "share": 0.5,
+        "games": 10
+      }
+    },
     "bliss": {
       "Zerg": {
         "style": "keys_all_game",
@@ -153,6 +160,13 @@
         "style": "keys_all_game",
         "share": 1,
         "games": 9
+      }
+    },
+    "jaedong": {
+      "Zerg": {
+        "style": "keys_all_game",
+        "share": 1,
+        "games": 38
       }
     },
     "jiter": {
