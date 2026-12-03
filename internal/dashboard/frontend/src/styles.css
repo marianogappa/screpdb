@@ -8137,12 +8137,8 @@ h2 .featured-badge { font-size: 0.42em; vertical-align: middle; margin-left: 10p
   margin-left: auto;
 }
 
-.engine-speedup { position: relative; display: inline-flex; }
-.engine-speedup-link { color: #93c5fd; text-decoration: underline dotted; cursor: help; }
-.engine-speedup-bubble { position: absolute; right: 0; top: 100%; z-index: 30; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; width: 280px; margin-top: 6px; padding: 10px 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.2); background: rgba(9,10,16,0.97); color: rgba(255,255,255,0.92); font-size: 0.76rem; line-height: 1.35; box-shadow: 0 8px 24px rgba(0,0,0,0.35); opacity: 0; pointer-events: none; transition: opacity 0.12s ease; }
-.engine-speedup-bubble::before { content: ''; position: absolute; left: 0; right: 0; top: -8px; height: 8px; }
-.engine-speedup:hover .engine-speedup-bubble, .engine-speedup:focus-within .engine-speedup-bubble { opacity: 1; pointer-events: auto; }
-.engine-speedup { white-space: normal; }
+.engine-speedup-link { margin-left: 8px; padding: 0; border: none; background: none; font: inherit; color: #93c5fd; text-decoration: underline dotted; cursor: pointer; }
+.engine-speedup-link:hover { color: #bfdbfe; }
 .skill-subs { grid-column: 2; display: grid; grid-template-columns: minmax(130px, 180px) minmax(0, 1fr); column-gap: 24px; row-gap: 22px; margin: 22px 0 8px; }
 .skill-submetrics-head--label { grid-column: 1; margin-top: 0; }
 .skill-compare-axis { grid-column: 2; display: flex; justify-content: space-between; font-size: 0.78rem; font-weight: 600; color: rgba(255,255,255,0.55); }
@@ -8660,4 +8656,24 @@ button.skill-compare-marker:hover { color: #fff; }
 .session-skill-trend--down {
   color: rgb(248, 113, 113);
   background: rgba(248, 113, 113, 0.14);
+}
+
+.spicy-panel { display: flex; flex-direction: column; }
+.spicy-intro { margin: 0 0 6px; color: rgba(255,255,255,0.65); font-size: 0.85rem; }
+.spicy-row { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 16px 0; border-top: 1px solid rgba(255,255,255,0.08); }
+.spicy-row:first-of-type { border-top: none; }
+.spicy-row-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 auto; }
+.spicy-row-title { font-size: 1rem; font-weight: 600; color: #fff; }
+.spicy-row-body { font-size: 0.85rem; line-height: 1.4; color: rgba(255,255,255,0.78); }
+.spicy-row-cost { display: flex; gap: 6px; align-items: baseline; font-size: 0.76rem; color: rgba(253,186,116,0.85); }
+.spicy-row-control { flex: 0 0 auto; display: flex; justify-content: flex-end; max-width: 55%; }
+.spicy-row-control .global-filter-option-list { justify-content: flex-end; }
+.spicy-switch input { width: 18px; height: 18px; accent-color: #64a0ff; cursor: pointer; }
+.spicy-progress { display: flex; align-items: center; gap: 10px; }
+.spicy-stop { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.25); color: #fff; }
+.spicy-stop:hover:not(:disabled) { background: rgba(255,255,255,0.16); }
+@media (max-width: 640px) {
+  .spicy-row { flex-direction: column; align-items: stretch; gap: 12px; }
+  .spicy-row-control { max-width: none; justify-content: flex-start; }
+  .spicy-row-control .global-filter-option-list { justify-content: flex-start; }
 }

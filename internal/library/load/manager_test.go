@@ -160,3 +160,25 @@ func TestSetFolderOutlivesTheRequestThatAskedForIt(t *testing.T) {
 		return snap.Len() == 1 && snap.Replays[0].FileName() == "bgh.rep"
 	})
 }
+
+func TestManagerSetMaxReplaysReloadsUnderTheNewCap(t *testing.T) {
+	dir := corpusDir(t, "SomaJyJ.rep", "bgh.rep")
+	lib := newLibrary(t)
+	manager := newTestManager(t, lib, dir)
+	manager.opts.Loader.MaxReplays = 1
+
+	if err := manager.Start(context.Background()); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	waitFor(t, "the capped load", func() bool {
+		return lib.Progress().Phase == library.PhaseWatching && lib.Snapshot().Len() == 1
+	})
+	if got := manager.FolderReplays(); got != 2 {
+		t.Fatalf("folder replays %d, want 2", got)
+	}
+
+	if err := manager.SetMaxReplays(-1); err != nil {
+		t.Fatalf("SetMaxReplays: %v", err)
+	}
+	waitFor(t, "the uncapped load", func() bool { return lib.Snapshot().Len() == 2 })
+}

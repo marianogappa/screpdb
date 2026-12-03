@@ -2631,6 +2631,7 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [showGlobalReplayFilter, setShowGlobalReplayFilter] = useState(false);
+  const [settingsInitialTab, setSettingsInitialTab] = useState('folder');
   const [replayCount, setReplayCount] = useState(null);
   const [currentVersion, setCurrentVersion] = useState('');
   const [currentCommit, setCurrentCommit] = useState('');
@@ -3916,6 +3917,7 @@ function App() {
       }
       if (totalReplays === 0 && !isLibraryLoading(library?.status) && !emptyDbAutoOpenRef.current) {
         emptyDbAutoOpenRef.current = true;
+        setSettingsInitialTab('folder');
         setShowGlobalReplayFilter(true);
       }
       return data;
@@ -4076,8 +4078,7 @@ function App() {
     <EngineProgressNote
       coverage={engineCoverage}
       allCores={Boolean(featureFlags?.engine_pass_all_cores)}
-      saving={featureFlagsSaving}
-      onEnableAllCores={() => handleFeatureFlagToggle('engine_pass_all_cores', true)}
+      onSpeedUp={() => openSettings('spicy')}
     />
   );
   const libraryWasLoadingRef = useRef(libraryLoading);
@@ -4087,6 +4088,15 @@ function App() {
     if (finished && mainPlayersSkill) loadMainPlayersSkill();
     if (finished && activeView === 'player' && selectedPlayerKey) loadMainPlayerHotkeySignature(selectedPlayerKey);
   }, [libraryLoading]);
+
+  const openSettings = (tab) => {
+    setGlobalReplayFilterError('');
+    loadGlobalReplayFilterConfig().catch((err) => {
+      console.error('Failed to refresh global replay filter config:', err);
+    });
+    setSettingsInitialTab(tab);
+    setShowGlobalReplayFilter(true);
+  };
 
   const handleSaveGlobalReplayFilter = async (nextConfig) => {
     try {
@@ -5997,13 +6007,7 @@ function App() {
             ) : null}
             <button
               type="button"
-              onClick={() => {
-                setGlobalReplayFilterError('');
-                loadGlobalReplayFilterConfig().catch((err) => {
-                  console.error('Failed to refresh global replay filter config:', err);
-                });
-                setShowGlobalReplayFilter(true);
-              }}
+              onClick={() => openSettings('folder')}
               className="workflow-nav-text-action"
             >
               {t('nav.settings')}
@@ -7934,6 +7938,7 @@ function App() {
           onLoadSampleSet={handleLoadSampleSet}
           onUseDetectedFolder={handleUseDetectedFolder}
           onDismissMessage={() => setLibraryMessage('')}
+          initialTab={settingsInitialTab}
         />
       )}
 

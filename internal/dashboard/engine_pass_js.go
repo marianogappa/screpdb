@@ -18,3 +18,9 @@ func (d *Dashboard) engineUpgrading(int64) bool { return false }
 func (d *Dashboard) completeFallback(int64) (int64, bool) { return 0, false }
 
 func (d *Dashboard) closeEnginePass() {}
+
+func (d *Dashboard) engineRerunStatus() engineRerun { return engineRerun{State: engineStateOff} }
+
+func (d *Dashboard) startEngineRerun() {}
+
+func (d *Dashboard) stopEngineRerun() {}

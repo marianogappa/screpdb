@@ -101,6 +101,14 @@ func (s *FileSettings) SetIngestInputDir(_ context.Context, _ string, inputDir s
 	return s.saveLocked(next)
 }
 
+func (s *FileSettings) SetMaxReplays(n int) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	next := s.current
+	next.MaxReplays = n
+	return s.saveLocked(next)
+}
+
 func (s *FileSettings) GetFeatureFlagsJSON(_ context.Context, _ string) (string, error) {
 	raw, err := json.Marshal(s.Settings().FeatureFlags)
 	if err != nil {
