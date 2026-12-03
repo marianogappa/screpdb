@@ -145,6 +145,9 @@ func get(rawURL string) ([]byte, error) {
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("HTTP %d", resp.StatusCode)
 	}
+	if got := resp.Request.URL.Path; got != req.URL.Path {
+		return nil, fmt.Errorf("redirected to %s, likely a bot check", got)
+	}
 	return io.ReadAll(io.LimitReader(resp.Body, 8<<20))
 }
 
