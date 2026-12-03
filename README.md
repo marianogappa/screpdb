@@ -293,18 +293,18 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 
 <!-- IO-AUDIT:START -->
 ```
-2026-12-03  OK. Drops the ShieldBattery pro list CI check (TL.net now sends scripts to a bot check); scripts/sb-pros can read a browser-saved copy of the post via -page. Dev script and CI only, no app code, paths or I/O surface change.
+2026-12-03  OK. Refreshes the embedded ShieldBattery pro list from the TL.net post (adds True); data file only, no app code, paths or I/O surface change.
 ```
 
 <details>
 <summary>Older I/O safety audit entries (click to expand, five most recent)</summary>
 
 ```
+2026-12-03  OK. Drops the ShieldBattery pro list CI check (TL.net now sends scripts to a bot check); scripts/sb-pros can read a browser-saved copy of the post via -page. Dev script and CI only, no app code, paths or I/O surface change.
 2026-12-03  OK. Hotkey cards show the player's most typical real game (second style and matchup labels when they split), median APM, main race first for built-in players, no closest-layout match; built-in pack data regenerated offline. Reads only replay data already in memory: no new paths, network calls or allowlists.
 2026-11-30  OK. Late-game hotkeys article: clearer wording for the two key-keeping habits, a note telling them apart, and three players added to the roster; static website content only, no app code, paths, network calls or allowlists change.
 2026-11-29  OK. Gives the late-game hotkeys article a 1200x630 PNG share card in its og and twitter image tags; static website content only, no app code, paths, network calls or allowlists change.
 2026-11-29  OK. Publishes the late-game hotkeys article on the website (site/drafts moved to site/articles, news entry added) with corrected player lists; static website content only, no app code, paths, network calls or allowlists change.
-2026-11-28  OK. The Skill tab of a game with three or more rated players shows each submetric as a bar per player growing from the game average, with a star on the player ahead of everyone; frontend only, no new paths, network calls or allowlist changes.
 ```
 
 </details>
