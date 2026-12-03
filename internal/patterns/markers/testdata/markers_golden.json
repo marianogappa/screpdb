@@ -3,8 +3,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~11 Hatch\"}"
+        "pattern_name": "Build Order: 12 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":99,\"found\":true},{\"second\":117,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -33,8 +33,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 2-Base Bio",
-        "value": "{\"expert_actuals\":[{\"second\":55,\"found\":true},{\"second\":85,\"found\":true},{\"second\":174,\"found\":true},{\"second\":238,\"found\":true},{\"second\":161,\"found\":true}]}"
+        "pattern_name": "Build Order: Rax CC Academy",
+        "value": "{\"expert_actuals\":[{\"second\":55,\"found\":true},{\"second\":85,\"found\":true},{\"second\":161,\"found\":true},{\"second\":238,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -87,7 +87,7 @@
       },
       {
         "replay_player_id": 2,
-        "pattern_name": "Build Order: Forge Expand",
+        "pattern_name": "Build Order: Forge Cannon Nexus",
         "value": "{\"expert_actuals\":[{\"second\":46,\"found\":true},{\"second\":73,\"found\":true},{\"second\":108,\"found\":true},{\"second\":241,\"found\":true}]}"
       },
       {
@@ -102,8 +102,8 @@
       },
       {
         "replay_player_id": 3,
-        "pattern_name": "Build Order: 1 Gate Core",
-        "value": "{\"expert_actuals\":[{\"second\":44,\"found\":true},{\"second\":81,\"found\":true},{\"second\":110,\"found\":true},{\"second\":126,\"found\":true}]}"
+        "pattern_name": "Build Order: Gate Core Gate",
+        "value": "{\"expert_actuals\":[{\"second\":44,\"found\":true},{\"second\":81,\"found\":true},{\"second\":110,\"found\":true},{\"second\":126,\"found\":true},{\"second\":156,\"found\":true}]}"
       },
       {
         "replay_player_id": 3,
@@ -117,8 +117,13 @@
       },
       {
         "replay_player_id": 4,
-        "pattern_name": "Build Order: 1-Base Bio",
-        "value": "{\"expert_actuals\":[{\"second\":40,\"found\":true},{\"second\":101,\"found\":true},{\"second\":144,\"found\":true},{\"second\":226,\"found\":true}]}"
+        "pattern_name": "Bio",
+        "value": "1804"
+      },
+      {
+        "replay_player_id": 4,
+        "pattern_name": "Build Order: 1 Fact",
+        "value": "{\"expert_actuals\":[{\"second\":40,\"found\":true},{\"second\":101,\"found\":true},{\"second\":144,\"found\":true},{\"second\":211,\"found\":true}]}"
       },
       {
         "replay_player_id": 4,
@@ -166,8 +171,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 10 Pool",
-        "value": "{\"expert_actuals\":[{\"second\":86,\"found\":true},{\"second\":140,\"found\":true}]}"
+        "pattern_name": "Build Order: 10 Gas 9 Pool",
+        "value": "{\"expert_actuals\":[{\"second\":83,\"found\":true},{\"second\":86,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -181,8 +186,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~11 Hatch\"}"
+        "pattern_name": "Build Order: 12 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":99,\"found\":true},{\"second\":118,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -195,8 +200,13 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 1-1-1 Tankless Mech",
+        "pattern_name": "Build Order: 1-1-1",
         "value": "{\"expert_actuals\":[{\"second\":57,\"found\":true},{\"second\":86,\"found\":true},{\"second\":119,\"found\":true},{\"second\":175,\"found\":true},{\"second\":229,\"found\":true}]}"
+      },
+      {
+        "replay_player_id": 0,
+        "pattern_name": "Goliath",
+        "value": "598"
       },
       {
         "replay_player_id": 0,
@@ -224,8 +234,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~10 Overpool\"}"
+        "pattern_name": "Build Order: 11 Pool",
+        "value": "{\"expert_actuals\":[{\"second\":83,\"found\":true},{\"second\":138,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -248,8 +258,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~10 Hatch\"}"
+        "pattern_name": "Build Order: 11 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":93,\"found\":true},{\"second\":113,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -258,7 +268,7 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Forge Expand",
+        "pattern_name": "Build Order: Forge Cannon Nexus",
         "value": "{\"expert_actuals\":[{\"second\":48,\"found\":true},{\"second\":89,\"found\":true},{\"second\":172,\"found\":true},{\"second\":215,\"found\":true}]}"
       },
       {
@@ -272,8 +282,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~10 Hatch\"}"
+        "pattern_name": "Build Order: 11 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":100,\"found\":true},{\"second\":116,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -282,8 +292,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 2-Base Bio",
-        "value": "{\"expert_actuals\":[{\"second\":80,\"found\":true},{\"second\":57,\"found\":true},{\"second\":212,\"found\":true},{\"found\":false},{\"second\":202,\"found\":true}]}"
+        "pattern_name": "Build Order: Rax CC",
+        "value": "{\"expert_actuals\":[{\"second\":80,\"found\":true},{\"second\":57,\"found\":true},{\"second\":202,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -301,8 +311,13 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~10 Hatch\"}"
+        "pattern_name": "Build Order: 11 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":95,\"found\":true},{\"second\":114,\"found\":true}]}"
+      },
+      {
+        "replay_player_id": 1,
+        "pattern_name": "Build Order: 1 Fact",
+        "value": "{\"expert_actuals\":[{\"second\":134,\"found\":true},{\"second\":54,\"found\":true},{\"found\":false},{\"second\":115,\"found\":true}],\"modifiers\":[\"proxy\"]}"
       },
       {
         "replay_player_id": 1,
@@ -312,6 +327,11 @@
       {
         "replay_player_id": 1,
         "pattern_name": "Never upgraded",
+        "value": "252"
+      },
+      {
+        "replay_player_id": 1,
+        "pattern_name": "Tankless Mech",
         "value": "252"
       }
     ]
@@ -335,8 +355,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~10 Overpool\"}"
+        "pattern_name": "Build Order: 11 Pool",
+        "value": "{\"expert_actuals\":[{\"second\":82,\"found\":true},{\"second\":135,\"found\":true}]}"
       }
     ]
   },
@@ -344,8 +364,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~10 Overpool\"}"
+        "pattern_name": "Build Order: 11 Pool",
+        "value": "{\"expert_actuals\":[{\"second\":82,\"found\":true},{\"second\":134,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -373,8 +393,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~10 Overpool\"}"
+        "pattern_name": "Build Order: 11 Pool",
+        "value": "{\"expert_actuals\":[{\"second\":83,\"found\":true},{\"second\":136,\"found\":true}]}"
       }
     ]
   },
@@ -382,8 +402,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~11 Hatch\"}"
+        "pattern_name": "Build Order: 12 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":99,\"found\":true},{\"second\":117,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -402,8 +422,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 2-Base Bio",
-        "value": "{\"expert_actuals\":[{\"second\":58,\"found\":true},{\"second\":87,\"found\":true},{\"second\":174,\"found\":true},{\"second\":246,\"found\":true},{\"second\":171,\"found\":true}]}"
+        "pattern_name": "Build Order: Rax CC Fact",
+        "value": "{\"expert_actuals\":[{\"second\":58,\"found\":true},{\"second\":87,\"found\":true},{\"second\":174,\"found\":true},{\"second\":225,\"found\":true},{\"second\":171,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -436,8 +456,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~11 Hatch\"}"
+        "pattern_name": "Build Order: 12 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":102,\"found\":true},{\"second\":124,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -450,13 +470,13 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~11 Hatch\"}"
+        "pattern_name": "Build Order: 12 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":98,\"found\":true},{\"second\":116,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 2-Base Bio",
-        "value": "{\"expert_actuals\":[{\"second\":75,\"found\":true},{\"second\":50,\"found\":true},{\"found\":false},{\"found\":false},{\"second\":239,\"found\":true}]}"
+        "pattern_name": "Build Order: Rax CC",
+        "value": "{\"expert_actuals\":[{\"second\":75,\"found\":true},{\"second\":50,\"found\":true},{\"second\":239,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -474,8 +494,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~11 Hatch\"}"
+        "pattern_name": "Build Order: 12 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":100,\"found\":true},{\"second\":115,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -498,8 +518,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 1-Base Bio",
-        "value": "{\"expert_actuals\":[{\"second\":79,\"found\":true},{\"second\":56,\"found\":true},{\"found\":false},{\"found\":false}]}"
+        "pattern_name": "Build Order: 2 Rax",
+        "value": "{\"expert_actuals\":[{\"second\":79,\"found\":true},{\"second\":56,\"found\":true},{\"second\":211,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -522,8 +542,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 1 Gate Core",
-        "value": "{\"expert_actuals\":[{\"second\":50,\"found\":true},{\"second\":77,\"found\":true},{\"second\":92,\"found\":true},{\"second\":120,\"found\":true}]}"
+        "pattern_name": "Build Order: Gate Core Expand",
+        "value": "{\"expert_actuals\":[{\"second\":50,\"found\":true},{\"second\":77,\"found\":true},{\"second\":92,\"found\":true},{\"second\":120,\"found\":true},{\"second\":209,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -537,8 +557,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 1-Base Mech",
-        "value": "{\"expert_actuals\":[{\"second\":57,\"found\":true},{\"second\":86,\"found\":true},{\"second\":96,\"found\":true},{\"second\":147,\"found\":true},{\"second\":236,\"found\":true}]}"
+        "pattern_name": "Build Order: 2 Fact",
+        "value": "{\"expert_actuals\":[{\"second\":57,\"found\":true},{\"second\":86,\"found\":true},{\"second\":96,\"found\":true},{\"second\":147,\"found\":true},{\"second\":186,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -556,8 +576,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 1-Base Mech",
-        "value": "{\"expert_actuals\":[{\"second\":58,\"found\":true},{\"second\":85,\"found\":true},{\"second\":100,\"found\":true},{\"second\":153,\"found\":true},{\"second\":235,\"found\":true}]}"
+        "pattern_name": "Build Order: 2 Fact",
+        "value": "{\"expert_actuals\":[{\"second\":58,\"found\":true},{\"second\":85,\"found\":true},{\"second\":100,\"found\":true},{\"second\":153,\"found\":true},{\"second\":188,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -602,6 +622,16 @@
         "replay_player_id": 0,
         "pattern_name": "Never upgraded",
         "value": "412"
+      },
+      {
+        "replay_player_id": 1,
+        "pattern_name": "Bio",
+        "value": "412"
+      },
+      {
+        "replay_player_id": 1,
+        "pattern_name": "Build Order: Rax CC Fact",
+        "value": "{\"expert_actuals\":[{\"second\":59,\"found\":true},{\"second\":91,\"found\":true},{\"second\":198,\"found\":true},{\"second\":372,\"found\":true},{\"second\":147,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -658,8 +688,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 1 Fact Expa Mech",
-        "value": "{\"expert_actuals\":[{\"second\":63,\"found\":true},{\"second\":84,\"found\":true},{\"second\":97,\"found\":true},{\"second\":158,\"found\":true},{\"second\":211,\"found\":true},{\"second\":247,\"found\":true}]}"
+        "pattern_name": "Build Order: 1 Fact Expand",
+        "value": "{\"expert_actuals\":[{\"second\":63,\"found\":true},{\"second\":84,\"found\":true},{\"second\":97,\"found\":true},{\"second\":158,\"found\":true},{\"second\":211,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -678,8 +708,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 1 Gate Core",
-        "value": "{\"expert_actuals\":[{\"second\":48,\"found\":true},{\"second\":77,\"found\":true},{\"second\":94,\"found\":true},{\"second\":118,\"found\":true}]}"
+        "pattern_name": "Build Order: Gate Core Expand",
+        "value": "{\"expert_actuals\":[{\"second\":48,\"found\":true},{\"second\":77,\"found\":true},{\"second\":94,\"found\":true},{\"second\":118,\"found\":true},{\"second\":244,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -707,8 +737,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 1 Gate Core",
-        "value": "{\"expert_actuals\":[{\"second\":48,\"found\":true},{\"second\":74,\"found\":true},{\"second\":119,\"found\":true},{\"second\":144,\"found\":true}]}"
+        "pattern_name": "Build Order: Gate Core Gate",
+        "value": "{\"expert_actuals\":[{\"second\":48,\"found\":true},{\"second\":74,\"found\":true},{\"second\":119,\"found\":true},{\"second\":144,\"found\":true},{\"second\":224,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -727,8 +757,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 1 Fact Expa Mech",
-        "value": "{\"expert_actuals\":[{\"second\":56,\"found\":true},{\"second\":85,\"found\":true},{\"second\":100,\"found\":true},{\"second\":154,\"found\":true},{\"second\":237,\"found\":true},{\"second\":274,\"found\":true}]}"
+        "pattern_name": "Build Order: 1 Fact Expand",
+        "value": "{\"expert_actuals\":[{\"second\":56,\"found\":true},{\"second\":85,\"found\":true},{\"second\":100,\"found\":true},{\"second\":154,\"found\":true},{\"second\":237,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -746,8 +776,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 1 Gate Core",
-        "value": "{\"expert_actuals\":[{\"second\":47,\"found\":true},{\"second\":74,\"found\":true},{\"second\":92,\"found\":true},{\"second\":115,\"found\":true}]}"
+        "pattern_name": "Build Order: Gate Core Expand",
+        "value": "{\"expert_actuals\":[{\"second\":47,\"found\":true},{\"second\":74,\"found\":true},{\"second\":92,\"found\":true},{\"second\":115,\"found\":true},{\"second\":202,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -756,8 +786,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 1 Fact Expa Mech",
-        "value": "{\"expert_actuals\":[{\"second\":54,\"found\":true},{\"second\":90,\"found\":true},{\"second\":99,\"found\":true},{\"second\":150,\"found\":true},{\"second\":209,\"found\":true},{\"second\":334,\"found\":true}]}"
+        "pattern_name": "Build Order: 1 Fact Expand",
+        "value": "{\"expert_actuals\":[{\"second\":54,\"found\":true},{\"second\":90,\"found\":true},{\"second\":99,\"found\":true},{\"second\":150,\"found\":true},{\"second\":209,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -775,8 +805,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 1 Fact Expa Mech",
-        "value": "{\"expert_actuals\":[{\"second\":58,\"found\":true},{\"second\":88,\"found\":true},{\"second\":103,\"found\":true},{\"second\":153,\"found\":true},{\"second\":241,\"found\":true},{\"second\":274,\"found\":true}]}"
+        "pattern_name": "Build Order: 1 Fact Expand",
+        "value": "{\"expert_actuals\":[{\"second\":58,\"found\":true},{\"second\":88,\"found\":true},{\"second\":103,\"found\":true},{\"second\":153,\"found\":true},{\"second\":241,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -790,8 +820,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 1 Gate Core",
-        "value": "{\"expert_actuals\":[{\"second\":48,\"found\":true},{\"second\":74,\"found\":true},{\"second\":101,\"found\":true},{\"second\":126,\"found\":true}]}"
+        "pattern_name": "Build Order: 1 Gate Robo",
+        "value": "{\"expert_actuals\":[{\"second\":48,\"found\":true},{\"second\":74,\"found\":true},{\"second\":101,\"found\":true},{\"second\":126,\"found\":true},{\"second\":252,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -814,8 +844,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 1 Gate Core",
-        "value": "{\"expert_actuals\":[{\"second\":47,\"found\":true},{\"second\":73,\"found\":true},{\"second\":91,\"found\":true},{\"second\":114,\"found\":true}]}"
+        "pattern_name": "Build Order: Gate Core Expand",
+        "value": "{\"expert_actuals\":[{\"second\":47,\"found\":true},{\"second\":73,\"found\":true},{\"second\":91,\"found\":true},{\"second\":114,\"found\":true},{\"second\":247,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -839,8 +869,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Mech",
-        "value": "{\"expert_actuals\":[{\"second\":139,\"found\":true},{\"second\":86,\"found\":true},{\"second\":179,\"found\":true},{\"second\":231,\"found\":true},{\"second\":313,\"found\":true}]}"
+        "pattern_name": "Build Order: Rax CC Fact",
+        "value": "{\"expert_actuals\":[{\"second\":139,\"found\":true},{\"second\":86,\"found\":true},{\"second\":179,\"found\":true},{\"second\":231,\"found\":true},{\"second\":165,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -883,8 +913,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 1 Fact Expa Mech",
-        "value": "{\"expert_actuals\":[{\"second\":56,\"found\":true},{\"second\":85,\"found\":true},{\"second\":96,\"found\":true},{\"second\":145,\"found\":true},{\"second\":211,\"found\":true},{\"second\":246,\"found\":true}]}"
+        "pattern_name": "Build Order: 1 Fact Expand",
+        "value": "{\"expert_actuals\":[{\"second\":56,\"found\":true},{\"second\":85,\"found\":true},{\"second\":96,\"found\":true},{\"second\":145,\"found\":true},{\"second\":211,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -907,8 +937,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 1 Gate Core",
-        "value": "{\"expert_actuals\":[{\"second\":48,\"found\":true},{\"second\":71,\"found\":true},{\"second\":86,\"found\":true},{\"second\":115,\"found\":true}]}"
+        "pattern_name": "Build Order: 1 Gate Citadel",
+        "value": "{\"expert_actuals\":[{\"second\":48,\"found\":true},{\"second\":71,\"found\":true},{\"second\":86,\"found\":true},{\"second\":115,\"found\":true},{\"second\":157,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -927,8 +957,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 1-1-1 Mech",
-        "value": "{\"expert_actuals\":[{\"second\":54,\"found\":true},{\"second\":84,\"found\":true},{\"second\":167,\"found\":true},{\"second\":225,\"found\":true},{\"second\":308,\"found\":true}]}"
+        "pattern_name": "Build Order: Rax CC Fact",
+        "value": "{\"expert_actuals\":[{\"second\":54,\"found\":true},{\"second\":84,\"found\":true},{\"second\":167,\"found\":true},{\"second\":225,\"found\":true},{\"second\":143,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -955,11 +985,6 @@
   "bo_1gatenoexpa_pvt_broodwarisbest.rep": {
     "detections": [
       {
-        "replay_player_id": 0,
-        "pattern_name": "Build Order: Terran (Other)",
-        "value": "125"
-      },
-      {
         "replay_player_id": 1,
         "pattern_name": "Build Order: 1 Gate (no expa)",
         "value": "{\"expert_actuals\":[{\"second\":62,\"found\":true},{\"second\":85,\"found\":true}]}"
@@ -984,8 +1009,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 1 Fact Expa Mech",
-        "value": "{\"expert_actuals\":[{\"second\":54,\"found\":true},{\"second\":83,\"found\":true},{\"second\":98,\"found\":true},{\"second\":150,\"found\":true},{\"second\":208,\"found\":true},{\"second\":249,\"found\":true}]}"
+        "pattern_name": "Build Order: 1 Fact Expand",
+        "value": "{\"expert_actuals\":[{\"second\":54,\"found\":true},{\"second\":83,\"found\":true},{\"second\":98,\"found\":true},{\"second\":150,\"found\":true},{\"second\":208,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -999,8 +1024,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 1 Gate Core",
-        "value": "{\"expert_actuals\":[{\"second\":51,\"found\":true},{\"second\":78,\"found\":true},{\"second\":93,\"found\":true},{\"second\":132,\"found\":true}]}"
+        "pattern_name": "Build Order: Gate Core Gate",
+        "value": "{\"expert_actuals\":[{\"second\":51,\"found\":true},{\"second\":78,\"found\":true},{\"second\":93,\"found\":true},{\"second\":132,\"found\":true},{\"second\":167,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -1033,8 +1058,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 2-Base Bio",
-        "value": "{\"expert_actuals\":[{\"second\":50,\"found\":true},{\"second\":79,\"found\":true},{\"second\":240,\"found\":true},{\"second\":262,\"found\":true},{\"second\":188,\"found\":true}]}"
+        "pattern_name": "Build Order: Rax CC Rax",
+        "value": "{\"expert_actuals\":[{\"second\":50,\"found\":true},{\"second\":79,\"found\":true},{\"second\":188,\"found\":true},{\"second\":222,\"found\":true}]}"
       }
     ]
   },
@@ -1042,12 +1067,17 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 1-Base Tankless Mech",
-        "value": "{\"expert_actuals\":[{\"second\":53,\"found\":true},{\"second\":85,\"found\":true},{\"second\":96,\"found\":true},{\"second\":145,\"found\":true},{\"second\":197,\"found\":true}]}"
+        "pattern_name": "Build Order: 2 Fact",
+        "value": "{\"expert_actuals\":[{\"second\":53,\"found\":true},{\"second\":85,\"found\":true},{\"second\":96,\"found\":true},{\"second\":145,\"found\":true},{\"second\":174,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
         "pattern_name": "Never researched",
+        "value": "375"
+      },
+      {
+        "replay_player_id": 0,
+        "pattern_name": "Tankless Mech",
         "value": "375"
       },
       {
@@ -1071,8 +1101,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 2 Fact Expa Mech",
-        "value": "{\"expert_actuals\":[{\"second\":55,\"found\":true},{\"second\":88,\"found\":true},{\"second\":98,\"found\":true},{\"second\":153,\"found\":true},{\"second\":378,\"found\":true},{\"second\":250,\"found\":true}]}"
+        "pattern_name": "Build Order: 2 Fact Expand",
+        "value": "{\"expert_actuals\":[{\"second\":55,\"found\":true},{\"second\":88,\"found\":true},{\"second\":98,\"found\":true},{\"second\":153,\"found\":true},{\"second\":378,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -1096,8 +1126,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 1 Fact Expa Mech",
-        "value": "{\"expert_actuals\":[{\"second\":53,\"found\":true},{\"second\":86,\"found\":true},{\"second\":101,\"found\":true},{\"second\":152,\"found\":true},{\"second\":200,\"found\":true},{\"second\":253,\"found\":true}]}"
+        "pattern_name": "Build Order: 1 Fact Expand",
+        "value": "{\"expert_actuals\":[{\"second\":53,\"found\":true},{\"second\":86,\"found\":true},{\"second\":101,\"found\":true},{\"second\":152,\"found\":true},{\"second\":200,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -1110,8 +1140,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 1-1-1 Mech",
-        "value": "{\"expert_actuals\":[{\"second\":54,\"found\":true},{\"second\":85,\"found\":true},{\"second\":95,\"found\":true},{\"second\":145,\"found\":true},{\"second\":410,\"found\":true}]}"
+        "pattern_name": "Build Order: 2 Fact Expand",
+        "value": "{\"expert_actuals\":[{\"second\":54,\"found\":true},{\"second\":85,\"found\":true},{\"second\":95,\"found\":true},{\"second\":145,\"found\":true},{\"second\":392,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -1135,8 +1165,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 1-1-1 Mech",
-        "value": "{\"expert_actuals\":[{\"second\":49,\"found\":true},{\"second\":83,\"found\":true},{\"second\":98,\"found\":true},{\"second\":147,\"found\":true},{\"second\":392,\"found\":true}]}"
+        "pattern_name": "Build Order: 2 Fact Expand",
+        "value": "{\"expert_actuals\":[{\"second\":49,\"found\":true},{\"second\":83,\"found\":true},{\"second\":98,\"found\":true},{\"second\":147,\"found\":true},{\"second\":486,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -1194,8 +1224,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 1-1-1 Mech",
-        "value": "{\"expert_actuals\":[{\"second\":54,\"found\":true},{\"second\":83,\"found\":true},{\"second\":98,\"found\":true},{\"second\":148,\"found\":true},{\"second\":314,\"found\":true}]}"
+        "pattern_name": "Build Order: 1 Fact Expand",
+        "value": "{\"expert_actuals\":[{\"second\":54,\"found\":true},{\"second\":83,\"found\":true},{\"second\":98,\"found\":true},{\"second\":148,\"found\":true},{\"second\":243,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -1243,8 +1273,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Mech",
-        "value": "{\"expert_actuals\":[{\"second\":56,\"found\":true},{\"second\":87,\"found\":true},{\"second\":246,\"found\":true},{\"second\":303,\"found\":true},{\"second\":398,\"found\":true}]}"
+        "pattern_name": "Build Order: Rax CC Fact",
+        "value": "{\"expert_actuals\":[{\"second\":56,\"found\":true},{\"second\":87,\"found\":true},{\"second\":246,\"found\":true},{\"second\":303,\"found\":true},{\"second\":160,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -1301,7 +1331,7 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Forge Expand",
+        "pattern_name": "Build Order: Forge Cannon Nexus",
         "value": "{\"expert_actuals\":[{\"second\":48,\"found\":true},{\"second\":87,\"found\":true},{\"second\":118,\"found\":true},{\"second\":161,\"found\":true}]}"
       },
       {
@@ -1369,8 +1399,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 1-Base Bio",
-        "value": "{\"expert_actuals\":[{\"second\":75,\"found\":true},{\"second\":54,\"found\":true},{\"second\":186,\"found\":true},{\"second\":195,\"found\":true}]}"
+        "pattern_name": "Build Order: 2 Rax",
+        "value": "{\"expert_actuals\":[{\"second\":75,\"found\":true},{\"second\":54,\"found\":true},{\"second\":175,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -1379,8 +1409,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~10 Overpool\"}"
+        "pattern_name": "Build Order: 11 Pool",
+        "value": "{\"expert_actuals\":[{\"second\":81,\"found\":true},{\"second\":133,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -1403,8 +1433,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 2-Base Bio",
-        "value": "{\"expert_actuals\":[{\"second\":56,\"found\":true},{\"second\":84,\"found\":true},{\"second\":194,\"found\":true},{\"second\":214,\"found\":true},{\"second\":166,\"found\":true}]}"
+        "pattern_name": "Build Order: Rax CC Rax",
+        "value": "{\"expert_actuals\":[{\"second\":56,\"found\":true},{\"second\":84,\"found\":true},{\"second\":166,\"found\":true},{\"second\":182,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -1413,8 +1443,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~10 Hatch\"}"
+        "pattern_name": "Build Order: 11 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":94,\"found\":true},{\"second\":112,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -1437,8 +1467,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 1-Base Bio",
-        "value": "{\"expert_actuals\":[{\"second\":54,\"found\":true},{\"second\":79,\"found\":true},{\"second\":154,\"found\":true},{\"second\":185,\"found\":true}]}"
+        "pattern_name": "Build Order: 2 Rax",
+        "value": "{\"expert_actuals\":[{\"second\":54,\"found\":true},{\"second\":79,\"found\":true},{\"second\":151,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -1525,8 +1555,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Mech",
-        "value": "{\"expert_actuals\":[{\"second\":55,\"found\":true},{\"second\":108,\"found\":true},{\"second\":153,\"found\":true},{\"second\":203,\"found\":true},{\"second\":363,\"found\":true}]}"
+        "pattern_name": "Build Order: Rax CC Fact",
+        "value": "{\"expert_actuals\":[{\"second\":55,\"found\":true},{\"second\":108,\"found\":true},{\"second\":153,\"found\":true},{\"second\":203,\"found\":true},{\"second\":140,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -1539,8 +1569,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~10 Hatch\"}"
+        "pattern_name": "Build Order: 11 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":92,\"found\":true},{\"second\":110,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -1578,8 +1608,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~11 Hatch\"}"
+        "pattern_name": "Build Order: 12 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":99,\"found\":true},{\"second\":116,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -1657,8 +1687,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~11 Hatch\"}"
+        "pattern_name": "Build Order: 12 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":98,\"found\":true},{\"second\":117,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -1681,8 +1711,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~11 Hatch\"}"
+        "pattern_name": "Build Order: 12 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":102,\"found\":true},{\"second\":132,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -1698,6 +1728,11 @@
         "replay_player_id": 1,
         "pattern_name": "Build Order: 2 Starport Valkyrie",
         "value": "{\"expert_actuals\":[{\"second\":263,\"found\":true},{\"second\":284,\"found\":true},{\"second\":358,\"found\":true}],\"modifiers\":[\"expand\"]}"
+      },
+      {
+        "replay_player_id": 1,
+        "pattern_name": "Mech",
+        "value": "599"
       },
       {
         "replay_player_id": 1,
@@ -1730,8 +1765,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Nexus First",
-        "value": "{\"expert_actuals\":[{\"second\":52,\"found\":true},{\"second\":110,\"found\":true},{\"second\":155,\"found\":true}]}"
+        "pattern_name": "Build Order: Nexus Forge",
+        "value": "{\"expert_actuals\":[{\"second\":52,\"found\":true},{\"second\":110,\"found\":true},{\"second\":122,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -1754,8 +1789,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Nexus First",
-        "value": "{\"expert_actuals\":[{\"second\":48,\"found\":true},{\"second\":108,\"found\":true},{\"second\":178,\"found\":true}]}"
+        "pattern_name": "Build Order: Nexus Forge",
+        "value": "{\"expert_actuals\":[{\"second\":48,\"found\":true},{\"second\":108,\"found\":true},{\"second\":129,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -1808,8 +1843,13 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 1 Fact Expa Mech",
-        "value": "{\"expert_actuals\":[{\"second\":74,\"found\":true},{\"second\":44,\"found\":true},{\"second\":349,\"found\":true},{\"second\":401,\"found\":true},{\"second\":426,\"found\":true},{\"second\":575,\"found\":true}]}"
+        "pattern_name": "Build Order: 1 Fact Expand",
+        "value": "{\"expert_actuals\":[{\"second\":74,\"found\":true},{\"second\":44,\"found\":true},{\"second\":349,\"found\":true},{\"second\":401,\"found\":true},{\"second\":426,\"found\":true}]}"
+      },
+      {
+        "replay_player_id": 1,
+        "pattern_name": "Mech",
+        "value": "599"
       },
       {
         "replay_player_id": 1,
@@ -1827,8 +1867,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 2-Base Bio",
-        "value": "{\"expert_actuals\":[{\"second\":131,\"found\":true},{\"second\":78,\"found\":true},{\"second\":201,\"found\":true},{\"second\":216,\"found\":true},{\"second\":167,\"found\":true}]}"
+        "pattern_name": "Build Order: Rax CC Rax",
+        "value": "{\"expert_actuals\":[{\"second\":131,\"found\":true},{\"second\":78,\"found\":true},{\"second\":167,\"found\":true},{\"second\":190,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -1837,8 +1877,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~11 Hatch\"}"
+        "pattern_name": "Build Order: 12 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":97,\"found\":true},{\"second\":112,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -1856,8 +1896,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 2-Base Bio",
-        "value": "{\"expert_actuals\":[{\"second\":56,\"found\":true},{\"second\":83,\"found\":true},{\"second\":194,\"found\":true},{\"found\":false},{\"second\":173,\"found\":true}]}"
+        "pattern_name": "Build Order: Rax CC Fact",
+        "value": "{\"expert_actuals\":[{\"second\":56,\"found\":true},{\"second\":83,\"found\":true},{\"second\":194,\"found\":true},{\"second\":245,\"found\":true},{\"second\":173,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -1895,8 +1935,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~10 Hatch\"}"
+        "pattern_name": "Build Order: 11 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":95,\"found\":true},{\"second\":157,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -1949,11 +1989,6 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~11 Hatch\"}"
-      },
-      {
-        "replay_player_id": 1,
         "pattern_name": "Guardians",
         "value": "624"
       },
@@ -1998,8 +2033,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~10 Hatch\"}"
+        "pattern_name": "Build Order: 11 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":92,\"found\":true},{\"second\":112,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -2014,11 +2049,6 @@
         "replay_player_id": 0,
         "pattern_name": "Build Order: 4 Pool",
         "value": "{\"expert_actuals\":[{\"second\":34,\"found\":true},{\"found\":false}]}"
-      },
-      {
-        "replay_player_id": 1,
-        "pattern_name": "Build Order: Gateway (Other)",
-        "value": "150"
       }
     ]
   },
@@ -2041,8 +2071,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Nexus First",
-        "value": "{\"expert_actuals\":[{\"second\":51,\"found\":true},{\"second\":106,\"found\":true},{\"second\":171,\"found\":true}]}"
+        "pattern_name": "Build Order: Nexus Forge",
+        "value": "{\"expert_actuals\":[{\"second\":51,\"found\":true},{\"second\":106,\"found\":true},{\"second\":119,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -2119,8 +2149,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 2-Base Bio",
-        "value": "{\"expert_actuals\":[{\"second\":57,\"found\":true},{\"second\":89,\"found\":true},{\"second\":320,\"found\":true},{\"second\":365,\"found\":true},{\"second\":145,\"found\":true}]}"
+        "pattern_name": "Build Order: Rax CC Academy",
+        "value": "{\"expert_actuals\":[{\"second\":57,\"found\":true},{\"second\":89,\"found\":true},{\"second\":145,\"found\":true},{\"second\":365,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -2153,8 +2183,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Forge Expand",
-        "value": "{\"expert_actuals\":[{\"second\":48,\"found\":true},{\"second\":91,\"found\":true},{\"second\":150,\"found\":true},{\"second\":131,\"found\":true}]}"
+        "pattern_name": "Build Order: Forge Nexus Cannon",
+        "value": "{\"expert_actuals\":[{\"second\":48,\"found\":true},{\"second\":91,\"found\":true},{\"second\":131,\"found\":true},{\"second\":150,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -2210,11 +2240,6 @@
   "bo_7pool_zvt_3050sdsd.rep": {
     "detections": [
       {
-        "replay_player_id": 0,
-        "pattern_name": "Build Order: Terran (Other)",
-        "value": "93"
-      },
-      {
         "replay_player_id": 1,
         "pattern_name": "Build Order: 7 Pool",
         "value": "{\"expert_actuals\":[{\"second\":53,\"found\":true},{\"found\":false}]}"
@@ -2242,11 +2267,6 @@
         "replay_player_id": 0,
         "pattern_name": "Viewport Multitasking",
         "value": "{\"switches_per_minute\":10.832432432432434}"
-      },
-      {
-        "replay_player_id": 1,
-        "pattern_name": "Build Order: 2-Base Bio",
-        "value": "{\"expert_actuals\":[{\"second\":56,\"found\":true},{\"second\":128,\"found\":true},{\"second\":322,\"found\":true},{\"second\":340,\"found\":true},{\"second\":123,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -2322,8 +2342,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~9 Pool\"}"
+        "pattern_name": "Build Order: 9 Pool",
+        "value": "{\"expert_actuals\":[{\"second\":72,\"found\":true},{\"second\":127,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -2357,8 +2377,8 @@
       },
       {
         "replay_player_id": 5,
-        "pattern_name": "Build Order: 1 Gate Core",
-        "value": "{\"expert_actuals\":[{\"second\":49,\"found\":true},{\"second\":79,\"found\":true},{\"second\":100,\"found\":true},{\"second\":123,\"found\":true}]}"
+        "pattern_name": "Build Order: Gate Core Gate",
+        "value": "{\"expert_actuals\":[{\"second\":49,\"found\":true},{\"second\":79,\"found\":true},{\"second\":100,\"found\":true},{\"second\":123,\"found\":true},{\"second\":160,\"found\":true}]}"
       },
       {
         "replay_player_id": 6,
@@ -2367,8 +2387,13 @@
       },
       {
         "replay_player_id": 7,
-        "pattern_name": "Build Order: 1-1-1 Mech",
+        "pattern_name": "Build Order: 1-1-1",
         "value": "{\"expert_actuals\":[{\"second\":53,\"found\":true},{\"second\":83,\"found\":true},{\"second\":101,\"found\":true},{\"second\":157,\"found\":true},{\"second\":214,\"found\":true}]}"
+      },
+      {
+        "replay_player_id": 7,
+        "pattern_name": "Mech",
+        "value": "438"
       },
       {
         "replay_player_id": 7,
@@ -2381,6 +2406,11 @@
     "detections": [
       {
         "replay_player_id": 0,
+        "pattern_name": "Bio",
+        "value": "302"
+      },
+      {
+        "replay_player_id": 0,
         "pattern_name": "Build Order: BBS",
         "value": "{\"expert_actuals\":[{\"second\":79,\"found\":true},{\"second\":94,\"found\":true},{\"second\":104,\"found\":true}],\"modifiers\":[\"proxy\"]}"
       },
@@ -2391,8 +2421,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 1 Gate Core",
-        "value": "{\"expert_actuals\":[{\"second\":47,\"found\":true},{\"second\":75,\"found\":true},{\"second\":93,\"found\":true},{\"second\":118,\"found\":true}]}"
+        "pattern_name": "Build Order: Gate Core Gate",
+        "value": "{\"expert_actuals\":[{\"second\":47,\"found\":true},{\"second\":75,\"found\":true},{\"second\":93,\"found\":true},{\"second\":118,\"found\":true},{\"second\":198,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -2403,6 +2433,11 @@
   },
   "bo_bbs_tvp_sstjumja.rep": {
     "detections": [
+      {
+        "replay_player_id": 0,
+        "pattern_name": "Bio",
+        "value": "370"
+      },
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: BBS",
@@ -2458,8 +2493,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~10 Hatch\"}"
+        "pattern_name": "Build Order: 11 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":97,\"found\":true},{\"second\":116,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -2478,8 +2513,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 2-Base Bio",
-        "value": "{\"expert_actuals\":[{\"second\":134,\"found\":true},{\"second\":86,\"found\":true},{\"second\":226,\"found\":true},{\"second\":250,\"found\":true},{\"second\":166,\"found\":true}]}"
+        "pattern_name": "Build Order: Rax CC Academy",
+        "value": "{\"expert_actuals\":[{\"second\":134,\"found\":true},{\"second\":86,\"found\":true},{\"second\":166,\"found\":true},{\"second\":250,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -2512,8 +2547,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~10 Hatch\"}"
+        "pattern_name": "Build Order: 11 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":92,\"found\":true},{\"second\":110,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -2590,8 +2625,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Nexus First",
-        "value": "{\"expert_actuals\":[{\"second\":61,\"found\":true},{\"second\":120,\"found\":true},{\"second\":177,\"found\":true}]}"
+        "pattern_name": "Build Order: Nexus Forge",
+        "value": "{\"expert_actuals\":[{\"second\":61,\"found\":true},{\"second\":120,\"found\":true},{\"second\":138,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -2605,8 +2640,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Nexus First",
-        "value": "{\"expert_actuals\":[{\"second\":68,\"found\":true},{\"second\":112,\"found\":true},{\"found\":false}]}"
+        "pattern_name": "Build Order: Nexus Forge",
+        "value": "{\"expert_actuals\":[{\"second\":68,\"found\":true},{\"second\":112,\"found\":true},{\"second\":135,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -2630,8 +2665,13 @@
       },
       {
         "replay_player_id": 3,
-        "pattern_name": "Build Order: 1-Base Bio",
-        "value": "{\"expert_actuals\":[{\"second\":99,\"found\":true},{\"second\":90,\"found\":true},{\"second\":370,\"found\":true},{\"second\":584,\"found\":true}]}"
+        "pattern_name": "Bio",
+        "value": "588"
+      },
+      {
+        "replay_player_id": 3,
+        "pattern_name": "Build Order: Rax CC Fact",
+        "value": "{\"expert_actuals\":[{\"second\":99,\"found\":true},{\"second\":90,\"found\":true},{\"second\":370,\"found\":true},{\"second\":469,\"found\":true},{\"second\":362,\"found\":true}]}"
       },
       {
         "replay_player_id": 3,
@@ -2650,13 +2690,28 @@
       },
       {
         "replay_player_id": 4,
+        "pattern_name": "Bio",
+        "value": "1008"
+      },
+      {
+        "replay_player_id": 4,
+        "pattern_name": "Build Order: 2 Rax",
+        "value": "{\"expert_actuals\":[{\"second\":159,\"found\":true},{\"second\":88,\"found\":true},{\"second\":128,\"found\":true}]}"
+      },
+      {
+        "replay_player_id": 4,
         "pattern_name": "Viewport Multitasking",
         "value": "{\"switches_per_minute\":4.507772020725389}"
       },
       {
         "replay_player_id": 5,
-        "pattern_name": "Build Order: 1-Base Bio",
-        "value": "{\"expert_actuals\":[{\"second\":57,\"found\":true},{\"second\":87,\"found\":true},{\"second\":225,\"found\":true},{\"second\":213,\"found\":true}]}"
+        "pattern_name": "Bio",
+        "value": "599"
+      },
+      {
+        "replay_player_id": 5,
+        "pattern_name": "Build Order: 2 Rax",
+        "value": "{\"expert_actuals\":[{\"second\":57,\"found\":true},{\"second\":87,\"found\":true},{\"second\":131,\"found\":true}]}"
       },
       {
         "replay_player_id": 5,
@@ -2743,8 +2798,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 1 Gate Core",
-        "value": "{\"expert_actuals\":[{\"second\":47,\"found\":true},{\"second\":76,\"found\":true},{\"found\":false},{\"second\":118,\"found\":true}]}"
+        "pattern_name": "Build Order: Gate Core Expand",
+        "value": "{\"expert_actuals\":[{\"second\":47,\"found\":true},{\"second\":76,\"found\":true},{\"found\":false},{\"second\":118,\"found\":true},{\"second\":235,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -2782,8 +2837,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~10 Overpool\"}"
+        "pattern_name": "Build Order: 11 Pool",
+        "value": "{\"expert_actuals\":[{\"second\":83,\"found\":true},{\"second\":136,\"found\":true}]}"
       }
     ]
   },
@@ -2791,8 +2846,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~11 Hatch\"}"
+        "pattern_name": "Build Order: 12 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":100,\"found\":true},{\"second\":115,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -2815,8 +2870,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~11 Hatch\"}"
+        "pattern_name": "Build Order: 13 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":102,\"found\":true},{\"second\":121,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -2844,8 +2899,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 1 Gate Core",
-        "value": "{\"expert_actuals\":[{\"second\":42,\"found\":true},{\"second\":71,\"found\":true},{\"second\":89,\"found\":true},{\"second\":115,\"found\":true}]}"
+        "pattern_name": "Build Order: Gate Core Expand",
+        "value": "{\"expert_actuals\":[{\"second\":42,\"found\":true},{\"second\":71,\"found\":true},{\"second\":89,\"found\":true},{\"second\":115,\"found\":true},{\"second\":208,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -2859,8 +2914,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 1 Fact Expa Mech",
-        "value": "{\"expert_actuals\":[{\"second\":56,\"found\":true},{\"second\":84,\"found\":true},{\"second\":97,\"found\":true},{\"second\":152,\"found\":true},{\"second\":256,\"found\":true},{\"second\":232,\"found\":true}]}"
+        "pattern_name": "Build Order: 1 Fact Expand",
+        "value": "{\"expert_actuals\":[{\"second\":56,\"found\":true},{\"second\":84,\"found\":true},{\"second\":97,\"found\":true},{\"second\":152,\"found\":true},{\"second\":256,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -2878,13 +2933,13 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 1 Gate Core",
-        "value": "{\"expert_actuals\":[{\"second\":48,\"found\":true},{\"second\":74,\"found\":true},{\"second\":88,\"found\":true},{\"second\":117,\"found\":true}]}"
+        "pattern_name": "Build Order: Gate Core Expand",
+        "value": "{\"expert_actuals\":[{\"second\":48,\"found\":true},{\"second\":74,\"found\":true},{\"second\":88,\"found\":true},{\"second\":117,\"found\":true},{\"second\":200,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 1 Fact Expa Mech",
-        "value": "{\"expert_actuals\":[{\"second\":53,\"found\":true},{\"second\":83,\"found\":true},{\"second\":95,\"found\":true},{\"second\":144,\"found\":true},{\"second\":212,\"found\":true},{\"second\":258,\"found\":true}]}"
+        "pattern_name": "Build Order: 1 Fact Expand",
+        "value": "{\"expert_actuals\":[{\"second\":53,\"found\":true},{\"second\":83,\"found\":true},{\"second\":95,\"found\":true},{\"second\":144,\"found\":true},{\"second\":212,\"found\":true}]}"
       }
     ]
   },
@@ -2907,8 +2962,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 1 Fact Expa Mech",
-        "value": "{\"expert_actuals\":[{\"second\":54,\"found\":true},{\"second\":83,\"found\":true},{\"second\":98,\"found\":true},{\"second\":150,\"found\":true},{\"second\":232,\"found\":true},{\"second\":268,\"found\":true}]}"
+        "pattern_name": "Build Order: 1 Fact Expand",
+        "value": "{\"expert_actuals\":[{\"second\":54,\"found\":true},{\"second\":83,\"found\":true},{\"second\":98,\"found\":true},{\"second\":150,\"found\":true},{\"second\":232,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -2950,8 +3005,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Forge Expand",
-        "value": "{\"expert_actuals\":[{\"second\":52,\"found\":true},{\"second\":84,\"found\":true},{\"second\":142,\"found\":true},{\"second\":130,\"found\":true}]}"
+        "pattern_name": "Build Order: Forge Nexus Cannon",
+        "value": "{\"expert_actuals\":[{\"second\":52,\"found\":true},{\"second\":84,\"found\":true},{\"second\":130,\"found\":true},{\"second\":142,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -2999,8 +3054,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~10 Hatch\"}"
+        "pattern_name": "Build Order: 11 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":92,\"found\":true},{\"second\":113,\"found\":true}]}"
       }
     ]
   },
@@ -3042,8 +3097,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Forge Expand",
-        "value": "{\"expert_actuals\":[{\"second\":48,\"found\":true},{\"second\":95,\"found\":true},{\"second\":142,\"found\":true},{\"second\":131,\"found\":true}]}"
+        "pattern_name": "Build Order: Forge Nexus Cannon",
+        "value": "{\"expert_actuals\":[{\"second\":48,\"found\":true},{\"second\":95,\"found\":true},{\"second\":131,\"found\":true},{\"second\":142,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -3071,8 +3126,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Forge Expand",
-        "value": "{\"expert_actuals\":[{\"second\":48,\"found\":true},{\"second\":87,\"found\":true},{\"second\":142,\"found\":true},{\"second\":129,\"found\":true}]}"
+        "pattern_name": "Build Order: Forge Nexus Cannon",
+        "value": "{\"expert_actuals\":[{\"second\":48,\"found\":true},{\"second\":87,\"found\":true},{\"second\":129,\"found\":true},{\"second\":142,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -3115,8 +3170,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Forge Expand",
-        "value": "{\"expert_actuals\":[{\"second\":47,\"found\":true},{\"second\":88,\"found\":true},{\"second\":142,\"found\":true},{\"second\":132,\"found\":true}]}"
+        "pattern_name": "Build Order: Forge Nexus Cannon",
+        "value": "{\"expert_actuals\":[{\"second\":47,\"found\":true},{\"second\":88,\"found\":true},{\"second\":132,\"found\":true},{\"second\":142,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -3144,7 +3199,7 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Forge Expand",
+        "pattern_name": "Build Order: Forge Cannon Nexus",
         "value": "{\"expert_actuals\":[{\"second\":49,\"found\":true},{\"second\":87,\"found\":true},{\"second\":148,\"found\":true},{\"second\":219,\"found\":true}]}"
       },
       {
@@ -3169,8 +3224,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~10 Hatch\"}"
+        "pattern_name": "Build Order: 11 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":92,\"found\":true},{\"second\":110,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -3305,8 +3360,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Mech",
-        "value": "{\"expert_actuals\":[{\"second\":75,\"found\":true},{\"second\":53,\"found\":true},{\"second\":239,\"found\":true},{\"second\":289,\"found\":true},{\"second\":426,\"found\":true}]}"
+        "pattern_name": "Build Order: Rax CC Fact",
+        "value": "{\"expert_actuals\":[{\"second\":75,\"found\":true},{\"second\":53,\"found\":true},{\"second\":239,\"found\":true},{\"second\":289,\"found\":true},{\"second\":226,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -3374,8 +3429,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~11 Hatch\"}"
+        "pattern_name": "Build Order: 12 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":99,\"found\":true},{\"second\":118,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -3418,8 +3473,13 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 1 Fact Expa Goliath",
-        "value": "{\"expert_actuals\":[{\"second\":56,\"found\":true},{\"second\":92,\"found\":true},{\"second\":99,\"found\":true},{\"second\":149,\"found\":true},{\"second\":224,\"found\":true},{\"second\":294,\"found\":true}]}"
+        "pattern_name": "Build Order: 1 Fact Expand",
+        "value": "{\"expert_actuals\":[{\"second\":56,\"found\":true},{\"second\":92,\"found\":true},{\"second\":99,\"found\":true},{\"second\":149,\"found\":true},{\"second\":224,\"found\":true}]}"
+      },
+      {
+        "replay_player_id": 1,
+        "pattern_name": "Goliath",
+        "value": "1310"
       },
       {
         "replay_player_id": 1,
@@ -3437,8 +3497,13 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 1 Fact Expa Goliath",
-        "value": "{\"expert_actuals\":[{\"second\":54,\"found\":true},{\"second\":89,\"found\":true},{\"second\":98,\"found\":true},{\"second\":149,\"found\":true},{\"second\":199,\"found\":true},{\"second\":309,\"found\":true}]}"
+        "pattern_name": "Build Order: 1 Fact Expand",
+        "value": "{\"expert_actuals\":[{\"second\":54,\"found\":true},{\"second\":89,\"found\":true},{\"second\":98,\"found\":true},{\"second\":149,\"found\":true},{\"second\":199,\"found\":true}]}"
+      },
+      {
+        "replay_player_id": 0,
+        "pattern_name": "Goliath",
+        "value": "593"
       },
       {
         "replay_player_id": 0,
@@ -3452,8 +3517,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~10 Hatch\"}"
+        "pattern_name": "Build Order: 11 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":94,\"found\":true},{\"second\":119,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -3476,8 +3541,13 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 1 Fact Expa Goliath",
-        "value": "{\"expert_actuals\":[{\"second\":54,\"found\":true},{\"second\":93,\"found\":true},{\"second\":97,\"found\":true},{\"second\":147,\"found\":true},{\"second\":192,\"found\":true},{\"second\":264,\"found\":true}]}"
+        "pattern_name": "Build Order: 1 Fact Expand",
+        "value": "{\"expert_actuals\":[{\"second\":54,\"found\":true},{\"second\":93,\"found\":true},{\"second\":97,\"found\":true},{\"second\":147,\"found\":true},{\"second\":192,\"found\":true}]}"
+      },
+      {
+        "replay_player_id": 0,
+        "pattern_name": "Goliath",
+        "value": "413"
       },
       {
         "replay_player_id": 1,
@@ -3520,8 +3590,13 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 1 Fact Expa Goliath",
-        "value": "{\"expert_actuals\":[{\"second\":55,\"found\":true},{\"second\":95,\"found\":true},{\"second\":101,\"found\":true},{\"second\":152,\"found\":true},{\"second\":246,\"found\":true},{\"second\":305,\"found\":true}]}"
+        "pattern_name": "Build Order: 1 Fact Expand",
+        "value": "{\"expert_actuals\":[{\"second\":55,\"found\":true},{\"second\":95,\"found\":true},{\"second\":101,\"found\":true},{\"second\":152,\"found\":true},{\"second\":246,\"found\":true}]}"
+      },
+      {
+        "replay_player_id": 1,
+        "pattern_name": "Goliath",
+        "value": "595"
       },
       {
         "replay_player_id": 1,
@@ -3539,8 +3614,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~10 Hatch\"}"
+        "pattern_name": "Build Order: 11 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":93,\"found\":true},{\"second\":111,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -3559,8 +3634,13 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 1 Fact Expa Goliath",
-        "value": "{\"expert_actuals\":[{\"second\":56,\"found\":true},{\"second\":84,\"found\":true},{\"second\":101,\"found\":true},{\"second\":151,\"found\":true},{\"second\":204,\"found\":true},{\"second\":291,\"found\":true}]}"
+        "pattern_name": "Build Order: 1 Fact Expand",
+        "value": "{\"expert_actuals\":[{\"second\":56,\"found\":true},{\"second\":84,\"found\":true},{\"second\":101,\"found\":true},{\"second\":151,\"found\":true},{\"second\":204,\"found\":true}]}"
+      },
+      {
+        "replay_player_id": 1,
+        "pattern_name": "Goliath",
+        "value": "562"
       },
       {
         "replay_player_id": 1,
@@ -3573,8 +3653,13 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 1 Fact Expa Goliath",
-        "value": "{\"expert_actuals\":[{\"second\":54,\"found\":true},{\"second\":84,\"found\":true},{\"second\":100,\"found\":true},{\"second\":155,\"found\":true},{\"second\":226,\"found\":true},{\"second\":306,\"found\":true}]}"
+        "pattern_name": "Build Order: 1 Fact Expand",
+        "value": "{\"expert_actuals\":[{\"second\":54,\"found\":true},{\"second\":84,\"found\":true},{\"second\":100,\"found\":true},{\"second\":155,\"found\":true},{\"second\":226,\"found\":true}]}"
+      },
+      {
+        "replay_player_id": 0,
+        "pattern_name": "Goliath",
+        "value": "599"
       },
       {
         "replay_player_id": 0,
@@ -3617,8 +3702,13 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 1 Fact Expa Goliath",
-        "value": "{\"expert_actuals\":[{\"second\":57,\"found\":true},{\"second\":95,\"found\":true},{\"second\":100,\"found\":true},{\"second\":162,\"found\":true},{\"second\":216,\"found\":true},{\"second\":322,\"found\":true}]}"
+        "pattern_name": "Build Order: 1 Fact Expand",
+        "value": "{\"expert_actuals\":[{\"second\":57,\"found\":true},{\"second\":95,\"found\":true},{\"second\":100,\"found\":true},{\"second\":162,\"found\":true},{\"second\":216,\"found\":true}]}"
+      },
+      {
+        "replay_player_id": 0,
+        "pattern_name": "Goliath",
+        "value": "754"
       },
       {
         "replay_player_id": 0,
@@ -3632,8 +3722,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~11 Hatch\"}"
+        "pattern_name": "Build Order: 12 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":98,\"found\":true},{\"second\":128,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -3656,8 +3746,13 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 1 Fact Expa Goliath",
-        "value": "{\"expert_actuals\":[{\"second\":55,\"found\":true},{\"second\":91,\"found\":true},{\"second\":106,\"found\":true},{\"second\":172,\"found\":true},{\"second\":216,\"found\":true},{\"second\":386,\"found\":true}]}"
+        "pattern_name": "Build Order: 1 Fact Expand",
+        "value": "{\"expert_actuals\":[{\"second\":55,\"found\":true},{\"second\":91,\"found\":true},{\"second\":106,\"found\":true},{\"second\":172,\"found\":true},{\"second\":216,\"found\":true}]}"
+      },
+      {
+        "replay_player_id": 0,
+        "pattern_name": "Goliath",
+        "value": "573"
       },
       {
         "replay_player_id": 0,
@@ -3666,8 +3761,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~11 Hatch\"}"
+        "pattern_name": "Build Order: 12 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":98,\"found\":true},{\"second\":120,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -3725,8 +3820,13 @@
       },
       {
         "replay_player_id": 3,
-        "pattern_name": "Build Order: 1-Base Bio",
-        "value": "{\"expert_actuals\":[{\"second\":60,\"found\":true},{\"second\":103,\"found\":true},{\"second\":177,\"found\":true},{\"second\":297,\"found\":true}]}"
+        "pattern_name": "Bio",
+        "value": "2573"
+      },
+      {
+        "replay_player_id": 3,
+        "pattern_name": "Build Order: 2 Rax",
+        "value": "{\"expert_actuals\":[{\"second\":60,\"found\":true},{\"second\":103,\"found\":true},{\"second\":208,\"found\":true}]}"
       },
       {
         "replay_player_id": 3,
@@ -3740,8 +3840,13 @@
       },
       {
         "replay_player_id": 4,
-        "pattern_name": "Build Order: 2 Fact Expa Goliath",
-        "value": "{\"expert_actuals\":[{\"second\":58,\"found\":true},{\"second\":96,\"found\":true},{\"second\":126,\"found\":true},{\"second\":199,\"found\":true},{\"second\":411,\"found\":true},{\"second\":489,\"found\":true}]}"
+        "pattern_name": "Build Order: 2 Fact Expand",
+        "value": "{\"expert_actuals\":[{\"second\":58,\"found\":true},{\"second\":96,\"found\":true},{\"second\":126,\"found\":true},{\"second\":199,\"found\":true},{\"second\":411,\"found\":true}]}"
+      },
+      {
+        "replay_player_id": 4,
+        "pattern_name": "Goliath",
+        "value": "2573"
       },
       {
         "replay_player_id": 4,
@@ -3774,8 +3879,13 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 1-Base Goliath",
-        "value": "{\"expert_actuals\":[{\"second\":59,\"found\":true},{\"second\":90,\"found\":true},{\"second\":112,\"found\":true},{\"second\":190,\"found\":true},{\"second\":432,\"found\":true}]}"
+        "pattern_name": "Build Order: 2 Fact",
+        "value": "{\"expert_actuals\":[{\"second\":59,\"found\":true},{\"second\":90,\"found\":true},{\"second\":112,\"found\":true},{\"second\":190,\"found\":true},{\"second\":229,\"found\":true}]}"
+      },
+      {
+        "replay_player_id": 1,
+        "pattern_name": "Goliath",
+        "value": "599"
       },
       {
         "replay_player_id": 1,
@@ -3784,8 +3894,8 @@
       },
       {
         "replay_player_id": 2,
-        "pattern_name": "Build Order: 1-Base Bio",
-        "value": "{\"expert_actuals\":[{\"second\":95,\"found\":true},{\"second\":70,\"found\":true},{\"second\":409,\"found\":true},{\"second\":154,\"found\":true}]}"
+        "pattern_name": "Bio",
+        "value": "576"
       },
       {
         "replay_player_id": 2,
@@ -3839,8 +3949,8 @@
       },
       {
         "replay_player_id": 5,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~11 Overpool\"}"
+        "pattern_name": "Build Order: 12 Pool",
+        "value": "{\"expert_actuals\":[{\"second\":96,\"found\":true},{\"second\":150,\"found\":true}]}"
       },
       {
         "replay_player_id": 5,
@@ -3853,8 +3963,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~11 Hatch\"}"
+        "pattern_name": "Build Order: 12 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":98,\"found\":true},{\"second\":119,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -3878,8 +3988,13 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Goliath",
-        "value": "{\"expert_actuals\":[{\"second\":56,\"found\":true},{\"second\":84,\"found\":true},{\"second\":166,\"found\":true},{\"second\":217,\"found\":true},{\"second\":324,\"found\":true}]}"
+        "pattern_name": "Build Order: Rax CC Fact",
+        "value": "{\"expert_actuals\":[{\"second\":56,\"found\":true},{\"second\":84,\"found\":true},{\"second\":166,\"found\":true},{\"second\":217,\"found\":true},{\"second\":142,\"found\":true}]}"
+      },
+      {
+        "replay_player_id": 1,
+        "pattern_name": "Goliath",
+        "value": "417"
       },
       {
         "replay_player_id": 1,
@@ -3917,8 +4032,13 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Goliath",
-        "value": "{\"expert_actuals\":[{\"second\":57,\"found\":true},{\"second\":87,\"found\":true},{\"second\":183,\"found\":true},{\"second\":235,\"found\":true},{\"second\":396,\"found\":true}]}"
+        "pattern_name": "Build Order: Rax CC Fact",
+        "value": "{\"expert_actuals\":[{\"second\":57,\"found\":true},{\"second\":87,\"found\":true},{\"second\":183,\"found\":true},{\"second\":235,\"found\":true},{\"second\":171,\"found\":true}]}"
+      },
+      {
+        "replay_player_id": 1,
+        "pattern_name": "Goliath",
+        "value": "707"
       },
       {
         "replay_player_id": 1,
@@ -3956,8 +4076,13 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Goliath",
-        "value": "{\"expert_actuals\":[{\"second\":53,\"found\":true},{\"second\":82,\"found\":true},{\"second\":173,\"found\":true},{\"second\":227,\"found\":true},{\"second\":375,\"found\":true}]}"
+        "pattern_name": "Build Order: Rax CC Fact",
+        "value": "{\"expert_actuals\":[{\"second\":53,\"found\":true},{\"second\":82,\"found\":true},{\"second\":173,\"found\":true},{\"second\":227,\"found\":true},{\"second\":166,\"found\":true}]}"
+      },
+      {
+        "replay_player_id": 1,
+        "pattern_name": "Goliath",
+        "value": "599"
       },
       {
         "replay_player_id": 1,
@@ -3975,6 +4100,11 @@
       },
       {
         "replay_player_id": 0,
+        "pattern_name": "Goliath",
+        "value": "599"
+      },
+      {
+        "replay_player_id": 0,
         "pattern_name": "Turret timing",
         "value": "{\"ebay_cmd\":435,\"first_turret_cmd\":476,\"turret_burst_count\":3,\"turret_finished\":495}"
       },
@@ -3985,8 +4115,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~11 Hatch\"}"
+        "pattern_name": "Build Order: 12 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":106,\"found\":true},{\"second\":122,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -4004,8 +4134,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~10 Overpool\"}"
+        "pattern_name": "Build Order: 11 Pool",
+        "value": "{\"expert_actuals\":[{\"second\":83,\"found\":true},{\"second\":160,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -4024,8 +4154,13 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 1 Fact Expa Goliath",
-        "value": "{\"expert_actuals\":[{\"second\":54,\"found\":true},{\"second\":84,\"found\":true},{\"second\":94,\"found\":true},{\"second\":142,\"found\":true},{\"second\":196,\"found\":true},{\"second\":261,\"found\":true}]}"
+        "pattern_name": "Build Order: 1 Fact Expand",
+        "value": "{\"expert_actuals\":[{\"second\":54,\"found\":true},{\"second\":84,\"found\":true},{\"second\":94,\"found\":true},{\"second\":142,\"found\":true},{\"second\":196,\"found\":true}]}"
+      },
+      {
+        "replay_player_id": 1,
+        "pattern_name": "Goliath",
+        "value": "599"
       },
       {
         "replay_player_id": 1,
@@ -4043,8 +4178,13 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Goliath",
-        "value": "{\"expert_actuals\":[{\"second\":78,\"found\":true},{\"second\":57,\"found\":true},{\"second\":188,\"found\":true},{\"second\":238,\"found\":true},{\"second\":351,\"found\":true}]}"
+        "pattern_name": "Build Order: Rax CC Fact",
+        "value": "{\"expert_actuals\":[{\"second\":78,\"found\":true},{\"second\":57,\"found\":true},{\"second\":188,\"found\":true},{\"second\":238,\"found\":true},{\"second\":181,\"found\":true}]}"
+      },
+      {
+        "replay_player_id": 0,
+        "pattern_name": "Goliath",
+        "value": "600"
       },
       {
         "replay_player_id": 0,
@@ -4058,7 +4198,7 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 9 Overpool",
+        "pattern_name": "Build Order: 11 Pool",
         "value": "{\"expert_actuals\":[{\"second\":82,\"found\":true},{\"second\":135,\"found\":true}]}"
       },
       {
@@ -4087,8 +4227,13 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 1 Fact Expa Goliath",
-        "value": "{\"expert_actuals\":[{\"second\":54,\"found\":true},{\"second\":94,\"found\":true},{\"second\":97,\"found\":true},{\"second\":146,\"found\":true},{\"second\":194,\"found\":true},{\"second\":265,\"found\":true}]}"
+        "pattern_name": "Build Order: 1 Fact Expand",
+        "value": "{\"expert_actuals\":[{\"second\":54,\"found\":true},{\"second\":94,\"found\":true},{\"second\":97,\"found\":true},{\"second\":146,\"found\":true},{\"second\":194,\"found\":true}]}"
+      },
+      {
+        "replay_player_id": 0,
+        "pattern_name": "Goliath",
+        "value": "1179"
       },
       {
         "replay_player_id": 0,
@@ -4097,8 +4242,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~11 Hatch\"}"
+        "pattern_name": "Build Order: 12 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":98,\"found\":true},{\"second\":115,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -4121,8 +4266,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 1 Fact Expa Mech",
-        "value": "{\"expert_actuals\":[{\"second\":55,\"found\":true},{\"second\":86,\"found\":true},{\"second\":99,\"found\":true},{\"second\":152,\"found\":true},{\"second\":279,\"found\":true},{\"second\":280,\"found\":true}]}"
+        "pattern_name": "Build Order: 1 Fact Expand",
+        "value": "{\"expert_actuals\":[{\"second\":55,\"found\":true},{\"second\":86,\"found\":true},{\"second\":99,\"found\":true},{\"second\":152,\"found\":true},{\"second\":279,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -4136,8 +4281,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 1 Gate Core",
-        "value": "{\"expert_actuals\":[{\"second\":47,\"found\":true},{\"second\":74,\"found\":true},{\"second\":96,\"found\":true},{\"second\":116,\"found\":true}]}"
+        "pattern_name": "Build Order: Gate Core Expand",
+        "value": "{\"expert_actuals\":[{\"second\":47,\"found\":true},{\"second\":74,\"found\":true},{\"second\":96,\"found\":true},{\"second\":116,\"found\":true},{\"second\":249,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -4165,8 +4310,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 1 Fact Expa Mech",
-        "value": "{\"expert_actuals\":[{\"second\":52,\"found\":true},{\"second\":83,\"found\":true},{\"second\":98,\"found\":true},{\"second\":151,\"found\":true},{\"second\":212,\"found\":true},{\"second\":265,\"found\":true}]}"
+        "pattern_name": "Build Order: 1 Fact Expand",
+        "value": "{\"expert_actuals\":[{\"second\":52,\"found\":true},{\"second\":83,\"found\":true},{\"second\":98,\"found\":true},{\"second\":151,\"found\":true},{\"second\":212,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -4180,8 +4325,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 1 Gate Core",
-        "value": "{\"expert_actuals\":[{\"second\":47,\"found\":true},{\"second\":75,\"found\":true},{\"second\":90,\"found\":true},{\"second\":117,\"found\":true}]}"
+        "pattern_name": "Build Order: Gate Core Expand",
+        "value": "{\"expert_actuals\":[{\"second\":47,\"found\":true},{\"second\":75,\"found\":true},{\"second\":90,\"found\":true},{\"second\":117,\"found\":true},{\"second\":214,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -4209,8 +4354,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 1 Gate Core",
-        "value": "{\"expert_actuals\":[{\"second\":48,\"found\":true},{\"second\":74,\"found\":true},{\"second\":90,\"found\":true},{\"second\":116,\"found\":true}]}"
+        "pattern_name": "Build Order: Gate Core Expand",
+        "value": "{\"expert_actuals\":[{\"second\":48,\"found\":true},{\"second\":74,\"found\":true},{\"second\":90,\"found\":true},{\"second\":116,\"found\":true},{\"second\":208,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -4224,8 +4369,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 1 Fact Expa Mech",
-        "value": "{\"expert_actuals\":[{\"second\":56,\"found\":true},{\"second\":87,\"found\":true},{\"second\":102,\"found\":true},{\"second\":156,\"found\":true},{\"second\":217,\"found\":true},{\"second\":257,\"found\":true}]}"
+        "pattern_name": "Build Order: 1 Fact Expand",
+        "value": "{\"expert_actuals\":[{\"second\":56,\"found\":true},{\"second\":87,\"found\":true},{\"second\":102,\"found\":true},{\"second\":156,\"found\":true},{\"second\":217,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -4243,8 +4388,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~11 Hatch\"}"
+        "pattern_name": "Build Order: 12 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":101,\"found\":true},{\"second\":116,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -4263,8 +4408,13 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 1 Fact Expa Mech",
-        "value": "{\"expert_actuals\":[{\"second\":56,\"found\":true},{\"second\":84,\"found\":true},{\"second\":100,\"found\":true},{\"second\":154,\"found\":true},{\"second\":197,\"found\":true},{\"second\":394,\"found\":true}]}"
+        "pattern_name": "Build Order: 1 Fact Expand",
+        "value": "{\"expert_actuals\":[{\"second\":56,\"found\":true},{\"second\":84,\"found\":true},{\"second\":100,\"found\":true},{\"second\":154,\"found\":true},{\"second\":197,\"found\":true}]}"
+      },
+      {
+        "replay_player_id": 1,
+        "pattern_name": "Mech",
+        "value": "596"
       },
       {
         "replay_player_id": 1,
@@ -4275,11 +4425,6 @@
   },
   "bo_mech_expa_2fac_tvp_f1ssasad.rep": {
     "detections": [
-      {
-        "replay_player_id": 0,
-        "pattern_name": "Build Order: Gateway (Other)",
-        "value": "242"
-      },
       {
         "replay_player_id": 0,
         "pattern_name": "First Observer",
@@ -4302,8 +4447,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 2 Fact Expa Mech",
-        "value": "{\"expert_actuals\":[{\"second\":50,\"found\":true},{\"second\":88,\"found\":true},{\"second\":122,\"found\":true},{\"second\":241,\"found\":true},{\"second\":498,\"found\":true},{\"second\":329,\"found\":true}]}"
+        "pattern_name": "Build Order: 2 Fact Expand",
+        "value": "{\"expert_actuals\":[{\"second\":50,\"found\":true},{\"second\":88,\"found\":true},{\"second\":122,\"found\":true},{\"second\":241,\"found\":true},{\"second\":498,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -4326,8 +4471,13 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 3 Fact Expa Mech",
-        "value": "{\"expert_actuals\":[{\"second\":61,\"found\":true},{\"second\":90,\"found\":true},{\"second\":107,\"found\":true},{\"second\":160,\"found\":true},{\"second\":451,\"found\":true},{\"second\":530,\"found\":true}]}"
+        "pattern_name": "Build Order: 3 Fact Expand",
+        "value": "{\"expert_actuals\":[{\"second\":61,\"found\":true},{\"second\":90,\"found\":true},{\"second\":107,\"found\":true},{\"second\":160,\"found\":true},{\"second\":451,\"found\":true}]}"
+      },
+      {
+        "replay_player_id": 0,
+        "pattern_name": "Mech",
+        "value": "905"
       },
       {
         "replay_player_id": 0,
@@ -4356,8 +4506,13 @@
       },
       {
         "replay_player_id": 2,
-        "pattern_name": "Build Order: 1-Base Bio",
-        "value": "{\"expert_actuals\":[{\"second\":74,\"found\":true},{\"second\":87,\"found\":true},{\"second\":129,\"found\":true},{\"second\":179,\"found\":true}]}"
+        "pattern_name": "Bio",
+        "value": "905"
+      },
+      {
+        "replay_player_id": 2,
+        "pattern_name": "Build Order: 2 Rax",
+        "value": "{\"expert_actuals\":[{\"second\":74,\"found\":true},{\"second\":87,\"found\":true},{\"second\":124,\"found\":true}]}"
       },
       {
         "replay_player_id": 2,
@@ -4376,8 +4531,8 @@
       },
       {
         "replay_player_id": 3,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~11 Hatch\"}"
+        "pattern_name": "Build Order: 12 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":107,\"found\":true},{\"second\":126,\"found\":true}]}"
       },
       {
         "replay_player_id": 3,
@@ -4395,8 +4550,13 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 4 Fact Expa Mech",
-        "value": "{\"expert_actuals\":[{\"second\":52,\"found\":true},{\"second\":91,\"found\":true},{\"second\":106,\"found\":true},{\"second\":168,\"found\":true},{\"second\":476,\"found\":true},{\"second\":459,\"found\":true}]}"
+        "pattern_name": "Build Order: 4 Fact Expand",
+        "value": "{\"expert_actuals\":[{\"second\":52,\"found\":true},{\"second\":91,\"found\":true},{\"second\":106,\"found\":true},{\"second\":168,\"found\":true},{\"second\":476,\"found\":true}]}"
+      },
+      {
+        "replay_player_id": 0,
+        "pattern_name": "Mech",
+        "value": "595"
       },
       {
         "replay_player_id": 0,
@@ -4425,8 +4585,13 @@
       },
       {
         "replay_player_id": 2,
-        "pattern_name": "Build Order: 3 Fact Expa Mech",
-        "value": "{\"expert_actuals\":[{\"second\":54,\"found\":true},{\"second\":89,\"found\":true},{\"second\":105,\"found\":true},{\"second\":171,\"found\":true},{\"second\":395,\"found\":true},{\"second\":408,\"found\":true}]}"
+        "pattern_name": "Build Order: 3 Fact Expand",
+        "value": "{\"expert_actuals\":[{\"second\":54,\"found\":true},{\"second\":89,\"found\":true},{\"second\":105,\"found\":true},{\"second\":171,\"found\":true},{\"second\":395,\"found\":true}]}"
+      },
+      {
+        "replay_player_id": 2,
+        "pattern_name": "Mech",
+        "value": "597"
       },
       {
         "replay_player_id": 2,
@@ -4459,8 +4624,13 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 5 Fact Expa Mech",
-        "value": "{\"expert_actuals\":[{\"second\":53,\"found\":true},{\"second\":88,\"found\":true},{\"second\":107,\"found\":true},{\"second\":163,\"found\":true},{\"second\":500,\"found\":true},{\"second\":397,\"found\":true}]}"
+        "pattern_name": "Build Order: 5 Fact Expand",
+        "value": "{\"expert_actuals\":[{\"second\":53,\"found\":true},{\"second\":88,\"found\":true},{\"second\":107,\"found\":true},{\"second\":163,\"found\":true},{\"second\":500,\"found\":true}]}"
+      },
+      {
+        "replay_player_id": 1,
+        "pattern_name": "Mech",
+        "value": "568"
       },
       {
         "replay_player_id": 1,
@@ -4469,8 +4639,8 @@
       },
       {
         "replay_player_id": 2,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~11 Overpool\"}"
+        "pattern_name": "Build Order: 12 Pool",
+        "value": "{\"expert_actuals\":[{\"second\":97,\"found\":true},{\"second\":151,\"found\":true}]}"
       },
       {
         "replay_player_id": 2,
@@ -4499,8 +4669,8 @@
       },
       {
         "replay_player_id": 5,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~10 Hatch\"}"
+        "pattern_name": "Build Order: 11 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":104,\"found\":true},{\"second\":121,\"found\":true}]}"
       },
       {
         "replay_player_id": 5,
@@ -4513,8 +4683,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Mech",
-        "value": "{\"expert_actuals\":[{\"second\":55,\"found\":true},{\"second\":85,\"found\":true},{\"second\":174,\"found\":true},{\"second\":225,\"found\":true},{\"second\":307,\"found\":true}]}"
+        "pattern_name": "Build Order: Rax CC Fact",
+        "value": "{\"expert_actuals\":[{\"second\":55,\"found\":true},{\"second\":85,\"found\":true},{\"second\":174,\"found\":true},{\"second\":225,\"found\":true},{\"second\":166,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -4562,8 +4732,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Mech",
-        "value": "{\"expert_actuals\":[{\"second\":56,\"found\":true},{\"second\":86,\"found\":true},{\"second\":165,\"found\":true},{\"second\":214,\"found\":true},{\"second\":293,\"found\":true}]}"
+        "pattern_name": "Build Order: Rax CC Fact",
+        "value": "{\"expert_actuals\":[{\"second\":56,\"found\":true},{\"second\":86,\"found\":true},{\"second\":165,\"found\":true},{\"second\":214,\"found\":true},{\"second\":142,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -4577,8 +4747,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 1 Gate Core",
-        "value": "{\"expert_actuals\":[{\"second\":46,\"found\":true},{\"second\":75,\"found\":true},{\"second\":96,\"found\":true},{\"second\":118,\"found\":true}]}"
+        "pattern_name": "Build Order: Gate Core Expand",
+        "value": "{\"expert_actuals\":[{\"second\":46,\"found\":true},{\"second\":75,\"found\":true},{\"second\":96,\"found\":true},{\"second\":118,\"found\":true},{\"second\":182,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -4611,8 +4781,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Mech",
-        "value": "{\"expert_actuals\":[{\"second\":54,\"found\":true},{\"second\":74,\"found\":true},{\"second\":203,\"found\":true},{\"second\":255,\"found\":true},{\"second\":338,\"found\":true}]}"
+        "pattern_name": "Build Order: Rax CC Fact",
+        "value": "{\"expert_actuals\":[{\"second\":54,\"found\":true},{\"second\":74,\"found\":true},{\"second\":203,\"found\":true},{\"second\":255,\"found\":true},{\"second\":175,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -4621,8 +4791,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 1 Gate Core",
-        "value": "{\"expert_actuals\":[{\"second\":50,\"found\":true},{\"second\":79,\"found\":true},{\"second\":100,\"found\":true},{\"second\":123,\"found\":true}]}"
+        "pattern_name": "Build Order: Gate Core Expand",
+        "value": "{\"expert_actuals\":[{\"second\":50,\"found\":true},{\"second\":79,\"found\":true},{\"second\":100,\"found\":true},{\"second\":123,\"found\":true},{\"second\":234,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -4635,8 +4805,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Mech",
-        "value": "{\"expert_actuals\":[{\"second\":155,\"found\":true},{\"second\":87,\"found\":true},{\"second\":168,\"found\":true},{\"second\":219,\"found\":true},{\"second\":300,\"found\":true}]}"
+        "pattern_name": "Build Order: Rax CC Fact",
+        "value": "{\"expert_actuals\":[{\"second\":155,\"found\":true},{\"second\":87,\"found\":true},{\"second\":168,\"found\":true},{\"second\":219,\"found\":true},{\"second\":144,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -4650,8 +4820,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 1 Gate Core",
-        "value": "{\"expert_actuals\":[{\"second\":47,\"found\":true},{\"second\":73,\"found\":true},{\"second\":90,\"found\":true},{\"second\":115,\"found\":true}]}"
+        "pattern_name": "Build Order: Gate Core Expand",
+        "value": "{\"expert_actuals\":[{\"second\":47,\"found\":true},{\"second\":73,\"found\":true},{\"second\":90,\"found\":true},{\"second\":115,\"found\":true},{\"second\":188,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -4699,8 +4869,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Mech",
-        "value": "{\"expert_actuals\":[{\"second\":54,\"found\":true},{\"second\":83,\"found\":true},{\"second\":160,\"found\":true},{\"second\":248,\"found\":true},{\"second\":329,\"found\":true}]}"
+        "pattern_name": "Build Order: Rax CC Fact",
+        "value": "{\"expert_actuals\":[{\"second\":54,\"found\":true},{\"second\":83,\"found\":true},{\"second\":160,\"found\":true},{\"second\":248,\"found\":true},{\"second\":232,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -4713,8 +4883,13 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Mech",
-        "value": "{\"expert_actuals\":[{\"second\":62,\"found\":true},{\"second\":91,\"found\":true},{\"second\":131,\"found\":true},{\"second\":287,\"found\":true},{\"second\":580,\"found\":true}]}"
+        "pattern_name": "Build Order: Rax CC Fact",
+        "value": "{\"expert_actuals\":[{\"second\":62,\"found\":true},{\"second\":91,\"found\":true},{\"second\":131,\"found\":true},{\"second\":287,\"found\":true},{\"second\":167,\"found\":true}]}"
+      },
+      {
+        "replay_player_id": 0,
+        "pattern_name": "Mech",
+        "value": "600"
       },
       {
         "replay_player_id": 0,
@@ -4728,8 +4903,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~11 Hatch\"}"
+        "pattern_name": "Build Order: 12 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":99,\"found\":true},{\"second\":122,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -4752,8 +4927,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~10 Hatch\"}"
+        "pattern_name": "Build Order: 11 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":92,\"found\":true},{\"second\":120,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -4777,8 +4952,13 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Mech",
-        "value": "{\"expert_actuals\":[{\"second\":58,\"found\":true},{\"second\":88,\"found\":true},{\"second\":165,\"found\":true},{\"second\":221,\"found\":true},{\"second\":483,\"found\":true}]}"
+        "pattern_name": "Build Order: Rax CC Fact",
+        "value": "{\"expert_actuals\":[{\"second\":58,\"found\":true},{\"second\":88,\"found\":true},{\"second\":165,\"found\":true},{\"second\":221,\"found\":true},{\"second\":145,\"found\":true}]}"
+      },
+      {
+        "replay_player_id": 1,
+        "pattern_name": "Mech",
+        "value": "581"
       },
       {
         "replay_player_id": 1,
@@ -4796,8 +4976,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 1 Fact Expa Mech",
-        "value": "{\"expert_actuals\":[{\"second\":56,\"found\":true},{\"second\":86,\"found\":true},{\"second\":98,\"found\":true},{\"second\":149,\"found\":true},{\"second\":236,\"found\":true},{\"second\":271,\"found\":true}]}"
+        "pattern_name": "Build Order: 1 Fact Expand",
+        "value": "{\"expert_actuals\":[{\"second\":56,\"found\":true},{\"second\":86,\"found\":true},{\"second\":98,\"found\":true},{\"second\":149,\"found\":true},{\"second\":236,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -4865,8 +5045,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 1 Fact Expa Mech",
-        "value": "{\"expert_actuals\":[{\"second\":54,\"found\":true},{\"second\":82,\"found\":true},{\"second\":98,\"found\":true},{\"second\":148,\"found\":true},{\"second\":198,\"found\":true},{\"second\":347,\"found\":true}]}"
+        "pattern_name": "Build Order: 1 Fact Expand",
+        "value": "{\"expert_actuals\":[{\"second\":54,\"found\":true},{\"second\":82,\"found\":true},{\"second\":98,\"found\":true},{\"second\":148,\"found\":true},{\"second\":198,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -4923,8 +5103,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 1 Fact Expa Mech",
-        "value": "{\"expert_actuals\":[{\"second\":56,\"found\":true},{\"second\":89,\"found\":true},{\"second\":100,\"found\":true},{\"second\":150,\"found\":true},{\"second\":311,\"found\":true},{\"second\":380,\"found\":true}]}"
+        "pattern_name": "Build Order: 1 Fact Expand",
+        "value": "{\"expert_actuals\":[{\"second\":56,\"found\":true},{\"second\":89,\"found\":true},{\"second\":100,\"found\":true},{\"second\":150,\"found\":true},{\"second\":311,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -4972,8 +5152,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~11 Hatch\"}"
+        "pattern_name": "Build Order: 12 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":99,\"found\":true},{\"second\":117,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -5002,8 +5182,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 2-Base Bio",
-        "value": "{\"expert_actuals\":[{\"second\":55,\"found\":true},{\"second\":85,\"found\":true},{\"second\":174,\"found\":true},{\"second\":238,\"found\":true},{\"second\":161,\"found\":true}]}"
+        "pattern_name": "Build Order: Rax CC Academy",
+        "value": "{\"expert_actuals\":[{\"second\":55,\"found\":true},{\"second\":85,\"found\":true},{\"second\":161,\"found\":true},{\"second\":238,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -5026,8 +5206,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~10 Overpool\"}"
+        "pattern_name": "Build Order: 11 Pool",
+        "value": "{\"expert_actuals\":[{\"second\":82,\"found\":true},{\"second\":160,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -5041,8 +5221,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Forge Expand",
-        "value": "{\"expert_actuals\":[{\"second\":52,\"found\":true},{\"second\":95,\"found\":true},{\"second\":142,\"found\":true},{\"second\":128,\"found\":true}]}"
+        "pattern_name": "Build Order: Forge Nexus Cannon",
+        "value": "{\"expert_actuals\":[{\"second\":52,\"found\":true},{\"second\":95,\"found\":true},{\"second\":128,\"found\":true},{\"second\":142,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -5129,12 +5309,17 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 1-Base Tankless Mech",
-        "value": "{\"expert_actuals\":[{\"second\":154,\"found\":true},{\"second\":62,\"found\":true},{\"second\":71,\"found\":true},{\"second\":121,\"found\":true},{\"second\":180,\"found\":true}],\"modifiers\":[\"proxy\"]}"
+        "pattern_name": "Build Order: 2 Fact",
+        "value": "{\"expert_actuals\":[{\"second\":154,\"found\":true},{\"second\":62,\"found\":true},{\"second\":71,\"found\":true},{\"second\":121,\"found\":true},{\"second\":141,\"found\":true}],\"modifiers\":[\"proxy\"]}"
       },
       {
         "replay_player_id": 1,
         "pattern_name": "Never researched",
+        "value": "299"
+      },
+      {
+        "replay_player_id": 1,
+        "pattern_name": "Tankless Mech",
         "value": "299"
       }
     ]
@@ -5143,8 +5328,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 1 Fact Expa Tankless Mech",
-        "value": "{\"expert_actuals\":[{\"second\":49,\"found\":true},{\"second\":85,\"found\":true},{\"second\":95,\"found\":true},{\"second\":143,\"found\":true},{\"second\":274,\"found\":true},{\"second\":196,\"found\":true}]}"
+        "pattern_name": "Build Order: 1 Fact Expand",
+        "value": "{\"expert_actuals\":[{\"second\":49,\"found\":true},{\"second\":85,\"found\":true},{\"second\":95,\"found\":true},{\"second\":143,\"found\":true},{\"second\":274,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -5158,6 +5343,11 @@
       },
       {
         "replay_player_id": 0,
+        "pattern_name": "Tankless Mech",
+        "value": "590"
+      },
+      {
+        "replay_player_id": 0,
         "pattern_name": "Viewport Multitasking",
         "value": "{\"switches_per_minute\":17.472527472527474}"
       },
@@ -5168,8 +5358,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 1 Gate Core",
-        "value": "{\"expert_actuals\":[{\"second\":48,\"found\":true},{\"second\":70,\"found\":true},{\"second\":86,\"found\":true},{\"second\":113,\"found\":true}]}"
+        "pattern_name": "Build Order: 1 Gate Citadel",
+        "value": "{\"expert_actuals\":[{\"second\":48,\"found\":true},{\"second\":70,\"found\":true},{\"second\":86,\"found\":true},{\"second\":113,\"found\":true},{\"second\":154,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -5197,8 +5387,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 1 Fact Expa Tankless Mech",
-        "value": "{\"expert_actuals\":[{\"second\":56,\"found\":true},{\"second\":84,\"found\":true},{\"second\":98,\"found\":true},{\"second\":145,\"found\":true},{\"second\":224,\"found\":true},{\"second\":196,\"found\":true}]}"
+        "pattern_name": "Build Order: 1 Fact Expand",
+        "value": "{\"expert_actuals\":[{\"second\":56,\"found\":true},{\"second\":84,\"found\":true},{\"second\":98,\"found\":true},{\"second\":145,\"found\":true},{\"second\":224,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -5209,6 +5399,11 @@
         "replay_player_id": 1,
         "pattern_name": "Never upgraded",
         "value": "288"
+      },
+      {
+        "replay_player_id": 1,
+        "pattern_name": "Tankless Mech",
+        "value": "288"
       }
     ]
   },
@@ -5216,8 +5411,13 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 3 Fact Expa Tankless Mech",
-        "value": "{\"expert_actuals\":[{\"second\":51,\"found\":true},{\"second\":81,\"found\":true},{\"second\":102,\"found\":true},{\"second\":158,\"found\":true},{\"second\":401,\"found\":true},{\"second\":240,\"found\":true}]}"
+        "pattern_name": "Build Order: 3 Fact Expand",
+        "value": "{\"expert_actuals\":[{\"second\":51,\"found\":true},{\"second\":81,\"found\":true},{\"second\":102,\"found\":true},{\"second\":158,\"found\":true},{\"second\":401,\"found\":true}]}"
+      },
+      {
+        "replay_player_id": 0,
+        "pattern_name": "Tankless Mech",
+        "value": "472"
       },
       {
         "replay_player_id": 1,
@@ -5231,8 +5431,8 @@
       },
       {
         "replay_player_id": 3,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~10 Hatch\"}"
+        "pattern_name": "Build Order: 11 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":101,\"found\":true},{\"second\":121,\"found\":true}]}"
       }
     ]
   },
@@ -5240,7 +5440,7 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 1-1-1 Mech",
+        "pattern_name": "Build Order: 1-1-1",
         "value": "{\"expert_actuals\":[{\"second\":54,\"found\":true},{\"second\":84,\"found\":true},{\"second\":98,\"found\":true},{\"second\":148,\"found\":true},{\"second\":205,\"found\":true}]}"
       },
       {
@@ -5255,12 +5455,17 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Tankless Mech",
-        "value": "{\"expert_actuals\":[{\"second\":57,\"found\":true},{\"second\":88,\"found\":true},{\"second\":147,\"found\":true},{\"second\":217,\"found\":true},{\"second\":276,\"found\":true}]}"
+        "pattern_name": "Build Order: Rax CC Fact",
+        "value": "{\"expert_actuals\":[{\"second\":57,\"found\":true},{\"second\":88,\"found\":true},{\"second\":147,\"found\":true},{\"second\":217,\"found\":true},{\"second\":135,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
         "pattern_name": "Never upgraded",
+        "value": "453"
+      },
+      {
+        "replay_player_id": 1,
+        "pattern_name": "Tankless Mech",
         "value": "453"
       }
     ]
@@ -5269,8 +5474,13 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 1 Fact Expa Mech",
-        "value": "{\"expert_actuals\":[{\"second\":78,\"found\":true},{\"second\":65,\"found\":true},{\"second\":99,\"found\":true},{\"second\":202,\"found\":true},{\"second\":244,\"found\":true},{\"second\":283,\"found\":true}]}"
+        "pattern_name": "Build Order: 1 Fact Expand",
+        "value": "{\"expert_actuals\":[{\"second\":78,\"found\":true},{\"second\":65,\"found\":true},{\"second\":99,\"found\":true},{\"second\":202,\"found\":true},{\"second\":244,\"found\":true}]}"
+      },
+      {
+        "replay_player_id": 0,
+        "pattern_name": "Mech",
+        "value": "598"
       },
       {
         "replay_player_id": 0,
@@ -5319,13 +5529,18 @@
       },
       {
         "replay_player_id": 3,
-        "pattern_name": "Build Order: 1-Base Bio",
-        "value": "{\"expert_actuals\":[{\"second\":49,\"found\":true},{\"second\":119,\"found\":true},{\"second\":180,\"found\":true},{\"found\":false}]}"
+        "pattern_name": "Bio",
+        "value": "1149"
       },
       {
         "replay_player_id": 4,
-        "pattern_name": "Build Order: 1-1-1 Mech",
+        "pattern_name": "Build Order: 1-1-1",
         "value": "{\"expert_actuals\":[{\"second\":64,\"found\":true},{\"second\":89,\"found\":true},{\"second\":111,\"found\":true},{\"second\":171,\"found\":true},{\"second\":231,\"found\":true}]}"
+      },
+      {
+        "replay_player_id": 4,
+        "pattern_name": "Mech",
+        "value": "595"
       },
       {
         "replay_player_id": 4,
@@ -5339,8 +5554,13 @@
       },
       {
         "replay_player_id": 6,
-        "pattern_name": "Build Order: 1-Base Bio",
-        "value": "{\"expert_actuals\":[{\"second\":58,\"found\":true},{\"second\":91,\"found\":true},{\"second\":129,\"found\":true},{\"found\":false}]}"
+        "pattern_name": "Bio",
+        "value": "1149"
+      },
+      {
+        "replay_player_id": 6,
+        "pattern_name": "Build Order: 1-1-1",
+        "value": "{\"expert_actuals\":[{\"second\":58,\"found\":true},{\"second\":91,\"found\":true},{\"second\":129,\"found\":true},{\"second\":195,\"found\":true},{\"second\":319,\"found\":true}]}"
       },
       {
         "replay_player_id": 6,
@@ -5349,8 +5569,8 @@
       },
       {
         "replay_player_id": 7,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~11 Overpool\"}"
+        "pattern_name": "Build Order: 12 Pool",
+        "value": "{\"expert_actuals\":[{\"second\":94,\"found\":true},{\"second\":177,\"found\":true}]}"
       },
       {
         "replay_player_id": 7,
@@ -5363,8 +5583,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 2-Base Bio",
-        "value": "{\"expert_actuals\":[{\"second\":51,\"found\":true},{\"second\":83,\"found\":true},{\"second\":177,\"found\":true},{\"second\":194,\"found\":true},{\"second\":162,\"found\":true}]}"
+        "pattern_name": "Build Order: Rax CC Academy",
+        "value": "{\"expert_actuals\":[{\"second\":51,\"found\":true},{\"second\":83,\"found\":true},{\"second\":162,\"found\":true},{\"second\":194,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -5388,8 +5608,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~10 Overpool\"}"
+        "pattern_name": "Build Order: 11 Pool",
+        "value": "{\"expert_actuals\":[{\"second\":81,\"found\":true},{\"second\":135,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -5422,8 +5642,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~10 Overpool\"}"
+        "pattern_name": "Build Order: 11 Pool",
+        "value": "{\"expert_actuals\":[{\"second\":82,\"found\":true},{\"second\":134,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -5452,8 +5672,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 2-Base Bio",
-        "value": "{\"expert_actuals\":[{\"second\":54,\"found\":true},{\"second\":86,\"found\":true},{\"second\":201,\"found\":true},{\"second\":220,\"found\":true},{\"second\":171,\"found\":true}]}"
+        "pattern_name": "Build Order: Rax CC Rax",
+        "value": "{\"expert_actuals\":[{\"second\":54,\"found\":true},{\"second\":86,\"found\":true},{\"second\":171,\"found\":true},{\"second\":186,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -5481,8 +5701,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 2-Base Bio",
-        "value": "{\"expert_actuals\":[{\"second\":51,\"found\":true},{\"second\":83,\"found\":true},{\"second\":177,\"found\":true},{\"second\":194,\"found\":true},{\"second\":162,\"found\":true}]}"
+        "pattern_name": "Build Order: Rax CC Academy",
+        "value": "{\"expert_actuals\":[{\"second\":51,\"found\":true},{\"second\":83,\"found\":true},{\"second\":162,\"found\":true},{\"second\":194,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -5506,8 +5726,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~10 Overpool\"}"
+        "pattern_name": "Build Order: 11 Pool",
+        "value": "{\"expert_actuals\":[{\"second\":81,\"found\":true},{\"second\":135,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -5540,8 +5760,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~10 Overpool\"}"
+        "pattern_name": "Build Order: 11 Pool",
+        "value": "{\"expert_actuals\":[{\"second\":82,\"found\":true},{\"second\":135,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -5594,7 +5814,7 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Forge Expand",
+        "pattern_name": "Build Order: Forge Cannon Nexus",
         "value": "{\"expert_actuals\":[{\"second\":51,\"found\":true},{\"second\":95,\"found\":true},{\"second\":126,\"found\":true},{\"second\":148,\"found\":true}]}"
       },
       {
@@ -5629,8 +5849,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~10 Overpool\"}"
+        "pattern_name": "Build Order: 11 Pool",
+        "value": "{\"expert_actuals\":[{\"second\":88,\"found\":true},{\"found\":false}]}"
       },
       {
         "replay_player_id": 1,
@@ -5658,8 +5878,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Nexus First",
-        "value": "{\"expert_actuals\":[{\"second\":48,\"found\":true},{\"second\":120,\"found\":true},{\"second\":188,\"found\":true}]}"
+        "pattern_name": "Build Order: Nexus Forge",
+        "value": "{\"expert_actuals\":[{\"second\":48,\"found\":true},{\"second\":120,\"found\":true},{\"second\":130,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -5683,8 +5903,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~11 Overpool\"}"
+        "pattern_name": "Build Order: 12 Pool",
+        "value": "{\"expert_actuals\":[{\"second\":93,\"found\":true},{\"second\":146,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -5751,8 +5971,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 2-Base Bio",
-        "value": "{\"expert_actuals\":[{\"second\":57,\"found\":true},{\"second\":86,\"found\":true},{\"second\":193,\"found\":true},{\"second\":210,\"found\":true},{\"second\":158,\"found\":true}]}"
+        "pattern_name": "Build Order: Rax CC Rax",
+        "value": "{\"expert_actuals\":[{\"second\":57,\"found\":true},{\"second\":86,\"found\":true},{\"second\":158,\"found\":true},{\"second\":177,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -5771,8 +5991,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~11 Hatch\"}"
+        "pattern_name": "Build Order: 12 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":96,\"found\":true},{\"second\":115,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -5800,8 +6020,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~10 Hatch\"}"
+        "pattern_name": "Build Order: 11 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":92,\"found\":true},{\"second\":111,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -5820,8 +6040,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 1-Base Bio",
-        "value": "{\"expert_actuals\":[{\"second\":78,\"found\":true},{\"second\":57,\"found\":true},{\"second\":105,\"found\":true},{\"second\":268,\"found\":true}],\"modifiers\":[\"proxy\"]}"
+        "pattern_name": "Build Order: 1-1-1",
+        "value": "{\"expert_actuals\":[{\"second\":78,\"found\":true},{\"second\":57,\"found\":true},{\"second\":105,\"found\":true},{\"second\":154,\"found\":true},{\"second\":207,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -5856,11 +6076,6 @@
         "replay_player_id": 0,
         "pattern_name": "Never upgraded",
         "value": "335"
-      },
-      {
-        "replay_player_id": 1,
-        "pattern_name": "Build Order: 1-Base Bio",
-        "value": "{\"expert_actuals\":[{\"second\":56,\"found\":true},{\"second\":85,\"found\":true},{\"found\":false},{\"found\":false}]}"
       },
       {
         "replay_player_id": 1,
@@ -5922,7 +6137,7 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Forge Expand",
+        "pattern_name": "Build Order: Forge Cannon Nexus",
         "value": "{\"expert_actuals\":[{\"second\":54,\"found\":true},{\"second\":77,\"found\":true},{\"second\":107,\"found\":true},{\"second\":150,\"found\":true}]}"
       },
       {
@@ -6088,8 +6303,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~12 Hatch\"}"
+        "pattern_name": "Build Order: 13 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":116,\"found\":true},{\"second\":128,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -6107,13 +6322,18 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 1-1-1 Mech",
+        "pattern_name": "Build Order: 1-1-1",
         "value": "{\"expert_actuals\":[{\"second\":54,\"found\":true},{\"second\":84,\"found\":true},{\"second\":93,\"found\":true},{\"second\":152,\"found\":true},{\"second\":204,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
         "pattern_name": "Made drops",
         "value": "321"
+      },
+      {
+        "replay_player_id": 0,
+        "pattern_name": "Mech",
+        "value": "598"
       },
       {
         "replay_player_id": 0,
@@ -6137,8 +6357,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~11 Hatch\"}"
+        "pattern_name": "Build Order: 13 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":109,\"found\":true},{\"second\":133,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -6156,8 +6376,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Forge Expand",
-        "value": "{\"expert_actuals\":[{\"second\":47,\"found\":true},{\"second\":97,\"found\":true},{\"second\":145,\"found\":true},{\"second\":129,\"found\":true}]}"
+        "pattern_name": "Build Order: Forge Nexus Cannon",
+        "value": "{\"expert_actuals\":[{\"second\":47,\"found\":true},{\"second\":97,\"found\":true},{\"second\":129,\"found\":true},{\"second\":145,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -6181,8 +6401,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~9 Overpool\"}"
+        "pattern_name": "Build Order: 9 Overpool",
+        "value": "{\"expert_actuals\":[{\"second\":73,\"found\":true},{\"second\":128,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -6215,8 +6435,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 1 Gate Core",
-        "value": "{\"expert_actuals\":[{\"second\":46,\"found\":true},{\"second\":69,\"found\":true},{\"second\":82,\"found\":true},{\"second\":111,\"found\":true}]}"
+        "pattern_name": "Build Order: Gate Core Expand",
+        "value": "{\"expert_actuals\":[{\"second\":46,\"found\":true},{\"second\":69,\"found\":true},{\"second\":82,\"found\":true},{\"second\":111,\"found\":true},{\"second\":193,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -6254,8 +6474,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 2-Base Bio",
-        "value": "{\"expert_actuals\":[{\"second\":155,\"found\":true},{\"second\":90,\"found\":true},{\"second\":187,\"found\":true},{\"second\":205,\"found\":true},{\"second\":146,\"found\":true}]}"
+        "pattern_name": "Build Order: Rax CC Rax",
+        "value": "{\"expert_actuals\":[{\"second\":155,\"found\":true},{\"second\":90,\"found\":true},{\"second\":146,\"found\":true},{\"second\":179,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -6274,8 +6494,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~10 Hatch\"}"
+        "pattern_name": "Build Order: 11 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":103,\"found\":true},{\"second\":116,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -6332,8 +6552,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 1-1-1 Tankless Mech",
-        "value": "{\"expert_actuals\":[{\"second\":49,\"found\":true},{\"second\":85,\"found\":true},{\"second\":95,\"found\":true},{\"second\":150,\"found\":true},{\"second\":341,\"found\":true}]}"
+        "pattern_name": "Build Order: 1 Fact Expand",
+        "value": "{\"expert_actuals\":[{\"second\":49,\"found\":true},{\"second\":85,\"found\":true},{\"second\":95,\"found\":true},{\"second\":150,\"found\":true},{\"second\":309,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -6344,6 +6564,11 @@
         "replay_player_id": 1,
         "pattern_name": "Never upgraded",
         "value": "433"
+      },
+      {
+        "replay_player_id": 1,
+        "pattern_name": "Tankless Mech",
+        "value": "433"
       }
     ]
   },
@@ -6351,8 +6576,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 1 Gate Core",
-        "value": "{\"expert_actuals\":[{\"second\":48,\"found\":true},{\"second\":75,\"found\":true},{\"second\":95,\"found\":true},{\"second\":117,\"found\":true}]}"
+        "pattern_name": "Build Order: Gate Core Expand",
+        "value": "{\"expert_actuals\":[{\"second\":48,\"found\":true},{\"second\":75,\"found\":true},{\"second\":95,\"found\":true},{\"second\":117,\"found\":true},{\"second\":189,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -6371,8 +6596,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Mech",
-        "value": "{\"expert_actuals\":[{\"second\":50,\"found\":true},{\"second\":83,\"found\":true},{\"second\":183,\"found\":true},{\"second\":238,\"found\":true},{\"second\":330,\"found\":true}]}"
+        "pattern_name": "Build Order: Rax CC Fact",
+        "value": "{\"expert_actuals\":[{\"second\":50,\"found\":true},{\"second\":83,\"found\":true},{\"second\":183,\"found\":true},{\"second\":238,\"found\":true},{\"second\":144,\"found\":true}]}"
       }
     ]
   },
@@ -6380,8 +6605,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Forge Expand",
-        "value": "{\"expert_actuals\":[{\"second\":47,\"found\":true},{\"second\":103,\"found\":true},{\"second\":149,\"found\":true},{\"second\":118,\"found\":true}]}"
+        "pattern_name": "Build Order: Forge Nexus Cannon",
+        "value": "{\"expert_actuals\":[{\"second\":47,\"found\":true},{\"second\":103,\"found\":true},{\"second\":118,\"found\":true},{\"second\":149,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -6424,8 +6649,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Nexus First",
-        "value": "{\"expert_actuals\":[{\"second\":51,\"found\":true},{\"second\":111,\"found\":true},{\"found\":false}]}"
+        "pattern_name": "Build Order: Nexus Forge",
+        "value": "{\"expert_actuals\":[{\"second\":51,\"found\":true},{\"second\":111,\"found\":true},{\"second\":131,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -6473,6 +6698,11 @@
       },
       {
         "replay_player_id": 0,
+        "pattern_name": "Build Order: Rax CC Academy",
+        "value": "{\"expert_actuals\":[{\"second\":60,\"found\":true},{\"second\":88,\"found\":true},{\"second\":170,\"found\":true},{\"second\":367,\"found\":true}]}"
+      },
+      {
+        "replay_player_id": 0,
         "pattern_name": "Viewport Multitasking",
         "value": "{\"switches_per_minute\":3.5433070866141736}"
       },
@@ -6483,7 +6713,7 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Forge Expand",
+        "pattern_name": "Build Order: Forge Cannon Nexus",
         "value": "{\"expert_actuals\":[{\"second\":67,\"found\":true},{\"second\":99,\"found\":true},{\"second\":136,\"found\":true},{\"second\":196,\"found\":true}]}"
       },
       {
@@ -6493,13 +6723,13 @@
       },
       {
         "replay_player_id": 2,
-        "pattern_name": "Build Order: 1-Base Bio",
-        "value": "{\"expert_actuals\":[{\"second\":60,\"found\":true},{\"second\":80,\"found\":true},{\"second\":127,\"found\":true},{\"found\":false}]}"
+        "pattern_name": "Bio",
+        "value": "1478"
       },
       {
         "replay_player_id": 3,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~7 Hatch\"}"
+        "pattern_name": "Build Order: 8 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":86,\"found\":true},{\"second\":155,\"found\":true}]}"
       },
       {
         "replay_player_id": 3,
@@ -6508,8 +6738,8 @@
       },
       {
         "replay_player_id": 4,
-        "pattern_name": "Build Order: 1 Gate Core",
-        "value": "{\"expert_actuals\":[{\"second\":50,\"found\":true},{\"second\":78,\"found\":true},{\"second\":113,\"found\":true},{\"second\":130,\"found\":true}]}"
+        "pattern_name": "Build Order: Gate Core Gate",
+        "value": "{\"expert_actuals\":[{\"second\":50,\"found\":true},{\"second\":78,\"found\":true},{\"second\":113,\"found\":true},{\"second\":130,\"found\":true},{\"second\":166,\"found\":true}]}"
       },
       {
         "replay_player_id": 4,
@@ -6528,8 +6758,8 @@
       },
       {
         "replay_player_id": 5,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~9 Pool\"}"
+        "pattern_name": "Build Order: 10 Pool",
+        "value": "{\"expert_actuals\":[{\"second\":76,\"found\":true},{\"second\":142,\"found\":true}]}"
       },
       {
         "replay_player_id": 5,
@@ -6577,8 +6807,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~11 Hatch\"}"
+        "pattern_name": "Build Order: 12 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":98,\"found\":true},{\"second\":115,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -6654,8 +6884,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 1 Fact Expa Mech",
-        "value": "{\"expert_actuals\":[{\"second\":56,\"found\":true},{\"second\":89,\"found\":true},{\"second\":100,\"found\":true},{\"second\":150,\"found\":true},{\"second\":311,\"found\":true},{\"second\":380,\"found\":true}]}"
+        "pattern_name": "Build Order: 1 Fact Expand",
+        "value": "{\"expert_actuals\":[{\"second\":56,\"found\":true},{\"second\":89,\"found\":true},{\"second\":100,\"found\":true},{\"second\":150,\"found\":true},{\"second\":311,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -6703,8 +6933,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Zerg opening (approximate)",
-        "value": "{\"label\":\"~10 Hatch\"}"
+        "pattern_name": "Build Order: 11 Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":92,\"found\":true},{\"second\":109,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -6723,8 +6953,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 2-Base Bio",
-        "value": "{\"expert_actuals\":[{\"second\":53,\"found\":true},{\"second\":84,\"found\":true},{\"second\":193,\"found\":true},{\"second\":213,\"found\":true},{\"second\":156,\"found\":true}]}"
+        "pattern_name": "Build Order: Rax CC Rax",
+        "value": "{\"expert_actuals\":[{\"second\":53,\"found\":true},{\"second\":84,\"found\":true},{\"second\":156,\"found\":true},{\"second\":186,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,

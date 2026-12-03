@@ -7,7 +7,8 @@ import "github.com/marianogappa/screpdb/internal/models"
 // be a Drone (there is nothing else in an egg that early), so it refunds one
 // supply and must not inflate the "N Pool" / "N Hatch" opener count. After the
 // first Overlord morph a cancel is ambiguous (Drone or Overlord) and is left
-// untouched — the opener supply is already fixed by then.
+// untouched — the opener supply is already fixed by then. A cancel already
+// paired by tag with the Overlord egg it undid is not a Drone's.
 //
 // Each Cancel Morph cancels one unit of the most recent still-standing Drone
 // morph (LIFO): a single morph is dropped from the stream, a multi-larva morph
@@ -47,7 +48,7 @@ func DropCancelledMorphs(commands []*models.Command) []*models.Command {
 				tracked = append(tracked, dm)
 			}
 		case models.ActionTypeCancelMorph:
-			if overlordSeen[pid] {
+			if overlordSeen[pid] || cmd.MorphCancelled {
 				continue
 			}
 			stack := stacks[pid]

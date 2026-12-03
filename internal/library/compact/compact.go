@@ -30,7 +30,6 @@ type FileMeta struct {
 }
 
 const (
-	featureZergFuzzyOpener   = "bo_z_fuzzy"
 	featureViewportMultitask = "viewport_multitasking"
 	leaveReasonDropped       = "Dropped"
 	actionTrain              = "Train"
@@ -401,13 +400,6 @@ func compactMarkers(r *library.Replay, results []*core.PatternResult, ords *ordi
 			m.Payload = bytes.Clone(res.Payload)
 		}
 		switch def.FeatureKey {
-		case featureZergFuzzyOpener:
-			var payload struct {
-				Label string `json:"label"`
-			}
-			if json.Unmarshal(res.Payload, &payload) == nil && payload.Label != "" {
-				m.Label = library.Strings.Intern(payload.Label)
-			}
 		case featureViewportMultitask:
 			var payload struct {
 				SwitchesPerMinute float64 `json:"switches_per_minute"`

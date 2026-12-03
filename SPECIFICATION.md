@@ -412,66 +412,45 @@ The openings screpdb recognizes and each milestone's "progamer ideal" timing. Th
 
 | Build order | Race | Milestone | Target (s) | Tolerance (s) |
 | --- | --- | --- | --- | --- |
-| 1 Fact Expa Goliath | Terran | Supply Depot | 54 | −2 / +3 |
-| 1 Fact Expa Goliath | Terran | Barracks | 84 | −3 / +4 |
-| 1 Fact Expa Goliath | Terran | Refinery | 97 | −2 / +4 |
-| 1 Fact Expa Goliath | Terran | 1st Factory | 148 | −3 / +4 |
-| 1 Fact Expa Goliath | Terran | Command Center | 211 | −14 / +62 |
-| 1 Fact Expa Goliath | Terran | First Goliath | 339 | −75 / +110 |
-| 1 Fact Expa Mech | Terran | Supply Depot | 54 | −2 / +3 |
-| 1 Fact Expa Mech | Terran | Barracks | 84 | −3 / +4 |
-| 1 Fact Expa Mech | Terran | Refinery | 97 | −2 / +4 |
-| 1 Fact Expa Mech | Terran | 1st Factory | 148 | −3 / +4 |
-| 1 Fact Expa Mech | Terran | Command Center | 211 | −14 / +62 |
-| 1 Fact Expa Mech | Terran | First Siege Tank | 276 | −44 / +135 |
-| 1 Fact Expa Tankless Mech | Terran | Supply Depot | 54 | −2 / +3 |
-| 1 Fact Expa Tankless Mech | Terran | Barracks | 84 | −3 / +4 |
-| 1 Fact Expa Tankless Mech | Terran | Refinery | 97 | −2 / +4 |
-| 1 Fact Expa Tankless Mech | Terran | 1st Factory | 148 | −3 / +4 |
-| 1 Fact Expa Tankless Mech | Terran | First Vulture | 201 | −3 / +23 |
-| 1 Fact Expa Tankless Mech | Terran | Command Center | 211 | −14 / +62 |
+| 1 Fact | Terran | Supply Depot | 54 | −2 / +3 |
+| 1 Fact | Terran | Barracks | 84 | −3 / +4 |
+| 1 Fact | Terran | Refinery | 97 | −2 / +4 |
+| 1 Fact | Terran | 1st Factory | 148 | −3 / +4 |
+| 1 Fact Expand | Terran | Supply Depot | 54 | −2 / +3 |
+| 1 Fact Expand | Terran | Barracks | 84 | −3 / +4 |
+| 1 Fact Expand | Terran | Refinery | 97 | −2 / +4 |
+| 1 Fact Expand | Terran | 1st Factory | 148 | −3 / +4 |
+| 1 Fact Expand | Terran | Command Center | 211 | −14 / +62 |
 | 1 Gate (no expa) | Protoss | Pylon | 48 | ±6 |
 | 1 Gate (no expa) | Protoss | Gateway | 88 | ±15 |
+| 1 Gate Citadel | Protoss | Pylon | 46 | ±2 |
+| 1 Gate Citadel | Protoss | Gateway | 73 | ±2 |
+| 1 Gate Citadel | Protoss | Assimilator | 93 | −5 / +27 |
+| 1 Gate Citadel | Protoss | Cybernetics Core | 116 | −2 / +29 |
+| 1 Gate Citadel | Protoss | Citadel of Adun | 179 | −19 / +66 |
 | 1 Gate Core | Protoss | Pylon | 46 | ±2 |
 | 1 Gate Core | Protoss | Gateway | 73 | ±2 |
 | 1 Gate Core | Protoss | Assimilator | 93 | −5 / +27 |
 | 1 Gate Core | Protoss | Cybernetics Core | 116 | −2 / +29 |
 | 1 Gate Reaver | Protoss | Robotics Facility | 243 | −22 / +38 |
 | 1 Gate Reaver | Protoss | First Reaver | 339 | −27 / +36 |
+| 1 Gate Robo | Protoss | Pylon | 46 | ±2 |
+| 1 Gate Robo | Protoss | Gateway | 73 | ±2 |
+| 1 Gate Robo | Protoss | Assimilator | 93 | −5 / +27 |
+| 1 Gate Robo | Protoss | Cybernetics Core | 116 | −2 / +29 |
+| 1 Gate Robo | Protoss | Robotics Facility | 221 | −8 / +16 |
+| 1 Gate Stargate | Protoss | Pylon | 46 | ±2 |
+| 1 Gate Stargate | Protoss | Gateway | 73 | ±2 |
+| 1 Gate Stargate | Protoss | Assimilator | 93 | −5 / +27 |
+| 1 Gate Stargate | Protoss | Cybernetics Core | 116 | −2 / +29 |
+| 1 Gate Stargate | Protoss | Stargate | 204 | −37 / +81 |
 | 1-1-1 | Terran | Supply Depot | 54 | −2 / +22 |
 | 1-1-1 | Terran | Barracks | 85 | −25 / +3 |
 | 1-1-1 | Terran | Refinery | 98 | −3 / +62 |
 | 1-1-1 | Terran | Factory | 148 | −3 / +58 |
 | 1-1-1 | Terran | Starport | 230 | −28 / +89 |
-| 1-1-1 Mech | Terran | Supply Depot | 54 | −2 / +22 |
-| 1-1-1 Mech | Terran | Barracks | 85 | −25 / +3 |
-| 1-1-1 Mech | Terran | Refinery | 98 | −3 / +62 |
-| 1-1-1 Mech | Terran | Factory | 148 | −3 / +58 |
-| 1-1-1 Mech | Terran | Starport | 230 | −28 / +89 |
-| 1-1-1 Tankless Mech | Terran | Supply Depot | 54 | −2 / +22 |
-| 1-1-1 Tankless Mech | Terran | Barracks | 85 | −25 / +3 |
-| 1-1-1 Tankless Mech | Terran | Refinery | 98 | −3 / +62 |
-| 1-1-1 Tankless Mech | Terran | Factory | 148 | −3 / +58 |
-| 1-1-1 Tankless Mech | Terran | Starport | 230 | −28 / +89 |
-| 1-Base Bio | Terran | Supply Depot | 55 | −8 / +50 |
-| 1-Base Bio | Terran | Barracks | 77 | −23 / +12 |
-| 1-Base Bio | Terran | Refinery | 152 | −53 / +109 |
-| 1-Base Bio | Terran | Academy | 200 | −37 / +172 |
-| 1-Base Goliath | Terran | Supply Depot | 54 | −2 / +3 |
-| 1-Base Goliath | Terran | Barracks | 84 | −3 / +4 |
-| 1-Base Goliath | Terran | Refinery | 97 | −2 / +4 |
-| 1-Base Goliath | Terran | 1st Factory | 148 | −3 / +4 |
-| 1-Base Goliath | Terran | First Goliath | 339 | −75 / +110 |
-| 1-Base Mech | Terran | Supply Depot | 54 | −2 / +3 |
-| 1-Base Mech | Terran | Barracks | 84 | −3 / +4 |
-| 1-Base Mech | Terran | Refinery | 97 | −2 / +4 |
-| 1-Base Mech | Terran | 1st Factory | 148 | −3 / +4 |
-| 1-Base Mech | Terran | First Siege Tank | 229 | −3 / +53 |
-| 1-Base Tankless Mech | Terran | Supply Depot | 54 | −2 / +3 |
-| 1-Base Tankless Mech | Terran | Barracks | 84 | −3 / +4 |
-| 1-Base Tankless Mech | Terran | Refinery | 97 | −2 / +4 |
-| 1-Base Tankless Mech | Terran | 1st Factory | 148 | −3 / +4 |
-| 1-Base Tankless Mech | Terran | First Vulture | 201 | −3 / +23 |
+| 10 Gas 9 Pool | Zerg | Extractor | 72 | ±3 |
+| 10 Gas 9 Pool | Zerg | Spawning Pool | 86 | ±3 |
 | 10 Hatch | Zerg | Hatchery | 80 | ±5 |
 | 10 Hatch | Zerg | Spawning Pool | 110 | −3 / +10 |
 | 10 Pool | Zerg | Spawning Pool | 84 | ±2 |
@@ -486,103 +465,58 @@ The openings screpdb recognizes and each milestone's "progamer ideal" timing. Th
 | 12 Pool | Zerg | First Zerglings | 154 | ±4 |
 | 13 Hatch | Zerg | Hatchery | 104 | ±5 |
 | 13 Hatch | Zerg | Spawning Pool | 122 | −3 / +10 |
-| 2 Fact Expa Goliath | Terran | Supply Depot | 54 | −2 / +3 |
-| 2 Fact Expa Goliath | Terran | Barracks | 84 | −3 / +4 |
-| 2 Fact Expa Goliath | Terran | Refinery | 97 | −2 / +4 |
-| 2 Fact Expa Goliath | Terran | 1st Factory | 148 | −3 / +4 |
-| 2 Fact Expa Goliath | Terran | Command Center | 321 | −52 / +99 |
-| 2 Fact Expa Goliath | Terran | First Goliath | 339 | −75 / +110 |
-| 2 Fact Expa Mech | Terran | Supply Depot | 54 | −2 / +3 |
-| 2 Fact Expa Mech | Terran | Barracks | 84 | −3 / +4 |
-| 2 Fact Expa Mech | Terran | Refinery | 97 | −2 / +4 |
-| 2 Fact Expa Mech | Terran | 1st Factory | 148 | −3 / +4 |
-| 2 Fact Expa Mech | Terran | First Siege Tank | 276 | −44 / +135 |
-| 2 Fact Expa Mech | Terran | Command Center | 321 | −52 / +99 |
-| 2 Fact Expa Tankless Mech | Terran | Supply Depot | 54 | −2 / +3 |
-| 2 Fact Expa Tankless Mech | Terran | Barracks | 84 | −3 / +4 |
-| 2 Fact Expa Tankless Mech | Terran | Refinery | 97 | −2 / +4 |
-| 2 Fact Expa Tankless Mech | Terran | 1st Factory | 148 | −3 / +4 |
-| 2 Fact Expa Tankless Mech | Terran | First Vulture | 201 | −3 / +23 |
-| 2 Fact Expa Tankless Mech | Terran | Command Center | 321 | −52 / +99 |
+| 13 Pool | Zerg | Spawning Pool | 110 | ±5 |
+| 13 Pool | Zerg | First Zerglings | 160 | ±4 |
+| 14 Hatch | Zerg | Hatchery | 110 | ±6 |
+| 14 Hatch | Zerg | Spawning Pool | 140 | −6 / +12 |
+| 2 Fact | Terran | Supply Depot | 54 | −2 / +3 |
+| 2 Fact | Terran | Barracks | 84 | −3 / +4 |
+| 2 Fact | Terran | Refinery | 97 | −2 / +4 |
+| 2 Fact | Terran | 1st Factory | 148 | −3 / +4 |
+| 2 Fact | Terran | 2nd Factory | 200 | −30 / +60 |
+| 2 Fact Expand | Terran | Supply Depot | 54 | −2 / +3 |
+| 2 Fact Expand | Terran | Barracks | 84 | −3 / +4 |
+| 2 Fact Expand | Terran | Refinery | 97 | −2 / +4 |
+| 2 Fact Expand | Terran | 1st Factory | 148 | −3 / +4 |
+| 2 Fact Expand | Terran | Command Center | 321 | −52 / +99 |
 | 2 Gate | Protoss | Pylon | 47 | −12 / +3 |
 | 2 Gate | Protoss | 1st Gateway | 73 | −7 / +3 |
 | 2 Gate | Protoss | 2nd Gateway | 90 | −15 / +12 |
 | 2 Gate | Protoss | First Zealot | 116 | −3 / +12 |
+| 2 Rax | Terran | Supply Depot | 55 | −8 / +50 |
+| 2 Rax | Terran | Barracks | 77 | −23 / +12 |
+| 2 Rax | Terran | 2nd Barracks | 110 | −30 / +60 |
 | 2 Starport Valkyrie | Terran | 1st Starport | 205 | −40 / +90 |
 | 2 Starport Valkyrie | Terran | 2nd Starport | 212 | −40 / +90 |
 | 2 Starport Valkyrie | Terran | First Valkyrie | 300 | −60 / +120 |
 | 2 Starport Wraith | Terran | 1st Starport | 201 | −12 / +126 |
 | 2 Starport Wraith | Terran | 2nd Starport | 210 | −20 / +117 |
 | 2 Starport Wraith | Terran | First Wraith | 248 | −12 / +131 |
-| 2-Base Bio | Terran | Supply Depot | 55 | −6 / +7 |
-| 2-Base Bio | Terran | Barracks | 84 | −7 / +2 |
-| 2-Base Bio | Terran | Command Center | 166 | −19 / +41 |
-| 2-Base Bio | Terran | Refinery | 190 | −91 / +37 |
-| 2-Base Bio | Terran | Academy | 230 | −23 / +183 |
-| 3 Fact Expa Goliath | Terran | Supply Depot | 54 | −2 / +3 |
-| 3 Fact Expa Goliath | Terran | Barracks | 84 | −3 / +4 |
-| 3 Fact Expa Goliath | Terran | Refinery | 97 | −2 / +4 |
-| 3 Fact Expa Goliath | Terran | 1st Factory | 148 | −3 / +4 |
-| 3 Fact Expa Goliath | Terran | Command Center | 321 | −52 / +99 |
-| 3 Fact Expa Goliath | Terran | First Goliath | 339 | −75 / +110 |
-| 3 Fact Expa Mech | Terran | Supply Depot | 54 | −2 / +3 |
-| 3 Fact Expa Mech | Terran | Barracks | 84 | −3 / +4 |
-| 3 Fact Expa Mech | Terran | Refinery | 97 | −2 / +4 |
-| 3 Fact Expa Mech | Terran | 1st Factory | 148 | −3 / +4 |
-| 3 Fact Expa Mech | Terran | First Siege Tank | 276 | −44 / +135 |
-| 3 Fact Expa Mech | Terran | Command Center | 321 | −52 / +99 |
-| 3 Fact Expa Tankless Mech | Terran | Supply Depot | 54 | −2 / +3 |
-| 3 Fact Expa Tankless Mech | Terran | Barracks | 84 | −3 / +4 |
-| 3 Fact Expa Tankless Mech | Terran | Refinery | 97 | −2 / +4 |
-| 3 Fact Expa Tankless Mech | Terran | 1st Factory | 148 | −3 / +4 |
-| 3 Fact Expa Tankless Mech | Terran | First Vulture | 201 | −3 / +23 |
-| 3 Fact Expa Tankless Mech | Terran | Command Center | 321 | −52 / +99 |
+| 3 Fact Expand | Terran | Supply Depot | 54 | −2 / +3 |
+| 3 Fact Expand | Terran | Barracks | 84 | −3 / +4 |
+| 3 Fact Expand | Terran | Refinery | 97 | −2 / +4 |
+| 3 Fact Expand | Terran | 1st Factory | 148 | −3 / +4 |
+| 3 Fact Expand | Terran | Command Center | 321 | −52 / +99 |
 | 3 Starport Valkyrie | Terran | 1st Starport | 205 | −40 / +90 |
 | 3 Starport Valkyrie | Terran | 3rd Starport | 225 | −40 / +90 |
 | 3 Starport Valkyrie | Terran | First Valkyrie | 300 | −60 / +120 |
 | 3 Starport Wraith | Terran | 1st Starport | 205 | −40 / +90 |
 | 3 Starport Wraith | Terran | 3rd Starport | 225 | −40 / +90 |
 | 3 Starport Wraith | Terran | First Wraith | 253 | −40 / +90 |
-| 4 Fact Expa Goliath | Terran | Supply Depot | 54 | −2 / +3 |
-| 4 Fact Expa Goliath | Terran | Barracks | 84 | −3 / +4 |
-| 4 Fact Expa Goliath | Terran | Refinery | 97 | −2 / +4 |
-| 4 Fact Expa Goliath | Terran | 1st Factory | 148 | −3 / +4 |
-| 4 Fact Expa Goliath | Terran | Command Center | 321 | −52 / +99 |
-| 4 Fact Expa Goliath | Terran | First Goliath | 339 | −75 / +110 |
-| 4 Fact Expa Mech | Terran | Supply Depot | 54 | −2 / +3 |
-| 4 Fact Expa Mech | Terran | Barracks | 84 | −3 / +4 |
-| 4 Fact Expa Mech | Terran | Refinery | 97 | −2 / +4 |
-| 4 Fact Expa Mech | Terran | 1st Factory | 148 | −3 / +4 |
-| 4 Fact Expa Mech | Terran | First Siege Tank | 276 | −44 / +135 |
-| 4 Fact Expa Mech | Terran | Command Center | 321 | −52 / +99 |
-| 4 Fact Expa Tankless Mech | Terran | Supply Depot | 54 | −2 / +3 |
-| 4 Fact Expa Tankless Mech | Terran | Barracks | 84 | −3 / +4 |
-| 4 Fact Expa Tankless Mech | Terran | Refinery | 97 | −2 / +4 |
-| 4 Fact Expa Tankless Mech | Terran | 1st Factory | 148 | −3 / +4 |
-| 4 Fact Expa Tankless Mech | Terran | First Vulture | 201 | −3 / +23 |
-| 4 Fact Expa Tankless Mech | Terran | Command Center | 321 | −52 / +99 |
+| 4 Fact Expand | Terran | Supply Depot | 54 | −2 / +3 |
+| 4 Fact Expand | Terran | Barracks | 84 | −3 / +4 |
+| 4 Fact Expand | Terran | Refinery | 97 | −2 / +4 |
+| 4 Fact Expand | Terran | 1st Factory | 148 | −3 / +4 |
+| 4 Fact Expand | Terran | Command Center | 321 | −52 / +99 |
 | 4 Hatch | Zerg | Hatchery | 40 | ±6 |
 | 4 Hatch | Zerg | Spawning Pool | 70 | −6 / +12 |
 | 4 Pool | Zerg | Spawning Pool | 33 | ±4 |
 | 4 Pool | Zerg | First Zerglings | 83 | ±3 |
-| 5 Fact Expa Goliath | Terran | Supply Depot | 54 | −2 / +3 |
-| 5 Fact Expa Goliath | Terran | Barracks | 84 | −3 / +4 |
-| 5 Fact Expa Goliath | Terran | Refinery | 97 | −2 / +4 |
-| 5 Fact Expa Goliath | Terran | 1st Factory | 148 | −3 / +4 |
-| 5 Fact Expa Goliath | Terran | Command Center | 321 | −52 / +99 |
-| 5 Fact Expa Goliath | Terran | First Goliath | 339 | −75 / +110 |
-| 5 Fact Expa Mech | Terran | Supply Depot | 54 | −2 / +3 |
-| 5 Fact Expa Mech | Terran | Barracks | 84 | −3 / +4 |
-| 5 Fact Expa Mech | Terran | Refinery | 97 | −2 / +4 |
-| 5 Fact Expa Mech | Terran | 1st Factory | 148 | −3 / +4 |
-| 5 Fact Expa Mech | Terran | First Siege Tank | 276 | −44 / +135 |
-| 5 Fact Expa Mech | Terran | Command Center | 321 | −52 / +99 |
-| 5 Fact Expa Tankless Mech | Terran | Supply Depot | 54 | −2 / +3 |
-| 5 Fact Expa Tankless Mech | Terran | Barracks | 84 | −3 / +4 |
-| 5 Fact Expa Tankless Mech | Terran | Refinery | 97 | −2 / +4 |
-| 5 Fact Expa Tankless Mech | Terran | 1st Factory | 148 | −3 / +4 |
-| 5 Fact Expa Tankless Mech | Terran | First Vulture | 201 | −3 / +23 |
-| 5 Fact Expa Tankless Mech | Terran | Command Center | 321 | −52 / +99 |
+| 5 Fact Expand | Terran | Supply Depot | 54 | −2 / +3 |
+| 5 Fact Expand | Terran | Barracks | 84 | −3 / +4 |
+| 5 Fact Expand | Terran | Refinery | 97 | −2 / +4 |
+| 5 Fact Expand | Terran | 1st Factory | 148 | −3 / +4 |
+| 5 Fact Expand | Terran | Command Center | 321 | −52 / +99 |
 | 5 Hatch | Zerg | Hatchery | 50 | ±6 |
 | 5 Hatch | Zerg | Spawning Pool | 80 | −6 / +12 |
 | 5 Pool | Zerg | Spawning Pool | 45 | ±5 |
@@ -591,24 +525,11 @@ The openings screpdb recognizes and each milestone's "progamer ideal" timing. Th
 | 6 Hatch | Zerg | Spawning Pool | 88 | −6 / +12 |
 | 6 Pool | Zerg | Spawning Pool | 52 | ±5 |
 | 6 Pool | Zerg | First Zerglings | 102 | ±4 |
-| 6+ Fact Expa Goliath | Terran | Supply Depot | 54 | −2 / +3 |
-| 6+ Fact Expa Goliath | Terran | Barracks | 84 | −3 / +4 |
-| 6+ Fact Expa Goliath | Terran | Refinery | 97 | −2 / +4 |
-| 6+ Fact Expa Goliath | Terran | 1st Factory | 148 | −3 / +4 |
-| 6+ Fact Expa Goliath | Terran | Command Center | 321 | −52 / +99 |
-| 6+ Fact Expa Goliath | Terran | First Goliath | 339 | −75 / +110 |
-| 6+ Fact Expa Mech | Terran | Supply Depot | 54 | −2 / +3 |
-| 6+ Fact Expa Mech | Terran | Barracks | 84 | −3 / +4 |
-| 6+ Fact Expa Mech | Terran | Refinery | 97 | −2 / +4 |
-| 6+ Fact Expa Mech | Terran | 1st Factory | 148 | −3 / +4 |
-| 6+ Fact Expa Mech | Terran | First Siege Tank | 276 | −44 / +135 |
-| 6+ Fact Expa Mech | Terran | Command Center | 321 | −52 / +99 |
-| 6+ Fact Expa Tankless Mech | Terran | Supply Depot | 54 | −2 / +3 |
-| 6+ Fact Expa Tankless Mech | Terran | Barracks | 84 | −3 / +4 |
-| 6+ Fact Expa Tankless Mech | Terran | Refinery | 97 | −2 / +4 |
-| 6+ Fact Expa Tankless Mech | Terran | 1st Factory | 148 | −3 / +4 |
-| 6+ Fact Expa Tankless Mech | Terran | First Vulture | 201 | −3 / +23 |
-| 6+ Fact Expa Tankless Mech | Terran | Command Center | 321 | −52 / +99 |
+| 6+ Fact Expand | Terran | Supply Depot | 54 | −2 / +3 |
+| 6+ Fact Expand | Terran | Barracks | 84 | −3 / +4 |
+| 6+ Fact Expand | Terran | Refinery | 97 | −2 / +4 |
+| 6+ Fact Expand | Terran | 1st Factory | 148 | −3 / +4 |
+| 6+ Fact Expand | Terran | Command Center | 321 | −52 / +99 |
 | 7 Hatch | Zerg | Hatchery | 66 | ±6 |
 | 7 Hatch | Zerg | Spawning Pool | 96 | −6 / +12 |
 | 7 Pool | Zerg | Spawning Pool | 60 | ±5 |
@@ -617,6 +538,14 @@ The openings screpdb recognizes and each milestone's "progamer ideal" timing. Th
 | 8 Hatch | Zerg | Spawning Pool | 100 | −6 / +12 |
 | 8 Pool | Zerg | Spawning Pool | 67 | ±5 |
 | 8 Pool | Zerg | First Zerglings | 117 | ±4 |
+| 9 Gas 10 Pool | Zerg | Extractor | 67 | ±3 |
+| 9 Gas 10 Pool | Zerg | Spawning Pool | 90 | ±3 |
+| 9 Gas 11 Pool | Zerg | Extractor | 67 | ±3 |
+| 9 Gas 11 Pool | Zerg | Spawning Pool | 100 | ±3 |
+| 9 Gas 8 Pool | Zerg | Extractor | 63 | ±3 |
+| 9 Gas 8 Pool | Zerg | Spawning Pool | 75 | ±3 |
+| 9 Gas 9 Pool | Zerg | Extractor | 65 | ±3 |
+| 9 Gas 9 Pool | Zerg | Spawning Pool | 85 | ±3 |
 | 9 Hatch | Zerg | Hatchery | 73 | ±4 |
 | 9 Hatch | Zerg | Spawning Pool | 103 | −6 / +10 |
 | 9 Overpool | Zerg | Spawning Pool | 73 | ±2 |
@@ -639,37 +568,55 @@ The openings screpdb recognizes and each milestone's "progamer ideal" timing. Th
 | Forge Cannon Gate before expa | Protoss | Forge | 96 | −30 / +60 |
 | Forge Cannon Gate before expa | Protoss | Photon Cannon | 126 | −30 / +60 |
 | Forge Cannon Gate before expa | Protoss | Gateway | 144 | −30 / +80 |
-| Forge Expand | Protoss | Pylon | 47 | ±2 |
-| Forge Expand | Protoss | Forge | 91 | −7 / +10 |
-| Forge Expand | Protoss | Nexus | 135 | −7 / +47 |
-| Forge Expand | Protoss | Photon Cannon | 142 | −15 / +28 |
+| Forge Cannon Nexus | Protoss | Pylon | 47 | ±2 |
+| Forge Cannon Nexus | Protoss | Forge | 91 | −7 / +10 |
+| Forge Cannon Nexus | Protoss | Photon Cannon | 129 | −7 / +17 |
+| Forge Cannon Nexus | Protoss | Nexus | 163 | −16 / +45 |
 | Forge Gate Cannon before expa | Protoss | Forge | 96 | −30 / +60 |
 | Forge Gate Cannon before expa | Protoss | Gateway | 130 | −30 / +70 |
 | Forge Gate Cannon before expa | Protoss | Photon Cannon | 160 | −30 / +80 |
+| Forge Nexus Cannon | Protoss | Pylon | 47 | ±2 |
+| Forge Nexus Cannon | Protoss | Forge | 91 | −7 / +10 |
+| Forge Nexus Cannon | Protoss | Nexus | 131 | −8 / +6 |
+| Forge Nexus Cannon | Protoss | Photon Cannon | 144 | −5 / +38 |
+| Gate Core Expand | Protoss | Pylon | 46 | ±2 |
+| Gate Core Expand | Protoss | Gateway | 73 | ±2 |
+| Gate Core Expand | Protoss | Assimilator | 93 | −5 / +27 |
+| Gate Core Expand | Protoss | Cybernetics Core | 116 | −2 / +29 |
+| Gate Core Expand | Protoss | Nexus | 213 | −31 / +45 |
+| Gate Core Gate | Protoss | Pylon | 46 | ±2 |
+| Gate Core Gate | Protoss | Gateway | 73 | ±2 |
+| Gate Core Gate | Protoss | Assimilator | 93 | −5 / +27 |
+| Gate Core Gate | Protoss | Cybernetics Core | 116 | −2 / +29 |
+| Gate Core Gate | Protoss | 2nd Gateway | 189 | −47 / +46 |
 | Gate Expand | Protoss | Pylon | 47 | ±2 |
 | Gate Expand | Protoss | Gateway | 72 | ±4 |
 | Gate Expand | Protoss | Nexus | 164 | −43 / +12 |
 | Gate Forge Cannon before expa | Protoss | Gateway | 73 | −2 / +3 |
 | Gate Forge Cannon before expa | Protoss | Forge | 137 | −21 / +117 |
 | Gate Forge Cannon before expa | Protoss | Photon Cannon | 171 | −19 / +117 |
-| Goliath | Terran | Supply Depot | 54 | −2 / +3 |
-| Goliath | Terran | Barracks | 85 | −2 / +10 |
-| Goliath | Terran | Refinery | 164 | −6 / +9 |
-| Goliath | Terran | 1st Factory | 216 | −7 / +27 |
-| Goliath | Terran | First Goliath | 339 | −75 / +110 |
-| Mech | Terran | Supply Depot | 54 | −2 / +3 |
-| Mech | Terran | Barracks | 85 | −2 / +10 |
-| Mech | Terran | Refinery | 164 | −6 / +9 |
-| Mech | Terran | 1st Factory | 216 | −7 / +27 |
-| Mech | Terran | First Siege Tank | 301 | −10 / +129 |
 | Nexus First | Protoss | Pylon | 47 | ±2 |
 | Nexus First | Protoss | Nexus | 105 | −2 / +6 |
-| Nexus First | Protoss | Gateway | 126 | −4 / +36 |
-| Tankless Mech | Terran | Supply Depot | 54 | −2 / +3 |
-| Tankless Mech | Terran | Barracks | 85 | −2 / +10 |
-| Tankless Mech | Terran | Refinery | 164 | −6 / +9 |
-| Tankless Mech | Terran | First Vulture | 205 | −20 / +50 |
-| Tankless Mech | Terran | 1st Factory | 216 | −7 / +27 |
+| Nexus First | Protoss | Gateway | 125 | −6 / +4 |
+| Nexus Forge | Protoss | Pylon | 47 | ±2 |
+| Nexus Forge | Protoss | Nexus | 105 | −2 / +6 |
+| Nexus Forge | Protoss | Forge | 118 | −4 / +9 |
+| Rax CC | Terran | Supply Depot | 55 | −6 / +7 |
+| Rax CC | Terran | Barracks | 84 | −7 / +2 |
+| Rax CC | Terran | Command Center | 166 | −19 / +41 |
+| Rax CC Academy | Terran | Supply Depot | 55 | −6 / +7 |
+| Rax CC Academy | Terran | Barracks | 84 | −7 / +2 |
+| Rax CC Academy | Terran | Command Center | 166 | −19 / +41 |
+| Rax CC Academy | Terran | Academy | 230 | −23 / +183 |
+| Rax CC Fact | Terran | Supply Depot | 54 | −2 / +3 |
+| Rax CC Fact | Terran | Barracks | 85 | −2 / +10 |
+| Rax CC Fact | Terran | Refinery | 164 | −6 / +9 |
+| Rax CC Fact | Terran | Command Center | 166 | −19 / +41 |
+| Rax CC Fact | Terran | 1st Factory | 216 | −7 / +27 |
+| Rax CC Rax | Terran | Supply Depot | 55 | −6 / +7 |
+| Rax CC Rax | Terran | Barracks | 84 | −7 / +2 |
+| Rax CC Rax | Terran | Command Center | 166 | −19 / +41 |
+| Rax CC Rax | Terran | 2nd Barracks | 200 | −30 / +60 |
 
 ## Build-order rule deadlines
 
@@ -677,19 +624,16 @@ Each opener's detector commits its decision once the replay passes this second �
 
 | Build order | Race | Rule deadline (s) |
 | --- | --- | --- |
-| 1 Fact Expa Goliath | Terran | 600 |
-| 1 Fact Expa Mech | Terran | 600 |
-| 1 Fact Expa Tankless Mech | Terran | 600 |
+| 1 Fact | Terran | 600 |
+| 1 Fact Expand | Terran | 600 |
 | 1 Gate (no expa) | Protoss | 320 |
-| 1 Gate Core | Protoss | 180 |
+| 1 Gate Citadel | Protoss | 330 |
+| 1 Gate Core | Protoss | 330 |
 | 1 Gate Reaver | Protoss | 600 |
+| 1 Gate Robo | Protoss | 330 |
+| 1 Gate Stargate | Protoss | 330 |
 | 1-1-1 | Terran | 600 |
-| 1-1-1 Mech | Terran | 600 |
-| 1-1-1 Tankless Mech | Terran | 600 |
-| 1-Base Bio | Terran | 600 |
-| 1-Base Goliath | Terran | 600 |
-| 1-Base Mech | Terran | 600 |
-| 1-Base Tankless Mech | Terran | 600 |
+| 10 Gas 9 Pool | Zerg | 180 |
 | 10 Hatch | Zerg | 180 |
 | 10 Pool | Zerg | 180 |
 | 11 Hatch | Zerg | 180 |
@@ -697,37 +641,34 @@ Each opener's detector commits its decision once the replay passes this second �
 | 12 Hatch | Zerg | 180 |
 | 12 Pool | Zerg | 180 |
 | 13 Hatch | Zerg | 180 |
-| 2 Fact Expa Goliath | Terran | 600 |
-| 2 Fact Expa Mech | Terran | 600 |
-| 2 Fact Expa Tankless Mech | Terran | 600 |
+| 13 Pool | Zerg | 180 |
+| 14 Hatch | Zerg | 180 |
+| 2 Fact | Terran | 600 |
+| 2 Fact Expand | Terran | 600 |
 | 2 Gate | Protoss | 180 |
+| 2 Rax | Terran | 600 |
 | 2 Starport Valkyrie | Terran | 600 |
 | 2 Starport Wraith | Terran | 600 |
-| 2-Base Bio | Terran | 600 |
-| 3 Fact Expa Goliath | Terran | 600 |
-| 3 Fact Expa Mech | Terran | 600 |
-| 3 Fact Expa Tankless Mech | Terran | 600 |
+| 3 Fact Expand | Terran | 600 |
 | 3 Starport Valkyrie | Terran | 600 |
 | 3 Starport Wraith | Terran | 600 |
-| 4 Fact Expa Goliath | Terran | 600 |
-| 4 Fact Expa Mech | Terran | 600 |
-| 4 Fact Expa Tankless Mech | Terran | 600 |
+| 4 Fact Expand | Terran | 600 |
 | 4 Hatch | Zerg | 180 |
 | 4 Pool | Zerg | 60 |
-| 5 Fact Expa Goliath | Terran | 600 |
-| 5 Fact Expa Mech | Terran | 600 |
-| 5 Fact Expa Tankless Mech | Terran | 600 |
+| 5 Fact Expand | Terran | 600 |
 | 5 Hatch | Zerg | 180 |
 | 5 Pool | Zerg | 180 |
 | 6 Hatch | Zerg | 180 |
 | 6 Pool | Zerg | 180 |
-| 6+ Fact Expa Goliath | Terran | 600 |
-| 6+ Fact Expa Mech | Terran | 600 |
-| 6+ Fact Expa Tankless Mech | Terran | 600 |
+| 6+ Fact Expand | Terran | 600 |
 | 7 Hatch | Zerg | 180 |
 | 7 Pool | Zerg | 180 |
 | 8 Hatch | Zerg | 180 |
 | 8 Pool | Zerg | 180 |
+| 9 Gas 10 Pool | Zerg | 180 |
+| 9 Gas 11 Pool | Zerg | 180 |
+| 9 Gas 8 Pool | Zerg | 180 |
+| 9 Gas 9 Pool | Zerg | 180 |
 | 9 Hatch | Zerg | 150 |
 | 9 Overpool | Zerg | 180 |
 | 9 Pool | Zerg | 180 |
@@ -737,18 +678,19 @@ Each opener's detector commits its decision once the replay passes this second �
 | CC First | Terran | 200 |
 | Forge Cannon (no expa) | Protoss | 320 |
 | Forge Cannon Gate before expa | Protoss | 320 |
-| Forge Expand | Protoss | 260 |
+| Forge Cannon Nexus | Protoss | 260 |
 | Forge Gate Cannon before expa | Protoss | 320 |
+| Forge Nexus Cannon | Protoss | 260 |
+| Gate Core Expand | Protoss | 330 |
+| Gate Core Gate | Protoss | 330 |
 | Gate Expand | Protoss | 220 |
 | Gate Forge Cannon before expa | Protoss | 320 |
-| Gateway (Other) | Protoss | 320 |
-| Goliath | Terran | 600 |
-| Mech | Terran | 600 |
 | Nexus First | Protoss | 200 |
-| Pool/Hatch (Other) | Zerg | 240 |
-| Tankless Mech | Terran | 600 |
-| Terran (Other) | Terran | 600 |
-| Zerg opening (approximate) | Zerg | 180 |
+| Nexus Forge | Protoss | 200 |
+| Rax CC | Terran | 600 |
+| Rax CC Academy | Terran | 600 |
+| Rax CC Fact | Terran | 600 |
+| Rax CC Rax | Terran | 600 |
 
 ## Absence-marker game-length thresholds
 
@@ -905,70 +847,83 @@ The fixed left-to-right order of chips in the games-list "Featuring" strip — a
 | 17 | made_maelstrom |
 | 18 | offensive_nydus |
 | 19 | bo_4_pool |
-| 20 | bo_9_pool |
-| 21 | bo_9_overpool |
-| 22 | bo_12_pool |
-| 23 | bo_9_pool_hatch |
-| 24 | bo_9_hatch |
-| 25 | bo_10_hatch |
-| 26 | bo_11_hatch |
-| 27 | bo_12_hatch |
-| 28 | bo_13_hatch |
-| 29 | bo_z_fuzzy |
-| 30 | nhatch_hydra |
-| 31 | nhatch_muta |
-| 32 | nhatch_lurker |
-| 33 | bo_2_gate |
-| 34 | bo_1_gate_core |
-| 35 | bo_nexus_first |
-| 36 | bo_gate_expand |
-| 37 | bo_forge_expa |
-| 38 | bo_p_1gate_reaver |
-| 39 | bo_p_gate_forge_cannon |
-| 40 | bo_p_forge_cannon_gate |
-| 41 | bo_p_forge_gate_cannon |
-| 42 | bo_bbs |
-| 43 | bo_cc_first |
-| 44 | bo_t_bio_1base |
-| 45 | bo_t_bio_2base |
-| 46 | bo_t_111_mech |
-| 47 | bo_t_111_tankless |
-| 48 | bo_t_111 |
-| 49 | bo_t_mech_expa_1fac |
-| 50 | bo_t_mech_expa_2fac |
-| 51 | bo_t_mech_expa_3fac |
-| 52 | bo_t_mech_expa_4fac |
-| 53 | bo_t_mech_expa_5fac |
-| 54 | bo_t_mech_expa_6fac |
-| 55 | bo_t_goliath_expa_1fac |
-| 56 | bo_t_goliath_expa_2fac |
-| 57 | bo_t_goliath_expa_3fac |
-| 58 | bo_t_goliath_expa_4fac |
-| 59 | bo_t_goliath_expa_5fac |
-| 60 | bo_t_goliath_expa_6fac |
-| 61 | bo_t_tankless_expa_1fac |
-| 62 | bo_t_tankless_expa_2fac |
-| 63 | bo_t_tankless_expa_3fac |
-| 64 | bo_t_tankless_expa_4fac |
-| 65 | bo_t_tankless_expa_5fac |
-| 66 | bo_t_tankless_expa_6fac |
-| 67 | bo_t_mech_expand |
-| 68 | bo_t_goliath_expand |
-| 69 | bo_t_tankless_expand |
-| 70 | bo_t_mech_noexpa |
-| 71 | bo_t_goliath_noexpa |
-| 72 | bo_t_tankless_noexpa |
-| 73 | bo_t_2starport_wraith |
-| 74 | bo_t_2starport_valk |
-| 75 | bo_t_3starport_wraith |
-| 76 | bo_t_3starport_valk |
-| 77 | double_stargate |
-| 78 | crazy_zerg |
-| 79 | guardians |
-| 80 | carriers |
-| 81 | battlecruisers |
-| 82 | ten_plus_scouts |
-| 83 | cliff_drop |
+| 20 | bo_5_pool |
+| 21 | bo_6_pool |
+| 22 | bo_7_pool |
+| 23 | bo_8_pool |
+| 24 | bo_9_pool |
+| 25 | bo_9_overpool |
+| 26 | bo_10_pool |
+| 27 | bo_11_pool |
+| 28 | bo_12_pool |
+| 29 | bo_13_pool |
+| 30 | bo_9_gas_8_pool |
+| 31 | bo_9_gas_9_pool |
+| 32 | bo_9_gas_10_pool |
+| 33 | bo_9_gas_11_pool |
+| 34 | bo_10_gas_9_pool |
+| 35 | bo_9_pool_hatch |
+| 36 | bo_4_hatch |
+| 37 | bo_5_hatch |
+| 38 | bo_6_hatch |
+| 39 | bo_7_hatch |
+| 40 | bo_8_hatch |
+| 41 | bo_9_hatch |
+| 42 | bo_10_hatch |
+| 43 | bo_11_hatch |
+| 44 | bo_12_hatch |
+| 45 | bo_13_hatch |
+| 46 | bo_14_hatch |
+| 47 | nhatch_hydra |
+| 48 | nhatch_muta |
+| 49 | nhatch_lurker |
+| 50 | bo_2_gate |
+| 51 | bo_1_gate_core |
+| 52 | bo_gate_core_expand |
+| 53 | bo_1_gate_robo |
+| 54 | bo_1_gate_citadel |
+| 55 | bo_1_gate_stargate |
+| 56 | bo_gate_core_gate |
+| 57 | bo_nexus_first |
+| 58 | bo_nexus_forge |
+| 59 | bo_gate_expand |
+| 60 | bo_forge_nexus_cannon |
+| 61 | bo_forge_cannon_nexus |
+| 62 | bo_p_1gate_reaver |
+| 63 | bo_p_gate_forge_cannon |
+| 64 | bo_p_forge_cannon_gate |
+| 65 | bo_p_forge_gate_cannon |
+| 66 | bo_bbs |
+| 67 | bo_cc_first |
+| 68 | bo_t_1fact |
+| 69 | bo_t_2fact |
+| 70 | bo_t_fact_expand_1 |
+| 71 | bo_t_fact_expand_2 |
+| 72 | bo_t_fact_expand_3 |
+| 73 | bo_t_fact_expand_4 |
+| 74 | bo_t_fact_expand_5 |
+| 75 | bo_t_fact_expand_6plus |
+| 76 | bo_t_111 |
+| 77 | bo_t_rax_cc |
+| 78 | bo_t_rax_cc_fact |
+| 79 | bo_t_rax_cc_academy |
+| 80 | bo_t_rax_cc_rax |
+| 81 | bo_t_2rax |
+| 82 | t_comp_mech |
+| 83 | t_comp_tankless |
+| 84 | t_comp_goliath |
+| 85 | t_comp_bio |
+| 86 | bo_t_2starport_wraith |
+| 87 | bo_t_2starport_valk |
+| 88 | bo_t_3starport_wraith |
+| 89 | bo_t_3starport_valk |
+| 90 | double_stargate |
+| 91 | crazy_zerg |
+| 92 | guardians |
+| 93 | carriers |
+| 94 | battlecruisers |
+| 95 | ten_plus_scouts |
+| 96 | cliff_drop |
 
 ## Game-event featuring chips
 

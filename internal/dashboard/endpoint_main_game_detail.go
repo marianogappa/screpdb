@@ -721,34 +721,6 @@ func buildZergBOEvents(schema zergBOEventSchema, expert []markers.ExpertEvent, t
 	return events
 }
 
-// The fuzzy marker has no static schema — its rung is only known at detection
-// time — so the drone count and defining-building row come from the resolved
-// payload label instead.
-func fuzzyZergSchemaFromLabel(featureKey, label string) (zergBOEventSchema, bool) {
-	if featureKey != "bo_z_fuzzy" {
-		return zergBOEventSchema{}, false
-	}
-	var n int
-	var kind string
-	if _, err := fmt.Sscanf(label, "~%d %s", &n, &kind); err != nil || n < 4 {
-		return zergBOEventSchema{}, false
-	}
-	s := zergBOEventSchema{Drones: n - 4}
-	switch kind {
-	case "Pool":
-		s.HasPool = true
-	case "Overpool":
-		s.HasPool = true
-		s.HasOverlord = true
-	case "Hatch":
-		s.HasHatchery = true
-		s.HasOverlord = n >= 10
-	default:
-		return zergBOEventSchema{}, false
-	}
-	return s, true
-}
-
 var zergBOEventSchemas = map[string]zergBOEventSchema{
 	"bo_4_pool":     {Drones: 0, HasPool: true},
 	"bo_9_pool":     {Drones: 5, HasPool: true},
@@ -866,8 +838,6 @@ func (d *Dashboard) populateMarkersForGameDetail(detail *workflowGameDetail) err
 			var events []workflowMarkerEvent
 			if schema, isSimplifiedZerg := zergBOEventSchemas[bo.FeatureKey]; isSimplifiedZerg {
 				events = buildZergBOEvents(schema, bo.Expert, zergTimings[player.PlayerID])
-			} else if schema, isFuzzy := fuzzyZergSchemaFromLabel(bo.FeatureKey, boLabel); isFuzzy {
-				events = buildZergBOEvents(schema, markers.FuzzyZergExpertEvents(boLabel), zergTimings[player.PlayerID])
 			} else {
 				actuals := markers.DecodeExpertActuals([]byte(row.Payload))
 				events = make([]workflowMarkerEvent, 0, len(bo.Expert))
@@ -903,13 +873,7 @@ func (d *Dashboard) populateMarkersForGameDetail(detail *workflowGameDetail) err
 			// Still gate on a resolved first building (units don't count): a BO that
 			// matched only via produce facts has no concrete opening to show. The actual
 			// second is unused now that the consolidated event sits at 0:00.
-			//
-			// The fuzzy opener persists only its label and no expert milestones, so
-			// firstBuildingActualSecond can't see its building — but it fires only on a
-			// clean pool/hatch open, so a resolved label is itself proof of one.
-			_, hasFirstBuilding := firstBuildingActualSecond(bo, events)
-			_, hasPayloadLabel := markers.DecodePayloadLabel([]byte(row.Payload))
-			if hasFirstBuilding || hasPayloadLabel {
+			if _, hasFirstBuilding := firstBuildingActualSecond(bo, events); hasFirstBuilding {
 				boOpeners = append(boOpeners, workflowGameEventBuildOrder{
 					PlayerID:      player.PlayerID,
 					Name:          player.Name,

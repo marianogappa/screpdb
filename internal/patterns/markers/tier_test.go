@@ -23,8 +23,7 @@ func TestTierOneSubjectsAreOfInterest(t *testing.T) {
 }
 
 // TestEveryOpenerHasValidTier asserts the registry normalization leaves every
-// KindInitialBuildOrder marker with a tier in {TierPreferred, TierBackup,
-// TierResidual}. An unset tier on an opener is a definition bug (it would be
+// KindInitialBuildOrder marker with a tier in {TierPreferred, TierBackup}. An unset tier on an opener is a definition bug (it would be
 // silently treated as a tier and could win or lose selection unexpectedly).
 func TestEveryOpenerHasValidTier(t *testing.T) {
 	for _, m := range Markers() {
@@ -35,27 +34,10 @@ func TestEveryOpenerHasValidTier(t *testing.T) {
 			continue
 		}
 		switch m.Tier {
-		case TierPreferred, TierBackup, TierResidual:
+		case TierPreferred, TierBackup:
 		default:
-			t.Errorf("opener %q has invalid Tier=%d (want one of %d/%d/%d)",
-				m.Name, m.Tier, TierPreferred, TierBackup, TierResidual)
-		}
-	}
-}
-
-// TestEveryRaceHasResidualTier asserts each race keeps exactly one residual
-// (tier-3) opener — the floor that guarantees coverage when no preferred or
-// backup opener matches.
-func TestEveryRaceHasResidualTier(t *testing.T) {
-	residuals := map[Race]int{}
-	for _, m := range Markers() {
-		if m.Kind == KindInitialBuildOrder && m.Tier == TierResidual {
-			residuals[m.Race]++
-		}
-	}
-	for _, race := range []Race{RaceZerg, RaceProtoss, RaceTerran} {
-		if residuals[race] != 1 {
-			t.Errorf("race %s has %d tier-residual openers, want exactly 1", race, residuals[race])
+			t.Errorf("opener %q has invalid Tier=%d (want %d or %d)",
+				m.Name, m.Tier, TierPreferred, TierBackup)
 		}
 	}
 }

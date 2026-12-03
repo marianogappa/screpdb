@@ -78,6 +78,6 @@ var (
 	// Features holds marker feature keys.
 	Features = NewTable()
 	// Strings holds low-cardinality free text: map names, game types,
-	// matchups, leave reasons, fuzzy opener labels, colors, hosts.
+	// matchups, leave reasons, colors, hosts.
 	Strings = NewTable()
 )

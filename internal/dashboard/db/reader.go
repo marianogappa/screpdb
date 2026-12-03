@@ -103,7 +103,6 @@ type Reader interface {
 	ListDroppedPlayerIDs(ctx context.Context, playerIDs []int64) (map[int64]bool, error)
 	ListWorkflowFilterPlayers(ctx context.Context) ([]WorkflowFilterOptionRow, error)
 	ListWorkflowFilterMaps(ctx context.Context) ([]WorkflowFilterOptionRow, error)
-	ListDistinctMarkerLabels(ctx context.Context, featureKey string) ([]string, error)
 	CountWorkflowDurationBuckets(ctx context.Context) (int64, int64, int64, int64, int64, error)
 	CountWorkflowFeaturingGames(ctx context.Context, featureKeys []string) (map[string]int64, error)
 	CountWorkflowMatchupGames(ctx context.Context) (map[string]int64, error)

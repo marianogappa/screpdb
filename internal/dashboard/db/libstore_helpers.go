@@ -132,14 +132,10 @@ func forEachProd(r *library.Replay, kind library.ProdKind, ordinal uint8, fn fun
 }
 
 // markerLabel is a marker's resolved display value ("3 Hatch Muta") rather
-// than its static placeholder. Compaction interns the label for the markers
-// that carry one; the payload is decoded for the rest.
+// than its static placeholder.
 func markerLabel(m *library.Marker) (string, bool) {
 	if m == nil {
 		return "", false
-	}
-	if label := library.Strings.Name(m.Label); label != "" {
-		return label, true
 	}
 	return markers.DecodePayloadLabel(m.Payload)
 }

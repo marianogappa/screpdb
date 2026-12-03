@@ -28,49 +28,53 @@ var curatedFeatureKeys = map[string]bool{
 	"bo_9_hatch":    true,
 	"bo_13_hatch":   true, // fixture bo_z_13hatch_llllII (clean, unambiguous)
 
-	// Round 8 — fuzzy Zerg opener (supply rung indeterminate from a multi-larva
-	// morph). Fixtures bo_z_fuzzy_lllji (~11 Hatch), bo_z_fuzzy_foreigner70
-	// (~12 Hatch), bo_z_fuzzy_overpool_bbbuuu (~9 Overpool).
-	"bo_z_fuzzy": true,
 	// Round 3 (Protoss/Terran).
 	"bo_cc_first":       true,
-	"bo_t_bio_1base":    true,
-	"bo_t_bio_2base":    true,
 	"bo_p_1gate_reaver": true,
 	// Round 4 (Protoss).
 	"bo_1_gate_core": true,
 	"bo_2_gate":      true,
 	"bo_nexus_first": true,
 	"bo_gate_expand": true,
-	"bo_forge_expa":  true,
+	// Split by a deterministic ordering over the watched opener (see
+	// GOLDEN_TIERS.md), so the round-4/5 fixtures carry over.
+	"bo_gate_core_expand":   true,
+	"bo_gate_core_gate":     true,
+	"bo_1_gate_robo":        true,
+	"bo_1_gate_citadel":     true,
+	"bo_forge_nexus_cannon": true,
+	"bo_forge_cannon_nexus": true,
 	// Round 5 (Protoss cannon-contain) — only the two permutations with fixtures.
 	"bo_p_gate_forge_cannon": true,
 	"bo_p_forge_cannon_gate": true,
-	// Round 6 (Terran air/specialist). "2 Port Wraith" → "2 Starport Wraith"
-	// (round-9 rename); the standalone "Goliath" folded into the mech
-	// composition flavor — its fixtures (iilliii1/lilliill = 1 Fact, f1ssasad =
-	// 3 Fact before expa) now classify under the Goliath flavor keys.
-	"bo_bbs":                 true,
-	"bo_t_2starport_wraith":  true,
-	"bo_t_goliath_expa_1fac": true,
-	"bo_t_goliath_expa_3fac": true,
-	// bo_team_mech_111.rep tier-1 per-player premises (round 9 re-curation:
-	// chobo86's "5-Fac Mech" → "1 Fact Expa Mech" — expanded after 1 Factory,
-	// then ramped; ALT+F4's "1-1-1 into Mech" → "1-1-1 Mech"). The retired
-	// 2 Port Wraith / 2 Fact before Expa premises now map to "2 Starport Wraith"
-	// / "2 Fact Expa Mech" and are re-curated in the round-9 watch pass.
-	"bo_t_mech_expa_1fac": true,
-	"bo_t_111_mech":       true,
+	// Round 6 (Terran air/specialist).
+	"bo_bbs":                true,
+	"bo_t_2starport_wraith": true,
 
-	// Round 9 (Terran mech taxonomy, issues #226/#227) — 27 ladder replays
-	// watched & confirmed, one fixture per name (bo_<bo>_<mu>_<player>.rep).
-	"bo_t_mech_expand":      true, // "Mech" (expand-first)
-	"bo_t_goliath_expand":   true, // "Goliath" (expand-first)
+	// Round 9 (Terran, issues #226/#227) — 27 ladder replays watched & confirmed.
 	"bo_t_2starport_valk":   true,
 	"bo_t_3starport_wraith": true,
 	"bo_bunker_rush":        true,
 	"bo_t_111":              true,
-	"bo_t_111_tankless":     true,
+
+	// Terran sequence openers + composition markers (2026-12): a deterministic
+	// split of the watched round 3/6/9/10/13 Terran premises (see GOLDEN_TIERS.md),
+	// so those fixtures carry over. bo_t_1fact, bo_t_rax_cc and
+	// bo_t_fact_expand_6plus have no watched fixture and stay beta.
+	"bo_t_fact_expand_1":  true,
+	"bo_t_fact_expand_2":  true,
+	"bo_t_fact_expand_3":  true,
+	"bo_t_fact_expand_4":  true,
+	"bo_t_fact_expand_5":  true,
+	"bo_t_2fact":          true,
+	"bo_t_rax_cc_fact":    true,
+	"bo_t_rax_cc_academy": true,
+	"bo_t_rax_cc_rax":     true,
+	"bo_t_2rax":           true,
+	"t_comp_mech":         true,
+	"t_comp_tankless":     true,
+	"t_comp_goliath":      true,
+	"t_comp_bio":          true,
 
 	// Round 10 (remove-betas pass) — watched & confirmed ladder replays.
 	"bo_1_gate_no_expa":   true, // bo_1gatenoexpa_pvz_566 / _pvt_broodwarisbest
@@ -82,12 +86,9 @@ var curatedFeatureKeys = map[string]bool{
 	"battlecruisers":          true, // bo_bcs_tvz_1246768854333 / _lIIIlIllIlIll
 	"bo_forge_cannon_no_expa": true, // bo_forgecannon_noexpa_pvz_lyx2008 / _liiliil
 	"bo_p_forge_gate_cannon":  true, // bo_forgegatecannon_pvz_lllilliii
-	"bo_t_mech_expa_2fac":     true, // bo_mech_expa_2fac_tvp_f1ssasad
 	"threw_nukes":             true, // bo_nukes_tvp_iliilii / _tvz_vvwv
 	"sair_speedlot":           true, // bo_sairspeedlot_pvz_tomsonnet / _tufbeombu
-	"bo_t_tankless_expa_1fac": true, // bo_tankless_expa_1fac_tvp_f1ssasad / _tvz_wicobaduk2
 	"wraith_cloak_timing":     true, // bo_wraithcloak_tvz_1235sdfdfhg / _llllilllilll
-	"bo_t_mech_noexpa":        true, // "1-Base Mech": bo_1base_mech_tvp_namu / _wjddsu
 	// Round 10 batch 4 — composition/behavior markers watched & confirmed.
 	"wraiths":      true, // bo_wraiths_tvz_1235sdfdfhg / _iilliii
 	"muta_hitnrun": true, // bo_mutaharass_zvt_iliil (+ the F26080FE wraiths game)
@@ -109,13 +110,12 @@ var curatedFeatureKeys = map[string]bool{
 	"ten_plus_scouts": true,
 
 	// Round 13 (issue #269) — watched & confirmed. Fixtures bo_10pool_zvz_mentalgap
-	// (mentalgap = 10 Pool) and bo_tankless_expand_tvt_bisu (Bisu_chongchong =
+	// (mentalgap, watched as "10 Pool"; its Extractor goes down at 10 and the Pool
+	// at 9, so exact-supply naming makes it 10 Gas 9 Pool) and bo_tankless_expand_tvt_bisu (Bisu_chongchong =
 	// Tankless Mech, expand-first). The round also fixed the gas/extractor-trick
 	// undercount (DetectorVersion 60): the same-player 3hatch_hydra_2jd /
 	// _pingcojerry fixtures now read 10 Hatch (was 4/6).
-	"bo_10_pool":           true,
-	"bo_t_tankless_expand": true,
-	"bo_t_tankless_noexpa": true,
+	"bo_10_gas_9_pool": true,
 
 	// Round 13b/13c — corpus rescan (all corpora) for the still-beta Terran
 	// fac-count buckets + 6 Pool, watched & confirmed. Regular-map fixtures:
@@ -124,13 +124,7 @@ var curatedFeatureKeys = map[string]bool{
 	// mech/goliath buckets otherwise fire only on Big Game Hunters (their natural
 	// habitat); money-map fixtures: bo_goliath_expa_2fac_bgh_reflectingod,
 	// bo_mech_expa_5fac_bgh_zenkiller, bo_goliath_noexpa_bgh_emoplugged.
-	"bo_6_pool":               true,
-	"bo_t_mech_expa_3fac":     true,
-	"bo_t_mech_expa_4fac":     true,
-	"bo_t_mech_expa_5fac":     true,
-	"bo_t_tankless_expa_3fac": true,
-	"bo_t_goliath_expa_2fac":  true,
-	"bo_t_goliath_noexpa":     true,
+	"bo_6_pool": true,
 
 	// Round 7 — fixtures crazy_zerg_guardians_tvz_lyx2008, maelstrom_pvz_bysnow,
 	// first_observer_pvt_0sawon, first_mine_pvt_f1ssasad.
@@ -167,11 +161,7 @@ var betaExemptFeatureKeys = map[string]bool{
 	"viewport_multitasking": true,
 	"never_researched":      true,
 	"never_upgraded":        true,
-	// Catch-all residuals, not detections: they claim whatever the named openers
-	// leave over, so there is no premise to verify and "beta" only adds noise.
-	"bo_zerg_other":     true,
-	"bo_protoss_other":  true,
-	"bo_terran_other":   true,
+	// A catch-all, not a detection: no premise to verify.
 	"opener_unresolved": true,
 }
 

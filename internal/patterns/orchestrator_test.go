@@ -146,11 +146,10 @@ func TestInitializeAllDetectorsInitialized(t *testing.T) {
 func TestSelectBestTierOpeners(t *testing.T) {
 	tier1 := openerName(markers.TierPreferred)
 	tier2 := openerName(markers.TierBackup)
-	tier3 := openerName(markers.TierResidual)
 	mkr := markerName()
-	for _, n := range []string{tier1, tier2, tier3, mkr} {
+	for _, n := range []string{tier1, tier2, mkr} {
 		if n == "" {
-			t.Fatalf("could not resolve a marker name for the test corpus (tier1=%q tier2=%q tier3=%q marker=%q)", tier1, tier2, tier3, mkr)
+			t.Fatalf("could not resolve a marker name for the test corpus (tier1=%q tier2=%q marker=%q)", tier1, tier2, mkr)
 		}
 	}
 
@@ -186,44 +185,37 @@ func TestSelectBestTierOpeners(t *testing.T) {
 		wantDrop []string
 	}{
 		{
-			name:     "preferred suppresses backup and residual for same player",
-			input:    []*core.PatternResult{res(tier1, 0), res(tier2, 0), res(tier3, 0)},
+			name:     "preferred suppresses backup for same player",
+			input:    []*core.PatternResult{res(tier1, 0), res(tier2, 0)},
 			wantLen:  1,
 			wantKeep: []string{tier1},
-			wantDrop: []string{tier2, tier3},
+			wantDrop: []string{tier2},
 		},
 		{
-			name:     "backup wins over residual when no preferred",
-			input:    []*core.PatternResult{res(tier2, 0), res(tier3, 0)},
+			name:     "backup survives alone",
+			input:    []*core.PatternResult{res(tier2, 0)},
 			wantLen:  1,
 			wantKeep: []string{tier2},
-			wantDrop: []string{tier3},
-		},
-		{
-			name:     "residual survives alone",
-			input:    []*core.PatternResult{res(tier3, 0)},
-			wantLen:  1,
-			wantKeep: []string{tier3},
 		},
 		{
 			name:     "KindMarker passes through untouched alongside an opener",
-			input:    []*core.PatternResult{res(tier1, 0), res(tier3, 0), res(mkr, 0)},
+			input:    []*core.PatternResult{res(tier1, 0), res(tier2, 0), res(mkr, 0)},
 			wantLen:  2,
 			wantKeep: []string{tier1, mkr},
-			wantDrop: []string{tier3},
+			wantDrop: []string{tier2},
 		},
 		{
 			name:     "unknown pattern name passes through",
-			input:    []*core.PatternResult{res("Totally Unknown Pattern", 0), res(tier2, 0), res(tier3, 0)},
+			input:    []*core.PatternResult{res("Totally Unknown Pattern", 0), res(tier1, 0), res(tier2, 0)},
 			wantLen:  2,
-			wantKeep: []string{"Totally Unknown Pattern", tier2},
-			wantDrop: []string{tier3},
+			wantKeep: []string{"Totally Unknown Pattern", tier1},
+			wantDrop: []string{tier2},
 		},
 		{
 			name:     "suppression is per-player independent",
-			input:    []*core.PatternResult{res(tier1, 0), res(tier3, 0), res(tier3, 1)},
+			input:    []*core.PatternResult{res(tier1, 0), res(tier2, 0), res(tier2, 1)},
 			wantLen:  2,
-			wantKeep: []string{tier1, tier3},
+			wantKeep: []string{tier1, tier2},
 			wantDrop: nil,
 		},
 	}
@@ -318,10 +310,10 @@ func TestConvertResultsToDatabaseIDs(t *testing.T) {
 func TestGetResultsRunsSelectBestTier(t *testing.T) {
 	o := NewOrchestrator()
 	tier1 := openerName(markers.TierPreferred)
-	tier3 := openerName(markers.TierResidual)
+	tier2 := openerName(markers.TierBackup)
 	o.results = []*core.PatternResult{
 		{PatternName: tier1, Level: core.LevelPlayer, ReplayID: 1, ReplayPlayerID: bytePtr(0)},
-		{PatternName: tier3, Level: core.LevelPlayer, ReplayID: 1, ReplayPlayerID: bytePtr(0)},
+		{PatternName: tier2, Level: core.LevelPlayer, ReplayID: 1, ReplayPlayerID: bytePtr(0)},
 	}
 	got := o.GetResults()
 	if len(got) != 1 {

@@ -19,6 +19,7 @@ var subjectsOfInterest = map[string]struct{}{
 	models.GeneralUnitSpawningPool:     {},
 	models.GeneralUnitHatchery:         {},
 	models.GeneralUnitEvolutionChamber: {},
+	models.GeneralUnitExtractor:        {},
 	models.GeneralUnitDrone:            {},
 	models.GeneralUnitOverlord:         {},
 	models.GeneralUnitZergling:         {},

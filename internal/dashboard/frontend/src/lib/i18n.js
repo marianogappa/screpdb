@@ -24,14 +24,11 @@ export const slugKey = (text) => String(text || '')
   .replace(/[^a-z0-9]+/g, '_')
   .replace(/^_+|_+$/g, '');
 
-const FUZZY_OPENER_LABEL = /^~(\d+) (Overpool|Pool|Hatch)$/;
 const HATCH_TECH_LABEL = /^(\d+) Hatch (Muta|Lurker|Hydra)$/;
 
 export const buildLabelKey = (label) => {
   const text = String(label || '').trim();
-  let match = text.match(FUZZY_OPENER_LABEL);
-  if (match) return { key: `server.payload.fuzzy.${match[2].toLowerCase()}`, params: { n: match[1] } };
-  match = text.match(HATCH_TECH_LABEL);
+  const match = text.match(HATCH_TECH_LABEL);
   if (match) return { key: `server.payload.nhatch.${match[2].toLowerCase()}`, params: { n: match[1] } };
   return null;
 };

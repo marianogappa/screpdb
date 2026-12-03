@@ -38,7 +38,6 @@ func TestDecodePayloadLabel(t *testing.T) {
 		wantOK  bool
 	}{
 		{"n hatch tech", `{"label":"3 Hatch Muta"}`, "3 Hatch Muta", true},
-		{"fuzzy opener", `{"label":"~9 Overpool"}`, "~9 Overpool", true},
 		{"trims whitespace", `{"label":"  12 Hatch  "}`, "12 Hatch", true},
 		{"empty label", `{"label":""}`, "", false},
 		{"missing key", `{"expert_actuals":[]}`, "", false},

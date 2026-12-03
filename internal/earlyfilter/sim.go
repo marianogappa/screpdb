@@ -3,6 +3,7 @@ package earlyfilter
 import (
 	"github.com/marianogappa/screpdb/internal/cmdenrich"
 	"github.com/marianogappa/screpdb/internal/models"
+	"slices"
 )
 
 // Per-frame duration at "Fastest" speed (~23.81 fps). Replays universally
@@ -112,6 +113,8 @@ type pendingEvent struct {
 // finished structure cannot be cancelled.
 type reversibleBuild struct {
 	id              int
+	cmdIndex        int
+	subject         string
 	minerals        int
 	workersDelta    int // what acceptBuild applied (Zerg: -1; else 0)
 	supplyUsedDelta int // what acceptBuild applied (Zerg: -1; else 0)
@@ -158,6 +161,31 @@ type playerSim struct {
 	// Empty for non-Zerg. The starting hatchery is added at sim init; built ones
 	// are appended on completion via the pending-event hook.
 	hatcheries []hatcheryLarva
+
+	// A larva tag morphs at most once, so the units produced by larva morphs can
+	// never outnumber the distinct larva tags selected for them. Without this an
+	// egg left in the selection is counted as a second Drone.
+	larvaTagsSeen map[uint16]bool
+	larvaMorphed  int
+	larvae        larvaLedger
+	// Drones proven by tags (see unittags.MorphSelection) bound the Drones
+	// morphed so far from below.
+	provenDrones  int
+	dronesMorphed int
+}
+
+// larvaSelection is what a larva-morph command says about its own size.
+type larvaSelection struct {
+	intended     int
+	tags         []uint16
+	provenDrones int
+	// morphCount is where the command's produced count lives, so later evidence
+	// can lower it.
+	morphCount *int
+}
+
+func larvaSelectionOf(cmd *models.Command) larvaSelection {
+	return larvaSelection{intended: cmd.SelectedUnits, tags: cmd.MorphTags, provenDrones: cmd.ProvenDrones, morphCount: &cmd.MorphUnitCount}
 }
 
 func newPlayerSim(race string, geysers []models.MapResourcePosition) *playerSim {
@@ -170,6 +198,8 @@ func newPlayerSim(race string, geysers []models.MapResourcePosition) *playerSim 
 		geysers:                       geysers,
 		gasBuildingCompletionAtGeyser: map[int]int32{},
 		gasActiveUntilFrame:           map[int]int32{},
+		larvaTagsSeen:                 map[uint16]bool{},
+		larvae:                        larvaLedger{used: map[uint16]bool{}},
 	}
 	switch race {
 	case "Protoss":
@@ -254,9 +284,9 @@ func (p *playerSim) removeOpenBuild(id int) {
 // gas trick, where an extractor briefly frees a supply so an extra Drone can
 // morph past the cap and is then cancelled to pop the Drone back out. Without
 // it the sim charges a phantom cost that starves the real early Drone stream.
-func (p *playerSim) cancelLastBuild() {
+func (p *playerSim) cancelLastBuild() (reversibleBuild, bool) {
 	if len(p.openBuilds) == 0 {
-		return
+		return reversibleBuild{}, false
 	}
 	b := p.openBuilds[len(p.openBuilds)-1]
 	p.openBuilds = p.openBuilds[:len(p.openBuilds)-1]
@@ -269,6 +299,7 @@ func (p *playerSim) cancelLastBuild() {
 			break
 		}
 	}
+	return b, true
 }
 
 // Insertion sort: the list stays small, rarely above ~10 inflight early on.
@@ -291,7 +322,7 @@ type dropDecision struct {
 //
 // posBuildTilesXY is the placement tile, used to associate a gas building with
 // a specific geyser. Pass nil when no position is available.
-func (p *playerSim) acceptBuild(subject string, econ cmdenrich.UnitEcon, orderFrame int32, posBuildTilesXY *[2]int) {
+func (p *playerSim) acceptBuild(subject string, econ cmdenrich.UnitEcon, orderFrame int32, posBuildTilesXY *[2]int, cmdIndex int) {
 	p.minerals -= float64(econ.Minerals)
 	workersDelta, supplyUsedDelta := 0, 0
 	if p.race == "Zerg" {
@@ -303,6 +334,8 @@ func (p *playerSim) acceptBuild(subject string, econ cmdenrich.UnitEcon, orderFr
 	buildID := p.buildSeq
 	p.openBuilds = append(p.openBuilds, reversibleBuild{
 		id:              buildID,
+		cmdIndex:        cmdIndex,
+		subject:         subject,
 		minerals:        econ.Minerals,
 		workersDelta:    workersDelta,
 		supplyUsedDelta: supplyUsedDelta,
@@ -394,17 +427,52 @@ func (p *playerSim) maybeStartGasGather(cmd *models.Command) {
 // how many units it produced. Supply COST commits at order time per the engine;
 // supply CAP (Overlord +8) commits at completion.
 //
-// intended is the issuing selection size (1 when unknown): one Zerg larva-morph
-// command morphs every selected larva at once, so the produced count is capped
-// by the larva and minerals available BEFORE the command — what the engine
-// could actually have built.
+// sel.intended is the issuing selection size (1 when unknown): one Zerg
+// larva-morph command morphs every selected larva at once, so the produced
+// count is capped by the larva and minerals available BEFORE the command — what
+// the engine could actually have built — and by the selected larva tags that
+// have not morphed yet. Drones proven by tags are a cumulative floor.
 //
 // Resource accounting deliberately commits only one unit's cost, matching the
 // original single-command model, so keep/drop verdicts are unchanged for every
 // other command and detector. The multi-unit count is an annotation consumed
 // only by build-order supply counting.
-func (p *playerSim) acceptUnit(subject string, econ cmdenrich.UnitEcon, orderFrame int32, intended int) int {
-	produced := p.producedCount(subject, econ, intended)
+func (p *playerSim) acceptUnit(subject string, econ cmdenrich.UnitEcon, orderFrame int32, sel larvaSelection) int {
+	produced := p.producedCount(subject, econ, sel.intended)
+	tagged := isLarvaConsumingMorph(subject) && len(sel.tags) > 0
+	var candidates map[uint16]bool
+	if tagged {
+		for _, t := range sel.tags {
+			p.larvaTagsSeen[t] = true
+		}
+		if unmorphed := len(p.larvaTagsSeen) - p.larvaMorphed; produced > unmorphed {
+			produced = max(unmorphed, 1)
+		}
+		candidates = p.larvae.candidates(sel.tags)
+		if len(candidates) == 0 {
+			return 0
+		}
+		produced = min(produced, len(candidates))
+	}
+	if subject == models.GeneralUnitDrone {
+		if deficit := p.provenDroneDeficit(sel.provenDrones); deficit > produced {
+			produced = deficit
+		}
+		p.provenDrones += sel.provenDrones
+		p.dronesMorphed += produced
+	}
+	if tagged {
+		p.larvaMorphed += produced
+		isDrone := subject == models.GeneralUnitDrone
+		p.larvae.record(candidates, produced, func(n int) {
+			delta := *sel.morphCount - n
+			p.larvaMorphed -= delta
+			if isDrone {
+				p.dronesMorphed -= delta
+			}
+			*sel.morphCount = n
+		})
+	}
 
 	p.minerals -= float64(econ.Minerals)
 	p.supplyUsed += econ.SupplyCost
@@ -421,6 +489,13 @@ func (p *playerSim) acceptUnit(subject string, econ cmdenrich.UnitEcon, orderFra
 	}
 	p.schedulePending(ev)
 	return produced
+}
+
+// provenDroneDeficit is how many Drones the tags prove beyond those already
+// counted, once a command proving `proven` more is taken into account. A
+// double-tapped morph proves nothing new, so it stays dropped.
+func (p *playerSim) provenDroneDeficit(proven int) int {
+	return p.provenDrones + proven - p.dronesMorphed
 }
 
 // producedCount is >1 only for a multi-larva Zerg morph the player could
@@ -518,4 +593,65 @@ func (p *playerSim) consumeLarva() bool {
 	}
 	p.hatcheries[bestIdx].nextSpawnFrame += secondsToFrame(larvaSpawnIntervalS)
 	return true
+}
+
+// larvaLedger proves which larva tags are already eggs. A morph proves only
+// that one of its candidate larvae morphed (the mineral estimate behind a
+// multi-larva count can be wrong), so a tag is proven used once it is the sole
+// candidate left in some morph. A larva morphs at most once, so a tag proven
+// used elsewhere leaves every other morph's candidates: a morph left with none
+// was a re-tap on eggs, and one left with fewer than it counted was overcounted.
+type larvaLedger struct {
+	used map[uint16]bool
+	open []*larvaMorph
+}
+
+type larvaMorph struct {
+	candidates map[uint16]bool
+	produced   int
+	recount    func(int)
+}
+
+func (l *larvaLedger) candidates(tags []uint16) map[uint16]bool {
+	c := map[uint16]bool{}
+	for _, t := range tags {
+		if !l.used[t] {
+			c[t] = true
+		}
+	}
+	return c
+}
+
+func (l *larvaLedger) record(candidates map[uint16]bool, produced int, recount func(int)) {
+	l.open = append(l.open, &larvaMorph{candidates: candidates, produced: produced, recount: recount})
+	// Newest first: a later, narrower selection pins its tag before an earlier,
+	// wider one could claim it.
+	for resolved := true; resolved; {
+		resolved = false
+		var kept []*larvaMorph
+		for i := len(l.open) - 1; i >= 0; i-- {
+			m := l.open[i]
+			for t := range m.candidates {
+				if l.used[t] {
+					delete(m.candidates, t)
+				}
+			}
+			if n := len(m.candidates); n > 0 && n < m.produced {
+				m.produced = n
+				m.recount(n)
+			}
+			if len(m.candidates) == 1 {
+				for t := range m.candidates {
+					l.used[t] = true
+				}
+				resolved = true
+				continue
+			}
+			if len(m.candidates) > 1 {
+				kept = append(kept, m)
+			}
+		}
+		slices.Reverse(kept)
+		l.open = kept
+	}
 }

@@ -9,7 +9,7 @@ for usage. It stages the labelled pro subset into a folder, reads that folder
 into the in-memory replay library with the production loader (the same parse,
 filters and pattern detection the dashboard runs), and emits per-milestone
 percentiles, the in-band% of the current definitions, and proposed values, plus
-the fuzzy-opener and phase-2 (non-BO constant) measurements. Re-running it with
+the phase-2 (non-BO constant) measurements. Re-running it with
 `-stage=false` after editing `definitions.go` recomputes in-band% against the
 new bands — the acceptance check below.
 
@@ -84,18 +84,12 @@ Pooling shares the *target* legitimately; it does not always share the
 That is acceptable — the band is meant to say "this is unusual" — but check it
 is not hiding a missing split.
 
-## The fuzzy Zerg opener is measured from the commands table
+## Ladder-measured bands
 
-`bo_z_fuzzy` has an empty `Expert` list — its rung ("~11 Hatch") is only known
-at detection time — so there are no `expert_actuals` to read. Its golden bands
-live in `fuzzyZergExpertByLabel` (zerg_fuzzy_opener.go), keyed by the persisted
-payload label, and the Build Orders tab resolves them at render time against
-the raw-command timings of `ListEarlyZergMorphsForBOTimings` — the same rows it
-draws the actual ticks from. Measure those labels from the commands table with
-the same filters (first `Build` of Spawning Pool / Hatchery, `< 600s`), which
-`scripts/expert-mine` does into `fuzzy.tsv`. Because both the band and the
-actuals live outside the payload, changing them needs no `AlgorithmVersion`
-bump either.
+The bands of the builds split out of Nexus First, Forge Expand and 1 Gate Core
+(2026-12) are marked `ladder MMR≥2000`: they come from ranked ladder games where
+both players are rated 2000 or more, not from the progamer corpus. Re-measure
+them with `scripts/expert-mine` before treating them as pro references.
 
 ## Changing these values
 
