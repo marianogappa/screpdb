@@ -18,6 +18,9 @@ type PlayerHotkeyStreamRow struct {
 	Race            string
 	HotkeyStream    []byte
 	DurationSeconds int64
+	// OpponentRace is the opposing player's race in a 1v1, empty otherwise.
+	OpponentRace string
+	APM          int64
 }
 
 // ReplayPlayerHotkeyStream is one player's stream fetched for the map

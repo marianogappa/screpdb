@@ -10,6 +10,7 @@ import (
 	"github.com/marianogappa/screpdb/internal/hotkeystream"
 	"github.com/marianogappa/screpdb/internal/library"
 	"github.com/marianogappa/screpdb/internal/library/librarytest"
+	"github.com/marianogappa/screpdb/internal/propack"
 )
 
 func TestGameHotkeysAcrossTestCorpus(t *testing.T) {
@@ -144,7 +145,21 @@ func TestPlayerHotkeySignatureRejectsEmptyKey(t *testing.T) {
 func TestHotkeySignatureLeavesOutRacesWithNoHotkeys(t *testing.T) {
 	noHotkeys := []hotkeystream.Event{{Sec: 10, Type: hotkeystream.TypeSelect, Group: 10}}
 	byRace := map[string][][]hotkeystream.Event{"Protoss": {noHotkeys, noHotkeys, noHotkeys, noHotkeys, noHotkeys}}
-	if cards := hotkeySignatureCards("Turk", byRace); len(cards) != 0 {
+	if cards := hotkeySignatureCards("Turk", byRace, nil, nil); len(cards) != 0 {
 		t.Fatalf("got %d cards, want none: a race whose games never touch a hotkey has nothing to show", len(cards))
+	}
+}
+
+func TestFeaturedHotkeySignatureLeadsWithTheMainRace(t *testing.T) {
+	pro := &propack.Pro{
+		MainRace: "Zerg",
+		Hotkeys:  []*hotkeystream.Signature{{Race: "Terran", Games: 15}, {Race: "Zerg", Games: 13}},
+	}
+	cards := (&Dashboard{}).featuredHotkeySignature(pro).Cards
+	if cards[0].Race != "Zerg" || cards[1].Race != "Terran" {
+		t.Fatalf("cards = %s, %s; want Zerg first", cards[0].Race, cards[1].Race)
+	}
+	if pro.Hotkeys[0].Race != "Terran" {
+		t.Fatalf("the pack's own card order changed")
 	}
 }

@@ -7309,14 +7309,13 @@ span[data-tip],
 .hk-sig-oddities { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; font-size: 0.875rem; line-height: 1.45; }
 .hk-sig-oddities li { display: grid; grid-template-columns: 1.6em 1fr; align-items: center; gap: 8px; }
 .hk-sig-bullet { font-size: 1rem; line-height: 1; text-align: center; }
-.hk-sig-twin { margin-left: auto; display: grid; justify-items: end; gap: 6px; font-size: 0.8rem; }
-.hk-sig-twin-who .hk-sig-twin-name { font-size: 0.875rem; }
-.hk-sig-twin-btn { background: rgba(255, 255, 255, 0.03); border: 1px solid var(--e-line); padding: 5px 14px 5px 6px; color: inherit; font: inherit; cursor: pointer; border-radius: 999px; }
-.hk-sig-twin-btn:hover { background: rgba(255, 255, 255, 0.06); border-color: rgba(224, 184, 76, 0.45); }
-.hk-sig-twin-btn:focus-visible { outline: 2px solid var(--e-accent); outline-offset: 2px; }
-.hk-sig-twin-who { display: inline-flex; align-items: center; gap: 10px; }
-.hk-sig-twin-name { font-weight: 600; }
 .hk-sig-note-quiet { color: var(--e-quiet); }
+.hk-sig-typical { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 10px 40px; font-size: 0.85rem; }
+.hk-sig-typical-tabs { display: inline-flex; gap: 4px; }
+.hk-sig-typical-tab { background: transparent; border: 1px solid var(--e-line); color: var(--e-quiet); font: inherit; padding: 3px 12px; border-radius: 999px; cursor: pointer; }
+.hk-sig-typical-tab:hover { color: inherit; }
+.hk-sig-typical-tab.is-active { color: inherit; border-color: var(--e-accent); background: rgba(255, 255, 255, 0.05); }
+.hk-sig-typical-tab:focus-visible { outline: 2px solid var(--e-accent); outline-offset: 2px; }
 .hk-sig-share { font-size: 0.8rem; color: var(--e-quiet); text-align: right; font-variant-numeric: tabular-nums; }
 .hk-sig-stats { display: flex; flex-wrap: wrap; gap: 6px 28px; font-size: 0.8rem; color: var(--e-quiet); }
 .hk-sig-stat b { font-size: 1.25rem; margin-right: 2px; font-weight: 600; color: var(--e-strong, inherit); font-variant-numeric: tabular-nums; }

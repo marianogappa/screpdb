@@ -3,6 +3,7 @@ package db
 import (
 	"context"
 	"sort"
+	"strings"
 )
 
 func (s *LibStore) ListReplayPlayerHotkeyStreams(_ context.Context, replayID int64) ([]ReplayPlayerHotkeyStreamRow, error) {
@@ -40,6 +41,10 @@ func (s *LibStore) ListPlayerHotkeyStreamsByKey(_ context.Context, playerKey str
 		if p.IsObserver() || len(p.HotkeyStream) == 0 || int(ref.Replay.Duration) < hotkeySignatureMinDuration {
 			continue
 		}
+		opponentRace := ""
+		if opponent, ok := playerMatchupOpponent(ref.Replay, ref.Ordinal); ok {
+			opponentRace = strings.TrimSpace(ref.Replay.Players[opponent].Race.String())
+		}
 		rows = append(rows, PlayerHotkeyStreamRow{
 			ReplayID:        ref.Replay.ID,
 			Slot:            int8(p.Slot),
@@ -47,6 +52,8 @@ func (s *LibStore) ListPlayerHotkeyStreamsByKey(_ context.Context, playerKey str
 			Race:            p.Race.String(),
 			HotkeyStream:    p.HotkeyStream,
 			DurationSeconds: int64(ref.Replay.Duration),
+			OpponentRace:    opponentRace,
+			APM:             int64(p.APM),
 		})
 		if len(rows) == hotkeySignatureMaxGames {
 			break
