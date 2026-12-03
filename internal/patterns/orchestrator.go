@@ -155,7 +155,7 @@ func (o *Orchestrator) GetResults() []*core.PatternResult {
 // selectBestTierOpeners enforces "one opener per player, best tier wins".
 // Among the KindInitialBuildOrder results for a given player, only the lowest
 // Marker.Tier survives — a preferred (tier 1) opener suppresses the broad
-// bucket (tier 2) and residual (tier 3) it overlaps. KindMarker results and
+// bucket (tier 2) it overlaps. KindMarker results and
 // results whose PatternName isn't a known opener pass through untouched. The
 // pass is idempotent: re-running it on already-filtered results is a no-op.
 //

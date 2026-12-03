@@ -231,7 +231,6 @@ const (
 const (
 	TierPreferred = 1
 	TierBackup    = 2
-	TierResidual  = 3
 )
 
 type Marker struct {
@@ -243,8 +242,7 @@ type Marker struct {
 	// Tier ranks competing KindInitialBuildOrder markers when several match the
 	// same player: the lowest wins and is the only opener persisted (see
 	// Orchestrator.GetResults), so a scene-named opener takes precedence over the
-	// broad bucket it overlaps and the residual catch-all, while every classifiable
-	// player still resolves to exactly one opener. Mutual exclusion is fuzz-enforced
+	// broad bucket it overlaps, so a player resolves to at most one opener. Mutual exclusion is fuzz-enforced
 	// only WITHIN a (race, matchup, tier) tuple; across tiers overlap is expected.
 	// An unset Tier normalizes to TierBackup at registry build time.
 	Tier int

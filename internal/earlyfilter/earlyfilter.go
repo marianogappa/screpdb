@@ -111,6 +111,14 @@ func runForward(
 			verdicts[i] = VerdictDroppedByTags
 			continue
 		}
+		if cmd.CancelledEggs > 0 {
+			if cmd.CancelledEggs >= max(cmd.SelectedUnits, 1) {
+				verdicts[i] = VerdictDroppedByTags
+				reasons[i] = "cancelled_overlord"
+				continue
+			}
+			cmd.SelectedUnits -= cmd.CancelledEggs
+		}
 
 		pid := int64(cmd.Player.PlayerID)
 		sim := sims[pid]
@@ -128,7 +136,12 @@ func runForward(
 		// otherwise the phantom extractor cost starves the early Drone stream
 		// and a 10 Hatch reads as 4 Hatch.
 		if cmd.ActionType == models.ActionTypeCancelBuild {
-			sim.cancelLastBuild()
+			// A cancelled Extractor never existed for the build order: the gas trick
+			// must not read as "gas before Pool".
+			if b, ok := sim.cancelLastBuild(); ok && b.subject == models.GeneralUnitExtractor && b.cmdIndex >= 0 {
+				verdicts[b.cmdIndex] = VerdictDroppedByTags
+				reasons[b.cmdIndex] = "cancelled_extractor"
+			}
 			verdicts[i] = VerdictKept
 			mineralsAfter[i] = int(sim.minerals)
 			continue
@@ -165,13 +178,26 @@ func runForward(
 		case mustKeep[i]:
 			verdicts[i] = VerdictReadmitted
 			reasons[i] = "tech_tree_readmit"
-			applyEffects(sim, enriched, econ, cmd)
+			if !applyEffects(sim, enriched, econ, cmd, i) {
+				verdicts[i], reasons[i] = VerdictDroppedByTags, "larvae_already_morphed"
+			}
+		case enriched.Subject == models.GeneralUnitDrone && cmd.ProvenDrones > 0:
+			verdicts[i] = VerdictReadmitted
+			reasons[i] = "tag_proven_drone"
+			if !applyEffects(sim, enriched, econ, cmd, i) {
+				verdicts[i], reasons[i] = VerdictDroppedByTags, "larvae_already_morphed"
+			}
 		default:
 			d := sim.decide(enriched, econ)
 			verdicts[i] = d.verdict
 			reasons[i] = d.reason
-			if d.verdict == VerdictKept {
-				applyEffects(sim, enriched, econ, cmd)
+			switch {
+			case d.verdict == VerdictKept:
+				if !applyEffects(sim, enriched, econ, cmd, i) {
+					verdicts[i], reasons[i] = VerdictDroppedByTags, "larvae_already_morphed"
+				}
+			case enriched.Subject == models.GeneralUnitDrone:
+				sim.provenDrones += cmd.ProvenDrones
 			}
 		}
 		mineralsAfter[i] = int(sim.minerals)
@@ -179,16 +205,18 @@ func runForward(
 	return verdicts, reasons, mineralsAfter
 }
 
-func applyEffects(sim *playerSim, enriched cmdenrich.EnrichedCommand, econ cmdenrich.UnitEcon, cmd *models.Command) {
+// applyEffects reports false when the command turned out to produce nothing.
+func applyEffects(sim *playerSim, enriched cmdenrich.EnrichedCommand, econ cmdenrich.UnitEcon, cmd *models.Command, cmdIndex int) bool {
 	if enriched.Kind == cmdenrich.KindMakeBuilding {
 		var pos *[2]int
 		if cmd.X != nil && cmd.Y != nil {
 			pos = &[2]int{*cmd.X, *cmd.Y}
 		}
-		sim.acceptBuild(enriched.Subject, econ, cmd.Frame, pos)
-		return
+		sim.acceptBuild(enriched.Subject, econ, cmd.Frame, pos, cmdIndex)
+		return true
 	}
-	cmd.MorphUnitCount = sim.acceptUnit(enriched.Subject, econ, cmd.Frame, cmd.SelectedUnits)
+	cmd.MorphUnitCount = sim.acceptUnit(enriched.Subject, econ, cmd.Frame, larvaSelectionOf(cmd))
+	return cmd.MorphUnitCount > 0
 }
 
 // buildFilteredCommands materialises the kept-or-readmitted command list in

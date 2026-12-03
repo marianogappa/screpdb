@@ -20,7 +20,7 @@ var (
 		"High Templar", "Zergling", "Hydralisk", "Mutalisk", "Lurker", "SCV", "Probe", "Drone", "Overlord", "Barracks",
 		"Factory", "Gateway", "Hatchery", "Spawning Pool", "Supply Depot", "Pylon", "Command Center", "Refinery"}
 	syntheticFeatures = []string{"bo_2_fact", "carriers", "made_drops", "nuke", "mid_game_starts", "late_game_starts",
-		"bo_z_fuzzy", "viewport_multitasking", "never_used_hotkeys", "team_stacking", "wraith_cloak", "proxy_starport",
+		"bo_12_hatch", "viewport_multitasking", "never_used_hotkeys", "team_stacking", "wraith_cloak", "proxy_starport",
 		"muta_harass", "gas_steal", "fast_expand", "lurker_contain", "dark_templar", "reaver_drop", "storm_drop",
 		"cannon_contain", "manner_pylon", "bunker_rush", "cheese", "allin", "macro_game"}
 	syntheticEventTypes = []string{"attack", "leave_game", "base_established", "base_lost", "expansion", "drop",

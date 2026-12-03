@@ -61,9 +61,12 @@ vocabulary of both with their labels.
 - Markers: one per (game, player). The most important are BUILD-ORDER OPENERS,
   whose feature keys are prefixed "bo_", describing the first ~2 minutes of
   macro — e.g. bo_9_pool, bo_12_hatch, bo_2_gate, bo_gate_expand,
-  bo_1_gate_core, bo_t_111 (Terran 1-1-1), bo_cc_first, bo_forge_expa. Openers
-  that could not be resolved to a named build use opener_unresolved, *_fuzzy or
-  bo_*_other; treat those as "unknown", not as a build. Other markers capture
+  bo_1_gate_core, bo_t_111 (Terran 1-1-1), bo_t_fact_expand_2, bo_cc_first,
+  bo_forge_nexus_cannon. A player with no named opener has no bo_ marker, or
+  opener_unresolved; treat those as "unknown", not as a build. Terran army
+  composition at 10:00 is a separate marker (t_comp_mech, t_comp_tankless,
+  t_comp_goliath, t_comp_bio), shown only when unusual for the matchup: no
+  t_comp_mech in TvP/TvT and no t_comp_bio in TvZ means the default army. Other markers capture
   timings and behaviours (e.g. never_used_hotkeys, viewport_multitasking,
   never_upgraded), and many carry the measured seconds behind the verdict.
 - Game events: narrative moments during a game — rushes (cannon_rush,

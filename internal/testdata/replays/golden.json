@@ -3,7 +3,7 @@
     {
       "file": "SomaJyJ.rep",
       "players": 2,
-      "commands": 5173,
+      "commands": 5174,
       "patterns": {
         "replay": 1,
         "player": 8
@@ -30,7 +30,7 @@
     {
       "file": "bgh.rep",
       "players": 8,
-      "commands": 13980,
+      "commands": 13979,
       "patterns": {
         "replay": 2,
         "player": 30

@@ -144,3 +144,56 @@ func TestMatchProducerTagsToBuilds_EarliestProducerClaimsEarliestBuild(t *testin
 		t.Errorf("later producer A should claim the remaining build, got %+v", got[0xA])
 	}
 }
+
+func cancelMorph(pid byte, sec int) *repcmd.GeneralCmd {
+	return &repcmd.GeneralCmd{Base: base(pid, sec, repcmd.TypeIDCancelMorph)}
+}
+
+func TestMorphSelections_CancelledOverlordPairedByTag(t *testing.T) {
+	cmds := []repcmd.Cmd{
+		sel(2, 50, 0x100),
+		morph(2, 53, "Overlord"),
+		sel(2, 60, 0x101),
+		morph(2, 61, "Drone"),
+		sel(2, 66, 0x100),
+		cancelMorph(2, 66),
+	}
+	got := MorphSelections(replayOf(cmds...))
+	if got[1].CancelledEggs != 1 || !got[5].Cancelled {
+		t.Errorf("overlord morph and its cancel should be paired: %+v", got)
+	}
+	if got[3].CancelledEggs != 0 {
+		t.Errorf("drone morph must stay uncancelled: %+v", got[3])
+	}
+}
+
+func TestMorphSelections_CancelAfterOverlordHatchedIgnored(t *testing.T) {
+	cmds := []repcmd.Cmd{
+		sel(2, 50, 0x100),
+		morph(2, 53, "Overlord"),
+		sel(2, 90, 0x100),
+		cancelMorph(2, 90),
+	}
+	got := MorphSelections(replayOf(cmds...))
+	if got[1].CancelledEggs != 0 {
+		t.Errorf("cancel after the egg hatched cannot undo it: %+v", got)
+	}
+	if _, ok := got[3]; ok {
+		t.Errorf("unpaired cancel must not be recorded: %+v", got)
+	}
+}
+
+func TestMorphSelections_EachCancelUndoesOneEggOfAMultiMorph(t *testing.T) {
+	cmds := []repcmd.Cmd{
+		sel(2, 70, 0x100, 0x101),
+		morph(2, 73, "Overlord"),
+		sel(2, 76, 0x100),
+		cancelMorph(2, 76),
+		sel(2, 77, 0x101),
+		cancelMorph(2, 77),
+	}
+	got := MorphSelections(replayOf(cmds...))
+	if got[1].CancelledEggs != 2 || !got[3].Cancelled || !got[5].Cancelled {
+		t.Errorf("both eggs should be cancelled: %+v", got)
+	}
+}

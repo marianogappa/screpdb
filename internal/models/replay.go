@@ -160,15 +160,25 @@ type Command struct {
 	UnitTypes *string `json:"unit_types,omitempty"` // JSON array of unit types for multiple units
 	UnitIDs   *string `json:"unit_ids,omitempty"`   // JSON array of unit IDs for multiple units
 
-	// SelectedUnits is the size of the issuing player's selection at this
-	// command (set by the parser from reconstructed selection state). A single
-	// Zerg larva-morph command morphs every selected larva at once, so one
-	// command can create several units — this is the intended multiplicity.
+	// SelectedUnits is how many units of the issuing player's selection at this
+	// command could have morphed (set by the parser from reconstructed selection
+	// state, see unittags.MorphSelection). A single Zerg larva-morph command
+	// morphs every selected larva at once, so one command can create several
+	// units — this is the intended multiplicity.
 	SelectedUnits int `json:"-"`
 	// MorphUnitCount is how many units this command actually produced, set by
 	// the early-game filter after capping SelectedUnits by available larva and
 	// minerals. Zero means "not computed" and is treated as 1 by consumers.
 	MorphUnitCount int `json:"-"`
+	// MorphTags is the selection of a larva-morph command; ProvenDrones is how
+	// many of those tags provably became Drones (see unittags.MorphSelection).
+	MorphTags    []uint16 `json:"-"`
+	ProvenDrones int      `json:"-"`
+	// CancelledEggs is how many Overlord eggs of this morph were cancelled, and
+	// MorphCancelled marks a Cancel Morph that cancelled one of them (see
+	// unittags.MorphSelection).
+	CancelledEggs  int  `json:"-"`
+	MorphCancelled bool `json:"-"`
 
 	// Tech command fields
 	TechName *string `json:"tech_name,omitempty"`

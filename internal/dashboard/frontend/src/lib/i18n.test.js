@@ -54,18 +54,16 @@ test('createTranslator falls back to English, then to the key', () => {
   assert.equal(en.plural('n.games', 2), '2 games');
 });
 
-test('buildLabel translates the two resolved Zerg label formats and leaves everything else alone', () => {
+test('buildLabel translates the resolved N Hatch tech label and leaves everything else alone', () => {
   const catalogs = {
-    en: { 'server.payload.fuzzy.overpool': '~{n} Overpool', 'server.payload.nhatch.muta': '{n} Hatch Muta' },
-    ko: { 'server.payload.fuzzy.overpool': '~{n} 오버풀', 'server.payload.nhatch.muta': '{n}해처리 뮤탈' },
+    en: { 'server.payload.nhatch.muta': '{n} Hatch Muta' },
+    ko: { 'server.payload.nhatch.muta': '{n}해처리 뮤탈' },
   };
   const ko = createTranslator(catalogs, 'ko');
-  assert.equal(ko.buildLabel('~9 Overpool'), '~9 오버풀');
   assert.equal(ko.buildLabel('3 Hatch Muta'), '3해처리 뮤탈');
-  assert.equal(ko.buildLabel('~9 Hatch'), '~9 Hatch');
   assert.equal(ko.buildLabel('12 Hatch'), '12 Hatch');
   assert.equal(ko.buildLabel(''), '');
-  assert.equal(createTranslator(catalogs, 'en').buildLabel('~9 Overpool'), '~9 Overpool');
+  assert.equal(createTranslator(catalogs, 'en').buildLabel('3 Hatch Muta'), '3 Hatch Muta');
 });
 
 test('translator.serverExact only overrides text that matches the English catalog', () => {

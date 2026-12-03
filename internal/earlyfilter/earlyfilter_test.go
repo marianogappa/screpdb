@@ -343,3 +343,76 @@ func TestGreedyZergOpenerPreservesWorkers(t *testing.T) {
 		t.Fatalf("expected all 4 Drone morphs kept (no backtrack worker drops), got %d", drones)
 	}
 }
+
+func TestCancelledExtractorIsDropped(t *testing.T) {
+	p := &models.Player{PlayerID: 1, Race: "Zerg"}
+	cmds := []*models.Command{
+		makeCmd("Build", models.GeneralUnitExtractor, 60, p),
+		{ActionType: models.ActionTypeCancelBuild, Frame: secondFrame(63), SecondsFromGameStart: 63, Player: p},
+		makeCmd("Build", models.GeneralUnitSpawningPool, 80, p),
+	}
+	res := Apply(&models.Replay{}, []*models.Player{p}, nil, cmds, Options{})
+	for _, c := range res.Commands {
+		if c.UnitType != nil && *c.UnitType == models.GeneralUnitExtractor {
+			t.Fatalf("a cancelled Extractor must not reach the build order")
+		}
+	}
+	keptExtractor := Apply(&models.Replay{}, []*models.Player{p}, nil, []*models.Command{cmds[0], cmds[2]}, Options{})
+	found := false
+	for _, c := range keptExtractor.Commands {
+		found = found || (c.UnitType != nil && *c.UnitType == models.GeneralUnitExtractor)
+	}
+	if !found {
+		t.Fatalf("an Extractor that is not cancelled must be kept")
+	}
+}
+
+func TestRetapOnEggsMorphsNothing(t *testing.T) {
+	p := &models.Player{PlayerID: 1, Race: "Zerg"}
+	morph := func(sec int, tags []uint16, proven int) *models.Command {
+		c := makeCmd("Unit Morph", models.GeneralUnitDrone, sec, p)
+		c.SelectedUnits, c.MorphTags, c.ProvenDrones = len(tags), tags, proven
+		return c
+	}
+	cmds := []*models.Command{
+		morph(1, []uint16{1}, 1),
+		morph(16, []uint16{2, 3}, 0),
+		morph(35, []uint16{3}, 0),
+		morph(35, []uint16{3, 2}, 2),
+	}
+	res := Apply(&models.Replay{}, []*models.Player{p}, nil, cmds, Options{})
+	drones := 0
+	for _, c := range res.Commands {
+		if c.UnitType != nil && *c.UnitType == models.GeneralUnitDrone {
+			drones += max(1, c.MorphUnitCount)
+		}
+	}
+	if drones != 3 {
+		t.Fatalf("three larvae make three Drones, a re-tap on their eggs makes none; got %d", drones)
+	}
+}
+
+func TestLaterSingleLarvaTapsCorrectAnOvercountedMorph(t *testing.T) {
+	p := &models.Player{PlayerID: 1, Race: "Zerg"}
+	morph := func(sec int, tags []uint16, eligible int) *models.Command {
+		c := makeCmd("Unit Morph", models.GeneralUnitDrone, sec, p)
+		c.SelectedUnits, c.MorphTags = eligible, tags
+		return c
+	}
+	cmds := []*models.Command{
+		morph(1, []uint16{1}, 1),
+		morph(40, []uint16{2, 3, 4}, 2),
+		morph(44, []uint16{3, 4}, 1),
+		morph(50, []uint16{4}, 1),
+	}
+	res := Apply(&models.Replay{}, []*models.Player{p}, nil, cmds, Options{})
+	drones := 0
+	for _, c := range res.Commands {
+		if c.UnitType != nil && *c.UnitType == models.GeneralUnitDrone {
+			drones += max(1, c.MorphUnitCount)
+		}
+	}
+	if drones != 4 {
+		t.Fatalf("tags 3 and 4 morph later on their own, so the 40s morph made one Drone (tag 2); want 4 Drones, got %d", drones)
+	}
+}

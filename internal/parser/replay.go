@@ -186,7 +186,7 @@ func ParseReplayWithOptions(filePath string, fileInfo *models.Replay, opts Optio
 
 	// One morph command can create several units (all selected larvae morph at
 	// once). The early filter caps this intended count by what was available.
-	morphSelectionSizes := unittags.MorphSelectionSizes(rep)
+	morphSelections := unittags.MorphSelections(rep)
 
 	if rep.Commands != nil {
 		for i, cmd := range rep.Commands.Cmds {
@@ -222,8 +222,15 @@ func ParseReplayWithOptions(filePath string, fileInfo *models.Replay, opts Optio
 				command.X, command.Y = &x, &y
 			}
 
-			if n, ok := morphSelectionSizes[i]; ok {
-				command.SelectedUnits = n
+			if m, ok := morphSelections[i]; ok {
+				command.SelectedUnits = len(m.Tags)
+				if m.Eligible > 0 {
+					command.SelectedUnits = m.Eligible
+				}
+				command.MorphTags = m.Tags
+				command.ProvenDrones = m.ProvenDrones
+				command.CancelledEggs = m.CancelledEggs
+				command.MorphCancelled = m.Cancelled
 			}
 
 			data.Commands = append(data.Commands, command)

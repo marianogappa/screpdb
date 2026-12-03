@@ -203,25 +203,21 @@ func TestForEachProdFiltersByKindAndPlayer(t *testing.T) {
 	forEachProd(nil, library.ProdTrain, library.NoPlayer, collect)
 }
 
-func TestMarkerLabelPrefersTheInternedLabel(t *testing.T) {
+func TestMarkerLabelReadsThePayload(t *testing.T) {
 	r := librarytest.Replay(
 		librarytest.WithPlayer("Flash"),
-		librarytest.WithFuzzyLabel(0, 120, "~9 Overpool"),
 		librarytest.WithMarker("bo_z_nhatch_muta", 0, 200, `{"label":"3 Hatch Muta"}`),
 		librarytest.WithMarker("carriers", 0, 300, ""),
 		librarytest.WithMarker("nukes", 0, 400, `not json`),
 	)
 
-	if label, ok := markerLabel(&r.Markers[0]); !ok || label != "~9 Overpool" {
-		t.Fatalf("interned label = %q, %v", label, ok)
-	}
-	if label, ok := markerLabel(&r.Markers[1]); !ok || label != "3 Hatch Muta" {
+	if label, ok := markerLabel(&r.Markers[0]); !ok || label != "3 Hatch Muta" {
 		t.Fatalf("payload label = %q, %v", label, ok)
 	}
-	if _, ok := markerLabel(&r.Markers[2]); ok {
+	if _, ok := markerLabel(&r.Markers[1]); ok {
 		t.Fatal("a marker with no payload has no label")
 	}
-	if _, ok := markerLabel(&r.Markers[3]); ok {
+	if _, ok := markerLabel(&r.Markers[2]); ok {
 		t.Fatal("an unparseable payload has no label")
 	}
 	if _, ok := markerLabel(nil); ok {

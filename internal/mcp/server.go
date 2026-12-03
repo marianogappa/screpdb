@@ -183,7 +183,7 @@ How the corpus is shaped
   - Markers are one-per-(game, player) verdicts screpdb computed: build-order
     openers (feature keys prefixed bo_, e.g. bo_9_pool, bo_12_hatch,
     bo_gate_expand, bo_t_111), timing milestones, and behaviour flags such as
-    never_used_hotkeys or viewport_multitasking. opener_unresolved, *_fuzzy and
+    never_used_hotkeys or viewport_multitasking. opener_unresolved and
     bo_*_other are catch-alls, not real openers.
   - Game events are narrative moments: rushes, drops, proxies, nydus, mind
     control, scouting and expansions, each with a second and a map location.

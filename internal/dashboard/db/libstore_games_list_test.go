@@ -252,9 +252,6 @@ func libFeatureFixtures() []featureFixture {
 			)
 		}},
 		{"bo_4_pool", marker("bo_4_pool")},
-		{"bo_z_fuzzy::~10 hatch", func() *library.Replay {
-			return withPlayers(librarytest.WithFuzzyLabel(1, 240, "~10 Hatch"))
-		}},
 	}
 }
 
@@ -317,26 +314,6 @@ func TestLibStoreFeaturingIsOrWithinTheAxis(t *testing.T) {
 	got := listedIDs(t, s, GamesQuery{Featuring: []string{"nukes", "cannon_rush"}})
 	if len(got) != 2 || !containsID(got, nukes.ID) || !containsID(got, cannons.ID) {
 		t.Fatalf("featuring OR = %v, want the nuke and cannon games", got)
-	}
-}
-
-func TestLibStoreFuzzyLabelIsPerValue(t *testing.T) {
-	tenHatch := librarytest.Replay(librarytest.WithPlayer("Jaedong"), librarytest.WithFuzzyLabel(0, 240, "~10 Hatch"))
-	nineOverpool := librarytest.Replay(librarytest.WithPlayer("Soulkey"), librarytest.WithFuzzyLabel(0, 200, "~9 Overpool"))
-	s := newTestLibStore(t, tenHatch, nineOverpool)
-
-	if got := listedIDs(t, s, GamesQuery{Featuring: []string{"bo_z_fuzzy::~10 hatch"}}); len(got) != 1 || got[0] != tenHatch.ID {
-		t.Fatalf("per-value filter = %v, want only the ~10 Hatch game", got)
-	}
-	if got := listedIDs(t, s, GamesQuery{Featuring: []string{"bo_z_fuzzy"}}); len(got) != 2 {
-		t.Fatalf("the plain marker key must match both games, got %v", got)
-	}
-	labels, err := s.ListDistinctMarkerLabels(context.Background(), "bo_z_fuzzy")
-	if err != nil {
-		t.Fatalf("ListDistinctMarkerLabels: %v", err)
-	}
-	if len(labels) != 2 || labels[0] != "~9 Overpool" || labels[1] != "~10 Hatch" {
-		t.Fatalf("labels = %v, want supply-rung order", labels)
 	}
 }
 
@@ -500,7 +477,7 @@ func TestLibStoreFeaturingRowReads(t *testing.T) {
 	r := librarytest.Replay(
 		librarytest.WithPlayer("Jaedong", librarytest.Race(library.RaceZerg)),
 		librarytest.WithMarker("threw_nukes", 0, 700, ""),
-		librarytest.WithFuzzyLabel(0, 240, "~10 Hatch"),
+		librarytest.WithMarker("nhatch_muta", 0, 240, `{"label":"3 Hatch Muta"}`),
 		librarytest.WithEvent("cannon_rush", 180, 0, library.NoPlayer),
 		librarytest.WithEvent("manner_pylon", 190, 0, library.NoPlayer),
 		librarytest.WithEvent("player_dropped", 800, 0, library.NoPlayer),
@@ -523,9 +500,9 @@ func TestLibStoreFeaturingRowReads(t *testing.T) {
 	if nuke.ValueBool == nil || !*nuke.ValueBool || nuke.DetectedSecond != 700 {
 		t.Errorf("nuke row = %+v", nuke)
 	}
-	fuzzy, ok := byName["bo_z_fuzzy"]
-	if !ok || fuzzy.ValueString == nil || *fuzzy.ValueString != `{"label":"~10 Hatch"}` {
-		t.Errorf("fuzzy row = %+v", fuzzy)
+	muta, ok := byName["nhatch_muta"]
+	if !ok || muta.ValueString == nil || *muta.ValueString != `{"label":"3 Hatch Muta"}` {
+		t.Errorf("labelled marker row = %+v", muta)
 	}
 
 	eventRows, err := s.ListFeaturingReplayEventRows(ctx, []int64{r.ID})
@@ -714,13 +691,6 @@ func TestLibStoreFilterOptionsOverTheRealCorpus(t *testing.T) {
 		"proxy_factory", "proxy_starport", "manner_pylon", "drop", "mind_control",
 		"nukes", "recalls", "carriers", "battlecruisers", "team_stacking",
 	)
-	labels, err := s.ListDistinctMarkerLabels(ctx, "bo_z_fuzzy")
-	if err != nil {
-		t.Fatalf("ListDistinctMarkerLabels: %v", err)
-	}
-	for _, label := range labels {
-		featureKeys = append(featureKeys, PerValueFeatureKey("bo_z_fuzzy", label))
-	}
 	counts, err := s.CountWorkflowFeaturingGames(ctx, featureKeys)
 	if err != nil {
 		t.Fatalf("CountWorkflowFeaturingGames: %v", err)

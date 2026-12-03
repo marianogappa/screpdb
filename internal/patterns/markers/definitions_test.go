@@ -312,20 +312,64 @@ func TestBO_GateExpand(t *testing.T) {
 }
 
 func TestBO_ForgeExpa(t *testing.T) {
-	bo := findBO(t, "Forge Expand")
+	nexusFirst := findBO(t, "Forge Nexus Cannon")
+	cannonFirst := findBO(t, "Forge Cannon Nexus")
 	pos := factsBuilder().B(subjForge, 86).B(subjNexus, 152).B(subjGateway, 200).list()
-	if !bo.Matches(pos) {
-		t.Fatalf("Forge expa should match Forge@86, Nexus@152, Gate@200")
+	if !nexusFirst.Matches(pos) || cannonFirst.Matches(pos) {
+		t.Fatalf("Forge@86, Nexus@152, Gate@200 with no Cannon should be Forge Nexus Cannon only")
+	}
+	cannon := factsBuilder().B(subjForge, 86).B(subjPhotonCannon, 130).B(subjNexus, 160).B(subjGateway, 200).list()
+	if !cannonFirst.Matches(cannon) || nexusFirst.Matches(cannon) {
+		t.Fatalf("a Cannon before the Nexus should be Forge Cannon Nexus only")
 	}
 	// Negative: Gate before Nexus.
 	neg := factsBuilder().B(subjForge, 88).B(subjGateway, 120).B(subjNexus, 150).list()
-	if bo.Matches(neg) {
+	if nexusFirst.Matches(neg) || cannonFirst.Matches(neg) {
 		t.Fatalf("Forge expa should fail when Gate precedes Nexus")
 	}
 	// Negative: Forge after Gate.
 	neg2 := factsBuilder().B(subjGateway, 80).B(subjForge, 100).B(subjNexus, 150).list()
-	if bo.Matches(neg2) {
+	if nexusFirst.Matches(neg2) || cannonFirst.Matches(neg2) {
 		t.Fatalf("Forge expa should fail when Gateway precedes Forge")
+	}
+}
+
+func TestBO_NexusFirstSplitsOnTheSecondBuilding(t *testing.T) {
+	gate := findBO(t, "Nexus First")
+	forge := findBO(t, "Nexus Forge")
+	gateNext := factsBuilder().B(subjNexus, 105).B(subjGateway, 126).B(subjForge, 200).list()
+	if !gate.Matches(gateNext) || forge.Matches(gateNext) {
+		t.Fatalf("a Gateway after the Nexus should be Nexus First only")
+	}
+	forgeNext := factsBuilder().B(subjNexus, 105).B(subjForge, 119).B(subjGateway, 160).list()
+	if !forge.Matches(forgeNext) || gate.Matches(forgeNext) {
+		t.Fatalf("a Forge after the Nexus should be Nexus Forge only")
+	}
+}
+
+func TestBO_1GateCoreNamedByFollowUp(t *testing.T) {
+	core := func() *factsB {
+		return factsBuilder().B(subjGateway, 73).B(subjAssimilator, 93).B(subjCyberneticsCore, 116)
+	}
+	cases := []struct {
+		name  string
+		facts []cmdenrich.EnrichedCommand
+	}{
+		{"Gate Core Expand", core().B(subjNexus, 212).B(subjRoboticsFacility, 260).list()},
+		{"1 Gate Robo", core().B(subjRoboticsFacility, 220).B(subjNexus, 300).list()},
+		{"1 Gate Citadel", core().B(subjCitadelOfAdun, 180).list()},
+		{"Gate Core Gate", core().B(subjGateway, 190).B(subjNexus, 260).list()},
+		{"1 Gate Stargate", core().B(subjStargate, 170).list()},
+		{"1 Gate Core", core().B(subjForge, 170).list()},
+		{"1 Gate Core", core().list()},
+	}
+	all := []string{"Gate Core Expand", "1 Gate Robo", "1 Gate Citadel", "1 Gate Stargate", "Gate Core Gate", "1 Gate Core"}
+	for _, tc := range cases {
+		for _, name := range all {
+			if got := findBO(t, name).Matches(tc.facts); got != (name == tc.name) {
+				t.Errorf("%s case: %q Matches=%v", tc.name, name, got)
+			}
+		}
 	}
 }
 
@@ -369,70 +413,73 @@ func produceN(b *factsB, unit string, n, from int) *factsB {
 	return b
 }
 
-func TestBO_Terran_Bio_ByBase(t *testing.T) {
-	// Mass Marine/Medic, no natural Command Center → 1-Base Bio (all-in).
-	b := factsBuilder().B(subjSupplyDepot, 30).B(subjBarracks, 80).B(subjBarracks, 120).B(subjBarracks, 160)
-	produceN(b, subjMarine, 10, 200)
-	produceN(b, subjMedic, 2, 320)
-	oneBase := b.list()
-	if !findBO(t, "1-Base Bio").Matches(oneBase) {
-		t.Fatalf("bio with no natural CC should be 1-Base Bio")
-	}
-	for _, other := range []string{"2-Base Bio", "2 Fact Expa Mech", "1-1-1"} {
-		if findBO(t, other).Matches(oneBase) {
-			t.Fatalf("1-base bio must not also match %q (mutex)", other)
+// terranOpeners returns the names of every Terran opener that matches.
+func terranOpeners(facts []cmdenrich.EnrichedCommand) []string {
+	var out []string
+	for _, m := range Markers() {
+		if m.Race == RaceTerran && m.Kind == KindInitialBuildOrder && m.Matches(facts) {
+			out = append(out, m.Name)
 		}
 	}
-	// Same bio but takes a natural Command Center by ~360s → 2-Base Bio.
-	b2 := factsBuilder().B(subjSupplyDepot, 30).B(subjBarracks, 80).B(subjBarracks, 120).B(subjCommandCenter, 300)
-	produceN(b2, subjMarine, 10, 200)
-	produceN(b2, subjMedic, 2, 320)
-	twoBase := b2.list()
-	if !findBO(t, "2-Base Bio").Matches(twoBase) {
-		t.Fatalf("bio with a natural CC by 360s should be 2-Base Bio")
+	return out
+}
+
+func TestBO_Terran_NamedByBuildingSequence(t *testing.T) {
+	base := func() *factsB { return factsBuilder().B(subjSupplyDepot, 54).B(subjBarracks, 84) }
+	cases := []struct {
+		name  string
+		facts []cmdenrich.EnrichedCommand
+		want  string
+	}{
+		{"one Factory, no CC", base().B(subjRefinery, 97).B(subjFactory, 148).list(), "1 Fact"},
+		{"two Factories, no CC", base().B(subjRefinery, 97).B(subjFactory, 148).B(subjFactory, 200).list(), "2 Fact"},
+		{"Factory then CC", base().B(subjRefinery, 97).B(subjFactory, 148).B(subjCommandCenter, 211).list(), "1 Fact Expand"},
+		{"two Factories then CC", base().B(subjRefinery, 97).B(subjFactory, 148).B(subjFactory, 200).B(subjCommandCenter, 321).list(), "2 Fact Expand"},
+		{"Starport before CC", base().B(subjRefinery, 97).B(subjFactory, 148).B(subjStarport, 230).P(subjWraith, 290).B(subjCommandCenter, 400).list(), "1-1-1"},
+		{"Starport with Dropship", base().B(subjRefinery, 97).B(subjFactory, 148).B(subjStarport, 230).P(subjDropship, 290).list(), "1-1-1"},
+		{"Starport that makes no air", base().B(subjRefinery, 97).B(subjFactory, 148).B(subjStarport, 230).list(), "1 Fact"},
+		{"Starport that makes no air, then CC", base().B(subjRefinery, 97).B(subjFactory, 148).B(subjStarport, 230).B(subjCommandCenter, 400).list(), "1 Fact Expand"},
+		{"Factory CC Starport", base().B(subjRefinery, 97).B(subjFactory, 148).B(subjCommandCenter, 211).B(subjStarport, 250).list(), "1 Fact Expand"},
+		{"Rax CC Factory", base().B(subjCommandCenter, 166).B(subjRefinery, 170).B(subjFactory, 216).list(), "Rax CC Fact"},
+		{"Rax CC Academy", base().B(subjCommandCenter, 166).B(subjRefinery, 170).B(subjAcademy, 230).list(), "Rax CC Academy"},
+		{"Rax CC Rax", base().B(subjCommandCenter, 166).B(subjBarracks, 200).B(subjAcademy, 260).list(), "Rax CC Rax"},
+		{"Rax CC alone", base().B(subjCommandCenter, 166).list(), "Rax CC"},
+		{"2 Rax", base().B(subjBarracks, 110).B(subjAcademy, 200).list(), "2 Rax"},
 	}
-	if findBO(t, "1-Base Bio").Matches(twoBase) {
-		t.Fatalf("2-base bio must not also match 1-Base Bio (mutex)")
+	for _, c := range cases {
+		got := terranOpeners(c.facts)
+		if len(got) != 1 || got[0] != c.want {
+			t.Errorf("%s: want only %q, got %v", c.name, c.want, got)
+		}
 	}
 }
 
-func TestBO_Terran_Mech_ByFactory_AndTankless(t *testing.T) {
-	// 2 Factories before the expansion CC, Vultures + Tanks → 2 Fact Expa Mech.
-	b := factsBuilder().B(subjSupplyDepot, 30).B(subjBarracks, 80).B(subjFactory, 150).B(subjFactory, 200).B(subjCommandCenter, 260)
+func TestBO_Terran_CompositionIsAMarkerBesideTheOpener(t *testing.T) {
+	b := factsBuilder().B(subjSupplyDepot, 54).B(subjBarracks, 84).B(subjFactory, 148).B(subjFactory, 200).B(subjCommandCenter, 321)
 	produceN(b, subjVulture, 6, 220)
 	produceN(b, subjSiegeTank, 2, 300)
 	mech := b.list()
-	if !findBO(t, "2 Fact Expa Mech").Matches(mech) {
-		t.Fatalf("2 Factories before the expansion + Tanks should be 2 Fact Expa Mech")
+	if got := terranOpeners(mech); len(got) != 1 || got[0] != "2 Fact Expand" {
+		t.Fatalf("want only 2 Fact Expand, got %v", got)
 	}
-	for _, other := range []string{"3 Fact Expa Mech", "2 Fact Expa Tankless Mech", "1-Base Bio", "1-1-1", "1-Base Mech", "Mech"} {
-		if findBO(t, other).Matches(mech) {
-			t.Fatalf("mech stream must not also match %q (mutex)", other)
-		}
+	if !findBO(t, "Mech").Matches(mech) || findBO(t, "Tankless Mech").Matches(mech) {
+		t.Fatalf("Tanks make it Mech, not Tankless Mech")
 	}
-	// Same but NO Tank → 2 Fact Expa Tankless Mech.
-	tb := factsBuilder().B(subjSupplyDepot, 30).B(subjBarracks, 80).B(subjFactory, 150).B(subjFactory, 200).B(subjCommandCenter, 260)
+	tb := factsBuilder().B(subjSupplyDepot, 54).B(subjBarracks, 84).B(subjFactory, 148).B(subjCommandCenter, 211)
 	produceN(tb, subjVulture, 8, 220)
-	tankless := tb.list()
-	if !findBO(t, "2 Fact Expa Tankless Mech").Matches(tankless) {
-		t.Fatalf("2 Factories before the expansion + Vultures, no Tank should be 2 Fact Expa Tankless Mech")
+	if !findBO(t, "Tankless Mech").Matches(tb.list()) {
+		t.Fatalf("Vultures with no Tank should be Tankless Mech")
 	}
-	if findBO(t, "2 Fact Expa Mech").Matches(tankless) {
-		t.Fatalf("tankless stream must not match 2 Fact Expa Mech (mutex)")
+	g := factsBuilder().B(subjSupplyDepot, 54).B(subjBarracks, 84).B(subjCommandCenter, 150).B(subjFactory, 200)
+	produceN(g, subjVulture, 2, 210)
+	produceN(g, subjGoliath, 8, 260)
+	if !findBO(t, "Goliath").Matches(g.list()) || findBO(t, "Tankless Mech").Matches(g.list()) {
+		t.Fatalf("goliath-dominant, no tanks, should be Goliath only")
 	}
-	// Expand-first: the CC precedes any Factory (0 Factories before expa) → "Mech".
-	ef := factsBuilder().B(subjSupplyDepot, 30).B(subjBarracks, 80).B(subjCommandCenter, 150).B(subjFactory, 200).B(subjFactory, 260)
-	produceN(ef, subjVulture, 6, 280)
-	produceN(ef, subjSiegeTank, 2, 320)
-	if !findBO(t, "Mech").Matches(ef.list()) {
-		t.Fatalf("CC before any Factory should be plain Mech")
-	}
-	// No expansion in the window (2 Factories, no CC) → "1-Base Mech".
-	ne := factsBuilder().B(subjSupplyDepot, 30).B(subjBarracks, 80).B(subjFactory, 150).B(subjFactory, 200)
-	produceN(ne, subjVulture, 6, 220)
-	produceN(ne, subjSiegeTank, 2, 300)
-	if !findBO(t, "1-Base Mech").Matches(ne.list()) {
-		t.Fatalf("2 Factories with no expansion should be 1-Base Mech")
+	bio := factsBuilder().B(subjSupplyDepot, 54).B(subjBarracks, 84).B(subjCommandCenter, 166).B(subjAcademy, 230)
+	produceN(bio, subjMarine, 10, 200)
+	if !findBO(t, "Bio").Matches(bio.list()) {
+		t.Fatalf("mass Marine should be Bio")
 	}
 }
 
@@ -458,30 +505,6 @@ func TestBO_Terran_Wraith_Goliath_111(t *testing.T) {
 	produceN(v, subjValkyrie, 2, 320)
 	if !findBO(t, "2 Starport Valkyrie").Matches(v.list()) {
 		t.Fatalf("2 Starports + 2 Valkyries should be 2 Starport Valkyrie")
-	}
-	// Goliath-dominant (more Goliaths than Vultures), no tanks, expand-first
-	// (CC before any Factory) → plain "Goliath".
-	g := factsBuilder().B(subjSupplyDepot, 30).B(subjBarracks, 80).B(subjCommandCenter, 150).B(subjFactory, 200)
-	produceN(g, subjVulture, 2, 210)
-	produceN(g, subjGoliath, 8, 260)
-	if !findBO(t, "Goliath").Matches(g.list()) {
-		t.Fatalf("goliath-dominant, no tanks, expand-first should be Goliath")
-	}
-	if findBO(t, "Tankless Mech").Matches(g.list()) {
-		t.Fatalf("goliath-dominant stream must not also match Tankless Mech (mutex)")
-	}
-	// One Factory before the expansion, goliath-dominant → 1 Fact Expa Goliath.
-	ge := factsBuilder().B(subjSupplyDepot, 30).B(subjBarracks, 80).B(subjFactory, 150).B(subjCommandCenter, 220)
-	produceN(ge, subjVulture, 2, 200)
-	produceN(ge, subjGoliath, 8, 260)
-	if !findBO(t, "1 Fact Expa Goliath").Matches(ge.list()) {
-		t.Fatalf("goliath-dominant with 1 Factory before the expansion should be 1 Fact Expa Goliath")
-	}
-	// Early Starport + a Wraith, balanced composition → 1-1-1.
-	o := factsBuilder().B(subjSupplyDepot, 30).B(subjBarracks, 80).B(subjFactory, 150).B(subjStarport, 300).
-		P(subjVulture, 320).P(subjMarine, 330).P(subjWraith, 360).list()
-	if !findBO(t, "1-1-1").Matches(o) {
-		t.Fatalf("early Starport + Wraith, balanced, should be 1-1-1")
 	}
 }
 
@@ -659,7 +682,7 @@ func TestBO_GateExpand_NonPvZ(t *testing.T) {
 }
 
 func TestBO_ForgeExpand_Loosened(t *testing.T) {
-	bo := findBO(t, "Forge Expand")
+	bo := findBO(t, "Forge Nexus Cannon")
 	// Positive: slower FFE — Forge@130 (was rejected by the old <100 bound),
 	// Nexus@240 (was rejected by the old <200 bound).
 	pos := factsBuilder().B(subjForge, 130).B(subjNexus, 240).B(subjGateway, 260).list()
@@ -668,34 +691,57 @@ func TestBO_ForgeExpand_Loosened(t *testing.T) {
 	}
 }
 
-func TestBO_Residuals_Complement(t *testing.T) {
-	// Zerg residual: greedy Pool at supply ≥13 (≥9 drones), no named rung.
-	zerg := findBO(t, "Pool/Hatch (Other)")
-	if !zerg.Matches(zergPoolStream(9, 140)) {
-		t.Fatalf("Zerg residual should match a 9-drone (supply 13) Pool")
+func TestComposition_GoliathNeedsAMechArmy(t *testing.T) {
+	b := factsBuilder().B(subjSupplyDepot, 54).B(subjBarracks, 84).B(subjCommandCenter, 166).B(subjFactory, 250)
+	produceN(b, subjMarine, 20, 200)
+	produceN(b, subjGoliath, 4, 400)
+	if findBO(t, "Goliath").Matches(b.list()) {
+		t.Fatalf("a bio army with a few Goliaths is Bio, not Goliath")
 	}
-	if zerg.Matches(zergPoolStream(5, 73)) {
-		t.Fatalf("Zerg residual should NOT match a named rung (9 Pool)")
+}
+
+func TestComposition_MatchupDefaultIsUnlabeled(t *testing.T) {
+	admits := func(name, matchup, format string) bool {
+		return MatchupAdmits(findBO(t, name).Matchup, matchup, format)
 	}
-	// Protoss residual: a leftover Gateway+Forge opener (no Cannon, no
-	// expansion) that matches none of the named builds — not 1 Gate (no expa)
-	// (which excludes a Forge), not Forge Cannon (no Cannon), not FFE (no Nexus).
-	prot := findBO(t, "Gateway (Other)")
-	if !prot.Matches(factsBuilder().B(subjGateway, 70).B(subjForge, 120).list()) {
-		t.Fatalf("Protoss residual should match a leftover Gateway+Forge opener")
+	for _, c := range []struct {
+		name, matchup, format string
+		want                  bool
+	}{
+		{"Mech", "PvT", "1v1", false},
+		{"Mech", "TvT", "1v1", false},
+		{"Mech", "TvZ", "1v1", true},
+		{"Mech", "PTvTZ", "2v2", true},
+		{"Bio", "TvZ", "1v1", false},
+		{"Bio", "PvT", "1v1", true},
+		{"Bio", "TvT", "1v1", true},
+		{"Tankless Mech", "TvT", "1v1", true},
+		{"Goliath", "TvZ", "1v1", true},
+	} {
+		if got := admits(c.name, c.matchup, c.format); got != c.want {
+			t.Errorf("%s in %s: admitted=%v, want %v", c.name, c.matchup, got, c.want)
+		}
 	}
-	if prot.Matches(factsBuilder().B(subjGateway, 70).B(subjCyberneticsCore, 138).list()) {
-		t.Fatalf("Protoss residual should NOT match a 1 Gate Core")
+}
+
+func TestBO_UnnamedOpenersStayUnmatched(t *testing.T) {
+	openers := func(race Race, facts []cmdenrich.EnrichedCommand) []string {
+		var out []string
+		for _, m := range Markers() {
+			if m.Race == race && m.Kind == KindInitialBuildOrder && m.Matches(facts) {
+				out = append(out, m.Name)
+			}
+		}
+		return out
 	}
-	// A lone slow Gateway is now its own named build, not the residual.
-	if prot.Matches(factsBuilder().B(subjGateway, 70).B(subjCyberneticsCore, 200).list()) {
-		t.Fatalf("Protoss residual should NOT match a lone slow Gateway (that's 1 Gate (no expa))")
+	if got := openers(RaceZerg, zergPoolStream(10, 150)); len(got) != 0 {
+		t.Errorf("a supply 14 Pool has no exact rung and should stay unmatched, got %v", got)
 	}
-	// Terran residual: a Barracks opener with no real army (tiny/short game)
-	// that matches no composition BO nor a kept topology opener.
-	terr := findBO(t, "Terran (Other)")
-	if !terr.Matches(factsBuilder().B(subjSupplyDepot, 60).B(subjBarracks, 88).B(subjRefinery, 120).B(subjAcademy, 160).list()) {
-		t.Fatalf("Terran (Other) should match a Barracks opener with no defining composition")
+	if got := openers(RaceProtoss, factsBuilder().B(subjGateway, 70).B(subjForge, 120).list()); len(got) != 0 {
+		t.Errorf("Gateway then Forge has no name and should stay unmatched, got %v", got)
+	}
+	if got := openers(RaceTerran, factsBuilder().B(subjSupplyDepot, 60).B(subjBarracks, 88).B(subjRefinery, 120).B(subjAcademy, 160).list()); len(got) != 0 {
+		t.Errorf("Rax Academy on one base has no name and should stay unmatched, got %v", got)
 	}
 }
 
@@ -853,17 +899,14 @@ func TestMechExpertFamilySplits(t *testing.T) {
 		t.Fatalf("%s has no expert milestone %q", fkey, key)
 		return 0
 	}
-	if gap := target("bo_t_mech_expand", "Refinery") - target("bo_t_mech_expa_1fac", "Refinery"); gap < 30 {
+	if gap := target("bo_t_rax_cc_fact", "Refinery") - target("bo_t_fact_expand_1", "Refinery"); gap < 30 {
 		t.Errorf("expand-first Refinery should trail fact-first by a family split, gap=%d", gap)
 	}
-	if gap := target("bo_t_mech_expand", "1st Factory") - target("bo_t_mech_expa_1fac", "1st Factory"); gap < 30 {
+	if gap := target("bo_t_rax_cc_fact", "1st Factory") - target("bo_t_fact_expand_1", "1st Factory"); gap < 30 {
 		t.Errorf("expand-first 1st Factory should trail fact-first by a family split, gap=%d", gap)
 	}
-	if target("bo_t_mech_expa_2fac", "Command Center") <= target("bo_t_mech_expa_1fac", "Command Center") {
+	if target("bo_t_fact_expand_2", "Command Center") <= target("bo_t_fact_expand_1", "Command Center") {
 		t.Errorf("expansion CC must move later with more pre-expansion Factories")
-	}
-	if target("bo_t_mech_noexpa", "First Siege Tank") >= target("bo_t_mech_expa_1fac", "First Siege Tank") {
-		t.Errorf("one-base mech tank should land earlier than the expanding family's")
 	}
 }
 
@@ -884,24 +927,84 @@ func TestZergPoolBOMeasuredOverride(t *testing.T) {
 	}
 }
 
-// TestFuzzyZergExpertEvents covers the per-label golden-band table the Build
-// Orders tab resolves at render time for the fuzzy Zerg opener.
-func TestFuzzyZergExpertEvents(t *testing.T) {
-	for _, label := range []string{"~11 Hatch", "~10 Hatch", "~10 Overpool", "~5 Hatch"} {
-		evs := FuzzyZergExpertEvents(label)
-		if len(evs) == 0 {
-			t.Fatalf("measured label %q has no golden band", label)
+func TestBO_111NeedsStarportBeforeCC(t *testing.T) {
+	bo := findBO(t, "1-1-1")
+	oneBase := factsBuilder().B(subjBarracks, 84).B(subjFactory, 148).B(subjStarport, 230).P(subjWraith, 290).P(subjVulture, 300).P(subjMarine, 310).B(subjCommandCenter, 400).list()
+	if !bo.Matches(oneBase) {
+		t.Fatalf("Starport before the CC should be 1-1-1")
+	}
+	factExpand := factsBuilder().B(subjBarracks, 84).B(subjFactory, 148).B(subjCommandCenter, 211).B(subjStarport, 250).P(subjWraith, 310).P(subjVulture, 300).P(subjMarine, 310).list()
+	if bo.Matches(factExpand) {
+		t.Fatalf("a CC before the Starport is a Factory expand, not 1-1-1")
+	}
+}
+
+func TestBO_GasFirstPoolNamedBySupplyAtEachPlacement(t *testing.T) {
+	stream := func(dronesBeforeGas, dronesBetween int) []cmdenrich.EnrichedCommand {
+		b := factsBuilder()
+		sec := 5
+		for i := 0; i < dronesBeforeGas; i++ {
+			b.P(subjDrone, sec)
+			sec += 8
 		}
-		for _, ev := range evs {
-			if ev.Match.Subject != subjSpawningPool && ev.Match.Subject != subjHatchery {
-				t.Errorf("label %q band subject %q is not a defining building", label, ev.Match.Subject)
+		b.B(subjExtractor, sec)
+		for i := 0; i < dronesBetween; i++ {
+			sec += 4
+			b.P(subjDrone, sec)
+		}
+		return b.B(subjSpawningPool, sec+3).list()
+	}
+	cases := []struct {
+		dronesBeforeGas, dronesBetween int
+		want                           string
+	}{
+		{5, 0, "9 Gas 8 Pool"},
+		{5, 1, "9 Gas 9 Pool"},
+		{5, 2, "9 Gas 10 Pool"},
+		{5, 3, "9 Gas 11 Pool"},
+		{6, 0, "10 Gas 9 Pool"},
+	}
+	for _, c := range cases {
+		facts := stream(c.dronesBeforeGas, c.dronesBetween)
+		var got []string
+		for _, m := range Markers() {
+			if m.Race == RaceZerg && m.Kind == KindInitialBuildOrder && m.Matches(facts) {
+				got = append(got, m.Name)
 			}
-			if ev.TargetSecond <= 0 {
-				t.Errorf("label %q band has no target", label)
-			}
+		}
+		if len(got) != 1 || got[0] != c.want {
+			t.Fatalf("%d drones, Extractor, %d drones, Pool: got %v, want [%s]", c.dronesBeforeGas, c.dronesBetween, got, c.want)
 		}
 	}
-	if evs := FuzzyZergExpertEvents("~11 Overpool"); evs != nil {
-		t.Errorf("below-floor label should have no band, got %+v", evs)
+}
+
+func TestBO_PoolRungIgnoresGasFirstPool(t *testing.T) {
+	b := factsBuilder()
+	for i := 0; i < 6; i++ {
+		b.P(subjDrone, 5+i*8)
+	}
+	facts := b.B(subjExtractor, 60).B(subjSpawningPool, 75).list()
+	if findBO(t, "10 Pool").Matches(facts) {
+		t.Fatalf("a Pool after an Extractor is a gas-first opener, not 10 Pool")
+	}
+}
+
+func TestBO_DroneMorphedWhileTheBuilderWalksCountsTowardSupply(t *testing.T) {
+	stream := func(lastDroneAfterPoolFrames int32) []cmdenrich.EnrichedCommand {
+		var facts []cmdenrich.EnrichedCommand
+		for i := int32(0); i < 7; i++ {
+			facts = append(facts, cmdenrich.EnrichedCommand{Kind: cmdenrich.KindMakeUnit, Subject: subjDrone, Frame: 24 + i*300, Second: int(1 + i*300/24)})
+		}
+		facts = append(facts, cmdenrich.EnrichedCommand{Kind: cmdenrich.KindMakeUnit, Subject: subjOverlord, Frame: 1300, Second: 54})
+		poolFrame := int32(2080)
+		facts = append(facts, cmdenrich.EnrichedCommand{Kind: cmdenrich.KindMakeBuilding, Subject: subjSpawningPool, Frame: poolFrame, Second: int(poolFrame / 24)})
+		late := poolFrame + lastDroneAfterPoolFrames
+		return append(facts, cmdenrich.EnrichedCommand{Kind: cmdenrich.KindMakeUnit, Subject: subjDrone, Frame: late, Second: int(late / 24)})
+	}
+	if !findBO(t, "12 Pool").Matches(stream(17)) {
+		t.Fatalf("a Drone ordered while the builder walks to the Pool spot is part of the Pool's supply")
+	}
+	if !findBO(t, "11 Pool").Matches(stream(120)) {
+		t.Fatalf("a Drone ordered seconds after the Pool is placed does not count toward it")
 	}
 }

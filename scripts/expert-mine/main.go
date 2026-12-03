@@ -21,17 +21,12 @@
 //     resolved pro player (the same resolution path the Build Orders
 //     tab scores) and emit per-milestone n/p10/p50/p90 + the in-band%
 //     of the CURRENT definitions, plus proposed target/tolerance.
-//     The fuzzy Zerg opener (bo_z_fuzzy) has no expert_actuals; its
-//     per-label pool/hatch seconds are read from the production
-//     stream with the same filters as LoadEarlyZergTimings — what the
-//     dashboard renders those rows from.
 //
 // Outputs under <workdir>/out:
 //
 //	milestones.tsv  per (feature_key, milestone): n, percentiles, in-band%,
 //	                current + proposed target/tolerance
 //	actuals.tsv     raw per-game milestone seconds (for pooled / split probes)
-//	fuzzy.tsv       raw per-game fuzzy-opener label + pool/hatch/overlord secs
 //	phase2.tsv      non-BO constants: first-upgrade / first-tech p5 floors per
 //	                matchup, muta-vs-turret completion gap percentiles
 //	meta.json       DetectorVersion, corpus hash, join tallies
@@ -72,10 +67,6 @@ import (
 	"github.com/marianogappa/screpdb/internal/patterns/markers"
 	"github.com/marianogappa/screpdb/scripts/procorpus"
 )
-
-// earlyZergWindowSeconds bounds the fuzzy-opener scan, mirroring the window
-// the dashboard's LoadEarlyZergTimings uses.
-const earlyZergWindowSeconds = 600
 
 // corpus is the loaded replay library plus the player index the measurement
 // steps address it by. A player id is library.PlayerID(replayID, ordinal),
@@ -139,9 +130,6 @@ func main() {
 
 	if err := measureMilestones(c, joined, outDir, *minN); err != nil {
 		log.Fatalf("measure: %v", err)
-	}
-	if err := measureFuzzy(c, joined, outDir); err != nil {
-		log.Fatalf("fuzzy: %v", err)
 	}
 	if err := measurePhase2(c, joined, outDir); err != nil {
 		log.Fatalf("phase2: %v", err)
@@ -322,66 +310,6 @@ func measureMilestones(c *corpus, joined []procorpus.JoinedPlayer, outDir string
 		}
 	}
 	return mw.Flush()
-}
-
-// measureFuzzy reads each resolved pro player's bo_z_fuzzy label plus their
-// first Spawning Pool / Hatchery / Overlord seconds from the production
-// stream — the same source and filters as LoadEarlyZergTimings, which is what
-// the dashboard renders for the simplified Zerg BO rows.
-func measureFuzzy(c *corpus, joined []procorpus.JoinedPlayer, outDir string) error {
-	rows := c.loadMarkerRows(joined, "bo_z_fuzzy")
-	f, err := os.Create(filepath.Join(outDir, "fuzzy.tsv"))
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	w := bufio.NewWriter(f)
-	fmt.Fprintln(w, "label\tpool_sec\thatch_sec\toverlord_sec\tfile\tplayer\tmatchup")
-	for _, r := range rows {
-		label, ok := markers.DecodePayloadLabel(r.payload)
-		if !ok {
-			continue
-		}
-		firsts := c.earlyZergFirsts(r.jp.PlayerID)
-		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", label,
-			tsvInt(firsts, "Spawning Pool"), tsvInt(firsts, "Hatchery"), tsvInt(firsts, "Overlord"),
-			r.jp.FileName, r.jp.Name, r.jp.Matchup)
-	}
-	return w.Flush()
-}
-
-// earlyZergFirsts returns the first second this player built a Spawning Pool
-// or Hatchery, and morphed an Overlord, inside the early-game window.
-func (c *corpus) earlyZergFirsts(playerID int64) map[string]int {
-	firsts := map[string]int{}
-	ref, ok := c.byPlayer[playerID]
-	if !ok {
-		return firsts
-	}
-	prod := &ref.replay.Prod
-	for i := 0; i < prod.Len(); i++ {
-		if prod.Player[i] != ref.ordinal || int(prod.Sec[i]) >= earlyZergWindowSeconds {
-			continue
-		}
-		name := prod.SubjectName(i)
-		switch {
-		case prod.Kind[i] == library.ProdBuild && (name == "Spawning Pool" || name == "Hatchery"):
-		case prod.Kind[i] == library.ProdUnitMorph && name == "Overlord":
-		default:
-			continue
-		}
-		if cur, seen := firsts[name]; !seen || int(prod.Sec[i]) < cur {
-			firsts[name] = int(prod.Sec[i])
-		}
-	}
-	return firsts
-}
-
-func tsvInt(m map[string]int, k string) string {
-	if v, ok := m[k]; ok {
-		return fmt.Sprint(v)
-	}
-	return ""
 }
 
 // measurePhase2 re-derives the non-BO corpus constants: the never_upgraded /

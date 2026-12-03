@@ -207,9 +207,12 @@ func captureTicks(
 				if cmd.X != nil && cmd.Y != nil {
 					pos = &[2]int{*cmd.X, *cmd.Y}
 				}
-				sim.acceptBuild(en.Subject, econ, cmd.Frame, pos)
+				sim.acceptBuild(en.Subject, econ, cmd.Frame, pos, -1)
 			} else {
-				sim.acceptUnit(en.Subject, econ, cmd.Frame, cmd.SelectedUnits)
+				sel := larvaSelectionOf(cmd)
+				var traceCount int
+				sel.morphCount = &traceCount
+				traceCount = sim.acceptUnit(en.Subject, econ, cmd.Frame, sel)
 			}
 		}
 	}

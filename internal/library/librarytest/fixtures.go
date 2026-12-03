@@ -169,19 +169,6 @@ func WithMarker(feature string, ordinal uint8, sec int, payload string) Option {
 	}
 }
 
-// WithFuzzyLabel appends a bo_z_fuzzy marker carrying an interned label.
-func WithFuzzyLabel(ordinal uint8, sec int, label string) Option {
-	return func(r *library.Replay) {
-		r.Markers = append(r.Markers, library.Marker{
-			Feature: library.Features.Intern("bo_z_fuzzy"),
-			Label:   library.Strings.Intern(label),
-			Player:  ordinal,
-			Sec:     library.ClampU16(sec),
-			Payload: []byte(fmt.Sprintf(`{"label":%q}`, label)),
-		})
-	}
-}
-
 // WithEvent appends a game event; use library.NoPlayer for absent source/target.
 func WithEvent(eventType string, sec int, source, target uint8) Option {
 	return func(r *library.Replay) {

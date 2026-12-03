@@ -61,7 +61,7 @@ func DecodeModifiers(payload []byte) []string {
 }
 
 // DecodePayloadLabel extracts the resolved display label ({"label":"..."}) that
-// dynamic markers (N Hatch <tech>, fuzzy Zerg opener) persist in place of a
+// dynamic markers (N Hatch <tech>) persist in place of a
 // static name — the number is part of the build order's identity and must reach
 // every surface. Returns ("", false) when absent, so callers fall back to the
 // marker's static placeholder Name.

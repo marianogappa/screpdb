@@ -25,7 +25,6 @@ var libDurationBuckets = map[string]func(seconds uint16) bool{
 type libFeatureShape struct {
 	markerFeatures []string
 	eventTypes     []string
-	label          string
 	teamStacking   bool
 	bot            bool
 }
@@ -34,9 +33,6 @@ type libFeatureShape struct {
 // compositing rules as workflowFeaturingExistsSQL.
 func libFeatureShapeFor(featureKey string) (libFeatureShape, bool) {
 	normalized := strings.TrimSpace(strings.ToLower(featureKey))
-	if fk, label, ok := splitPerValueFeatureKey(normalized); ok {
-		return libFeatureShape{markerFeatures: []string{fk}, label: label}, true
-	}
 	switch normalized {
 	case "team_stacking":
 		return libFeatureShape{teamStacking: true}, true
@@ -65,12 +61,10 @@ func libFeatureShapeFor(featureKey string) (libFeatureShape, bool) {
 }
 
 // replayFeatures is one replay's featuring vocabulary: the marker feature keys
-// and game-event types it carries, the resolved payload labels per marker, and
-// the team-stacking flag that lives on the replay itself rather than an event.
+// and game-event types it carries, and the team-stacking flag that lives on the replay itself rather than an event.
 type replayFeatures struct {
 	markerFeatures map[string]struct{}
 	eventTypes     map[string]struct{}
-	labels         map[string]map[string]struct{}
 	teamStacking   bool
 	bot            bool
 }
@@ -89,17 +83,6 @@ func featuresOf(r *library.Replay) replayFeatures {
 			continue
 		}
 		f.markerFeatures[key] = struct{}{}
-		label, ok := markerLabel(m)
-		if !ok || label == "" {
-			continue
-		}
-		if f.labels == nil {
-			f.labels = map[string]map[string]struct{}{}
-		}
-		if f.labels[key] == nil {
-			f.labels[key] = map[string]struct{}{}
-		}
-		f.labels[key][strings.ToLower(label)] = struct{}{}
 	}
 	for _, eventType := range featuringEventTypes(r) {
 		f.eventTypes[eventType] = struct{}{}
@@ -132,14 +115,6 @@ func (sh libFeatureShape) matches(f replayFeatures) bool {
 	}
 	if sh.bot {
 		return f.bot
-	}
-	if sh.label != "" {
-		for _, key := range sh.markerFeatures {
-			if _, ok := f.labels[key][sh.label]; ok {
-				return true
-			}
-		}
-		return false
 	}
 	for _, key := range sh.markerFeatures {
 		if _, ok := f.markerFeatures[key]; ok {
@@ -686,36 +661,6 @@ func (s *LibStore) ListWorkflowFilterMaps(ctx context.Context) ([]WorkflowFilter
 		result = result[:15]
 	}
 	return result, nil
-}
-
-func (s *LibStore) ListDistinctMarkerLabels(ctx context.Context, featureKey string) ([]string, error) {
-	seen := map[string]struct{}{}
-	labels := []string{}
-	for _, r := range s.view().Replays() {
-		for i := range r.Markers {
-			m := &r.Markers[i]
-			if library.Features.Name(m.Feature) != featureKey {
-				continue
-			}
-			label, ok := markerLabel(m)
-			if !ok || label == "" {
-				continue
-			}
-			if _, dup := seen[label]; dup {
-				continue
-			}
-			seen[label] = struct{}{}
-			labels = append(labels, label)
-		}
-	}
-	sort.SliceStable(labels, func(i, j int) bool {
-		ni, nj := leadingSupplyNumber(labels[i]), leadingSupplyNumber(labels[j])
-		if ni != nj {
-			return ni < nj
-		}
-		return labels[i] < labels[j]
-	})
-	return labels, nil
 }
 
 func (s *LibStore) CountWorkflowDurationBuckets(ctx context.Context) (int64, int64, int64, int64, int64, error) {

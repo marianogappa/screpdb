@@ -142,10 +142,6 @@ func TestFromReplayDataCorpus(t *testing.T) {
 					t.Fatalf("marker ordinal %d out of range", m.Player)
 				}
 				switch library.Features.Name(m.Feature) {
-				case "bo_z_fuzzy":
-					if m.Label == 0 || !strings.HasPrefix(library.Strings.Name(m.Label), "~") {
-						t.Fatalf("fuzzy label not decoded: %s", m.Payload)
-					}
 				case "viewport_multitasking":
 					p := r.Players[m.Player]
 					if !p.Flags.Has(library.PlayerHasViewport) || p.Viewport <= 0 {

@@ -595,54 +595,79 @@ type produceCountBeforeBuildState struct {
 	commitState
 	unit, ref string
 	want      int
-	// produces buffers each Produce as (second, count) until the ref Build lands,
-	// and resolves by GAME SECOND rather than observation order: the build-dedup
-	// tail (see player_marker.go enqueueDedup) holds a Build fact for a few seconds,
-	// during which a unit morphed just AFTER the building would be miscounted as
-	// before it — inflating "9 Overpool" into "10 Pool".
-	produces []produceObservation
+	// produces buffers each Produce until the ref Build lands, and resolves by
+	// game time rather than observation order: the build-dedup tail (see
+	// player_marker.go enqueueDedup) holds a Build fact for a few seconds, during
+	// which a unit morphed just AFTER the building would be miscounted as before
+	// it — inflating "9 Overpool" into "10 Pool".
+	produces    []produceObservation
+	refSeen     bool
+	refFrame    int32
+	refSecond   int
+	cutoffFrame int32
 }
 
 type produceObservation struct {
+	frame  int32
 	second int
 	count  int
 }
+
+// droneTravelGraceFrames is how long after the Build click a Drone morph still
+// lands before the building does: the builder Drone is usually already beside
+// the spot (engine median 1.3s from the last click to placement), so a Drone
+// ordered in that gap is part of the supply the building goes down at. 36
+// frames maximised agreement with the engine's placement-time Drone count over
+// 8k ladder Pools.
+const droneTravelGraceFrames = 36
 
 func (s *produceCountBeforeBuildState) Observe(f cmdenrich.EnrichedCommand) {
 	if s.done != Pending {
 		return
 	}
+	if s.refSeen && f.Frame > s.cutoffFrame {
+		s.resolve()
+		return
+	}
 	switch f.Kind {
 	case cmdenrich.KindMakeUnit:
 		if f.Subject == s.unit {
-			s.produces = append(s.produces, produceObservation{second: f.Second, count: factUnitCount(f)})
+			s.produces = append(s.produces, produceObservation{frame: f.Frame, second: f.Second, count: factUnitCount(f)})
 		}
 	case cmdenrich.KindMakeBuilding:
-		if f.Subject == s.ref {
-			// minCount counts each morph as 1 (its guaranteed floor); maxCount sums the
-			// capped selection size. They differ only when a multi-larva morph before the
-			// building makes the true count indeterminate, since the replay doesn't say how
-			// many selected units were larvae. An exact rung matches only on an unambiguous
-			// count; ambiguous ones go to zergOpenerFuzzyEvaluator instead.
-			minCount, maxCount := 0, 0
-			for _, p := range s.produces {
-				if p.second < f.Second {
-					minCount++
-					maxCount += p.count
-				}
+		if f.Subject == s.ref && !s.refSeen {
+			s.refSeen, s.refFrame, s.refSecond, s.cutoffFrame = true, f.Frame, f.Second, f.Frame
+			if s.unit == subjDrone && f.Frame > 0 {
+				s.cutoffFrame = f.Frame + droneTravelGraceFrames
 			}
-			if s.want == minCount && s.want == maxCount {
-				s.done = Matched
-			} else {
-				s.done = Rejected
+			if s.cutoffFrame == s.refFrame {
+				s.resolve()
 			}
 		}
 	}
 }
 
-// factUnitCount is normally 1, but one Zerg larva-morph command can morph
-// several selected larvae at once. Facts built without a count (DB-side
-// FromAction, test literals) report 0 and are treated as 1.
+func (s *produceCountBeforeBuildState) resolve() {
+	count := 0
+	for _, p := range s.produces {
+		if s.countsBeforeRef(p) {
+			count += p.count
+		}
+	}
+	if s.want == count {
+		s.done = Matched
+	} else {
+		s.done = Rejected
+	}
+}
+
+func (s *produceCountBeforeBuildState) countsBeforeRef(p produceObservation) bool {
+	if s.cutoffFrame == s.refFrame {
+		return p.second < s.refSecond
+	}
+	return p.frame <= s.cutoffFrame
+}
+
 func factUnitCount(f cmdenrich.EnrichedCommand) int {
 	if f.Count > 1 {
 		return f.Count
@@ -651,7 +676,12 @@ func factUnitCount(f cmdenrich.EnrichedCommand) int {
 }
 
 func (s *produceCountBeforeBuildState) Decision(int) TriState { return s.done }
-func (s *produceCountBeforeBuildState) Finalize() TriState    { return s.finalizeDefaultRejected() }
+func (s *produceCountBeforeBuildState) Finalize() TriState {
+	if s.done == Pending && s.refSeen {
+		s.resolve()
+	}
+	return s.finalizeDefaultRejected()
+}
 
 // ProduceCountAtLeastBeforeBuild is ProduceCountBeforeBuild with a >= threshold
 // instead of an exact count, for the residual catch-alls that claim the greedy
@@ -701,7 +731,7 @@ func (s *produceCountAtLeastBeforeBuildState) Finalize() TriState    { return s.
 // so the build-dedup tail can't miscount a building placed a second or two from
 // the reference.
 //
-// Used by the Terran mech buckets to name "N Fact Expa Mech" deterministically:
+// Used by the Terran openers to name "N Fact Expand" deterministically:
 // the starting CC is not a build command, the same convention Zerg uses for the
 // Hatchery. Rejected if the ref is never built — the no-expansion case has its
 // own rule.

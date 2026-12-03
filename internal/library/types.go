@@ -563,7 +563,6 @@ const NoPlayer uint8 = 255
 
 type Marker struct {
 	Feature uint16
-	Label   uint16
 	Sec     uint16
 	Player  uint8
 	Payload []byte
