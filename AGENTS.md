@@ -81,13 +81,13 @@ Changing marker firing rules, game-event composition, or a `FeatureKey` does
 carry marker data. Renaming a `FeatureKey` or `event_type` is still a breaking
 change across the API, the frontend pill registry and the locale catalogs.
 
-# ShieldBattery pro list check
+# ShieldBattery pro list
 
-The `shieldbattery-pros` CI job runs `go run ./scripts/sb-pros -check`, which re-scrapes the TeamLiquid post of
-progamers' ShieldBattery accounts. When it says the list changed, run `go run ./scripts/sb-pros` and commit
-the refreshed `internal/propack/data/shieldbattery.json`. When it says the post format changed, fetch the post
-again, save its first post over `scripts/sb-pros/testdata/post.html`, and fix the parser in `scripts/sb-pros`
-until its tests and `-check` pass. Never hand-edit the JSON.
+`internal/propack/data/shieldbattery.json` is refreshed by hand from the TeamLiquid post of progamers'
+ShieldBattery accounts. TeamLiquid sends scripted requests to a bot check, so save the thread from a browser
+and run `go run ./scripts/sb-pros -page <saved.html>`, then commit the refreshed JSON. When it says the post
+format changed, save its first post over `scripts/sb-pros/testdata/post.html` and fix the parser in
+`scripts/sb-pros` until its tests pass. Never hand-edit the JSON.
 
 # Pull Requests
 
