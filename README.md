@@ -293,7 +293,7 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 
 <!-- IO-AUDIT:START -->
 ```
-2026-12-03  OK. The ShieldBattery pro list check treats a TL.net redirect to its bot verification page as a network failure and skips with a warning; CI only, no app code, paths or I/O surface change.
+2026-12-03  OK. Drops the ShieldBattery pro list CI check (TL.net now sends scripts to a bot check); scripts/sb-pros can read a browser-saved copy of the post via -page. Dev script and CI only, no app code, paths or I/O surface change.
 ```
 
 <details>
