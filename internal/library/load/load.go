@@ -78,6 +78,7 @@ type Loader struct {
 	cutoffMu sync.Mutex
 	cutoff   time.Time
 
+	found   atomic.Int64
 	total   atomic.Int64
 	loaded  atomic.Int64
 	failed  atomic.Int64
@@ -104,6 +105,7 @@ func (l *Loader) Run(ctx context.Context) error {
 		return err
 	}
 	found := len(files)
+	l.found.Store(int64(found))
 	if l.opts.MaxReplays > 0 && found > l.opts.MaxReplays {
 		files = files[:l.opts.MaxReplays]
 		l.setCutoff(files[len(files)-1].ModTime)
@@ -159,6 +161,9 @@ func (l *Loader) Run(ctx context.Context) error {
 	l.logf(LogLevelSuccess, "Loaded %d replays (%d skipped, %d failed)", l.loaded.Load(), l.skipped.Load(), l.failed.Load())
 	return nil
 }
+
+// Found is how many replays the folder held at the last scan, before the cap.
+func (l *Loader) Found() int { return int(l.found.Load()) }
 
 // Process handles an explicit set of files in the current generation, for the
 // watcher. It reuses the same dedup, panic isolation and counters as a full run.

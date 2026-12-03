@@ -77,6 +77,26 @@ func (m *Manager) Rescan() {
 	}
 }
 
+// SetMaxReplays reloads the folder under a new cap. The current corpus keeps serving until the newest
+// replays have loaded again.
+func (m *Manager) SetMaxReplays(maxReplays int) error {
+	m.mu.Lock()
+	m.opts.Loader.MaxReplays = maxReplays
+	folder := m.folder
+	m.mu.Unlock()
+	return m.restart(folder, true)
+}
+
+// FolderReplays is how many replays the folder held at the last full scan, or zero before one.
+func (m *Manager) FolderReplays() int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.loader == nil {
+		return 0
+	}
+	return m.loader.Found()
+}
+
 func (m *Manager) Folder() string {
 	m.mu.Lock()
 	defer m.mu.Unlock()

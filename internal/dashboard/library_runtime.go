@@ -197,6 +197,26 @@ func (r *libraryRuntime) UseSampleSet(ctx context.Context) (string, error) {
 	return dir, nil
 }
 
+// MaxReplays is the cap in effect: a positive count of the newest replays, or -1 for all of them.
+func (r *libraryRuntime) MaxReplays() int {
+	if n := r.settings.Settings().MaxReplays; n != 0 {
+		return n
+	}
+	return load.DefaultMaxReplays
+}
+
+// SetMaxReplays saves a new cap and reloads the folder under it. The default is stored as zero, so a
+// later change to the default reaches everyone who never picked a cap of their own.
+func (r *libraryRuntime) SetMaxReplays(n int) error {
+	if n == load.DefaultMaxReplays {
+		n = 0
+	}
+	if err := r.settings.SetMaxReplays(n); err != nil {
+		return err
+	}
+	return r.manager.SetMaxReplays(n)
+}
+
 // Rescan re-reads the folder now instead of waiting for the next check.
 func (r *libraryRuntime) Rescan() { r.manager.Rescan() }
 
