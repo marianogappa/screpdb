@@ -397,12 +397,15 @@ const GameProgress = ({ progress }) => (
 // Strong pills are the insights: they outrank the other game event pills for the one row there is room for.
 const isStrongPill = (pill) => String(pill?.className || '').includes('workflow-pattern-pill-strong');
 
+// opensCarrierChart says a Carrier switch is shown on its own Timings chart rather than in Game Events.
+const opensCarrierChart = (event) => event?.type === 'carrier_switch' && Boolean(event?.carrier_reaction);
+
 // A pill drawn from a game event carries the event's time on its top border and opens it in Game Events.
 const renderGameSummarySignalPill = (pill, openEvent) => {
   // Backwards-compat: older entries use { icon }, drop pills use { icons: [] }.
   const icons = Array.isArray(pill.icons) ? pill.icons : (pill.icon ? [pill.icon] : []);
   // A pill opens its event only when the events list shows it; a minor event (key false) is not listed.
-  const event = openEvent && pill.event && pill.event.key !== false ? pill.event : null;
+  const event = openEvent && pill.event && (pill.event.key !== false || opensCarrierChart(pill.event)) ? pill.event : null;
   const timed = pill.event || null;
   const content = (
     <>
@@ -422,7 +425,7 @@ const renderGameSummarySignalPill = (pill, openEvent) => {
       key={pill.domKey || pill.key}
       className={`${pill.className} workflow-pill-legended workflow-pill-link`}
       title={pill.title}
-      data-opens-tab="events"
+      data-opens-tab={opensCarrierChart(event) ? 'timings' : 'events'}
       onClick={() => openEvent(event)}
     >
       {content}
@@ -810,40 +813,67 @@ const recallOutcomeSuffix = (event) => {
 };
 
 const CARRIER_SEEN_AT_ONCE = 20;
-const CARRIER_MOVED_AT_ONCE = 30;
+const CARRIER_ATTACKED_AT_ONCE = 30;
 const CARRIER_JUDGE_AFTER = 120;
+const CARRIER_RATE_WINDOW = 180;
 
 const spokenDuration = (seconds) => {
   const s = Math.max(0, Math.round(Number(seconds) || 0));
   return s < 90 ? t('events.duration.seconds', { count: s }) : t('events.duration.minutes', { count: Math.round(s / 60) });
 };
 
+const ordinal = (n) => {
+  const tens = n % 100;
+  const suffix = tens >= 11 && tens <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th');
+  return t(`events.ordinal.${suffix}`, { n });
+};
+
+const goliathsPerMinute = (r, from, to) => {
+  const made = (r.goliaths_made || []).filter((g) => g.done_second > from && g.done_second <= to).length;
+  return { made, rate: (made * 60) / Math.max(1, to - from) };
+};
+
+// carrierProduction says how the Terran's Goliath production changed once they saw the switch: the three minutes
+// after the sighting against the stretch from the Fleet Beacon to it.
+const carrierProduction = (r) => {
+  const to = Math.min(r.seen_second + CARRIER_RATE_WINDOW, r.end_second);
+  if (to - r.seen_second < 60) return null;
+  const after = goliathsPerMinute(r, r.seen_second, to);
+  if (after.made === 0) return ['events.carrier.goliathsNone', {}];
+  if (after.rate < 0.5) return ['events.carrier.goliathsBarely', {}];
+  const before = goliathsPerMinute(r, r.beacon_second, r.seen_second);
+  if (r.seen_second - r.beacon_second < 60 || before.rate < 0.5) return ['events.carrier.goliathsRate', { count: Math.round(after.rate) }];
+  const ratio = after.rate / before.rate;
+  if (ratio >= 3.5) return ['events.carrier.goliathsMoreThanTriple', {}];
+  if (ratio >= 2.75) return ['events.carrier.goliathsTriple', {}];
+  if (ratio >= 1.8) return ['events.carrier.goliathsDouble', {}];
+  if (ratio <= 0.6) return ['events.carrier.goliathsFewer', {}];
+  return ['events.carrier.goliathsSteady', {}];
+};
+
 // carrierSentence is a Carrier switch event as [key, params] parts a sentence builder joins. The switch says how
-// long the Terran went without seeing it; the sighting says how the Terran answered.
+// far it got before the Terran saw it; the sighting says how the Terran's Goliath production changed and when
+// they attacked.
 const carrierSentence = (eventType, event) => {
   const r = event?.carrier_reaction;
   if (eventType === 'carrier_switch') {
     const out = [['events.sentence.carrierSwitch', {}]];
     if (!r) return out;
     if (r.seen_second < 0) return [...out, ['events.carrier.neverSeen', {}]];
-    const unseen = r.seen_second - r.beacon_second;
-    if (unseen <= CARRIER_SEEN_AT_ONCE) return [...out, ['events.carrier.seenAtOnce', {}]];
-    out.push(['events.carrier.unseen', { duration: spokenDuration(unseen) }]);
-    const ready = Number(r.carriers_at_seen) || 0;
-    if (ready === 1) out.push(['events.carrier.carrierOut', {}]);
-    if (ready > 1) out.push(['events.carrier.carriersOut', { count: ready }]);
-    return out;
+    if (r.seen_second - r.beacon_second <= CARRIER_SEEN_AT_ONCE) return [...out, ['events.carrier.seenAtOnce', {}]];
+    const carriersOut = (r.carriers || []).filter((c) => c.done_second <= r.seen_second).length;
+    if (carriersOut > 0) return [...out, ['events.carrier.untilOut', { nth: ordinal(carriersOut) }]];
+    if ((r.carriers || []).some((c) => c.start_second <= r.seen_second)) return [...out, ['events.carrier.untilBuilding', {}]];
+    return [...out, ['events.carrier.seenEarly', {}]];
   }
   const out = [[r?.seen_carrier ? 'events.sentence.carrierSpotted' : 'events.sentence.carrierSpottedBeacon', {}]];
   if (!r) return out;
   if (r.decided) out.push(['events.carrier.decided', {}]);
-  const made = (r.goliath_seconds || []).length;
-  if (r.goliaths_at_seen >= 10) out.push(['events.carrier.goliathsAlready', { count: r.goliaths_at_seen }]);
-  else if (r.goliath_second >= 0) out.push(['events.carrier.goliathsIn', { duration: spokenDuration(r.goliath_second - r.seen_second) }]);
-  else if (!r.near_maxed && r.end_second - r.seen_second >= CARRIER_JUDGE_AFTER) out.push(made === 0 ? ['events.carrier.goliathsNone', {}] : made === 1 ? ['events.carrier.goliathOnly', {}] : ['events.carrier.goliathsOnly', { count: made }]);
-  const moved = r.charge_second - r.seen_second;
-  if (r.charge_second >= 0) out.push(moved <= CARRIER_MOVED_AT_ONCE ? ['events.carrier.movesNow', {}] : ['events.carrier.movesLater', { duration: spokenDuration(moved) }]);
-  else if (r.end_second - r.seen_second >= CARRIER_JUDGE_AFTER) out.push(['events.carrier.neverMoves', {}]);
+  const production = carrierProduction(r);
+  if (production) out.push(production);
+  const attackedAfter = r.charge_second - r.seen_second;
+  if (r.charge_second >= 0) out.push(attackedAfter <= CARRIER_ATTACKED_AT_ONCE ? ['events.carrier.attacksNow', {}] : ['events.carrier.attacksLater', { duration: spokenDuration(attackedAfter) }]);
+  else if (r.end_second - r.seen_second >= CARRIER_JUDGE_AFTER) out.push(['events.carrier.neverAttacks', {}]);
   return out;
 };
 
@@ -3107,8 +3137,9 @@ function App() {
       if (nextTab === 'mutalisk-timing' && !hasMutaliskTiming) {
         nextTab = 'summary';
       }
-      if (options.initialEvent) nextTab = 'events';
-      pendingGameEventRef.current = options.initialEvent || null;
+      const carrierChart = opensCarrierChart(options.initialEvent);
+      if (options.initialEvent) nextTab = carrierChart ? 'timings' : 'events';
+      pendingGameEventRef.current = carrierChart ? null : options.initialEvent || null;
       setMainGameTab(nextTab);
       setMainGameBuildOrder(nextTab === 'build-orders' ? (options.initialBuildOrder || '') : '');
       setMainEventsPlayerEnabledById(
@@ -3119,7 +3150,7 @@ function App() {
       setProductionView('all');
       setProductionSubFilter('all');
       setProductionNameFilter('');
-      setMainTimingCategory('expansion_gas');
+      setMainTimingCategory(carrierChart ? 'carrier' : 'expansion_gas');
       setMainResearchSubcategories(DEFAULT_RESEARCH_SUBCATEGORIES);
       setMainHpUpgradeFilters({
         terran: DEFAULT_HP_UPGRADE_BY_RACE.terran,
@@ -4663,6 +4694,11 @@ function App() {
     return left > 0 ? t('insight.youLeftAt', { time: formatDuration(left) }) : null;
   }, [mainGame]);
   const openMainGameEvent = (event) => {
+    if (opensCarrierChart(event)) {
+      setMainTimingCategory('carrier');
+      setMainGameTab('timings');
+      return;
+    }
     setMainGameTab('events');
     const idx = topicFilteredGameEvents.indexOf(event);
     if (idx >= 0) setMainSelectedGameEventKey(gameEventTopicKey(idx));
@@ -7210,6 +7246,17 @@ function App() {
                                         <span key={label} className="insight-why-label workflow-event-row-why">{t(label)}</span>
                                       ))}
                                       <span>{renderGameEventDescription(event, markerRegistry, mainEventRaceByPlayerID)}</span>
+                                      {(event?.type === 'carrier_switch' || event?.type === 'carrier_spotted') && event?.carrier_reaction ? (
+                                        <span
+                                          role="link"
+                                          tabIndex={0}
+                                          className="workflow-event-row-chart-link"
+                                          onClick={(e) => { e.stopPropagation(); setMainTimingCategory('carrier'); setMainGameTab('timings'); }}
+                                          onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); setMainTimingCategory('carrier'); setMainGameTab('timings'); } }}
+                                        >
+                                          {t('events.carrier.openChart')} ↗
+                                        </span>
+                                      ) : null}
                                       {(iconEntries.length > 0 || castEntries.length > 0) ? (
                                         <span className="workflow-event-row-units">
                                           {iconEntries.map((entry, idx) => (

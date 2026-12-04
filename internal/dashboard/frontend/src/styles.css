@@ -8650,32 +8650,5 @@ button.skill-compare-marker:hover { color: #fff; }
   .spicy-row-control .global-filter-option-list { justify-content: flex-start; }
 }
 
-.carrier-tl { display: flex; flex-direction: column; gap: 22px; }
-.carrier-tl-note { align-self: flex-start; font-size: 12px; color: var(--e-mark-ink); background: var(--e-mark-fill); border: 1px solid var(--e-mark-line); border-radius: 6px; padding: 6px 10px; }
-.carrier-tl-steps { display: flex; align-items: stretch; gap: 10px; flex-wrap: wrap; }
-.carrier-tl-step { flex: 1 1 0; min-width: 170px; padding: 12px 14px; border: 1px solid var(--e-line); border-radius: 8px; background: rgba(255, 255, 255, 0.02); }
-.carrier-tl-step-label { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--e-quiet); }
-.carrier-tl-step-value { margin-top: 4px; font-size: 26px; font-weight: 600; color: var(--e-strong); font-variant-numeric: tabular-nums; }
-.carrier-tl-step-detail { margin-top: 2px; font-size: 12px; color: var(--e-base); }
-.carrier-tl-step.is-bad .carrier-tl-step-value { color: var(--e-neg); }
-.carrier-tl-arrow { align-self: center; color: var(--e-quiet); font-size: 18px; }
-.carrier-tl-chart { display: flex; gap: 14px; }
-.carrier-tl-names { width: 120px; flex: none; display: flex; flex-direction: column; padding-top: 4px; font-size: 12px; }
-.carrier-tl-names span { height: 56px; line-height: 40px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.carrier-tl-plot { position: relative; flex: 1; }
-.carrier-tl-band { position: absolute; top: 0; height: 112px; border-radius: 4px; }
-.carrier-tl-band span { position: absolute; bottom: 3px; left: 6px; font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }
-.carrier-tl-band.is-unseen { background: var(--e-neg-fill); }
-.carrier-tl-band.is-unseen span { color: var(--e-neg); }
-.carrier-tl-band.is-answer { background: var(--e-mark-fill); }
-.carrier-tl-band.is-answer span { color: var(--e-accent); }
-.carrier-tl-row { position: relative; height: 56px; }
-.carrier-tl-row.is-protoss { border-bottom: 1px solid var(--e-line); }
-.carrier-tl-mark { position: absolute; top: 8px; display: flex; flex-direction: column; align-items: center; transform: translateX(-50%); z-index: 1; }
-.carrier-tl-mark img { width: 26px; height: 26px; object-fit: contain; }
-.carrier-tl-mark-label { margin-top: 2px; font-size: 11px; white-space: nowrap; color: var(--e-base); }
-.carrier-tl-mark.is-low .carrier-tl-mark-label { margin-top: 16px; }
-.carrier-tl-dot { width: 12px; height: 12px; margin: 7px 0; border-radius: 50%; border: 2px solid; box-sizing: border-box; }
-.carrier-tl-carrier { position: absolute; top: 12px; width: 20px; height: 20px; object-fit: contain; transform: translateX(-50%); opacity: 0.75; }
-.carrier-tl-axis { position: relative; height: 22px; border-top: 1px solid var(--e-line); }
-.carrier-tl-axis span { position: absolute; top: 5px; transform: translateX(-50%); font-size: 10.5px; color: var(--e-quiet); }
+.workflow-event-row-chart-link { margin-left: 6px; font-size: 11px; color: var(--e-accent); white-space: nowrap; cursor: pointer; }
+.workflow-event-row-chart-link:hover { text-decoration: underline; }

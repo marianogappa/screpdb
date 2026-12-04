@@ -93,11 +93,14 @@ func TestCarrierSwitchIsTheFleetBeaconAndTheSightingIsTheTerrans(t *testing.T) {
 		t.Fatalf("the sighting is the Terran seeing the first Carrier: %+v", spotted)
 	}
 	r := sw.Carrier
-	if r == nil || r.Beacon != 500 || r.Seen != 700 || !r.SeenCarrier || r.CarriersOutBy(r.Seen) != 2 {
+	if r == nil || r.Beacon != 500 || r.BeaconDone != 560 || len(r.Carriers) != 2 || r.Carriers[0] != (Build{600, 660}) || r.Seen != 700 || !r.SeenCarrier || r.CarriersOutBy(r.Seen) != 2 {
 		t.Fatalf("unseen for 200 seconds, two Carriers out by then: %+v", r)
 	}
-	if r.GoliathsAtSeen != 2 || r.Goliath != 780 || len(r.Goliaths) != 8 || r.Charge != 800 || r.Decided || r.NearMaxed {
+	if r.GoliathsAtBeacon != 0 || len(r.GoliathsMade) != 10 || r.GoliathsAtSeen != 2 || r.Goliath != 780 || len(r.Goliaths) != 8 || r.Charge != 800 || r.Decided || r.NearMaxed {
 		t.Fatalf("two Goliaths at the sighting, the tenth at 780, the army at the Protoss main at 800: %+v", r)
+	}
+	if r.AtBeacon != (Army{0, 0}) || r.AtSeen != (Army{2, 2}) || r.AtCharge != (Army{10, 2}) {
+		t.Fatalf("the face off at each moment: %+v %+v %+v", r.AtBeacon, r.AtSeen, r.AtCharge)
 	}
 }
 

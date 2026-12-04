@@ -36,16 +36,18 @@ var terranCombat = map[uint16]bool{
 // CarrierReaction is the Terran's side of a Carrier switch, in game seconds; NotYet when it never happened
 // while the engine data could be trusted.
 type CarrierReaction struct {
-	Beacon int
-	// Carriers are when each Carrier came out.
-	Carriers []int
+	Beacon, BeaconDone int
+	// Carriers are when each Carrier was started and when it came out, in the order they came out.
+	Carriers []Build
 	Seen     int
 	// SeenCarrier says the first thing seen was a Carrier rather than the Fleet Beacon.
 	SeenCarrier bool
-	// GoliathsAtSeen is how many Goliaths the Terran had when they saw the switch; Goliaths are when the ones
-	// made after it came out, up to the tenth in all.
-	GoliathsAtSeen int
-	Goliaths       []int
+	// GoliathsAtBeacon and GoliathsAtSeen are how many Goliaths the Terran had when the switch started and when
+	// they saw it; Goliaths are when the ones made after the sighting came out, up to the tenth in all, and
+	// GoliathsMade every one that came out from the switch on.
+	GoliathsAtBeacon, GoliathsAtSeen int
+	Goliaths                         []int
+	GoliathsMade                     []Build
 	// Goliath is when the Terran had ten Goliaths counting from the sighting.
 	Goliath int
 	// NearMaxed says the Terran was too close to 200 supply at the sighting to make ten more Goliaths.
@@ -54,15 +56,22 @@ type CarrierReaction struct {
 	// End is the last second the reaction can be judged on.
 	End     int
 	Decided bool
+	// AtBeacon, AtSeen and AtCharge are the armies facing off when the switch started, when the Terran saw it
+	// and when the Terran moved in.
+	AtBeacon, AtSeen, AtCharge Army
 }
 
+type Army struct{ Goliaths, Carriers int }
+
 const NotYet = -1
+
+type Build struct{ Start, Done int }
 
 // CarriersOutBy is how many Carriers had come out by sec.
 func (r CarrierReaction) CarriersOutBy(sec int) int {
 	n := 0
 	for _, c := range r.Carriers {
-		if c <= sec {
+		if c.Done <= sec {
 			n++
 		}
 	}
@@ -82,7 +91,7 @@ func (g *game) carrierSwitch() []Event {
 		return nil
 	}
 	var beacon *engine.Production
-	var carriers []int
+	var carriers []Build
 	for i, pr := range g.d.Productions {
 		if pr.Owner != protoss.Slot || pr.Cancel != engine.NoFrame || second(pr.Start) >= g.trusted {
 			continue
@@ -94,16 +103,20 @@ func (g *game) carrierSwitch() []Event {
 			}
 		case ut(bwgame.UnitTypesProtossCarrier):
 			if pr.Complete != engine.NoFrame && second(pr.Complete) < g.trusted {
-				carriers = append(carriers, second(pr.Complete))
+				carriers = append(carriers, Build{second(pr.Start), second(pr.Complete)})
 			}
 		}
 	}
 	if beacon == nil || len(carriers) < carrierSwitchCarriers {
 		return nil
 	}
-	sort.Ints(carriers)
+	sort.Slice(carriers, func(i, j int) bool { return carriers[i].Done < carriers[j].Done })
 	r := g.carrierReaction(protoss.Slot, terran.Slot, second(beacon.Start))
 	r.Carriers = carriers
+	r.BeaconDone = NotYet
+	if beacon.Complete != engine.NoFrame {
+		r.BeaconDone = second(beacon.Complete)
+	}
 	units := []uint16{ut(bwgame.UnitTypesProtossFleetBeacon), ut(bwgame.UnitTypesProtossCarrier)}
 	sw := g.event("carrier_switch", r.Beacon, protoss.Slot, terran.Slot, g.baseOf(beacon.X, beacon.Y), beacon.X, beacon.Y, units)
 	sw.Carrier = &r
@@ -119,6 +132,16 @@ func (g *game) carrierSwitch() []Event {
 
 func (g *game) carrierReaction(protoss, terran int8, beacon int) CarrierReaction {
 	r := CarrierReaction{Beacon: beacon, Seen: NotYet, Goliath: NotYet, Charge: NotYet, End: min(g.trusted, second(g.d.LastFrame))}
+	r.GoliathsAtBeacon = g.goliathsAt(terran, beacon)
+	r.AtBeacon = g.armyAt(terran, protoss, beacon)
+	for _, pr := range g.d.Productions {
+		if pr.Owner == terran && pr.Type == ut(bwgame.UnitTypesTerranGoliath) && pr.Complete != engine.NoFrame {
+			if sec := second(pr.Complete); sec > beacon && sec < r.End {
+				r.GoliathsMade = append(r.GoliathsMade, Build{second(pr.Start), sec})
+			}
+		}
+	}
+	sort.Slice(r.GoliathsMade, func(i, j int) bool { return r.GoliathsMade[i].Done < r.GoliathsMade[j].Done })
 	for _, s := range g.d.Sightings {
 		if s.Viewer != terran || (s.Type != ut(bwgame.UnitTypesProtossFleetBeacon) && s.Type != ut(bwgame.UnitTypesProtossCarrier)) {
 			continue
@@ -133,6 +156,7 @@ func (g *game) carrierReaction(protoss, terran int8, beacon int) CarrierReaction
 	r.Decided = g.supplyLead(terran, protoss, r.Seen) >= decidedSupplyLead
 	r.NearMaxed = g.supplyOf(terran, r.Seen) >= carrierNearMaxed
 	r.GoliathsAtSeen = g.goliathsAt(terran, r.Seen)
+	r.AtSeen = g.armyAt(terran, protoss, r.Seen)
 	var after []int
 	for _, pr := range g.d.Productions {
 		if pr.Owner == terran && pr.Type == ut(bwgame.UnitTypesTerranGoliath) && pr.Complete != engine.NoFrame {
@@ -158,6 +182,7 @@ func (g *game) carrierReaction(protoss, terran int8, beacon int) CarrierReaction
 		}
 		if g.charging(snap, terran, protoss, sec) {
 			r.Charge = sec
+			r.AtCharge = g.armyAt(terran, protoss, sec)
 			break
 		}
 	}
@@ -165,14 +190,22 @@ func (g *game) carrierReaction(protoss, terran int8, beacon int) CarrierReaction
 }
 
 func (g *game) goliathsAt(owner int8, sec int) int {
+	return g.countAt(owner, ut(bwgame.UnitTypesTerranGoliath), sec)
+}
+
+func (g *game) armyAt(terran, protoss int8, sec int) Army {
+	return Army{g.goliathsAt(terran, sec), g.countAt(protoss, ut(bwgame.UnitTypesProtossCarrier), sec)}
+}
+
+func (g *game) countAt(owner int8, typ uint16, sec int) int {
 	n := 0
 	for _, pr := range g.d.Productions {
-		if pr.Owner == owner && pr.Type == ut(bwgame.UnitTypesTerranGoliath) && pr.Complete != engine.NoFrame && second(pr.Complete) <= sec {
+		if pr.Owner == owner && pr.Type == typ && pr.Complete != engine.NoFrame && second(pr.Complete) <= sec {
 			n++
 		}
 	}
 	for _, d := range g.d.Deaths {
-		if d.Owner == owner && d.Type == ut(bwgame.UnitTypesTerranGoliath) && second(d.Frame) <= sec {
+		if d.Owner == owner && d.Type == typ && second(d.Frame) <= sec {
 			n--
 		}
 	}

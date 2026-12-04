@@ -590,9 +590,21 @@ func carrierReactionOf(r *moments.CarrierReaction) *workflowCarrierReaction {
 		}
 		return out
 	}
-	w := &workflowCarrierReaction{BeaconSecond: int64(r.Beacon), CarrierSeconds: secs(r.Carriers), SeenSecond: int64(r.Seen),
+	builds := func(in []moments.Build) []workflowCarrierBuild {
+		out := make([]workflowCarrierBuild, len(in))
+		for i, b := range in {
+			out[i] = workflowCarrierBuild{StartSecond: int64(b.Start), DoneSecond: int64(b.Done)}
+		}
+		return out
+	}
+	w := &workflowCarrierReaction{BeaconSecond: int64(r.Beacon), BeaconDoneSecond: int64(r.BeaconDone), Carriers: builds(r.Carriers),
+		GoliathsAtBeacon: int64(r.GoliathsAtBeacon), GoliathsMade: builds(r.GoliathsMade), SeenSecond: int64(r.Seen),
 		SeenCarrier: r.SeenCarrier, GoliathsAtSeen: int64(r.GoliathsAtSeen), GoliathSeconds: secs(r.Goliaths),
 		GoliathSecond: int64(r.Goliath), NearMaxed: r.NearMaxed, ChargeSecond: int64(r.Charge), EndSecond: int64(r.End), Decided: r.Decided}
+	army := func(a moments.Army) workflowCarrierArmy {
+		return workflowCarrierArmy{Goliaths: int64(a.Goliaths), Carriers: int64(a.Carriers)}
+	}
+	w.AtBeacon, w.AtSeen, w.AtCharge = army(r.AtBeacon), army(r.AtSeen), army(r.AtCharge)
 	if r.Seen != moments.NotYet {
 		w.CarriersAtSeen = int64(r.CarriersOutBy(r.Seen))
 	} else {

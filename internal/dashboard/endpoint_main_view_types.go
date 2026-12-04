@@ -495,20 +495,36 @@ type workflowMapVisual struct {
 	ResolutionNote string  `json:"resolution_note,omitempty"`
 }
 
+type workflowCarrierBuild struct {
+	StartSecond int64 `json:"start_second"`
+	DoneSecond  int64 `json:"done_second"`
+}
+
 // Seconds are -1 when the Terran never did it.
 type workflowCarrierReaction struct {
-	BeaconSecond   int64   `json:"beacon_second"`
-	CarrierSeconds []int64 `json:"carrier_seconds"`
-	SeenSecond     int64   `json:"seen_second"`
-	SeenCarrier    bool    `json:"seen_carrier,omitempty"`
-	CarriersAtSeen int64   `json:"carriers_at_seen"`
-	GoliathsAtSeen int64   `json:"goliaths_at_seen"`
-	GoliathSeconds []int64 `json:"goliath_seconds"`
-	GoliathSecond  int64   `json:"goliath_second"`
-	NearMaxed      bool    `json:"near_maxed,omitempty"`
-	ChargeSecond   int64   `json:"charge_second"`
-	EndSecond      int64   `json:"end_second"`
-	Decided        bool    `json:"decided,omitempty"`
+	BeaconSecond     int64                  `json:"beacon_second"`
+	BeaconDoneSecond int64                  `json:"beacon_done_second"`
+	Carriers         []workflowCarrierBuild `json:"carriers"`
+	GoliathsAtBeacon int64                  `json:"goliaths_at_beacon"`
+	GoliathsMade     []workflowCarrierBuild `json:"goliaths_made"`
+	SeenSecond       int64                  `json:"seen_second"`
+	SeenCarrier      bool                   `json:"seen_carrier,omitempty"`
+	CarriersAtSeen   int64                  `json:"carriers_at_seen"`
+	GoliathsAtSeen   int64                  `json:"goliaths_at_seen"`
+	GoliathSeconds   []int64                `json:"goliath_seconds"`
+	GoliathSecond    int64                  `json:"goliath_second"`
+	NearMaxed        bool                   `json:"near_maxed,omitempty"`
+	ChargeSecond     int64                  `json:"charge_second"`
+	EndSecond        int64                  `json:"end_second"`
+	Decided          bool                   `json:"decided,omitempty"`
+	AtBeacon         workflowCarrierArmy    `json:"at_beacon"`
+	AtSeen           workflowCarrierArmy    `json:"at_seen"`
+	AtCharge         workflowCarrierArmy    `json:"at_charge"`
+}
+
+type workflowCarrierArmy struct {
+	Goliaths int64 `json:"goliaths"`
+	Carriers int64 `json:"carriers"`
 }
 
 type workflowGameEvent struct {
