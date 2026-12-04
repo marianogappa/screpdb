@@ -35,6 +35,11 @@ func fullDigest() *Digest {
 		{Frame: 100, Owner: 7, Group: 9, MainType: 43, Count: 255, Units: []UnitCount{{Type: 43, Count: 255}}},
 		{Frame: 2400, Owner: 3, Group: 0, MainType: 131, Count: 1, Units: []UnitCount{{Type: 131, Count: 1}}},
 	}
+	d.Sightings = []Sighting{
+		{Frame: 9000, Viewer: 1, Unit: 4099, Type: 167},
+		{Frame: 9000, Viewer: 0, Unit: 8191, Type: 72},
+		{Frame: 15000, Viewer: 7, Unit: 12, Type: 169},
+	}
 	d.Drift = Drift{EngineError: "", ErrorFrame: NoFrame, Selects: 4000, MissingSelects: 0, FirstMissing: NoFrame, DesyncFrame: 12000, UnlinkedCommands: 0, LinkedCommands: 5000}
 	return d
 }

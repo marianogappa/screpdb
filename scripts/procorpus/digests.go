@@ -23,6 +23,8 @@ func DefaultDigestsPath() string {
 
 // Digests is a get-or-run engine pass backed by the app's digest cache format, keyed by replay checksum,
 // EngineVersion and game data hash: an EngineVersion bump re-runs games instead of serving stale digests.
+// Other versions' records are kept, not compacted away: a branch on another EngineVersion opening the shared
+// cache must not empty hours of another version's engine runs.
 type Digests struct {
 	cache *digestcache.Cache
 	data  *engine.Data
@@ -41,7 +43,7 @@ func OpenDigests(path string, data *engine.Data) (*Digests, error) {
 		return nil, fmt.Errorf("game data hash: %w", err)
 	}
 	cache, err := digestcache.Open(path, func(k digestcache.Key) bool {
-		return k.DataHash == hash && k.EngineVersion == engine.EngineVersion
+		return k.DataHash == hash
 	})
 	if err != nil {
 		return nil, err

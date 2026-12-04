@@ -13,7 +13,7 @@ package engine
 // read (aggregates, the games list); leave it when a bump only adds to one game's page, and a game with an
 // older digest is redone when someone opens it.
 const (
-	EngineVersion               = 14
+	EngineVersion               = 15
 	OldestReadableEngineVersion = 7
 	BackgroundUpgradeBelow      = 11
 )
@@ -52,6 +52,7 @@ type Digest struct {
 	Teleports     []Teleport
 	Casts         []Cast
 	Hotkeys       []HotkeyAssign
+	Sightings     []Sighting
 	Drift         Drift
 }
 
@@ -237,6 +238,17 @@ func (d *Digest) CommandsKnown() bool { return d.EngineVersion >= 10 }
 // CastTargetsKnown says casts carry their caster's type and their target unit, which digests before
 // EngineVersion 11 lack.
 func (d *Digest) CastTargetsKnown() bool { return d.EngineVersion >= 12 }
+
+// SightingsKnown says the digest carries Sightings, which digests before EngineVersion 15 lack.
+func (d *Digest) SightingsKnown() bool { return d.EngineVersion >= 15 }
+
+// Sighting is the first frame Viewer had an enemy Unit of a SightedTypes type in vision.
+type Sighting struct {
+	Frame  int32
+	Viewer int8
+	Unit   uint32
+	Type   uint16
+}
 
 // UnitIDsKnown says deaths name their killer and unloads name the units they set down, which digests before
 // EngineVersion 13 lack.

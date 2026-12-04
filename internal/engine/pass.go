@@ -33,6 +33,7 @@ func Pass(ctx context.Context, replay []byte, data *Data) (*Digest, error) {
 		Data:      data,
 		Kinds:     openbw.DefaultKinds | openbw.KindCommandResult | openbw.KindTick,
 		TickEvery: EconomyEveryFrames,
+		Engine:    &openbw.EngineOptions{},
 	}})
 	if err != nil {
 		return nil, fmt.Errorf("engine pass: %w", err)
@@ -70,6 +71,7 @@ type passState struct {
 	seenNext     map[openbw.UnitID]seenAt
 	hotkeyGroups map[hotkeyGroupKey][]openbw.UnitID
 	commanded    map[openbw.UnitID]int32
+	vision       visionState
 }
 
 type boarding struct {
@@ -290,6 +292,7 @@ func (p *passState) tick(frame int32) {
 			carried[u.ID] = u.Container
 			continue
 		}
+		p.watchSightings(u, frame)
 		if !onMap(u, info) {
 			continue
 		}
@@ -300,6 +303,7 @@ func (p *passState) tick(frame int32) {
 	}
 	p.trackUnloads(frame, carried)
 	p.trackTeleports(frame, seen)
+	p.vision.endSightingTick()
 	for _, s := range p.slots {
 		pl := e.Player(s)
 		p.d.Economy = append(p.d.Economy, EconomySample{

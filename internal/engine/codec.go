@@ -134,6 +134,17 @@ func Encode(d *Digest) ([]byte, error) {
 			w.uint(uint64(u.Count))
 		}
 	}
+	if d.EngineVersion >= 15 {
+		w.uint(uint64(len(d.Sightings)))
+		prev = 0
+		for _, s := range d.Sightings {
+			w.int(int64(s.Frame - prev))
+			prev = s.Frame
+			w.int(int64(s.Viewer))
+			w.uint(uint64(s.Unit))
+			w.uint(uint64(s.Type))
+		}
+	}
 	w.str(d.Drift.EngineError)
 	w.int(int64(d.Drift.ErrorFrame))
 	w.int(int64(d.Drift.Selects))
@@ -435,6 +446,18 @@ func Decode(b []byte) (*Digest, error) {
 		}
 		if len(h.Units) > 0 {
 			h.MainType = h.Units[0].Type
+		}
+	}
+	if d.EngineVersion >= 15 {
+		d.Sightings = makeN[[]Sighting](r.count())
+		prev = 0
+		for i := range d.Sightings {
+			s := &d.Sightings[i]
+			s.Frame = prev + int32(r.int())
+			prev = s.Frame
+			s.Viewer = int8(r.int())
+			s.Unit = uint32(r.uint())
+			s.Type = uint16(r.uint())
 		}
 	}
 	d.Drift.EngineError = r.str()

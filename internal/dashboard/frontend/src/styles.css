@@ -8677,3 +8677,9 @@ button.skill-compare-marker:hover { color: #fff; }
   .spicy-row-control { max-width: none; justify-content: flex-start; }
   .spicy-row-control .global-filter-option-list { justify-content: flex-start; }
 }
+.carrier-timings-marker { position: absolute; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.carrier-timings-marker img { width: 26px; height: 26px; object-fit: contain; border-bottom: 2px solid; }
+.carrier-timings-marker.is-faded { opacity: 0.55; }
+.carrier-timings-dot { width: 10px; height: 10px; border-radius: 50%; }
+.carrier-timings-label { font-size: 10.5px; white-space: nowrap; color: var(--e-quiet); }
+.carrier-timings-note { font-size: 11.5px; color: var(--e-quiet); }

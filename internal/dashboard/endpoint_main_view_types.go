@@ -492,6 +492,14 @@ type workflowMapVisual struct {
 	ResolutionNote string  `json:"resolution_note,omitempty"`
 }
 
+// Seconds are -1 when the Terran never did it.
+type workflowCarrierReaction struct {
+	SeenSecond    int64 `json:"seen_second"`
+	GoliathSecond int64 `json:"goliath_second"`
+	ChargeSecond  int64 `json:"charge_second"`
+	Decided       bool  `json:"decided,omitempty"`
+}
+
 type workflowGameEvent struct {
 	Type             string                   `json:"type"`
 	Second           int64                    `json:"second"`
@@ -537,6 +545,8 @@ type workflowGameEvent struct {
 	Parts []workflowGameEvent `json:"parts,omitempty"`
 	// RebuiltAfterSecond is when the base an attack or drop hit last fell before the target rebuilt it.
 	RebuiltAfterSecond int64 `json:"rebuilt_after_second,omitempty"`
+	// CarrierReaction is the Terran's answer to a carrier_switch.
+	CarrierReaction *workflowCarrierReaction `json:"carrier_reaction,omitempty"`
 	// DurationSeconds is how long a span event (a long supply block) lasted.
 	DurationSeconds int64 `json:"duration_seconds,omitempty"`
 	// Result is how an engine nuke or recall ended (moments.Nuke*, moments.Recall*).

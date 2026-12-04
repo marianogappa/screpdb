@@ -723,6 +723,7 @@
   "server.chip.featuring.lurker_drop.label": "Lurker drop",
   "server.chip.featuring.mech_transition.label": "Mech transition",
   "server.game_event.mech_transition.label": "Mech transition",
+  "server.game_event.carrier_switch.label": "Carrier switch",
   "server.game_event.lurker_drop.label": "Lurker drop",
   "server.marker.bo_10_gas_9_pool.games_list.label": "10 Gas 9 Pool",
   "server.marker.bo_10_gas_9_pool.name": "10 Gas 9 Pool",

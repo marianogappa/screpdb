@@ -35,6 +35,7 @@ import OneRowPills from './components/OneRowPills';
 import YouAlsoPlayAs from './components/YouAlsoPlayAs';
 import PlayerInsights from './components/PlayerInsights';
 import OtherTimings from './components/charts/OtherTimings';
+import CarrierTimings from './components/charts/CarrierTimings';
 import { useChartFocus, chartMarkSecond } from './lib/chartFocus';
 import AllianceTimeline from './components/charts/AllianceTimeline';
 import { getUnitIcon, getWorkerIconForRace, normalizeUnitName } from './lib/gameAssets';
@@ -760,6 +761,19 @@ const recallOutcomeSuffix = (event) => {
   return hallucination + (key ? t(key, { count: Number(event?.outcome?.buildings) || 0, workers }) : '');
 };
 
+// The Terran's answer to a Carrier switch, as fragments a sentence builder joins: when they first saw it, their
+// first Goliath after that and when their army moved in.
+const carrierReactionFragments = (event) => {
+  const r = event?.carrier_reaction;
+  if (!r) return [];
+  if (r.seen_second < 0) return [['events.carrier.neverSeen', {}]];
+  const out = [['events.carrier.seen', { time: formatDuration(r.seen_second) }]];
+  if (r.decided) return [...out, ['events.carrier.decided', {}]];
+  out.push(r.goliath_second >= 0 ? ['events.carrier.goliath', { time: formatDuration(r.goliath_second) }] : ['events.carrier.noGoliath', {}]);
+  out.push(r.charge_second >= 0 ? ['events.carrier.charge', { time: formatDuration(r.charge_second) }] : ['events.carrier.noCharge', {}]);
+  return out;
+};
+
 const gameEventLeadDescription = (event, registry) => {
   const eventType = normalizeEventType(event?.type);
   const actor = String(event?.actor?.name || '').trim();
@@ -877,6 +891,10 @@ const gameEventLeadDescription = (event, registry) => {
   if (eventType === 'became_terran') return actor ? t('events.sentence.becameTerran', { actor }) : t('events.becameTerran');
   if (eventType === 'became_zerg') return actor ? t('events.sentence.becameZerg', { actor }) : t('events.becameZerg');
   if (eventType === 'mech_transition') return actor ? t('events.sentence.mechTransition', { actor, count: Number(event?.unit_count || 0) }) : t('events.mechTransition');
+  if (eventType === 'carrier_switch') {
+    if (!actor) return t('events.carrierSwitch');
+    return t('events.sentence.carrierSwitch', { actor }) + carrierReactionFragments(event).map(([key, params]) => t(key, { target, ...params })).join('');
+  }
   return fallbackEventName(event);
 };
 
@@ -1568,6 +1586,15 @@ const renderGameEventLeadDescription = (event, registry, playerRaceByID) => {
   if (eventType === 'became_terran') return actorName ? fill('events.sentence.becameTerran', { actor: actorSpan }) : t('events.becameTerran');
   if (eventType === 'became_zerg') return actorName ? fill('events.sentence.becameZerg', { actor: actorSpan }) : t('events.becameZerg');
   if (eventType === 'mech_transition') return actorName ? fill('events.sentence.mechTransition', { actor: actorSpan, count: Number(event?.unit_count || 0) }) : t('events.mechTransition');
+  if (eventType === 'carrier_switch') {
+    if (!actorName) return t('events.carrierSwitch');
+    return (
+      <>
+        {fill('events.sentence.carrierSwitch', { actor: actorSpan })}
+        {carrierReactionFragments(event).map(([key, params]) => <React.Fragment key={key}>{fill(key, { target: targetSpan, ...params })}</React.Fragment>)}
+      </>
+    );
+  }
   return fallbackEventName(event);
 };
 
@@ -5643,6 +5670,10 @@ function App() {
   };
   const clearMainEventMapHover = () => setMainEventMapHover(null);
 
+  const mainCarrierEvent = useMemo(
+    () => (Array.isArray(mainGame?.game_events) ? mainGame.game_events : []).find((e) => e?.type === 'carrier_switch' && e?.carrier_reaction) || null,
+    [mainGame?.game_events],
+  );
   const mainTimingCategoryConfig = useMemo(
     () => TIMING_CATEGORY_CONFIG.find((cfg) => cfg.id === mainTimingCategory) || TIMING_CATEGORY_CONFIG[0],
     [mainTimingCategory],
@@ -7306,6 +7337,17 @@ function App() {
                         >
                           {t('timings.category.others')}
                         </button>
+                        {mainCarrierEvent ? (
+                          <button
+                            key="carrier"
+                            className={`workflow-production-tab ${mainTimingCategory === 'carrier' ? 'workflow-production-tab-active' : ''}`}
+                            onClick={() => setMainTimingCategory('carrier')}
+                            role="tab"
+                            aria-selected={mainTimingCategory === 'carrier'}
+                          >
+                            {t('timings.category.carrier')}
+                          </button>
+                        ) : null}
                         {/* Without the engine, supply is a command-inferred estimate plotted
                             against the game clock, so it sits with the other timings. It is
                             listed by hand because the config above drives the scatter charts. */}
@@ -7334,6 +7376,8 @@ function App() {
                         gamePlayers={mainGamePlayers}
                         focus={timingFocus?.target === 'others' ? timingFocus : null}
                       />
+                    ) : mainTimingCategory === 'carrier' ? (
+                      <CarrierTimings event={mainCarrierEvent} playerColor={playerColorToCss} />
                     ) : isSupplyTiming ? (
                       <SupplyTimeline
                         players={mainGamePlayers}
