@@ -14,14 +14,18 @@ type carrierGame struct {
 	carriers         int
 	sightings        []engine.Sighting
 	terranSupplyLead int32
+	terranSupply     int32
+	goliathsBefore   int
 }
 
 func scouted() carrierGame {
 	return carrierGame{
-		carriers: 2,
+		carriers:       2,
+		terranSupply:   100,
+		goliathsBefore: 2,
 		sightings: []engine.Sighting{
 			{Frame: f(700), Viewer: 0, Unit: 203, Type: ut(bwgame.UnitTypesProtossCarrier)},
-			{Frame: f(560), Viewer: 0, Unit: 201, Type: ut(bwgame.UnitTypesProtossStargate)},
+			{Frame: f(450), Viewer: 0, Unit: 201, Type: ut(bwgame.UnitTypesProtossStargate)},
 			{Frame: f(300), Viewer: 1, Unit: 301, Type: ut(bwgame.UnitTypesTerranGoliath)},
 		},
 	}
@@ -40,18 +44,22 @@ func (c carrierGame) digest() *engine.Digest {
 		Sightings: c.sightings,
 	}
 	add := func(owner int8, unit uint32, t bwgame.UnitTypes, sec int) {
-		d.Productions = append(d.Productions, engine.Production{Owner: owner, Type: ut(t), Unit: unit, X: 3600, Y: 3600, Start: f(sec), Complete: f(sec + 60), Cancel: engine.NoFrame})
+		d.Productions = append(d.Productions, engine.Production{Owner: owner, Type: ut(t), Unit: unit, X: 3600, Y: 3600, Start: f(sec - 60), Complete: f(sec), Cancel: engine.NoFrame})
 	}
 	add(1, 201, bwgame.UnitTypesProtossStargate, 400)
-	add(1, 202, bwgame.UnitTypesProtossFleetBeacon, 500)
+	add(1, 202, bwgame.UnitTypesProtossFleetBeacon, 560)
 	for i := 0; i < c.carriers; i++ {
-		add(1, 203+uint32(i), bwgame.UnitTypesProtossCarrier, 600+40*i)
+		add(1, 203+uint32(i), bwgame.UnitTypesProtossCarrier, 660+40*i)
 	}
-	add(0, 300, bwgame.UnitTypesTerranGoliath, 520)
-	add(0, 301, bwgame.UnitTypesTerranGoliath, 610)
+	for i := 0; i < c.goliathsBefore; i++ {
+		add(0, 300+uint32(i), bwgame.UnitTypesTerranGoliath, 580)
+	}
+	for i := 0; i < 8; i++ {
+		add(0, 320+uint32(i), bwgame.UnitTypesTerranGoliath, 710+10*i)
+	}
 	d.Economy = []engine.EconomySample{
-		{Frame: f(550), Owner: 0, SupplyUsed: 2 * (100 + c.terranSupplyLead)},
-		{Frame: f(550), Owner: 1, SupplyUsed: 2 * 100},
+		{Frame: f(650), Owner: 0, SupplyUsed: 2 * (c.terranSupply + c.terranSupplyLead)},
+		{Frame: f(650), Owner: 1, SupplyUsed: 2 * c.terranSupply},
 	}
 	army := func(sec int, x, y int32) engine.ArmySnapshot {
 		s := engine.ArmySnapshot{Frame: f(sec)}
@@ -60,54 +68,86 @@ func (c carrierGame) digest() *engine.Digest {
 		}
 		return s
 	}
-	d.Army = []engine.ArmySnapshot{army(600, 400, 400), army(650, 3500, 3500)}
+	d.Army = []engine.ArmySnapshot{army(750, 400, 400), army(800, 3500, 3500)}
 	return d
 }
 
-func TestCarrierSwitchTimesTheTerranReactionFromTheFirstSighting(t *testing.T) {
-	got := ofType(Detect(scouted().digest(), testBases, terranVsProtoss), "carrier_switch")
-	if len(got) != 1 {
-		t.Fatalf("want one Carrier switch: %+v", got)
+func carrierEvents(t *testing.T, c carrierGame) (sw *Event, spotted *Event) {
+	t.Helper()
+	evs := Detect(c.digest(), testBases, terranVsProtoss)
+	if got := ofType(evs, "carrier_switch"); len(got) == 1 {
+		sw = &got[0]
 	}
-	e := got[0]
-	if e.Actor != 1 || e.Target != 0 || e.Second != 500 {
-		t.Fatalf("the switch is the Protoss Fleet Beacon, aimed at the Terran: %+v", e)
+	if got := ofType(evs, "carrier_spotted"); len(got) == 1 {
+		spotted = &got[0]
 	}
-	want := CarrierReaction{Beacon: 500, Seen: 560, Goliath: 610, Charge: 650}
-	if e.Carrier == nil || *e.Carrier != want {
-		t.Fatalf("seen at the Stargate, Goliath after that, then the army at the Protoss main: %+v", e.Carrier)
+	return sw, spotted
+}
+
+func TestCarrierSwitchIsTheFleetBeaconAndTheSightingIsTheTerrans(t *testing.T) {
+	sw, spotted := carrierEvents(t, scouted())
+	if sw == nil || sw.Actor != 1 || sw.Target != 0 || sw.Second != 500 {
+		t.Fatalf("the switch is the Protoss starting the Fleet Beacon: %+v", sw)
+	}
+	if spotted == nil || spotted.Actor != 0 || spotted.Target != 1 || spotted.Second != 700 {
+		t.Fatalf("the sighting is the Terran seeing the first Carrier: %+v", spotted)
+	}
+	r := sw.Carrier
+	if r == nil || r.Beacon != 500 || r.Seen != 700 || !r.SeenCarrier || r.CarriersOutBy(r.Seen) != 2 {
+		t.Fatalf("unseen for 200 seconds, two Carriers out by then: %+v", r)
+	}
+	if r.GoliathsAtSeen != 2 || r.Goliath != 780 || len(r.Goliaths) != 8 || r.Charge != 800 || r.Decided || r.NearMaxed {
+		t.Fatalf("two Goliaths at the sighting, the tenth at 780, the army at the Protoss main at 800: %+v", r)
+	}
+}
+
+func TestCarrierSwitchStargateBeforeTheBeaconIsNotSeeingIt(t *testing.T) {
+	g := scouted()
+	g.sightings = g.sightings[1:]
+	sw, spotted := carrierEvents(t, g)
+	if sw == nil || sw.Carrier.Seen != NotYet || spotted != nil {
+		t.Fatalf("a Stargate does not give away Carriers: %+v %+v", sw, spotted)
+	}
+}
+
+func TestCarrierSwitchGoliathsAlreadyOut(t *testing.T) {
+	g := scouted()
+	g.goliathsBefore = 12
+	sw, _ := carrierEvents(t, g)
+	if r := sw.Carrier; r.GoliathsAtSeen != 12 || r.Goliath != r.Seen || len(r.Goliaths) != 0 {
+		t.Fatalf("twelve Goliaths at the sighting need no more: %+v", r)
+	}
+}
+
+func TestCarrierSwitchNearMaxed(t *testing.T) {
+	g := scouted()
+	g.terranSupply = carrierNearMaxed
+	sw, _ := carrierEvents(t, g)
+	if !sw.Carrier.NearMaxed {
+		t.Fatalf("a Terran at 180 supply has no room for ten Goliaths: %+v", sw.Carrier)
 	}
 }
 
 func TestCarrierSwitchNeedsTwoCarriers(t *testing.T) {
 	g := scouted()
 	g.carriers = 1
-	if got := CarrierSwitch(g.digest(), testBases, terranVsProtoss); got != nil {
-		t.Fatalf("one Carrier is not a switch: %+v", got)
-	}
-}
-
-func TestCarrierSwitchNeverSeen(t *testing.T) {
-	g := scouted()
-	g.sightings = g.sightings[2:]
-	got := CarrierSwitch(g.digest(), testBases, terranVsProtoss)
-	if got == nil || got.Seen != NotYet || got.Goliath != NotYet || got.Charge != NotYet {
-		t.Fatalf("a Terran who never saw it has nothing to time: %+v", got)
+	if sw, spotted := carrierEvents(t, g); sw != nil || spotted != nil {
+		t.Fatalf("one Carrier is not a switch: %+v %+v", sw, spotted)
 	}
 }
 
 func TestCarrierSwitchFarAheadIsDecided(t *testing.T) {
 	g := scouted()
 	g.terranSupplyLead = decidedSupplyLead
-	if got := CarrierSwitch(g.digest(), testBases, terranVsProtoss); got == nil || !got.Decided {
-		t.Fatalf("a Terran 40 supply ahead was winning anyway: %+v", got)
+	if sw, _ := carrierEvents(t, g); !sw.Carrier.Decided {
+		t.Fatalf("a Terran 40 supply ahead was winning anyway: %+v", sw.Carrier)
 	}
 }
 
 func TestCarrierSwitchNeedsSightingData(t *testing.T) {
 	d := scouted().digest()
-	d.EngineVersion = 14
-	if got := CarrierSwitch(d, testBases, terranVsProtoss); got != nil {
+	d.EngineVersion = 15
+	if got := ofType(Detect(d, testBases, terranVsProtoss), "carrier_switch"); len(got) != 0 {
 		t.Fatalf("older digests have no sightings: %+v", got)
 	}
 }

@@ -4226,41 +4226,10 @@ html.events-snap .workflow-nav-app {
   max-width: none;
 }
 
-.workflow-events-column .workflow-events-player-filters {
-  margin-top: 4px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-}
-
 .workflow-events-player-bulk {
   display: inline-flex;
   gap: 4px;
   margin-left: auto;
-}
-
-.workflow-events-filter-icon {
-  width: 16px;
-  height: 16px;
-  margin-right: 2px;
-  fill: rgba(255, 255, 255, 0.55);
-  flex: 0 0 auto;
-}
-
-.workflow-events-filter-chip {
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  font: inherit;
-  font-size: 0.8rem;
-  font-weight: 600;
-}
-
-.workflow-events-filter-count {
-  min-width: 18px;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.1);
-  font-size: 0.72rem;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
 }
 
 .workflow-events-filters {
@@ -4278,8 +4247,7 @@ html.events-snap .workflow-nav-app {
   gap: 4px;
 }
 
-/* Borderless toggle chips — a soft fill marks the active/hovered state. */
-.workflow-events-filter-chip,
+/* Borderless toggle chips — a soft fill marks the hovered state. */
 .workflow-events-player-chip {
   display: inline-flex;
   align-items: center;
@@ -4297,28 +4265,13 @@ html.events-snap .workflow-nav-app {
   transition: background 120ms ease, opacity 120ms ease;
 }
 
-.workflow-events-filter-chip input,
 .workflow-events-player-chip input {
   margin: 0;
   cursor: inherit;
 }
 
-.workflow-events-filter-chip:hover,
 .workflow-events-player-chip:hover {
   background: rgba(255, 255, 255, 0.06);
-}
-
-.workflow-events-filter-chip--active,
-.workflow-events-filter-chip--active:hover {
-  background: rgba(100, 150, 255, 0.18);
-  color: #fff;
-}
-
-.workflow-events-filter-chip--disabled,
-.workflow-events-filter-chip--disabled:hover {
-  opacity: 0.32;
-  cursor: not-allowed;
-  background: transparent;
 }
 
 /* Warnings column: to the right of the filter rows, vertically centred so a
@@ -4392,12 +4345,6 @@ html.events-snap .workflow-nav-app {
 .workflow-legend-bulk-btn:hover {
   background: rgba(100, 150, 255, 0.22);
   color: #fff;
-}
-
-.workflow-events-filter-cluster {
-  flex: 1 1 280px;
-  min-width: 0;
-  margin-bottom: 0;
 }
 
 .workflow-event-map-image {
@@ -8245,6 +8192,31 @@ button.skill-compare-marker:hover { color: #fff; }
   color: #fff;
 }
 
+.engine-maelstrom circle {
+  fill: #5b5cff;
+  fill-opacity: 0.4;
+  stroke: #b9a8ff;
+  stroke-width: 1.5;
+}
+
+.engine-maelstrom path {
+  fill: none;
+  stroke: #e2d8ff;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: engine-maelstrom-spin 3s linear infinite;
+}
+
+@keyframes engine-maelstrom-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .engine-maelstrom path { animation: none; }
+}
+
 .engine-insight-path text {
   font-weight: 700;
   fill: #fff;
@@ -8677,9 +8649,33 @@ button.skill-compare-marker:hover { color: #fff; }
   .spicy-row-control { max-width: none; justify-content: flex-start; }
   .spicy-row-control .global-filter-option-list { justify-content: flex-start; }
 }
-.carrier-timings-marker { position: absolute; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.carrier-timings-marker img { width: 26px; height: 26px; object-fit: contain; border-bottom: 2px solid; }
-.carrier-timings-marker.is-faded { opacity: 0.55; }
-.carrier-timings-dot { width: 10px; height: 10px; border-radius: 50%; }
-.carrier-timings-label { font-size: 10.5px; white-space: nowrap; color: var(--e-quiet); }
-.carrier-timings-note { font-size: 11.5px; color: var(--e-quiet); }
+
+.carrier-tl { display: flex; flex-direction: column; gap: 22px; }
+.carrier-tl-note { align-self: flex-start; font-size: 12px; color: var(--e-mark-ink); background: var(--e-mark-fill); border: 1px solid var(--e-mark-line); border-radius: 6px; padding: 6px 10px; }
+.carrier-tl-steps { display: flex; align-items: stretch; gap: 10px; flex-wrap: wrap; }
+.carrier-tl-step { flex: 1 1 0; min-width: 170px; padding: 12px 14px; border: 1px solid var(--e-line); border-radius: 8px; background: rgba(255, 255, 255, 0.02); }
+.carrier-tl-step-label { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--e-quiet); }
+.carrier-tl-step-value { margin-top: 4px; font-size: 26px; font-weight: 600; color: var(--e-strong); font-variant-numeric: tabular-nums; }
+.carrier-tl-step-detail { margin-top: 2px; font-size: 12px; color: var(--e-base); }
+.carrier-tl-step.is-bad .carrier-tl-step-value { color: var(--e-neg); }
+.carrier-tl-arrow { align-self: center; color: var(--e-quiet); font-size: 18px; }
+.carrier-tl-chart { display: flex; gap: 14px; }
+.carrier-tl-names { width: 120px; flex: none; display: flex; flex-direction: column; padding-top: 4px; font-size: 12px; }
+.carrier-tl-names span { height: 56px; line-height: 40px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.carrier-tl-plot { position: relative; flex: 1; }
+.carrier-tl-band { position: absolute; top: 0; height: 112px; border-radius: 4px; }
+.carrier-tl-band span { position: absolute; bottom: 3px; left: 6px; font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }
+.carrier-tl-band.is-unseen { background: var(--e-neg-fill); }
+.carrier-tl-band.is-unseen span { color: var(--e-neg); }
+.carrier-tl-band.is-answer { background: var(--e-mark-fill); }
+.carrier-tl-band.is-answer span { color: var(--e-accent); }
+.carrier-tl-row { position: relative; height: 56px; }
+.carrier-tl-row.is-protoss { border-bottom: 1px solid var(--e-line); }
+.carrier-tl-mark { position: absolute; top: 8px; display: flex; flex-direction: column; align-items: center; transform: translateX(-50%); z-index: 1; }
+.carrier-tl-mark img { width: 26px; height: 26px; object-fit: contain; }
+.carrier-tl-mark-label { margin-top: 2px; font-size: 11px; white-space: nowrap; color: var(--e-base); }
+.carrier-tl-mark.is-low .carrier-tl-mark-label { margin-top: 16px; }
+.carrier-tl-dot { width: 12px; height: 12px; margin: 7px 0; border-radius: 50%; border: 2px solid; box-sizing: border-box; }
+.carrier-tl-carrier { position: absolute; top: 12px; width: 20px; height: 20px; object-fit: contain; transform: translateX(-50%); opacity: 0.75; }
+.carrier-tl-axis { position: relative; height: 22px; border-top: 1px solid var(--e-line); }
+.carrier-tl-axis span { position: absolute; top: 5px; transform: translateX(-50%); font-size: 10.5px; color: var(--e-quiet); }

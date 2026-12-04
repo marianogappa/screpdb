@@ -146,7 +146,7 @@ func (d *Dashboard) applyEngineEvents(detail *workflowGameDetail, layout *models
 		e.Defenders = int64(m.Defenders)
 		e.RebuiltAfterSecond = int64(m.RebuiltAfter)
 		if r := m.Carrier; r != nil {
-			e.CarrierReaction = &workflowCarrierReaction{SeenSecond: int64(r.Seen), GoliathSecond: int64(r.Goliath), ChargeSecond: int64(r.Charge), Decided: r.Decided}
+			e.CarrierReaction = carrierReactionOf(r)
 		}
 		for _, p := range m.Parts {
 			if part, ok := toEvent(p); ok {
@@ -210,6 +210,9 @@ var plainEventsTold = map[string]map[string]bool{
 	moments.InsightUndefendedAir:   {"worker_kills": true, "attack": true},
 	moments.InsightUndetectedCloak: {"worker_kills": true, "attack": true, "dt_drop": true},
 	moments.InsightOverrun:         {"worker_kills": true, "attack": true},
+	moments.InsightHydraBust:       {"worker_kills": true, "attack": true},
+	moments.InsightVultureRunby:    {"worker_kills": true, "attack": true},
+	moments.InsightZerglingRunby:   {"worker_kills": true, "attack": true},
 }
 
 // keep is a type never removed: a combined event's own, which a part folded into it may otherwise tell.
@@ -357,7 +360,7 @@ func withChokes(bases []moments.Base, layout *models.MapContextLayout) []moments
 }
 
 // listedEngineEvents are the engine's game events that the games list shows and filters on.
-var listedEngineEvents = map[string]bool{"drop": true, "reaver_drop": true, "dt_drop": true, "ht_drop": true, "lurker_drop": true, "mech_transition": true}
+var listedEngineEvents = map[string]bool{"drop": true, "reaver_drop": true, "dt_drop": true, "ht_drop": true, "lurker_drop": true, "mech_transition": true, "carrier_switch": true}
 
 // engineFeatures runs the game-event detectors on a fresh digest for the games list. Bases come from the
 // layout the library already holds, so no replay file is read.
@@ -577,4 +580,23 @@ func momentEventType(m moments.Event, rec *library.Replay) string {
 		return m.Type
 	}
 	return "cliff_drop"
+}
+
+func carrierReactionOf(r *moments.CarrierReaction) *workflowCarrierReaction {
+	secs := func(in []int) []int64 {
+		out := make([]int64, len(in))
+		for i, v := range in {
+			out[i] = int64(v)
+		}
+		return out
+	}
+	w := &workflowCarrierReaction{BeaconSecond: int64(r.Beacon), CarrierSeconds: secs(r.Carriers), SeenSecond: int64(r.Seen),
+		SeenCarrier: r.SeenCarrier, GoliathsAtSeen: int64(r.GoliathsAtSeen), GoliathSeconds: secs(r.Goliaths),
+		GoliathSecond: int64(r.Goliath), NearMaxed: r.NearMaxed, ChargeSecond: int64(r.Charge), EndSecond: int64(r.End), Decided: r.Decided}
+	if r.Seen != moments.NotYet {
+		w.CarriersAtSeen = int64(r.CarriersOutBy(r.Seen))
+	} else {
+		w.CarriersAtSeen = int64(len(r.Carriers))
+	}
+	return w
 }

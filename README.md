@@ -293,7 +293,7 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 
 <!-- IO-AUDIT:START -->
 ```
-2026-12-04  OK. Engine digests record when each player first sees an enemy Stargate, Fleet Beacon or Carrier (EngineVersion 15), a TvP Carrier switch game event times the Terran sighting, first Goliath and attack, a Carrier timings tab and two unapproved Carrier insight cards read it, and the corpus digest cache keeps entries of other engine versions instead of compacting them away; in-memory engine state and the existing digest cache only, no new paths, network calls or allowlist changes.
+2026-12-04  OK. Engine digests record when each player first sees an enemy Stargate, Fleet Beacon or Carrier (EngineVersion 16, after the Maelstrom data took 15); a TvP Carrier switch now makes two game events, the switch with how long it went unseen and the Terran sighting with their Goliaths and attack, and a Carrier switch tab in Timings draws them; merges the unmerged game events branch (Hydra busts, run-bys, Maelstrom, maxed out, no event type filters). Read-only use of existing digests and replays; no new paths, network calls, writes or allowlist changes.
 ```
 
 <details>
@@ -304,7 +304,7 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 2026-12-03  OK. Refreshes the embedded ShieldBattery pro list from the TL.net post (adds True); data file only, no app code, paths or I/O surface change.
 2026-12-03  OK. Drops the ShieldBattery pro list CI check (TL.net now sends scripts to a bot check); scripts/sb-pros can read a browser-saved copy of the post via -page. Dev script and CI only, no app code, paths or I/O surface change.
 2026-12-03  OK. Hotkey cards show the player's most typical real game (second style and matchup labels when they split), median APM, main race first for built-in players, no closest-layout match; built-in pack data regenerated offline. Reads only replay data already in memory: no new paths, network calls or allowlists.
-2026-11-30  OK. Late-game hotkeys article: clearer wording for the two key-keeping habits, a note telling them apart, and three players added to the roster; static website content only, no app code, paths, network calls or allowlists change.
+2026-12-01  OK. New engine game events (maxed out, PvT Carrier switch, ZvP Hydra bust with its result, Vulture and Zergling run-bys, Maelstrom on Mutalisks) and drop results, with drops ferried alongside an army no longer shown as drops; the engine pass also records where each Maelstrom lands and the units it caught (EngineVersion 15, held in the existing digest cache); summary pills, games-list chips and turning points name the new events, and Game Events drops its event type filters. No new paths, network calls, writes or allowlist changes.
 ```
 
 </details>

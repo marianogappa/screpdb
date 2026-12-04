@@ -146,6 +146,9 @@ func DetectInsights(d *engine.Digest, bases []Base, players []Player) Insights {
 	out = append(out, g.nydusDenied()...)
 	out = append(out, g.lurkerContains()...)
 	out = append(out, g.overruns()...)
+	out = append(out, g.hydraBusts()...)
+	out = append(out, g.runbys()...)
+	out = append(out, g.maelstroms()...)
 	kept := out[:0]
 	for _, e := range out {
 		if e.Second < g.trusted {

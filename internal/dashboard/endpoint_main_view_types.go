@@ -147,6 +147,11 @@ var workflowFeaturingFilters = []struct {
 	// The former Terran style markers (mech / sk_terran / one_one_one /
 	// mech_transition) are now first-class composition BOs in the "bo" group
 	// below (issue #155).
+	{Key: "hydra_bust", Label: "Hydra bust", Group: "marker", IconKey: "hydralisk", IconLabel: "Bust"},
+	{Key: "vulture_runby", Label: "Vulture run-by", Group: "marker", IconKey: "vulture", IconLabel: "Run-by"},
+	{Key: "zergling_runby", Label: "Zergling run-by", Group: "marker", IconKey: "zergling", IconLabel: "Run-by"},
+	{Key: "maelstrom", Label: "Maelstrom on Mutas", Group: "marker", IconKey: "darkarchon", IconLabel: "On Mutas"},
+	{Key: "carrier_switch", Label: "Carrier switch", Group: "marker", IconKey: "carrier", IconLabel: "Switch"},
 	{Key: "cannon_rush", Label: "Cannon Rush", Group: "marker", IconKey: "photoncannon", IconLabel: "Rush"},
 	{Key: "bunker_rush", Label: "Bunker Rush", Group: "marker", IconKey: "bunker", IconLabel: "Rush"},
 	{Key: "zergling_rush", Label: "Zergling Rush", Group: "marker", IconKey: "zergling", IconLabel: "Rush"},
@@ -185,8 +190,6 @@ var workflowFeaturingFilters = []struct {
 	{Key: "eraser", Label: "Eraser", Group: "marker", IconKey: "sciencevessel", IconLabel: "Eraser"},
 	{Key: "defilers_irradiated", Label: "Irradiated Defilers", Group: "marker", IconKey: "defiler", IconLabel: "Irradiated"},
 	{Key: "nydus_denied", Label: "Nydus denied", Group: "marker", IconKey: "nyduscanal", IconLabel: "Denied"},
-	{Key: "overlord_hunt", Label: "Overlord hunt", Group: "marker", IconKey: "overlord", IconLabel: "Hunt"},
-	{Key: "undetected_cloak", Label: "No detection", Group: "marker", IconKey: "darktemplar", IconLabel: "No detection"},
 	{Key: "undefended_air_harass", Label: "No anti-air", Group: "marker", IconKey: "mutalisk", IconLabel: "No anti-air"},
 	{Key: "lurker_contain", Label: "Lurker contain", Group: "marker", IconKey: "lurker", IconLabel: "Contain"},
 	{Key: "mech_transition", Label: "Mech transition", Group: "marker", IconKey: "factory", IconLabel: "Mech"},
@@ -494,10 +497,18 @@ type workflowMapVisual struct {
 
 // Seconds are -1 when the Terran never did it.
 type workflowCarrierReaction struct {
-	SeenSecond    int64 `json:"seen_second"`
-	GoliathSecond int64 `json:"goliath_second"`
-	ChargeSecond  int64 `json:"charge_second"`
-	Decided       bool  `json:"decided,omitempty"`
+	BeaconSecond   int64   `json:"beacon_second"`
+	CarrierSeconds []int64 `json:"carrier_seconds"`
+	SeenSecond     int64   `json:"seen_second"`
+	SeenCarrier    bool    `json:"seen_carrier,omitempty"`
+	CarriersAtSeen int64   `json:"carriers_at_seen"`
+	GoliathsAtSeen int64   `json:"goliaths_at_seen"`
+	GoliathSeconds []int64 `json:"goliath_seconds"`
+	GoliathSecond  int64   `json:"goliath_second"`
+	NearMaxed      bool    `json:"near_maxed,omitempty"`
+	ChargeSecond   int64   `json:"charge_second"`
+	EndSecond      int64   `json:"end_second"`
+	Decided        bool    `json:"decided,omitempty"`
 }
 
 type workflowGameEvent struct {
@@ -545,7 +556,7 @@ type workflowGameEvent struct {
 	Parts []workflowGameEvent `json:"parts,omitempty"`
 	// RebuiltAfterSecond is when the base an attack or drop hit last fell before the target rebuilt it.
 	RebuiltAfterSecond int64 `json:"rebuilt_after_second,omitempty"`
-	// CarrierReaction is the Terran's answer to a carrier_switch.
+	// CarrierReaction is the Terran's answer to a Carrier switch, on carrier_switch and carrier_spotted.
 	CarrierReaction *workflowCarrierReaction `json:"carrier_reaction,omitempty"`
 	// DurationSeconds is how long a span event (a long supply block) lasted.
 	DurationSeconds int64 `json:"duration_seconds,omitempty"`

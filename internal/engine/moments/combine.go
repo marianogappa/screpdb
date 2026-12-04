@@ -18,6 +18,7 @@ var Combinations = []Combination{
 	{Lead: []string{InsightElevator}, Part: dropTypes, Eligible: sameDelivery},
 	{Lead: append([]string{InsightElevator}, dropTypes...), Part: []string{InsightUndetectedCloak}, Eligible: killedByDelivery},
 	{Lead: []string{InsightLurkerContain}, Part: []string{InsightUndetectedCloak}, Eligible: killedByContain},
+	{Lead: []string{InsightHydraBust, InsightVultureRunby, InsightZerglingRunby}, Part: pushTypes, Eligible: sameHit},
 }
 
 // A part may start this long before its lead: kills begin as the first transport unloads, and a drop is dated
@@ -49,6 +50,14 @@ func killedByDelivery(lead, part Event) bool {
 	return sameSides(lead, part) && startsDuring(lead, part, fightFollowUp) && mostlyFrom(part.Members, lead.Members)
 }
 
+// sameHit is the plain attack or worker kills that a bust or a runby already tells: same sides, same base, the
+// same kind of unit, starting while it goes on. Plain fights carry no unit IDs, so the unit type stands in.
+func sameHit(lead, part Event) bool {
+	return sameSides(lead, part) && lead.Base == part.Base && sharesUnit(lead.Units, part.Units) && startsDuring(lead, part, hitFollowUp)
+}
+
+const hitFollowUp = 30
+
 func killedByContain(lead, part Event) bool {
 	return sameSides(lead, part) && startsDuring(lead, part, containMinSeconds/2) && mostlyFrom(part.Members, lead.Members)
 }
@@ -67,7 +76,7 @@ func Combine(events []Event, why int) ([]Event, int) {
 				if l == p || !slices.Contains(c.Lead, out[l].Type) || !c.Eligible(out[l], out[p]) {
 					continue
 				}
-				if n := shared(out[l].Members, out[p].Members); n > best {
+				if n := shared(out[l].Members, out[p].Members); lead < 0 || n > best {
 					lead, best = l, n
 				}
 			}
@@ -75,14 +84,11 @@ func Combine(events []Event, why int) ([]Event, int) {
 				continue
 			}
 			out[lead] = fold(out[lead], out[p])
-			switch {
-			case why == p:
+			if why == p {
 				why = lead
-			case why > p:
-				why--
 			}
-			if lead > p {
-				lead--
+			if why > p {
+				why--
 			}
 			out = slices.Delete(out, p, p+1)
 			p--

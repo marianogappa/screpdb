@@ -85,6 +85,18 @@ const verbKey = (event) => {
   return 'winsFight';
 };
 
+const HYDRA_BUST_RESULTS = new Set(['busted', 'held', 'traded_well', 'traded_poorly']);
+
+// headlineKey names an event that tells its own story, so the turning point says what it was rather than
+// what it did: a Hydra bust by how it went, a run-by by the workers it killed.
+const headlineKey = (event) => {
+  const type = String(event?.type || '');
+  if (type === 'vulture_runby') return 'turningPoint.vultureRunby';
+  if (type === 'zergling_runby') return 'turningPoint.zerglingRunby';
+  if (type === 'hydra_bust') return `turningPoint.hydraBust.${HYDRA_BUST_RESULTS.has(event?.result) ? event.result : 'traded_poorly'}`;
+  return '';
+};
+
 // turningPointSentence is the sentence for a turning point card: { key, params, lead } with the viewer and a
 // lone ally already in words and other players left as { player } for the caller to draw. Null when the event
 // is not one it knows how to tell.
@@ -108,6 +120,11 @@ export const turningPointSentence = (t, event) => {
   };
   const verb = verbKey(event);
   const actorIsYou = role(event.actor) === 'you';
+  const headline = headlineKey(event);
+  if (headline) {
+    const params = { actor: actorIsYou ? '' : { player: event.actor }, target: object(event.target), targets: possessive(event.target), count: Number(event.outcome?.workers || 0) };
+    return { key: `${headline}${actorIsYou ? '.you' : ''}`, params, lead: ally ? 'turningPoint.leaveBecause' : '' };
+  }
   const force = forcePhrase(t, event);
   const o = event.outcome || {};
   const params = {

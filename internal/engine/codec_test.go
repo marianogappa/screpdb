@@ -26,8 +26,9 @@ func sampleDigest() *Digest {
 			{Frame: 48, Owner: 0, Minerals: 10, GatheredMinerals: 40, SupplyUsed: 10, SupplyMax: 20, Workers: 5},
 			{Frame: 48, Owner: 3, Minerals: 2, Gas: 0, GatheredMinerals: 40, SupplyUsed: 10, SupplyMax: 18, Workers: 4, Larva: 2},
 		},
-		Army:  []ArmySnapshot{{Frame: 0}, {Frame: 240, Units: []ArmyUnit{{Owner: 3, Type: 37, X: 10, Y: 200, ID: 70000, Order: 3, Energy: 200, Commanded: 150}}}},
-		Drift: Drift{EngineError: "boom", ErrorFrame: 19998, MissingSelects: 3, FirstMissing: 400, DesyncFrame: NoFrame, UnlinkedCommands: 1, LinkedCommands: 900},
+		Army:      []ArmySnapshot{{Frame: 0}, {Frame: 240, Units: []ArmyUnit{{Owner: 3, Type: 37, X: 10, Y: 200, ID: 70000, Order: 3, Energy: 200, Commanded: 150}}}},
+		SpellHits: []SpellHit{{Frame: 9000, Owner: 0, Order: 186, X: 1500, Y: 700, Units: []SpellTarget{{ID: 70000, Type: 43, X: 1490, Y: 690}, {ID: 70001, Type: 43, X: 1520, Y: 720}}}},
+		Drift:     Drift{EngineError: "boom", ErrorFrame: 19998, MissingSelects: 3, FirstMissing: 400, DesyncFrame: NoFrame, UnlinkedCommands: 1, LinkedCommands: 900},
 	}
 }
 
@@ -92,6 +93,7 @@ func TestOlderDigestsStayReadableWithoutUnitOrders(t *testing.T) {
 	u := &want.Army[1].Units[0]
 	u.ID, u.Order, u.Energy, u.Commanded = 0, 0, 0, 0
 	want.Deaths[0].Killer = 0
+	want.SpellHits = nil
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("older digest differs:\n got %+v\nwant %+v", got, want)
 	}
