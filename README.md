@@ -293,18 +293,18 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 
 <!-- IO-AUDIT:START -->
 ```
-2026-12-03  OK. Zerg openers count Drones exactly instead of the old approximate "~N" label: larva-morph selections are capped by larvae that could still morph and floored by larva tags later proven to be Drones, every pool and hatch rung gets a filter pill, an Overlord egg cancelled by tag no longer counts toward the opener, a cancelled Extractor no longer counts as a building, a Drone ordered while the builder walks to the spot counts toward the building's supply, a re-tap on larvae that are already eggs morphs nothing, gas-first Pools are named by the supply at each placement (9 Gas 9 Pool), 13 Pool and 14 Hatch join the ladder, Nexus First, Forge Expand and 1 Gate Core split by the building that follows, 1-1-1 needs its Starport before the CC, Terran openers are named by building sequence with army composition as separate markers shown only when unusual for the matchup, and the three "(Other)" catch-alls are gone so unnamed openers stay unmatched; in-memory parsing and detection only, no new paths, network calls or allowlist changes.
+2026-12-04  OK. Dashboard browser tabs show the website icon and the title ScrepDB; the icon is a static file embedded in the binary with the rest of the frontend build, no new paths, network calls or allowlists.
 ```
 
 <details>
 <summary>Older I/O safety audit entries (click to expand, five most recent)</summary>
 
 ```
+2026-12-03  OK. Zerg openers count Drones exactly instead of the old approximate "~N" label: larva-morph selections are capped by larvae that could still morph and floored by larva tags later proven to be Drones, every pool and hatch rung gets a filter pill, an Overlord egg cancelled by tag no longer counts toward the opener, a cancelled Extractor no longer counts as a building, a Drone ordered while the builder walks to the spot counts toward the building's supply, a re-tap on larvae that are already eggs morphs nothing, gas-first Pools are named by the supply at each placement (9 Gas 9 Pool), 13 Pool and 14 Hatch join the ladder, Nexus First, Forge Expand and 1 Gate Core split by the building that follows, 1-1-1 needs its Starport before the CC, Terran openers are named by building sequence with army composition as separate markers shown only when unusual for the matchup, and the three "(Other)" catch-alls are gone so unnamed openers stay unmatched; in-memory parsing and detection only, no new paths, network calls or allowlist changes.
 2026-12-03  OK. Refreshes the embedded ShieldBattery pro list from the TL.net post (adds True); data file only, no app code, paths or I/O surface change.
 2026-12-03  OK. Drops the ShieldBattery pro list CI check (TL.net now sends scripts to a bot check); scripts/sb-pros can read a browser-saved copy of the post via -page. Dev script and CI only, no app code, paths or I/O surface change.
 2026-12-03  OK. Hotkey cards show the player's most typical real game (second style and matchup labels when they split), median APM, main race first for built-in players, no closest-layout match; built-in pack data regenerated offline. Reads only replay data already in memory: no new paths, network calls or allowlists.
 2026-11-30  OK. Late-game hotkeys article: clearer wording for the two key-keeping habits, a note telling them apart, and three players added to the roster; static website content only, no app code, paths, network calls or allowlists change.
-2026-11-29  OK. Gives the late-game hotkeys article a 1200x630 PNG share card in its og and twitter image tags; static website content only, no app code, paths, network calls or allowlists change.
 ```
 
 </details>
