@@ -142,6 +142,10 @@ type Event struct {
 	// RebuiltAfter is the second the target's town hall at the event's base last fell, when the target built
 	// another there before the event: a hit on a rebuilt base, not on ruins. Zero otherwise.
 	RebuiltAfter int `json:",omitempty"`
+	// Carrier is the Terran's reaction to a carrier_switch.
+	Carrier *CarrierReaction `json:",omitempty"`
+	// Muta is what met the first Mutalisks on a muta_arrival.
+	Muta *MutaArrival `json:",omitempty"`
 }
 
 const (
@@ -221,6 +225,9 @@ func Detect(d *engine.Digest, bases []Base, players []Player) []Event {
 	out = append(out, g.workerKills(out)...)
 	out = append(out, g.supplyBlocks()...)
 	out = append(out, g.mechTransition()...)
+	out = append(out, g.maxedOut()...)
+	out = append(out, g.carrierSwitch()...)
+	out = append(out, g.mutaArrivals()...)
 	lastShown := min(g.trusted-1, second(d.LastFrame))
 	kept := out[:0]
 	for _, e := range out {
@@ -899,6 +906,10 @@ func (g *game) drops() []Event {
 		e.Region = fightRegion(deaths, around(c.x, c.y, buildingFocus+2*tile), c.x, c.y)
 		e.Count = len(c.transports)
 		e.Members = c.members
+		if g.dropWithArmy(e, c.cargo) {
+			continue
+		}
+		e.Result = dropResult(e.Outcome)
 		out = append(out, e)
 	}
 	return out

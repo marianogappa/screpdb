@@ -299,6 +299,7 @@ func (d *Dashboard) setupRouter() *mux.Router {
 	r.HandleFunc("/api/custom/library/rescan", d.handlerLibraryRescan).Methods(http.MethodPost)
 	r.HandleFunc("/api/custom/game-assets/unit", d.handlerGameAssetUnit).Methods(http.MethodGet)
 	r.HandleFunc("/api/custom/game-assets/building", d.handlerGameAssetBuilding).Methods(http.MethodGet)
+	r.HandleFunc("/api/custom/game-assets/upgrade", d.handlerGameAssetUpgrade).Methods(http.MethodGet)
 	r.HandleFunc("/api/custom/game-assets/map", d.handlerGameAssetMap).Methods(http.MethodGet)
 	r.HandleFunc("/api/custom/game-assets/sprite-metrics", d.handlerSpriteMetrics).Methods(http.MethodGet)
 	r.HandleFunc("/api/custom/game-assets/creep", d.handlerCreepArt).Methods(http.MethodGet)

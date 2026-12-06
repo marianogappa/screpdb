@@ -30,3 +30,15 @@ test('old Supply tab links open Economy', () => {
   assert.equal(parseMainRouteSearch('?view=game&replay=1&gameTab=supply-timeline').gameTab, 'economy');
   assert.equal(parseMainRouteSearch('?view=game&replay=1&gameTab=economy').gameTab, 'economy');
 });
+
+test('Timings special views round-trip, and old Mutalisk timing links open them', () => {
+  const search = buildMainRouteSearch({ activeView: 'game', selectedReplayId: 42, mainGameTab: 'timings', mainTimingView: 'carrier' });
+  assert.equal(search, 'view=game&replay=42&gameTab=timings&timing=carrier');
+  assert.equal(parseMainRouteSearch(search).timing, 'carrier');
+  assert.equal(buildMainRouteSearch({ activeView: 'game', selectedReplayId: 42, mainGameTab: 'timings', mainTimingView: 'all' }), 'view=game&replay=42&gameTab=timings');
+  const legacy = parseMainRouteSearch('?view=game&replay=42&gameTab=mutalisk-timing');
+  assert.equal(legacy.gameTab, 'timings');
+  assert.equal(legacy.timing, 'mutalisk');
+  assert.equal(parseMainRouteSearch('?view=game&replay=42&gameTab=timings&focus=timings%7Ccarrier').timing, 'carrier');
+  assert.equal(parseMainRouteSearch('?view=game&replay=42&gameTab=timings&focus=timings%7Cothers%7Cunits%3DBunker').timing, 'all');
+});

@@ -134,6 +134,20 @@ func Encode(d *Digest) ([]byte, error) {
 			w.uint(uint64(u.Count))
 		}
 	}
+	if d.EngineVersion >= 15 {
+		writeSpellHits(&w, d.SpellHits)
+	}
+	if d.EngineVersion >= 16 {
+		w.uint(uint64(len(d.Sightings)))
+		prev = 0
+		for _, s := range d.Sightings {
+			w.int(int64(s.Frame - prev))
+			prev = s.Frame
+			w.int(int64(s.Viewer))
+			w.uint(uint64(s.Unit))
+			w.uint(uint64(s.Type))
+		}
+	}
 	w.str(d.Drift.EngineError)
 	w.int(int64(d.Drift.ErrorFrame))
 	w.int(int64(d.Drift.Selects))
@@ -272,6 +286,44 @@ func readUnloads(r *reader, version int32) []Unload {
 		}
 	}
 	return unloads
+}
+
+func writeSpellHits(w *writer, hits []SpellHit) {
+	w.uint(uint64(len(hits)))
+	prev := int32(0)
+	for _, h := range hits {
+		w.int(int64(h.Frame - prev))
+		prev = h.Frame
+		w.int(int64(h.Owner))
+		w.uint(uint64(h.Order))
+		w.int(int64(h.X))
+		w.int(int64(h.Y))
+		w.uint(uint64(len(h.Units)))
+		for _, u := range h.Units {
+			w.uint(uint64(u.ID))
+			w.uint(uint64(u.Type))
+			w.int(int64(u.X))
+			w.int(int64(u.Y))
+		}
+	}
+}
+
+func readSpellHits(r *reader) []SpellHit {
+	hits := makeN[[]SpellHit](r.count())
+	prev := int32(0)
+	for i := range hits {
+		h := &hits[i]
+		h.Frame = prev + int32(r.int())
+		prev = h.Frame
+		h.Owner = int8(r.int())
+		h.Order = uint8(r.uint())
+		h.X, h.Y = int32(r.int()), int32(r.int())
+		h.Units = makeN[[]SpellTarget](r.count())
+		for j := range h.Units {
+			h.Units[j] = SpellTarget{ID: uint32(r.uint()), Type: uint16(r.uint()), X: int32(r.int()), Y: int32(r.int())}
+		}
+	}
+	return hits
 }
 
 func writeTeleports(w *writer, teleports []Teleport) {
@@ -435,6 +487,21 @@ func Decode(b []byte) (*Digest, error) {
 		}
 		if len(h.Units) > 0 {
 			h.MainType = h.Units[0].Type
+		}
+	}
+	if d.EngineVersion >= 15 {
+		d.SpellHits = readSpellHits(&r)
+	}
+	if d.EngineVersion >= 16 {
+		d.Sightings = makeN[[]Sighting](r.count())
+		prev = 0
+		for i := range d.Sightings {
+			s := &d.Sightings[i]
+			s.Frame = prev + int32(r.int())
+			prev = s.Frame
+			s.Viewer = int8(r.int())
+			s.Unit = uint32(r.uint())
+			s.Type = uint16(r.uint())
 		}
 	}
 	d.Drift.EngineError = r.str()

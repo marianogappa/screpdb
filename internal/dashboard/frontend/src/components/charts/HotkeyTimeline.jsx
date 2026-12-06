@@ -298,7 +298,7 @@ export default function HotkeyTimeline({ payload, chartFocus = null, markSecond 
         <div className="hk-track" style={{ width: `${totalW}px` }}>
           {markLine}
           {axisLabels.map((m) => (
-            <span key={m} className="hk-axis-label" style={{ left: `${m * pxPerMin}px` }}>{t('chart.hotkey.minuteTick', { minute: m })}</span>
+            <span key={m} className="hk-axis-label" style={{ left: `${m * pxPerMin}px` }}>{`${m}:00`}</span>
           ))}
         </div>
       </div>

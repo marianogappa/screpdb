@@ -33,6 +33,7 @@ func Pass(ctx context.Context, replay []byte, data *Data) (*Digest, error) {
 		Data:      data,
 		Kinds:     openbw.DefaultKinds | openbw.KindCommandResult | openbw.KindTick,
 		TickEvery: EconomyEveryFrames,
+		Engine:    &openbw.EngineOptions{},
 	}})
 	if err != nil {
 		return nil, fmt.Errorf("engine pass: %w", err)
@@ -70,6 +71,9 @@ type passState struct {
 	seenNext     map[openbw.UnitID]seenAt
 	hotkeyGroups map[hotkeyGroupKey][]openbw.UnitID
 	commanded    map[openbw.UnitID]int32
+	archonEnergy map[openbw.UnitID]int32
+	castsHit     map[int]bool
+	vision       visionState
 }
 
 type boarding struct {
@@ -97,6 +101,8 @@ func newPassState(g *screpsim.Game) *passState {
 		seenNext:     map[openbw.UnitID]seenAt{},
 		hotkeyGroups: map[hotkeyGroupKey][]openbw.UnitID{},
 		commanded:    map[openbw.UnitID]int32{},
+		archonEnergy: map[openbw.UnitID]int32{},
+		castsHit:     map[int]bool{},
 	}
 	for _, s := range e.PlayingSlots() {
 		if s > maxPlayerSlot {
@@ -272,6 +278,7 @@ func (p *passState) tick(frame int32) {
 	snapshot := p.ticks%(ArmyEveryFrames/EconomyEveryFrames) == 0
 	p.ticks++
 	var army []ArmyUnit
+	var maelstroms []openbw.Unit
 	carried, seen := p.carriedNext, p.seenNext
 	clear(carried)
 	clear(seen)
@@ -283,6 +290,12 @@ func (p *passState) tick(frame int32) {
 		if u.Type == larvaType {
 			larva[u.Owner]++
 		}
+		if u.Type == darkArchonType {
+			if spent := p.archonEnergy[u.ID] - u.Energy; spent >= maelstromEnergy-energyRegenPerTick && spent < mindControlEnergy-energyRegenPerTick {
+				maelstroms = append(maelstroms, u)
+			}
+			p.archonEnergy[u.ID] = u.Energy
+		}
 		if info.Worker && u.Completed {
 			workers[u.Owner]++
 		}
@@ -290,6 +303,7 @@ func (p *passState) tick(frame int32) {
 			carried[u.ID] = u.Container
 			continue
 		}
+		p.watchSightings(u, frame)
 		if !onMap(u, info) {
 			continue
 		}
@@ -300,6 +314,10 @@ func (p *passState) tick(frame int32) {
 	}
 	p.trackUnloads(frame, carried)
 	p.trackTeleports(frame, seen)
+	for _, caster := range maelstroms {
+		p.recordMaelstrom(frame, caster)
+	}
+	p.vision.endSightingTick()
 	for _, s := range p.slots {
 		pl := e.Player(s)
 		p.d.Economy = append(p.d.Economy, EconomySample{
@@ -410,11 +428,62 @@ func isTransport(t openbw.UnitType) bool {
 }
 
 const (
-	larvaType     = openbw.UnitType(bwgame.UnitTypesZergLarva)
-	eggType       = openbw.UnitType(bwgame.UnitTypesZergEgg)
-	cocoonType    = openbw.UnitType(bwgame.UnitTypesZergCocoon)
-	lurkerEggType = openbw.UnitType(bwgame.UnitTypesZergLurkerEgg)
+	larvaType      = openbw.UnitType(bwgame.UnitTypesZergLarva)
+	eggType        = openbw.UnitType(bwgame.UnitTypesZergEgg)
+	cocoonType     = openbw.UnitType(bwgame.UnitTypesZergCocoon)
+	lurkerEggType  = openbw.UnitType(bwgame.UnitTypesZergLurkerEgg)
+	darkArchonType = openbw.UnitType(bwgame.UnitTypesProtossDarkArchon)
 )
+
+const (
+	maelstromEnergy = 100
+	// A tick apart, the Dark Archon has regained a little of what the spell cost.
+	energyRegenPerTick  = 5
+	mindControlEnergy   = 150
+	maelstromCastFrames = 15 * 24
+	// Maelstrom catches the units whose box touches a 96 pixel square; a unit's center can sit a little outside it.
+	maelstromReach = 48 + 16
+)
+
+// recordMaelstrom is a Dark Archon's Maelstrom landing, seen as its energy dropping by the spell's cost since
+// the last tick: the units in the square around the point it was cast at. Maelstrom holds them in place, so
+// where they stand at the tick is where it caught them.
+func (p *passState) recordMaelstrom(frame int32, caster openbw.Unit) {
+	e := p.g.Engine()
+	cast := -1
+	for i := len(p.d.Casts) - 1; i >= 0; i-- {
+		c := p.d.Casts[i]
+		if c.Frame < frame-maelstromCastFrames {
+			break
+		}
+		if c.Owner == caster.Owner && c.Order == uint8(bwgame.OrdersCastMaelstrom) && !p.castsHit[i] {
+			cast = i
+			break
+		}
+	}
+	if cast < 0 {
+		return
+	}
+	p.castsHit[cast] = true
+	c := p.d.Casts[cast]
+	x, y := c.X, c.Y
+	if c.Target != 0 {
+		if t, ok := e.Unit(openbw.UnitID(c.Target)); ok {
+			x, y = t.X, t.Y
+		}
+	}
+	hit := SpellHit{Frame: frame, Owner: caster.Owner, Order: c.Order, X: x, Y: y}
+	for u := range e.Units() {
+		if u.ID == caster.ID || u.Owner > maxPlayerSlot || u.Dying || u.Loaded || u.Burrowed || u.Hallucination || e.UnitTypeInfo(u.Type).Building {
+			continue
+		}
+		if u.X < x-maelstromReach || u.X > x+maelstromReach || u.Y < y-maelstromReach || u.Y > y+maelstromReach {
+			continue
+		}
+		hit.Units = append(hit.Units, SpellTarget{ID: uint32(u.ID), Type: uint16(u.Type), X: u.X, Y: u.Y})
+	}
+	p.d.SpellHits = append(p.d.SpellHits, hit)
+}
 
 // onMap is a unit the digest tracks for detection: built, on the ground or in the air, and not a building,
 // whose life the productions and deaths already give exactly.

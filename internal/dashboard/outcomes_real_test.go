@@ -94,7 +94,7 @@ func TestRealOutcomesAgainstBattleNet(t *testing.T) {
 		matched++
 		lib := library.New(library.Options{})
 		lib.Add(0, rec)
-		lib.SetEngineData(rec.Checksum, enginepass.Summarize(d, false))
+		lib.SetEngineData(rec.Checksum, enginepass.Summarize(d, nil, false))
 		lib.Flush()
 		got, _ := lib.Snapshot().ByChecksum(rec.Checksum)
 		if got.WinnerUndecided() {

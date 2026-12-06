@@ -2,6 +2,7 @@ package moments
 
 import (
 	"math"
+	"slices"
 
 	"github.com/marianogappa/openbw-go"
 	"github.com/marianogappa/openbw-go/bwgame"
@@ -9,8 +10,10 @@ import (
 )
 
 const (
-	mutaArrivalRadius = 10 * tile
-	mutaWaveFrames    = 60 * framesPerSecond
+	mutaArrivalRadius  = 10 * tile
+	mutaBuildingRadius = 8 * tile
+	mutaBaseSpan       = 24 * tile
+	mutaWaveFrames     = 60 * framesPerSecond
 )
 
 // MutaWave is how a Zerg's Mutalisks met a Terran: when the first ones reached a Terran base, what anti-air
@@ -18,13 +21,31 @@ const (
 type MutaWave struct {
 	FirstHatch      int32
 	Arrival         int32
+	ArrivalX        int32
+	ArrivalY        int32
 	MutasAtArrival  int
 	TurretsUp       int
 	TurretsBuilding int
 	TurretsReady    []int32
-	Wave            MutaLedger
-	Game            MutaLedger
-	Kills           []MutaKill
+	// GoliathsAtArrival and ValkyriesAtArrival are the Terran's mobile anti-air standing when the first
+	// Mutalisks arrived.
+	GoliathsAtArrival  int
+	ValkyriesAtArrival int
+	// Builds are what each side started towards the harass and its answer, by unit type, up to a minute after
+	// the arrival: Spire and Mutalisks, Engineering Bay, Turrets, Goliaths and Valkyries.
+	Builds map[uint16][]FrameBuild
+	Wave   MutaLedger
+	Game   MutaLedger
+	Kills  []MutaKill
+}
+
+// FrameBuild is one production in engine frames; Done is engine.NoFrame when it never finished.
+type FrameBuild struct{ Start, Done int32 }
+
+// MutaWaveTypes are the unit types MutaWave.Builds covers.
+var MutaWaveTypes = []uint16{
+	ut(bwgame.UnitTypesZergSpire), mutaType, ut(bwgame.UnitTypesTerranEngineeringBay), turretType,
+	ut(bwgame.UnitTypesTerranGoliath), ut(bwgame.UnitTypesTerranValkyrie),
 }
 
 // MutaLedger counts Terran losses to Mutalisks and the Mutalisks Zerg lost, with what killed them.
@@ -50,7 +71,7 @@ var (
 )
 
 // DetectMutaWave is nil when zerg never hatched a Mutalisk inside the trusted part of the replay.
-func DetectMutaWave(d *engine.Digest, zerg, terran int8) *MutaWave {
+func DetectMutaWave(d *engine.Digest, bases []Base, zerg, terran int8) *MutaWave {
 	trusted := d.TrustedUntil()
 	w := &MutaWave{FirstHatch: engine.NoFrame, Arrival: engine.NoFrame}
 	for _, p := range d.Productions {
@@ -66,21 +87,65 @@ func DetectMutaWave(d *engine.Digest, zerg, terran int8) *MutaWave {
 	for _, dt := range d.Deaths {
 		died[dt.Unit] = dt.Frame
 	}
-	halls := terranHalls(d, terran, died)
-	w.Arrival = mutaArrival(d, zerg, terran, halls, w.FirstHatch, trusted)
+	inBase := inTerranBase(d, bases, terran, died)
+	w.Arrival, w.ArrivalX, w.ArrivalY = mutaArrival(d, zerg, terran, inBase, w.FirstHatch, trusted)
 	if w.Arrival != engine.NoFrame {
 		w.countAtArrival(d, zerg, terran, died)
 	}
+	w.builds(d, zerg, terran, trusted)
 	w.ledger(d, zerg, terran, trusted)
 	return w
+}
+
+func (w *MutaWave) builds(d *engine.Digest, zerg, terran int8, trusted int32) {
+	until := trusted
+	if w.Arrival != engine.NoFrame {
+		until = min(trusted, w.Arrival+mutaWaveFrames)
+	}
+	w.Builds = map[uint16][]FrameBuild{}
+	for _, p := range d.Productions {
+		if p.Cancel != engine.NoFrame || p.Start >= until || !slices.Contains(MutaWaveTypes, p.Type) {
+			continue
+		}
+		zergSide := p.Type == mutaType || p.Type == ut(bwgame.UnitTypesZergSpire)
+		if zergSide && p.Owner != zerg || !zergSide && p.Owner != terran {
+			continue
+		}
+		done := p.Complete
+		if done != engine.NoFrame && done >= trusted {
+			done = engine.NoFrame
+		}
+		w.Builds[p.Type] = append(w.Builds[p.Type], FrameBuild{p.Start, done})
+	}
 }
 
 type hallLife struct {
 	x, y       int32
 	from, upTo int32
+	radius     float64
 }
 
-func terranHalls(d *engine.Digest, terran int8, died map[uint32]int32) []hallLife {
+// inTerranBase says whether a point is in a base the Terran holds at a frame: inside a base polygon a
+// Terran town hall holds when the map layout is known, else within reach of a Terran town hall or of a
+// building around one.
+func inTerranBase(d *engine.Digest, bases []Base, terran int8, died map[uint32]int32) func(frame, x, y int32) bool {
+	if len(bases) > 0 {
+		g := &game{d: d, bases: bases, mains: map[int8]int{}}
+		g.ownership = g.buildOwnership()
+		return func(frame, x, y int32) bool { return g.holder(g.baseOf(x, y), second(frame)) == terran }
+	}
+	near := terranBuildings(d, terran, died)
+	return func(frame, x, y int32) bool {
+		for _, h := range near {
+			if frame >= h.from && frame < h.upTo && math.Hypot(float64(x-h.x), float64(y-h.y)) <= h.radius {
+				return true
+			}
+		}
+		return false
+	}
+}
+
+func terranBuildings(d *engine.Digest, terran int8, died map[uint32]int32) []hallLife {
 	alive := func(unit uint32) int32 {
 		if f, ok := died[unit]; ok {
 			return f
@@ -90,39 +155,42 @@ func terranHalls(d *engine.Digest, terran int8, died map[uint32]int32) []hallLif
 	var halls []hallLife
 	for _, u := range d.Initial {
 		if u.Owner == terran && u.Type == ccType {
-			halls = append(halls, hallLife{u.X, u.Y, 0, alive(u.Unit)})
+			halls = append(halls, hallLife{u.X, u.Y, 0, alive(u.Unit), mutaArrivalRadius})
 		}
 	}
 	for _, p := range d.Productions {
 		if p.Owner == terran && p.Type == ccType && p.Complete != engine.NoFrame {
-			halls = append(halls, hallLife{p.X, p.Y, p.Complete, alive(p.Unit)})
+			halls = append(halls, hallLife{p.X, p.Y, p.Complete, alive(p.Unit), mutaArrivalRadius})
 		}
 	}
-	return halls
-}
-
-func nearHall(halls []hallLife, frame, x, y int32) bool {
-	for _, h := range halls {
-		if frame >= h.from && frame < h.upTo && math.Hypot(float64(x-h.x), float64(y-h.y)) <= mutaArrivalRadius {
-			return true
+	out := slices.Clone(halls)
+	for _, p := range d.Productions {
+		if p.Owner != terran || p.Type == ccType || p.Complete == engine.NoFrame || !isBuilding(p.Type) {
+			continue
+		}
+		for _, h := range halls {
+			if p.Complete < h.upTo && math.Hypot(float64(p.X-h.x), float64(p.Y-h.y)) <= mutaBaseSpan {
+				out = append(out, hallLife{p.X, p.Y, p.Complete, alive(p.Unit), mutaBuildingRadius})
+				break
+			}
 		}
 	}
-	return false
+	return out
 }
 
-// mutaArrival is the first frame a Mutalisk came within reach of a standing Terran town hall. Army positions
-// come every ArmyEveryFrames, so the crossing is interpolated along the Mutalisk's path from the snapshot
-// before; a Terran unit a Mutalisk killed by a town hall caps it from below.
-func mutaArrival(d *engine.Digest, zerg, terran int8, halls []hallLife, firstHatch, trusted int32) int32 {
-	arrival := int32(engine.NoFrame)
-	earlier := func(f int32) {
+// mutaArrival is the first frame a Mutalisk entered a Terran base. Army positions come every
+// ArmyEveryFrames, so the entry is interpolated along the Mutalisk's path from the snapshot before; a
+// Terran unit a Mutalisk killed in the base caps it from below. x and y are where it happened.
+func mutaArrival(d *engine.Digest, zerg, terran int8, inBase func(frame, x, y int32) bool, firstHatch, trusted int32) (arrival, x, y int32) {
+	arrival = engine.NoFrame
+	earlier := func(f, px, py int32) {
 		if f >= firstHatch && f < trusted && (arrival == engine.NoFrame || f < arrival) {
-			arrival = f
+			arrival, x, y = f, px, py
 		}
 	}
 	for _, dt := range d.Deaths {
-		if dt.Owner == terran && dt.KillerOwner == zerg && dt.KillerType == mutaType && nearHall(halls, dt.Frame, dt.X, dt.Y) {
-			earlier(dt.Frame)
+		if dt.Frame >= firstHatch && dt.Owner == terran && dt.KillerOwner == zerg && dt.KillerType == mutaType && inBase(dt.Frame, dt.X, dt.Y) {
+			earlier(dt.Frame, dt.X, dt.Y)
 			break
 		}
 	}
@@ -140,40 +208,38 @@ func mutaArrival(d *engine.Digest, zerg, terran int8, halls []hallLife, firstHat
 			if u.Owner != zerg || u.Type != mutaType {
 				continue
 			}
-			x, y := u.X*engine.ArmyCellPixels+engine.ArmyCellPixels/2, u.Y*engine.ArmyCellPixels+engine.ArmyCellPixels/2
-			cur[u.ID] = [2]int32{x, y}
-			if !nearHall(halls, s.Frame, x, y) {
+			at := [2]int32{u.X*engine.ArmyCellPixels + engine.ArmyCellPixels/2, u.Y*engine.ArmyCellPixels + engine.ArmyCellPixels/2}
+			cur[u.ID] = at
+			if !inBase(s.Frame, at[0], at[1]) {
 				continue
 			}
-			f := s.Frame
+			f, pos := s.Frame, at
 			if from, ok := prev[u.ID]; ok && prevFrame != engine.NoFrame {
-				f = crossing(halls, prevFrame, s.Frame, from, [2]int32{x, y})
+				f, pos = entry(inBase, prevFrame, s.Frame, from, at)
 			}
-			earlier(f)
+			earlier(f, pos[0], pos[1])
 		}
 		prev, prevFrame = cur, s.Frame
 	}
-	return arrival
+	return arrival, x, y
 }
 
-func crossing(halls []hallLife, f0, f1 int32, a, b [2]int32) int32 {
+func entry(inBase func(frame, x, y int32) bool, f0, f1 int32, a, b [2]int32) (int32, [2]int32) {
 	const steps = 20
 	for i := 1; i <= steps; i++ {
 		t := float64(i) / steps
-		x := a[0] + int32(t*float64(b[0]-a[0]))
-		y := a[1] + int32(t*float64(b[1]-a[1]))
-		f := f0 + int32(t*float64(f1-f0))
-		if nearHall(halls, f, x, y) {
-			return f
+		p := [2]int32{a[0] + int32(t*float64(b[0]-a[0])), a[1] + int32(t*float64(b[1]-a[1]))}
+		if f := f0 + int32(t*float64(f1-f0)); inBase(f, p[0], p[1]) {
+			return f, p
 		}
 	}
-	return f1
+	return f1, b
 }
 
 func (w *MutaWave) countAtArrival(d *engine.Digest, zerg, terran int8, died map[uint32]int32) {
 	gone := func(unit uint32, at int32) bool {
 		f, ok := died[unit]
-		return ok && f <= at
+		return ok && f < at
 	}
 	for _, p := range d.Productions {
 		cancelled := p.Cancel != engine.NoFrame && p.Cancel <= w.Arrival
@@ -181,6 +247,15 @@ func (w *MutaWave) countAtArrival(d *engine.Digest, zerg, terran int8, died map[
 		case p.Owner == zerg && p.Type == mutaType:
 			if p.Complete != engine.NoFrame && p.Complete <= w.Arrival && !gone(p.Unit, w.Arrival) {
 				w.MutasAtArrival++
+			}
+		case p.Owner == terran && (p.Type == ut(bwgame.UnitTypesTerranGoliath) || p.Type == ut(bwgame.UnitTypesTerranValkyrie)):
+			if p.Complete == engine.NoFrame || p.Complete > w.Arrival || gone(p.Unit, w.Arrival) {
+				continue
+			}
+			if p.Type == ut(bwgame.UnitTypesTerranGoliath) {
+				w.GoliathsAtArrival++
+			} else {
+				w.ValkyriesAtArrival++
 			}
 		case p.Owner == terran && p.Type == turretType:
 			if p.Complete != engine.NoFrame && p.Complete <= w.Arrival+mutaWaveFrames {
@@ -250,6 +325,23 @@ func (l *MutaLedger) addLoss(killer uint16) {
 func isBuilding(t uint16) bool {
 	_, ok := FootprintOf(t)
 	return ok
+}
+
+// MutaArrival is what met the first Mutalisks at a Terran base.
+type MutaArrival struct{ Mutas, TurretsUp, TurretsBuilding int }
+
+func (g *game) mutaArrivals() []Event {
+	zerg, terran, ok := OneVsOneTvZ(g.d)
+	if !ok {
+		return nil
+	}
+	w := DetectMutaWave(g.d, g.bases, zerg, terran)
+	if w == nil || w.Arrival == engine.NoFrame {
+		return nil
+	}
+	e := g.event("muta_arrival", second(w.Arrival), zerg, terran, g.baseOf(w.ArrivalX, w.ArrivalY), w.ArrivalX, w.ArrivalY, []uint16{mutaType, turretType})
+	e.Muta = &MutaArrival{w.MutasAtArrival, w.TurretsUp, w.TurretsBuilding}
+	return []Event{e}
 }
 
 // OneVsOneTvZ is the Zerg and Terran slots of a game with exactly those two players.

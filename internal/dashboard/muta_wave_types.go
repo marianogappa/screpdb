@@ -13,19 +13,29 @@ const (
 )
 
 type workflowMutaWave struct {
-	FirstHatchSecond     int64              `json:"first_hatch_second"`
-	ArrivalSecond        int64              `json:"arrival_second"`
-	Arrived              bool               `json:"arrived"`
-	MutasAtArrival       int                `json:"mutas_at_arrival"`
-	TurretsUp            int                `json:"turrets_up"`
-	TurretsBuilding      int                `json:"turrets_building"`
-	TurretReadySeconds   []int64            `json:"turret_ready_seconds"`
-	Wave                 workflowMutaLedger `json:"wave"`
-	Game                 workflowMutaLedger `json:"game"`
-	Kills                []workflowMutaKill `json:"kills"`
-	ProTravelSeconds     int64              `json:"pro_travel_seconds"`
-	ProTurretsAtArrival  [3]int             `json:"pro_turrets_at_arrival"`
-	ProTurretLeadSeconds [3]int             `json:"pro_turret_lead_seconds"`
+	FirstHatchSecond     int64               `json:"first_hatch_second"`
+	ArrivalSecond        int64               `json:"arrival_second"`
+	Arrived              bool                `json:"arrived"`
+	MutasAtArrival       int                 `json:"mutas_at_arrival"`
+	TurretsUp            int                 `json:"turrets_up"`
+	TurretsBuilding      int                 `json:"turrets_building"`
+	TurretReadySeconds   []int64             `json:"turret_ready_seconds"`
+	GoliathsAtArrival    int                 `json:"goliaths_at_arrival"`
+	ValkyriesAtArrival   int                 `json:"valkyries_at_arrival"`
+	Builds               []workflowMutaBuild `json:"builds"`
+	Wave                 workflowMutaLedger  `json:"wave"`
+	Game                 workflowMutaLedger  `json:"game"`
+	Kills                []workflowMutaKill  `json:"kills"`
+	ProTravelSeconds     int64               `json:"pro_travel_seconds"`
+	ProTurretsAtArrival  [3]int              `json:"pro_turrets_at_arrival"`
+	ProTurretLeadSeconds [3]int              `json:"pro_turret_lead_seconds"`
+}
+
+// workflowMutaBuild is one production towards the harass or its answer; DoneSecond is -1 when it never finished.
+type workflowMutaBuild struct {
+	Unit        string `json:"unit"`
+	StartSecond int64  `json:"start_second"`
+	DoneSecond  int64  `json:"done_second"`
 }
 
 type workflowMutaLedger struct {

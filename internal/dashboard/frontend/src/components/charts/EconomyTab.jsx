@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useTickFont } from '../../lib/chartTicks';
 import { useT } from '../../lib/i18nContext';
 import SupplyTimeline from './SupplyTimeline';
 import BANDS from '../../lib/spikeBands.json';
@@ -113,6 +114,7 @@ const bandFor = (metric, player, players, fileName, mapKind) => {
 const workerSeries = (curve, endSec) => playedPoints(curve, endSec).map((p) => ({ sec: p.second, value: p.workers }));
 
 function EconomyLineChart({ series, duration, yMax, formatTip, yUnit = '', tipOnly = null, mark = null, gradient = null, smooth = false, band = null, dotted = null }) {
+  const [tickRef, tickFont] = useTickFont(W);
   const [hoveredId, setHoveredId] = useState(null);
   const [cursor, setCursor] = useState(null);
   const step = niceStep(yMax);
@@ -186,6 +188,7 @@ function EconomyLineChart({ series, duration, yMax, formatTip, yUnit = '', tipOn
 
   return (
     <svg
+      ref={tickRef}
       width="100%"
       viewBox={`0 0 ${W} ${H}`}
       preserveAspectRatio="xMidYMid meet"
@@ -196,13 +199,13 @@ function EconomyLineChart({ series, duration, yMax, formatTip, yUnit = '', tipOn
       {yTicks.map((v) => (
         <g key={`y-${v}`}>
           <line x1={M.left} y1={yAt(v)} x2={PLOT_RIGHT} y2={yAt(v)} stroke="rgba(255,255,255,0.10)" strokeWidth="1" />
-          <text x={M.left - 6} y={yAt(v) + 3} textAnchor="end" fill="rgba(255,255,255,0.55)" fontSize="11">{v}{yUnit}</text>
+          <text x={M.left - 6} y={yAt(v) + 3} textAnchor="end" fill="rgba(255,255,255,0.55)" fontSize={tickFont}>{v}{yUnit}</text>
         </g>
       ))}
       {xTicks.map((s) => (
         <g key={`x-${s}`}>
           <line x1={xAt(s)} y1={M.top} x2={xAt(s)} y2={M.top + PLOT_H} stroke="rgba(255,255,255,0.06)" strokeWidth="1" />
-          <text x={xAt(s)} y={H - 12} textAnchor="middle" fill="rgba(255,255,255,0.55)" fontSize="11">{formatTime(s)}</text>
+          <text x={xAt(s)} y={H - 12} textAnchor="middle" fill="rgba(255,255,255,0.55)" fontSize={tickFont}>{formatTime(s)}</text>
         </g>
       ))}
       {band ? band.minutes.map((b) => {

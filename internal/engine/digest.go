@@ -13,7 +13,7 @@ package engine
 // read (aggregates, the games list); leave it when a bump only adds to one game's page, and a game with an
 // older digest is redone when someone opens it.
 const (
-	EngineVersion               = 14
+	EngineVersion               = 16
 	OldestReadableEngineVersion = 7
 	BackgroundUpgradeBelow      = 11
 )
@@ -52,6 +52,8 @@ type Digest struct {
 	Teleports     []Teleport
 	Casts         []Cast
 	Hotkeys       []HotkeyAssign
+	SpellHits     []SpellHit
+	Sightings     []Sighting
 	Drift         Drift
 }
 
@@ -198,6 +200,22 @@ type Cast struct {
 	TargetOwner int8
 }
 
+// SpellHit is a spell landing, with the units it caught: Maelstroms, from EngineVersion 15.
+type SpellHit struct {
+	Frame int32
+	Owner int8
+	Order uint8
+	X, Y  int32
+	Units []SpellTarget
+}
+
+// SpellTarget is a unit a spell caught, where it stood.
+type SpellTarget struct {
+	ID   uint32
+	Type uint16
+	X, Y int32
+}
+
 const NoOwner = int8(-1)
 
 type Drift struct {
@@ -237,6 +255,17 @@ func (d *Digest) CommandsKnown() bool { return d.EngineVersion >= 10 }
 // CastTargetsKnown says casts carry their caster's type and their target unit, which digests before
 // EngineVersion 11 lack.
 func (d *Digest) CastTargetsKnown() bool { return d.EngineVersion >= 12 }
+
+// SightingsKnown says the digest carries Sightings, which digests before EngineVersion 16 lack.
+func (d *Digest) SightingsKnown() bool { return d.EngineVersion >= 16 }
+
+// Sighting is the first frame Viewer had an enemy Unit of a SightedTypes type in vision.
+type Sighting struct {
+	Frame  int32
+	Viewer int8
+	Unit   uint32
+	Type   uint16
+}
 
 // UnitIDsKnown says deaths name their killer and unloads name the units they set down, which digests before
 // EngineVersion 13 lack.

@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { useTickFont } from '../../lib/chartTicks';
 import { getUnitIcon } from '../../lib/gameAssets';
 import { t, useT } from '../../lib/i18nContext';
 import { slugKey } from '../../lib/i18n';
@@ -41,6 +42,7 @@ const formatTime = (seconds) => {
 };
 
 function BuildOrderTimelineRows({ group, beta, id, href, focused, onOpen }) {
+  const [tickRef, tickFont] = useTickFont(980);
   const t = useT();
   const wrapperRef = useRef(null);
   const [hover, setHover] = useState(null);
@@ -147,7 +149,7 @@ function BuildOrderTimelineRows({ group, beta, id, href, focused, onOpen }) {
         </span>
       </div>
       <div ref={wrapperRef} className="workflow-timing-chart-wrap">
-        <svg className="workflow-timing-scatter" viewBox={`0 0 ${chartWidth} ${chartHeight}`} preserveAspectRatio="xMinYMin meet">
+        <svg ref={tickRef} className="workflow-timing-scatter" viewBox={`0 0 ${chartWidth} ${chartHeight}`} preserveAspectRatio="xMinYMin meet">
           {prepared.events.map((entry, idx) => {
             const noExpert = Boolean(entry.no_expert);
             const target = Number(entry.target_second) || 0;
@@ -459,8 +461,8 @@ function BuildOrderTimelineRows({ group, beta, id, href, focused, onOpen }) {
                 x={xAt(second)}
                 y={chartHeight - bottomPadding + 20}
                 textAnchor="middle"
-                fill="rgba(255,255,255,0.75)"
-                fontSize="11"
+                fill="rgba(255,255,255,0.6)"
+                fontSize={tickFont}
               >
                 {formatTime(second)}
               </text>

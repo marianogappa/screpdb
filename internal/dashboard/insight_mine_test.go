@@ -15,6 +15,7 @@ import (
 
 	"github.com/icza/screp/repparser"
 	"github.com/marianogappa/screpdb/internal/engine"
+	"github.com/marianogappa/screpdb/internal/engine/moments"
 	"github.com/marianogappa/screpdb/internal/enginepass"
 	"github.com/marianogappa/screpdb/internal/library"
 	"github.com/marianogappa/screpdb/internal/library/compact"
@@ -182,7 +183,7 @@ func mineInsightGame(model *skill.Model, digests *procorpus.Digests, row harvest
 	if err != nil {
 		return nil
 	}
-	rec.EngineData = enginepass.Summarize(d, rec.MapKind == library.MapKindMoney)
+	rec.EngineData = enginepass.Summarize(d, moments.LayoutBases(rec.Layout), rec.MapKind == library.MapKindMoney)
 	rated := rateGame(model, rec)
 	habits := recallHabits(row.path, rec)
 	var humans []int
@@ -581,7 +582,7 @@ func mineFolderGame(model *skill.Model, digests *procorpus.Digests, path string)
 	if err != nil || d == nil {
 		return nil
 	}
-	rec.EngineData = enginepass.Summarize(d, rec.MapKind == library.MapKindMoney)
+	rec.EngineData = enginepass.Summarize(d, moments.LayoutBases(rec.Layout), rec.MapKind == library.MapKindMoney)
 	rated := rateGame(model, rec)
 	format := gameFormat(rec)
 	var out []folderSide

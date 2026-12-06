@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/marianogappa/screpdb/internal/engine"
+	"github.com/marianogappa/screpdb/internal/engine/moments"
 	"github.com/marianogappa/screpdb/internal/enginepass"
 	"github.com/marianogappa/screpdb/internal/library"
 	"github.com/marianogappa/screpdb/internal/library/compact"
@@ -156,7 +157,7 @@ func rateReplayFile(t *testing.T, path string, model *skill.Model, data *engine.
 		t.Errorf("%s: engine: %v", path, err)
 		return out
 	}
-	rec.EngineData = enginepass.Summarize(d, rec.MapKind == library.MapKindMoney)
+	rec.EngineData = enginepass.Summarize(d, moments.LayoutBases(rec.Layout), rec.MapKind == library.MapKindMoney)
 	for ordinal, r := range rateGame(model, rec).players {
 		out[rec.Players[ordinal].Name] = r.result
 	}

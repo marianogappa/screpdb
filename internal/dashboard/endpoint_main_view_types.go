@@ -147,6 +147,11 @@ var workflowFeaturingFilters = []struct {
 	// The former Terran style markers (mech / sk_terran / one_one_one /
 	// mech_transition) are now first-class composition BOs in the "bo" group
 	// below (issue #155).
+	{Key: "hydra_bust", Label: "Hydra bust", Group: "marker", IconKey: "hydralisk", IconLabel: "Bust"},
+	{Key: "vulture_runby", Label: "Vulture run-by", Group: "marker", IconKey: "vulture", IconLabel: "Run-by"},
+	{Key: "zergling_runby", Label: "Zergling run-by", Group: "marker", IconKey: "zergling", IconLabel: "Run-by"},
+	{Key: "maelstrom", Label: "Maelstrom on Mutas", Group: "marker", IconKey: "darkarchon", IconLabel: "On Mutas"},
+	{Key: "carrier_switch", Label: "Carrier switch", Group: "marker", IconKey: "carrier", IconLabel: "Switch"},
 	{Key: "cannon_rush", Label: "Cannon Rush", Group: "marker", IconKey: "photoncannon", IconLabel: "Rush"},
 	{Key: "bunker_rush", Label: "Bunker Rush", Group: "marker", IconKey: "bunker", IconLabel: "Rush"},
 	{Key: "zergling_rush", Label: "Zergling Rush", Group: "marker", IconKey: "zergling", IconLabel: "Rush"},
@@ -185,8 +190,6 @@ var workflowFeaturingFilters = []struct {
 	{Key: "eraser", Label: "Eraser", Group: "marker", IconKey: "sciencevessel", IconLabel: "Eraser"},
 	{Key: "defilers_irradiated", Label: "Irradiated Defilers", Group: "marker", IconKey: "defiler", IconLabel: "Irradiated"},
 	{Key: "nydus_denied", Label: "Nydus denied", Group: "marker", IconKey: "nyduscanal", IconLabel: "Denied"},
-	{Key: "overlord_hunt", Label: "Overlord hunt", Group: "marker", IconKey: "overlord", IconLabel: "Hunt"},
-	{Key: "undetected_cloak", Label: "No detection", Group: "marker", IconKey: "darktemplar", IconLabel: "No detection"},
 	{Key: "undefended_air_harass", Label: "No anti-air", Group: "marker", IconKey: "mutalisk", IconLabel: "No anti-air"},
 	{Key: "lurker_contain", Label: "Lurker contain", Group: "marker", IconKey: "lurker", IconLabel: "Contain"},
 	{Key: "mech_transition", Label: "Mech transition", Group: "marker", IconKey: "factory", IconLabel: "Mech"},
@@ -348,6 +351,8 @@ type workflowGameDetail struct {
 	// CompleteCopyUnplayable is true when the page shows the user's own recording because the engine could
 	// not run the game's complete copy.
 	CompleteCopyUnplayable bool `json:"complete_copy_unplayable,omitempty"`
+	// CanStage is true when the replay folder is one StarCraft lists, so a staged replay shows up in game.
+	CanStage bool `json:"can_stage,omitempty"`
 	// SkillStatus says whether the skill tiers apply: ok, too_short or custom_rules (empty: no humans to rate).
 	SkillStatus string `json:"skill_status"`
 	// SkillModel feeds the Skill explainer; set with SkillStatus ok.
@@ -492,6 +497,38 @@ type workflowMapVisual struct {
 	ResolutionNote string  `json:"resolution_note,omitempty"`
 }
 
+type workflowCarrierBuild struct {
+	StartSecond int64 `json:"start_second"`
+	DoneSecond  int64 `json:"done_second"`
+}
+
+// Seconds are -1 when the Terran never did it.
+type workflowCarrierReaction struct {
+	BeaconSecond     int64                  `json:"beacon_second"`
+	BeaconDoneSecond int64                  `json:"beacon_done_second"`
+	Carriers         []workflowCarrierBuild `json:"carriers"`
+	GoliathsAtBeacon int64                  `json:"goliaths_at_beacon"`
+	GoliathsMade     []workflowCarrierBuild `json:"goliaths_made"`
+	SeenSecond       int64                  `json:"seen_second"`
+	SeenCarrier      bool                   `json:"seen_carrier,omitempty"`
+	CarriersAtSeen   int64                  `json:"carriers_at_seen"`
+	GoliathsAtSeen   int64                  `json:"goliaths_at_seen"`
+	GoliathSeconds   []int64                `json:"goliath_seconds"`
+	GoliathSecond    int64                  `json:"goliath_second"`
+	NearMaxed        bool                   `json:"near_maxed,omitempty"`
+	ChargeSecond     int64                  `json:"charge_second"`
+	EndSecond        int64                  `json:"end_second"`
+	Decided          bool                   `json:"decided,omitempty"`
+	AtBeacon         workflowCarrierArmy    `json:"at_beacon"`
+	AtSeen           workflowCarrierArmy    `json:"at_seen"`
+	AtCharge         workflowCarrierArmy    `json:"at_charge"`
+}
+
+type workflowCarrierArmy struct {
+	Goliaths int64 `json:"goliaths"`
+	Carriers int64 `json:"carriers"`
+}
+
 type workflowGameEvent struct {
 	Type             string                   `json:"type"`
 	Second           int64                    `json:"second"`
@@ -537,6 +574,10 @@ type workflowGameEvent struct {
 	Parts []workflowGameEvent `json:"parts,omitempty"`
 	// RebuiltAfterSecond is when the base an attack or drop hit last fell before the target rebuilt it.
 	RebuiltAfterSecond int64 `json:"rebuilt_after_second,omitempty"`
+	// CarrierReaction is the Terran's answer to a Carrier switch, on carrier_switch and carrier_spotted.
+	CarrierReaction *workflowCarrierReaction `json:"carrier_reaction,omitempty"`
+	// MutaArrival is what met the first Mutalisks, on muta_arrival.
+	MutaArrival *workflowMutaArrival `json:"muta_arrival,omitempty"`
 	// DurationSeconds is how long a span event (a long supply block) lasted.
 	DurationSeconds int64 `json:"duration_seconds,omitempty"`
 	// Result is how an engine nuke or recall ended (moments.Nuke*, moments.Recall*).
@@ -704,6 +745,7 @@ type workflowProductionEvent struct {
 	UnitType   string `json:"unit_type"`
 	IsBuilding bool   `json:"is_building"`
 	Count      int64  `json:"count"`
+	DoneSecond int64  `json:"done_second,omitempty"`
 }
 
 type workflowReplayTimings struct {
@@ -721,9 +763,10 @@ type workflowPlayerTimingSeries struct {
 }
 
 type workflowTimingPoint struct {
-	Second int64  `json:"second"`
-	Order  int64  `json:"order"`
-	Label  string `json:"label,omitempty"`
+	Second     int64  `json:"second"`
+	Order      int64  `json:"order"`
+	Label      string `json:"label,omitempty"`
+	DoneSecond int64  `json:"done_second,omitempty"`
 }
 
 type workflowPlayerRaceBreakdown struct {
@@ -963,4 +1006,10 @@ type workflowWhyForce struct {
 type workflowWhyForceUnit struct {
 	Name  string `json:"name"`
 	Count int64  `json:"count"`
+}
+
+type workflowMutaArrival struct {
+	Mutas           int64 `json:"mutas"`
+	TurretsUp       int64 `json:"turrets_up"`
+	TurretsBuilding int64 `json:"turrets_building"`
 }

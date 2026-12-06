@@ -710,11 +710,11 @@ func (r *Runner) passJob(j *job) {
 }
 
 func (r *Runner) summarize(checksum [32]byte, d *engine.Digest) *library.EngineData {
-	money := false
+	money, bases := false, []moments.Base(nil)
 	if rec, ok := r.lib.Snapshot().ByChecksum(checksum); ok {
-		money = rec.MapKind == library.MapKindMoney
+		money, bases = rec.MapKind == library.MapKindMoney, moments.LayoutBases(rec.Layout)
 	}
-	data := Summarize(d, money)
+	data := Summarize(d, bases, money)
 	if r.opts.Features != nil && !data.LowConfidence {
 		data.Features = r.opts.Features(checksum, d)
 	}
@@ -735,7 +735,7 @@ func (r *Runner) pass(replay []byte) (d *engine.Digest, err error) {
 // Summarize runs the digest detectors; it is what each launch does with a cached digest, so detector
 // changes reach users without new engine passes. Money maps measure worker production to 8:00 and banked
 // resources over the first 20 minutes: economies saturate early, and banking piles up late.
-func Summarize(d *engine.Digest, moneyMap bool) *library.EngineData {
+func Summarize(d *engine.Digest, bases []moments.Base, moneyMap bool) *library.EngineData {
 	data := &library.EngineData{
 		EngineVersion: d.EngineVersion,
 		LowConfidence: d.Confidence() == engine.ConfidenceLow,
@@ -750,7 +750,7 @@ func Summarize(d *engine.Digest, moneyMap bool) *library.EngineData {
 			banked[p.Slot] = float32(p.FloatSeconds) / float32(max(1, p.Seconds))
 		}
 	}
-	terran, wave := mutaWaveOf(d)
+	terran, wave := mutaWaveOf(d, bases)
 	for _, p := range macro.Compute(d) {
 		ep := enginePlayer(p)
 		ep.BankedShare = float32(p.FloatSeconds) / float32(max(1, p.Seconds))
@@ -831,12 +831,12 @@ func enginePlayer(p macro.Player) library.EnginePlayer {
 	}
 }
 
-func mutaWaveOf(d *engine.Digest) (int8, *moments.MutaWave) {
+func mutaWaveOf(d *engine.Digest, bases []moments.Base) (int8, *moments.MutaWave) {
 	zerg, terran, ok := moments.OneVsOneTvZ(d)
 	if !ok {
 		return -1, nil
 	}
-	return terran, moments.DetectMutaWave(d, zerg, terran)
+	return terran, moments.DetectMutaWave(d, bases, zerg, terran)
 }
 
 func setMutaArrival(ep *library.EnginePlayer, w *moments.MutaWave) {

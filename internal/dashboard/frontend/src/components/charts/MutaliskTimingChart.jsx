@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { useTickFont } from '../../lib/chartTicks';
 import { getUnitIcon } from '../../lib/gameAssets';
 import { useT } from '../../lib/i18nContext';
 import { slugKey } from '../../lib/i18n';
@@ -89,6 +90,7 @@ const engineVerdict = (lead, [p25, , p75]) => {
 };
 
 function MutaliskTimingChart({ zSide, tSide, summary }) {
+  const [tickRef, tickFont] = useTickFont(1040);
   const t = useT();
   const wrapperRef = useRef(null);
   const [hover, setHover] = useState(null);
@@ -451,7 +453,7 @@ function MutaliskTimingChart({ zSide, tSide, summary }) {
         ) : null}
       </div>
       <div ref={wrapperRef} className="workflow-timing-chart-wrap">
-        <svg className="workflow-timing-scatter" viewBox={`0 0 ${chartWidth} ${chartHeight}`} preserveAspectRatio="xMinYMin meet">
+        <svg ref={tickRef} className="workflow-timing-scatter" viewBox={`0 0 ${chartWidth} ${chartHeight}`} preserveAspectRatio="xMinYMin meet">
           {/* Bottom ticks (shared time axis) */}
           {ticks.map((sec) => (
             <g key={`tk-${sec}`}>
@@ -468,7 +470,7 @@ function MutaliskTimingChart({ zSide, tSide, summary }) {
                 y={chartHeight - bottomPadding + 18}
                 textAnchor="middle"
                 fill="rgba(255,255,255,0.55)"
-                fontSize="10"
+                fontSize={tickFont}
               >
                 {formatTime(sec)}
               </text>

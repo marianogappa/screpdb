@@ -293,18 +293,18 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 
 <!-- IO-AUDIT:START -->
 ```
-2026-12-04  OK. Dashboard browser tabs show the website icon and the title ScrepDB; the icon is a static file embedded in the binary with the rest of the frontend build, no new paths, network calls or allowlists.
+2026-12-04  OK. Engine digests record when each player first sees an enemy Stargate, Fleet Beacon or Carrier (EngineVersion 16, after the Maelstrom data took 15); a TvP Carrier switch now makes two game events, the switch with how long it went unseen and the Terran sighting with their Goliaths and attack, and a Carrier switch tab in Timings draws them; merges the unmerged game events branch (Hydra busts, run-bys, Maelstrom, maxed out, no event type filters); Timings becomes one filterable view with Carrier switch, Mutalisk timing and Supply as extra views. Read-only use of existing digests and replays; no new paths, network calls, writes or allowlist changes. A Mutalisks arrive game event reads the Turrets that met them; chart axes use m:ss at one size. New read-only route /api/custom/game-assets/upgrade serves upgrade icons embedded in scmapanalyzer from memory (no disk cache, no new paths). Staging a watch replay now refuses (409) unless the replay folder is inside a StarCraft Maps/Replays tree; no new paths. Mutalisk arrival is read from the Terran's held base polygons (map layout already in memory); no new I/O.
 ```
 
 <details>
 <summary>Older I/O safety audit entries (click to expand, five most recent)</summary>
 
 ```
+2026-12-04  OK. Dashboard browser tabs show the website icon and the title screpdb; the icon is a static file embedded in the binary with the rest of the frontend build, no new paths, network calls or allowlists.
 2026-12-03  OK. Zerg openers count Drones exactly instead of the old approximate "~N" label: larva-morph selections are capped by larvae that could still morph and floored by larva tags later proven to be Drones, every pool and hatch rung gets a filter pill, an Overlord egg cancelled by tag no longer counts toward the opener, a cancelled Extractor no longer counts as a building, a Drone ordered while the builder walks to the spot counts toward the building's supply, a re-tap on larvae that are already eggs morphs nothing, gas-first Pools are named by the supply at each placement (9 Gas 9 Pool), 13 Pool and 14 Hatch join the ladder, Nexus First, Forge Expand and 1 Gate Core split by the building that follows, 1-1-1 needs its Starport before the CC, Terran openers are named by building sequence with army composition as separate markers shown only when unusual for the matchup, and the three "(Other)" catch-alls are gone so unnamed openers stay unmatched; in-memory parsing and detection only, no new paths, network calls or allowlist changes.
 2026-12-03  OK. Refreshes the embedded ShieldBattery pro list from the TL.net post (adds True); data file only, no app code, paths or I/O surface change.
 2026-12-03  OK. Drops the ShieldBattery pro list CI check (TL.net now sends scripts to a bot check); scripts/sb-pros can read a browser-saved copy of the post via -page. Dev script and CI only, no app code, paths or I/O surface change.
 2026-12-03  OK. Hotkey cards show the player's most typical real game (second style and matchup labels when they split), median APM, main race first for built-in players, no closest-layout match; built-in pack data regenerated offline. Reads only replay data already in memory: no new paths, network calls or allowlists.
-2026-11-30  OK. Late-game hotkeys article: clearer wording for the two key-keeping habits, a note telling them apart, and three players added to the roster; static website content only, no app code, paths, network calls or allowlists change.
 ```
 
 </details>

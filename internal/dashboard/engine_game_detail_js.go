@@ -13,6 +13,8 @@ type digestMemo struct{}
 
 func (d *Dashboard) applyEngineToGameDetail(*workflowGameDetail) {}
 
+func (d *Dashboard) applyEngineResearch(*workflowGameDetail) {}
+
 func (d *Dashboard) applyEngineEvents(*workflowGameDetail, *models.MapContextLayout, map[int64]int) {}
 
 func (d *Dashboard) handlerEngineSnapshot(w http.ResponseWriter, _ *http.Request) {
