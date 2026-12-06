@@ -1,5 +1,18 @@
 [
   {
+    "date": "2026-12-06",
+    "kind": "release",
+    "version": "2.7.0",
+    "title": "Timing charts for Carrier switches and Mutalisks",
+    "items": [
+      "Game Events now catch more of what decides a game: Hydra busts and how they went, Vulture and Zergling run-bys, Maelstroms on Mutalisks, maxing out, Carrier switches in TvP and when the Terran first saw them, and Mutalisks reaching the Terran base with how many Turrets were up. Drops now say how they traded, and Shuttles or Dropships moving with an army no longer count as drops.",
+      "The Timings tab is new. Every unit, building, upgrade and research sits on one chart, drawn from when it started to when it finished, with each upgrade's own icon and its +1, +2 or +3. Type any name to add it, hover for exact times next to your opponent's, and the first of each gets a line with its precise time.",
+      "Two new charts in the Timings tab show how a game turned. The Carrier switch chart shows every Goliath built, both armies when the Fleet Beacon went up, when the Terran saw the switch and when they attacked. The Mutalisk chart shows every Spire, Mutalisk, Turret, Goliath and Valkyrie built, and what was ready when the first Mutalisks reached the Terran base. Rows in Game Events open the matching chart.",
+      "Build orders are now named by the exact buildings and supply they were made at, and the \"(Other)\" catch-alls are gone. Hotkey cards on player pages show the player's most typical game.",
+      "A new 🌶️ Settings tab lets you use all your CPU cores, update games analysed by an older version, and pick how many replays to load. Browser tabs now show the screpdb icon and name."
+    ]
+  },
+  {
     "date": "2026-11-29",
     "kind": "article",
     "title": "How progamers keep making units when they run out of hotkeys",

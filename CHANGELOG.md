@@ -8,7 +8,7 @@
 * Carrier switch and Mutalisk arrival events and charts, Timings tab and new game events ([#573](https://github.com/marianogappa/screpdb/issues/573)) ([344b2da](https://github.com/marianogappa/screpdb/commit/344b2da13b43e77b472a9a876971b374a9415eb0))
 * hotkey cards show the player's most typical game ([#566](https://github.com/marianogappa/screpdb/issues/566)) ([5731fcc](https://github.com/marianogappa/screpdb/commit/5731fcc34981a07c03ea748de7375b74b8c527ba))
 * name build orders by exact building sequence and supply ([#571](https://github.com/marianogappa/screpdb/issues/571)) ([6e908b4](https://github.com/marianogappa/screpdb/commit/6e908b4bc9ccea58a7e98e2f2507e4893ae63cea))
-* show the website icon and ScrepDB title on dashboard tabs ([#572](https://github.com/marianogappa/screpdb/issues/572)) ([80aa63a](https://github.com/marianogappa/screpdb/commit/80aa63a5cb2e715c357e0630272598b497f89866))
+* show the website icon and screpdb title on dashboard tabs ([#572](https://github.com/marianogappa/screpdb/issues/572)) ([80aa63a](https://github.com/marianogappa/screpdb/commit/80aa63a5cb2e715c357e0630272598b497f89866))
 * spicy settings tab for all cores, updating older games and the replay limit ([#568](https://github.com/marianogappa/screpdb/issues/568)) ([f1776de](https://github.com/marianogappa/screpdb/commit/f1776de7e87735530ada785e6f98ef58171cac7b))
 
 ## [2.6.0](https://github.com/marianogappa/screpdb/compare/v2.5.0...v2.6.0) (2026-11-29)
