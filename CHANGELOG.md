@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.7.1](https://github.com/marianogappa/screpdb/compare/v2.7.0...v2.7.1) (2026-12-06)
+
+
+### New
+
+* star games and leave a short note on them ([#575](https://github.com/marianogappa/screpdb/issues/575)) ([bbf41a2](https://github.com/marianogappa/screpdb/commit/bbf41a20dc656e3ba1a180f7ba4272b5fbd160ab))
+
 ## [2.7.0](https://github.com/marianogappa/screpdb/compare/v2.6.0...v2.7.0) (2026-12-06)
 
 
