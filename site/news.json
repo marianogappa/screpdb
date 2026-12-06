@@ -2,6 +2,16 @@
   {
     "date": "2026-12-06",
     "kind": "release",
+    "version": "2.7.1",
+    "title": "Star your games",
+    "items": [
+      "Star any game from its page and leave a short note on it, like why you want to watch it again. The note shows on the game in the games list, and the filter bar can show only your starred games.",
+      "Starred games always load, even when they are older than the number of replays you chose to load."
+    ]
+  },
+  {
+    "date": "2026-12-06",
+    "kind": "release",
     "version": "2.7.0",
     "title": "Timing charts for Carrier switches and Mutalisks",
     "items": [
