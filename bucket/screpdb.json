@@ -1,5 +1,5 @@
 {
-    "version": "2.6.0",
+    "version": "2.7.0",
     "description": "Advanced StarCraft: Brood War replay reporting tool (CLI + local dashboard).",
     "homepage": "https://github.com/marianogappa/screpdb",
     "license": "MIT",
@@ -17,12 +17,12 @@
     "architecture": {
         "64bit": {
             "url": [
-                "https://github.com/marianogappa/screpdb/releases/download/v2.6.0/screpdb-windows-amd64.exe",
-                "https://github.com/marianogappa/screpdb/releases/download/v2.6.0/screpdb-gui-windows-amd64.exe"
+                "https://github.com/marianogappa/screpdb/releases/download/v2.7.0/screpdb-windows-amd64.exe",
+                "https://github.com/marianogappa/screpdb/releases/download/v2.7.0/screpdb-gui-windows-amd64.exe"
             ],
             "hash": [
-                "40924c76f7816c48323b508f8d651a813c898a14fa195cb3920d463c597d87da",
-                "dc6af8ea1645d589e906cfa295b83e79566c83b2efe54dc85ead70a9d0247424"
+                "1e4488d504d96192f28cdc57bfbe0fe291f26326923b871c469326fccd920f07",
+                "0c44814bcb81a075bece6164c6f35fdeead44bb4b20fd7d295b40f04b330380d"
             ],
             "bin": [
                 [
