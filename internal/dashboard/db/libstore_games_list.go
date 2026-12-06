@@ -166,6 +166,7 @@ type libGamesFilter struct {
 	features   []libFeatureShape
 	matchups   map[string]struct{}
 	mapKind    libMapKindClause
+	onlyIDs    map[int64]struct{}
 }
 
 type libMapKindClause uint8
@@ -177,7 +178,7 @@ const (
 )
 
 func newLibGamesFilter(query GamesQuery) libGamesFilter {
-	f := libGamesFilter{nameNeedle: normalizeKey(query.NameContains)}
+	f := libGamesFilter{nameNeedle: normalizeKey(query.NameContains), onlyIDs: query.OnlyReplayIDs}
 	if len(query.PlayerKeys) > 0 {
 		f.playerKeys = make(map[string]struct{}, len(query.PlayerKeys))
 		for _, key := range query.PlayerKeys {
@@ -243,6 +244,11 @@ func libMapKindClauseFor(mapKindKeys []string) libMapKindClause {
 func (f libGamesFilter) matches(r *library.Replay) bool {
 	if r == nil {
 		return false
+	}
+	if f.onlyIDs != nil {
+		if _, ok := f.onlyIDs[r.ID]; !ok {
+			return false
+		}
 	}
 	if f.playerKeys != nil && !f.hasAnyPlayer(r) {
 		return false

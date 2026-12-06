@@ -21,6 +21,7 @@ import EngineSnapshotMap from './components/EngineSnapshotMap';
 import GameMap from './components/GameMap';
 import GamingSessionPanel from './components/GamingSessionPanel';
 import NoValue from './components/NoValue';
+import { StarButton, StarNoteInput } from './components/GameStar';
 import LanguageSwitcher from './components/LanguageSwitcher';
 import TimingExplorer from './components/charts/TimingExplorer';
 import BuildOrderTimelineRows from './components/charts/BuildOrderTimelineRows';
@@ -1960,18 +1961,19 @@ const elideGenericDropLabels = (labels) => {
 /** Featuring is the derived insight — the reason this table exists — so every
  *  marker renders. It used to crop to one row behind a "…" toggle, which hid
  *  content in 83 of 100 rows while the player names beside it rendered in full. */
-function FeaturingCell({ featuring, featuringKeys }) {
+function FeaturingCell({ featuring, featuringKeys, starred = false, starNote = '' }) {
   const t = useT();
   const keyByLabel = new Map((featuring || []).map((label, idx) => [label, featuringKeys?.[idx] || '']));
   const labels = elideGenericDropLabels(featuring || []);
 
-  if (labels.length === 0) {
+  if (labels.length === 0 && !starred) {
     return <span className="rd-no-feature">{t('games.noMarkers')}</span>;
   }
 
   return (
     <div className="workflow-featuring-wrap">
       <div className="workflow-pattern-pills">
+        {starred ? <StarPill note={starNote} otherLabels={labels} /> : null}
         {labels.map((pill, pillIdx) => {
           const key = keyByLabel.get(pill);
           return (
@@ -1982,6 +1984,20 @@ function FeaturingCell({ featuring, featuringKeys }) {
         })}
       </div>
     </div>
+  );
+}
+
+// The note is cut to the row's longest marker so a starred game never gets the widest pill.
+const STAR_PILL_MIN_CHARS = 10;
+function StarPill({ note, otherLabels }) {
+  const t = useT();
+  const text = String(note || '').trim();
+  const limit = Math.max(STAR_PILL_MIN_CHARS, ...otherLabels.map((label) => String(label).length));
+  const shown = text.length > limit ? `${text.slice(0, limit - 1).trimEnd()}…` : text;
+  return (
+    <span className="workflow-pattern-pill workflow-feature-pill game-star-pill" title={text || undefined}>
+      <span>★ {shown || t('omnibar.axis.starred')}</span>
+    </span>
   );
 }
 
@@ -2653,6 +2669,7 @@ function App() {
     featuring: [],
     matchup: [],
     mapKind: [],
+    starred: [],
     name: '',
   });
   const mainGamesTableRef = useRef(null);
@@ -2807,6 +2824,18 @@ function App() {
       setError(err.message);
     } finally {
       if (!silent && !stale()) setMainGamesLoading(false);
+    }
+  };
+
+  const updateGameStar = async (replayId, starred, note = '') => {
+    const apply = (game) => (game?.replay_id === replayId ? { ...game, starred, star_note: starred ? note : '' } : game);
+    setMainGames((prev) => prev.map(apply));
+    setMainGame((prev) => apply(prev));
+    try {
+      await api.setStar(replayId, { starred, note });
+      if (activeViewRef.current === 'games') void loadMainGames({ silent: true });
+    } catch (err) {
+      setError(err.message);
     }
   };
 
@@ -4073,6 +4102,7 @@ function App() {
       featuring: [],
       matchup: [],
       mapKind: [],
+      starred: [],
       name: '',
     });
   };
@@ -4415,7 +4445,7 @@ function App() {
                 <GameLength game={game} />
               </td>
               <td className="workflow-games-list-featuring">
-                <FeaturingCell featuring={game.featuring} featuringKeys={game.featuring_keys} />
+                <FeaturingCell featuring={game.featuring} featuringKeys={game.featuring_keys} starred={Boolean(game.starred)} starNote={game.star_note || ''} />
               </td>
             </tr>
           ))}
@@ -6289,6 +6319,28 @@ function App() {
                             </>
                           );
                         })()}
+                        {mainGame.starred ? (
+                          <div className="game-star-card game-star-card--on">
+                            <span className="game-star-glyph game-star-glyph--on" aria-hidden="true">★</span>
+                            <StarNoteInput
+                              note={mainGame.star_note || ''}
+                              onSave={(note) => { void updateGameStar(mainGame.replay_id, true, note); }}
+                            />
+                            <button
+                              type="button"
+                              className="game-star-unstar"
+                              aria-label={t('games.star.remove')}
+                              title={t('games.star.remove')}
+                              onClick={() => { void updateGameStar(mainGame.replay_id, false); }}
+                            >
+                              ×
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="game-star-card">
+                            <StarButton starred={false} onToggle={() => { void updateGameStar(mainGame.replay_id, true); }} />
+                          </div>
+                        )}
                       </div>
                     </div>
                     <div className={`workflow-player-table${mainGameShowsSkill ? ' workflow-player-table--skill' : ''}`} style={{ '--workflow-player-name-width': `${mainPlayerNameWidthCh}ch` }}>

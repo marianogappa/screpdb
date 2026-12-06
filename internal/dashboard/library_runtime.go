@@ -34,6 +34,7 @@ type libraryRuntime struct {
 	store    *dashboarddb.LibStore
 	manager  *load.Manager
 	hub      *libraryHub
+	stars    *starStore
 
 	// sampleSetAutoLoaded records that no replay folder could be found and the
 	// bundled example replays were used instead, so the browser can say so.
@@ -97,6 +98,7 @@ func newLibraryRuntime(ctx context.Context, opts libraryRuntimeOptions) (*librar
 		games:    games,
 		store:    store,
 		hub:      opts.Hub,
+		stars:    newStarStore(root),
 	}
 
 	folder, err := runtime.resolveFolder(ctx, opts.ReplayDir)
@@ -107,7 +109,7 @@ func newLibraryRuntime(ctx context.Context, opts libraryRuntimeOptions) (*librar
 
 	runtime.manager = load.NewManager(lib, load.ManagerOptions{
 		Folder: folder,
-		Loader: load.Options{Log: runtime.log, MaxReplays: settings.Settings().MaxReplays},
+		Loader: load.Options{Log: runtime.log, MaxReplays: settings.Settings().MaxReplays, KeepPastCap: runtime.stars.hasPath},
 		Watch:  watch.Options{},
 		Log:    runtime.log,
 	})

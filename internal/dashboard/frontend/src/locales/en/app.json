@@ -699,5 +699,8 @@
   "timings.muta.moreTurrets": "more Turrets than usual",
   "timings.muta.building": "{count} still building",
   "timings.muta.arriveTip": "Progamers usually have {low} to {high} Turrets up when the first Mutalisks arrive",
-  "timings.tip.started": "started {time}"
+  "timings.tip.started": "started {time}",
+  "games.star.add": "Star this game",
+  "games.star.remove": "Unstar this game",
+  "games.star.notePlaceholder": "Add a short note"
 }

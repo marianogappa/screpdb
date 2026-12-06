@@ -103,7 +103,10 @@ func (d *Dashboard) GamesList(ctx context.Context, request apigen.GamesListReque
 	if request.Params.Name != nil {
 		filters.NameContains = strings.TrimSpace(*request.Params.Name)
 	}
-	query := buildGamesQuery(filters)
+	if request.Params.Starred != nil {
+		filters.OnlyStarred = len(parseCSVQueryValues(*request.Params.Starred, true)) > 0
+	}
+	query := d.buildGamesQuery(filters)
 	total, err := d.dbStore.CountGames(ctx, query)
 	if err != nil {
 		return nil, dashboardservice.WithStatus(http.StatusInternalServerError, err)
@@ -138,6 +141,12 @@ func (d *Dashboard) GamesList(ctx context.Context, request apigen.GamesListReque
 	}
 	if err := d.populateWorkflowGameListFeaturing(items); err != nil {
 		return nil, dashboardservice.WithStatus(http.StatusInternalServerError, err)
+	}
+	for i := range items {
+		if star, ok := d.starOf(items[i].ReplayID); ok {
+			items[i].Starred = true
+			items[i].StarNote = star.Note
+		}
 	}
 	filterOptions, err := d.workflowGamesListFilterOptions()
 	if err != nil {
@@ -174,6 +183,10 @@ func (d *Dashboard) GameDetail(_ context.Context, request apigen.GameDetailReque
 	detail.EngineUpgrading = !detail.EnginePending && d.engineUpgrading(id)
 	detail.CompleteCopyUnplayable = fallback
 	detail.CanStage = fileops.InStarCraftReplays(d.library.Folder())
+	if star, ok := d.starOf(id); ok {
+		detail.Starred = true
+		detail.StarNote = star.Note
+	}
 	return detail, nil
 }
 

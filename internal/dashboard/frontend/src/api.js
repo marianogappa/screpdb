@@ -172,12 +172,28 @@ export const api = {
     mapKindFilters.forEach((value) => {
       if (String(value || '').trim()) params.append('map_kind', String(value).trim());
     });
+    (Array.isArray(filters.starred) ? filters.starred : []).forEach((value) => {
+      if (String(value || '').trim()) params.append('starred', String(value).trim());
+    });
     const name = String(filters.name || '').trim();
     if (name) params.set('name', name);
     const response = await fetch(`${API_BASE}/games?${params.toString()}`);
     if (!response.ok) {
       const text = await response.text();
       throw new Error(text || 'Failed to list games');
+    }
+    return response.json();
+  },
+
+  setStar: async (replayId, { starred, note = '' }) => {
+    const response = await fetch(`${API_BASE}/custom/games/${encodeURIComponent(replayId)}/star`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ starred, note }),
+    });
+    if (!response.ok) {
+      const text = await response.text();
+      throw new Error(text || 'Failed to save star');
     }
     return response.json();
   },

@@ -227,5 +227,6 @@
   "spicy.cap.cost": "More replays mean a slower start and a longer analysis.",
   "spicy.cap.all": "All",
   "spicy.error": "Could not save that. Try again.",
-  "spicy.update.checking": "Checking which games were analysed by an older version…"
+  "spicy.update.checking": "Checking which games were analysed by an older version…",
+  "omnibar.axis.starred": "Starred"
 }
