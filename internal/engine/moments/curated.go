@@ -144,6 +144,8 @@ type Event struct {
 	RebuiltAfter int `json:",omitempty"`
 	// Carrier is the Terran's reaction to a carrier_switch.
 	Carrier *CarrierReaction `json:",omitempty"`
+	// Muta is what met the first Mutalisks on a muta_arrival.
+	Muta *MutaArrival `json:",omitempty"`
 }
 
 const (
@@ -225,6 +227,7 @@ func Detect(d *engine.Digest, bases []Base, players []Player) []Event {
 	out = append(out, g.mechTransition()...)
 	out = append(out, g.maxedOut()...)
 	out = append(out, g.carrierSwitch()...)
+	out = append(out, g.mutaArrivals()...)
 	lastShown := min(g.trusted-1, second(d.LastFrame))
 	kept := out[:0]
 	for _, e := range out {

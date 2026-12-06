@@ -148,6 +148,9 @@ func (d *Dashboard) applyEngineEvents(detail *workflowGameDetail, layout *models
 		if r := m.Carrier; r != nil {
 			e.CarrierReaction = carrierReactionOf(r)
 		}
+		if a := m.Muta; a != nil {
+			e.MutaArrival = &workflowMutaArrival{Mutas: int64(a.Mutas), TurretsUp: int64(a.TurretsUp), TurretsBuilding: int64(a.TurretsBuilding)}
+		}
 		for _, p := range m.Parts {
 			if part, ok := toEvent(p); ok {
 				part.Base, part.Engine = nil, nil
@@ -396,34 +399,7 @@ func (d *Dashboard) engineFeatures(checksum [32]byte, dg *engine.Digest) (featur
 	return features
 }
 
-func libraryBases(layout *library.MapLayout) []moments.Base {
-	naturals := map[string]bool{}
-	for _, b := range layout.Bases {
-		if isStartKind(b.Kind) {
-			naturals[b.NaturalExpansion] = true
-		}
-	}
-	bases := make([]moments.Base, 0, len(layout.Bases))
-	for _, b := range layout.Bases {
-		kind := moments.BaseExpansion
-		switch {
-		case isStartKind(b.Kind):
-			kind = moments.BaseStart
-		case naturals[b.Name]:
-			kind = moments.BaseNatural
-		}
-		poly := make([][2]int32, len(b.Polygon))
-		for i, pt := range b.Polygon {
-			poly[i] = [2]int32{pt.X, pt.Y}
-		}
-		var chokes []moments.Choke
-		for _, c := range b.Chokes {
-			chokes = append(chokes, moments.Choke{X: c.X, Y: c.Y, To: c.To})
-		}
-		bases = append(bases, moments.Base{Kind: kind, X: b.CenterX, Y: b.CenterY, Polygon: poly, Chokes: chokes})
-	}
-	return bases
-}
+func libraryBases(layout *library.MapLayout) []moments.Base { return moments.LayoutBases(layout) }
 
 func isStartKind(kind string) bool {
 	return strings.EqualFold(kind, "start") || strings.EqualFold(kind, "starting")

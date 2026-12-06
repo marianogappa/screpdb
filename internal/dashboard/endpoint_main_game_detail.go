@@ -120,6 +120,7 @@ func (d *Dashboard) buildWorkflowGameDetail(replayID int64) (workflowGameDetail,
 	if err := d.populateTimingsForGameDetail(&detail); err != nil {
 		return detail, err
 	}
+	d.applyEngineResearch(&detail)
 	if err := d.populateMarkersForGameDetail(&detail); err != nil {
 		return detail, err
 	}
@@ -441,6 +442,21 @@ func (d *Dashboard) populateUnitsBySliceForGameDetail(detail *workflowGameDetail
 	return nil
 }
 
+// doneSecond is when a production finished: the engine's completion when known, else its start plus the
+// unit's build time, else zero.
+func doneSecond(row unitProductionRow, start int64) int64 {
+	if row.CompletedSecond != nil {
+		return *row.CompletedSecond
+	}
+	if t := buildTimeFor(row.UnitType); t > 0 {
+		return start + int64(t)
+	}
+	if t, ok := models.BuildTimeOf(row.UnitType); ok {
+		return start + int64(t)
+	}
+	return 0
+}
+
 // buildUnitsBySlice fills the early build order, the full production timeline and the per-slice unit
 // counts. A cancelled production shows in the early build order only, marked, and counts nowhere.
 func buildUnitsBySlice(detail *workflowGameDetail, rows []unitProductionRow) {
@@ -477,6 +493,7 @@ func buildUnitsBySlice(detail *workflowGameDetail, rows []unitProductionRow) {
 				UnitType:   unitType,
 				IsBuilding: isBuilding,
 				Count:      inc,
+				DoneSecond: doneSecond(row, second),
 			})
 		}
 

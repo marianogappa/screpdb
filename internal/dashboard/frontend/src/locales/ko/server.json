@@ -755,5 +755,6 @@
   "server.marker.bo_9_gas_9_pool.games_list.label": "9가스 9풀",
   "server.marker.bo_9_gas_9_pool.name": "9가스 9풀",
   "server.marker.bo_9_gas_9_pool.summary_player.label": "9가스 9풀",
-  "server.game_event.carrier_spotted.label": "캐리어 발견"
+  "server.game_event.carrier_spotted.label": "캐리어 발견",
+  "server.game_event.muta_arrival.label": "뮤탈리스크 도착"
 }

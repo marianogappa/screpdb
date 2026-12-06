@@ -173,6 +173,7 @@ func (d *Dashboard) GameDetail(_ context.Context, request apigen.GameDetailReque
 	detail.EngineUnavailable = !detail.EnginePending && d.engineUnavailable(id)
 	detail.EngineUpgrading = !detail.EnginePending && d.engineUpgrading(id)
 	detail.CompleteCopyUnplayable = fallback
+	detail.CanStage = fileops.InStarCraftReplays(d.library.Folder())
 	return detail, nil
 }
 
@@ -201,6 +202,9 @@ func (d *Dashboard) GameSee(ctx context.Context, request apigen.GameSeeRequestOb
 	ingestDirPath := d.library.Folder()
 	if ingestDirPath == "" {
 		return nil, dashboardservice.WithStatus(http.StatusInternalServerError, errors.New("Replay ingestion directory is not set; cannot move replay file"))
+	}
+	if !fileops.InStarCraftReplays(ingestDirPath) {
+		return nil, dashboardservice.WithStatus(http.StatusConflict, errors.New("the replay folder is not inside StarCraft's Maps/Replays, so StarCraft would not list a staged replay"))
 	}
 	destinationDirPath := path.Join(ingestDirPath, seeReplayFolderName)
 	destinationFilePath := path.Join(destinationDirPath, seeReplayFilename)

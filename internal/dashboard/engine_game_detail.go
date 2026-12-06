@@ -109,6 +109,50 @@ func (d *Dashboard) applyEngineToGameDetail(detail *workflowGameDetail) {
 	populateEconomyCurves(detail, dg, playerBySlot)
 }
 
+// applyEngineResearch swaps the command-read upgrade and tech timings for what the engine saw researched,
+// with when each one finished. Cancelled research does not count.
+func (d *Dashboard) applyEngineResearch(detail *workflowGameDetail) {
+	dg, rec := d.engineDigest(detail.ReplayID)
+	if dg == nil || len(dg.Research) == 0 {
+		return
+	}
+	playerBySlot := map[int8]int64{}
+	for ordinal, p := range rec.Players {
+		playerBySlot[int8(p.Slot)] = library.PlayerID(rec.ID, uint8(ordinal))
+	}
+	upgrades, upgradeOrder := initPlayerTimingSeries(detail.Players)
+	tech, techOrder := initPlayerTimingSeries(detail.Players)
+	for _, r := range dg.Research {
+		playerID, ok := playerBySlot[r.Owner]
+		if !ok || r.Cancel != engine.NoFrame {
+			continue
+		}
+		p := workflowTimingPoint{Second: frameSecond(r.Start), Order: 1}
+		if r.Complete != engine.NoFrame {
+			p.DoneSecond = frameSecond(r.Complete)
+		}
+		series := tech
+		if r.Upgrade {
+			u := repcmd.UpgradeByID(r.ID)
+			if u == nil {
+				continue
+			}
+			p.Label, p.Order, series = u.Name, int64(max(r.Level, 1)), upgrades
+		} else {
+			t := repcmd.TechByID(r.ID)
+			if t == nil {
+				continue
+			}
+			p.Label = t.Name
+		}
+		if s, ok := series[playerID]; ok {
+			s.Points = append(s.Points, p)
+		}
+	}
+	detail.Timings.Upgrades = orderedTimingSeries(upgrades, upgradeOrder)
+	detail.Timings.Tech = orderedTimingSeries(tech, techOrder)
+}
+
 const (
 	economyStepSeconds = 5
 	// incomeWindowSamples is about a minute of economy samples, which the engine takes every second.

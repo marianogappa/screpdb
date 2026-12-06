@@ -22,9 +22,10 @@ import GameMap from './components/GameMap';
 import GamingSessionPanel from './components/GamingSessionPanel';
 import NoValue from './components/NoValue';
 import LanguageSwitcher from './components/LanguageSwitcher';
-import TimingScatterRows from './components/charts/TimingScatterRows';
+import TimingExplorer from './components/charts/TimingExplorer';
 import BuildOrderTimelineRows from './components/charts/BuildOrderTimelineRows';
 import MutaliskTimingChart from './components/charts/MutaliskTimingChart';
+import MutaliskWave from './components/charts/MutaliskWave';
 import SupplyTimeline from './components/charts/SupplyTimeline';
 import EconomyTab from './components/charts/EconomyTab';
 import { baseOutline } from './lib/baseOutline';
@@ -34,7 +35,6 @@ import HotkeySignature from './components/charts/HotkeySignature';
 import OneRowPills from './components/OneRowPills';
 import YouAlsoPlayAs from './components/YouAlsoPlayAs';
 import PlayerInsights from './components/PlayerInsights';
-import OtherTimings from './components/charts/OtherTimings';
 import CarrierTimings from './components/charts/CarrierTimings';
 import { useChartFocus, chartMarkSecond } from './lib/chartFocus';
 import AllianceTimeline from './components/charts/AllianceTimeline';
@@ -396,6 +396,20 @@ const GameProgress = ({ progress }) => (
 
 // Strong pills are the insights: they outrank the other game event pills for the one row there is room for.
 const isStrongPill = (pill) => String(pill?.className || '').includes('workflow-pattern-pill-strong');
+
+const TIMING_VIEW_LABELS = {
+  all: 'timings.category.all',
+  carrier: 'timings.category.carrier',
+  mutalisk: 'game.tabs.mutaTiming',
+  supply: 'game.tabs.supply',
+};
+
+// eventChartView is the Timings view that charts a game event, if any.
+const eventChartView = (event, hasMutaliskChart) => {
+  if ((event?.type === 'carrier_switch' || event?.type === 'carrier_spotted') && event?.carrier_reaction) return 'carrier';
+  if (event?.type === 'muta_arrival' && hasMutaliskChart) return 'mutalisk';
+  return '';
+};
 
 // opensCarrierChart says a Carrier switch is shown on its own Timings chart rather than in Game Events.
 const opensCarrierChart = (event) => event?.type === 'carrier_switch' && Boolean(event?.carrier_reaction);
@@ -851,6 +865,22 @@ const carrierProduction = (r) => {
   return ['events.carrier.goliathsSteady', {}];
 };
 
+// mutaArrivalSentence is a muta_arrival event as [key, params] parts: how many Mutalisks came and the Turrets
+// that met them.
+const mutaArrivalSentence = (t, event) => {
+  const a = event?.muta_arrival;
+  const mutas = Number(a?.mutas || 0);
+  const out = [['events.sentence.mutaArrival', { mutas: mutas > 0 ? t.plural('events.muta.mutasReach', mutas) : t('events.muta.someMutasReach') }]];
+  if (!a) return out;
+  const up = Number(a.turrets_up || 0);
+  const building = Number(a.turrets_building || 0);
+  if (up > 0 && building > 0) out.push(['events.muta.turretsUpAndBuilding', { up: t.plural('events.muta.turrets', up), count: building }]);
+  else if (up > 0) out.push(['events.muta.turretsUp', { up: t.plural('events.muta.turrets', up) }]);
+  else if (building > 0) out.push(['events.muta.turretsBuilding', { building: t.plural('events.muta.turrets', building) }]);
+  else out.push(['events.muta.noTurrets', {}]);
+  return out;
+};
+
 // carrierSentence is a Carrier switch event as [key, params] parts a sentence builder joins. The switch says how
 // far it got before the Terran saw it; the sighting says how the Terran's Goliath production changed and when
 // they attacked.
@@ -998,6 +1028,10 @@ const gameEventLeadDescription = (event, registry) => {
   if (eventType === 'carrier_switch' || eventType === 'carrier_spotted') {
     if (!actor) return t(eventType === 'carrier_switch' ? 'events.carrierSwitch' : 'events.carrierSpotted');
     return carrierSentence(eventType, event).map(([key, params]) => t(key, { actor, target, ...params })).join('');
+  }
+  if (eventType === 'muta_arrival') {
+    if (!actor || !target) return t('events.mutaArrival');
+    return mutaArrivalSentence(t, event).map(([key, params]) => t(key, { actor, target, ...params })).join('');
   }
   if (eventType === 'maxed_out') return actor ? t('events.sentence.maxedOut', { actor }) : t('events.maxedOut');
   return fallbackEventName(event);
@@ -1696,6 +1730,10 @@ const renderGameEventLeadDescription = (event, registry, playerRaceByID) => {
     if (!actorName) return t(eventType === 'carrier_switch' ? 'events.carrierSwitch' : 'events.carrierSpotted');
     return carrierSentence(eventType, event).map(([key, params]) => <React.Fragment key={key}>{fill(key, { actor: actorSpan, target: targetSpan, ...params })}</React.Fragment>);
   }
+  if (eventType === 'muta_arrival') {
+    if (!actorName || !targetName) return t('events.mutaArrival');
+    return mutaArrivalSentence(t, event).map(([key, params]) => <React.Fragment key={key}>{fill(key, { actor: actorSpan, target: targetSpan, ...params })}</React.Fragment>);
+  }
   if (eventType === 'maxed_out') return actorName ? fill('events.sentence.maxedOut', { actor: actorSpan }) : t('events.maxedOut');
   return fallbackEventName(event);
 };
@@ -2225,22 +2263,6 @@ const eventActorID = (event) => {
   return Number.isFinite(id) && id > 0 ? id : null;
 };
 
-const raceRank = (race) => {
-  const value = String(race || '').trim().toLowerCase();
-  if (value === 'terran') return 0;
-  if (value === 'zerg') return 1;
-  if (value === 'protoss') return 2;
-  return 3;
-};
-
-const getGasMarkerIconForRace = (race) => {
-  const value = String(race || '').trim().toLowerCase();
-  if (value === 'terran') return getUnitIcon('refinery');
-  if (value === 'zerg') return getUnitIcon('extractor');
-  if (value === 'protoss') return getUnitIcon('assimilator');
-  return getUnitIcon('extractor');
-};
-
 const getExpansionMarkerIconForRace = (race, opts) => {
   const value = String(race || '').trim().toLowerCase();
   if (value === 'terran') return getUnitIcon('commandcenter', opts);
@@ -2249,165 +2271,6 @@ const getExpansionMarkerIconForRace = (race, opts) => {
   return null;
 };
 
-const normalizeTimingDisplayLabel = (label) => {
-  const text = String(label || '').trim();
-  const match = text.match(/\(([^)]+)\)/);
-  if (match && match[1]) return match[1].trim();
-  return text;
-};
-
-const INLINE_UPGRADE_LABEL_MAP = {
-  'Protoss Air Armor': 'Air Armor',
-  'Protoss Air Weapons': 'Air ⚔️',
-  'Protoss Ground Armor': 'Grnd Armor',
-  'Protoss Ground Weapons': 'Grnd ⚔️',
-  'Protoss Plasma Shields': 'Shields',
-  'Terran Ship Weapons': 'Ship ⚔️',
-  'Terran Vehicle Plating': 'Vehicle 🛡️',
-  'Terran Vehicle Weapons': 'Vehicle ⚔️',
-  'Zerg Carapace': '🛡️',
-  'Zerg Flyer Attacks': '🦋 ⚔️',
-  'Zerg Melee Attacks': 'Melee ⚔️',
-  'Zerg Missile Attacks': 'Missile ⚔️',
-};
-
-const inlineTimingUpgradeLabel = (label, order) => {
-  const base = String(label || '').trim();
-  const abbreviated = INLINE_UPGRADE_LABEL_MAP[base];
-  if (!abbreviated) return normalizeTimingDisplayLabel(base);
-  const level = Math.max(1, Number(order) || 1);
-  return `${abbreviated} +${level}`;
-};
-
-const HP_UPGRADE_NAMES = new Set([
-  'Terran Infantry Armor',
-  'Terran Vehicle Plating',
-  'Terran Ship Plating',
-  'Zerg Carapace',
-  'Zerg Flyer Carapace',
-  'Protoss Ground Armor',
-  'Protoss Air Armor',
-  'Terran Infantry Weapons',
-  'Terran Vehicle Weapons',
-  'Terran Ship Weapons',
-  'Zerg Melee Attacks',
-  'Zerg Missile Attacks',
-  'Zerg Flyer Attacks',
-  'Protoss Ground Weapons',
-  'Protoss Air Weapons',
-  'Protoss Plasma Shields',
-]);
-
-const setHasUpgradeLoose = (upgradeSet, upgradeName) => {
-  const value = String(upgradeName || '').trim();
-  if (!value) return false;
-  if (upgradeSet.has(value)) return true;
-  for (const known of upgradeSet) {
-    if (value.startsWith(`${known} `) || value.startsWith(`${known}+`) || value.startsWith(`${known} +`)) {
-      return true;
-    }
-  }
-  return false;
-};
-
-const UNIT_RANGE_UPGRADE_NAMES = new Set([
-  'U-238 Shells (Marine Range)',
-  'Ocular Implants (Ghost Sight)',
-  'Antennae (Overlord Sight)',
-  'Grooved Spines (Hydralisk Range)',
-  'Singularity Charge (Dragoon Range)',
-  'Sensor Array (Observer Sight)',
-  'Charon Boosters (Goliath Range)',
-  'Apial Sensors (Scout Sight)',
-]);
-
-const UNIT_SPEED_UPGRADE_NAMES = new Set([
-  'Ion Thrusters (Vulture Speed)',
-  'Pneumatized Carapace (Overlord Speed)',
-  'Metabolic Boost (Zergling Speed)',
-  'Muscular Augments (Hydralisk Speed)',
-  'Leg Enhancement (Zealot Speed)',
-  'Gravitic Drive (Shuttle Speed)',
-  'Gravitic Booster (Observer Speed)',
-  'Gravitic Thrusters (Scout Speed)',
-  'Anabolic Synthesis (Ultralisk Speed)',
-]);
-
-const ENERGY_UPGRADE_NAMES = new Set([
-  'Titan Reactor (Science Vessel Energy)',
-  'Moebius Reactor (Ghost Energy)',
-  'Apollo Reactor (Wraith Energy)',
-  'Colossus Reactor (Battle Cruiser Energy)',
-  'Gamete Meiosis (Queen Energy)',
-  'Defiler Energy',
-  'Khaydarin Core (Arbiter Energy)',
-  'Argus Jewel (Corsair Energy)',
-  'Khaydarin Amulet (Templar Energy)',
-  'Argus Talisman (Dark Archon Energy)',
-  'Caduceus Reactor (Medic Energy)',
-]);
-
-const CAPACITY_COOLDOWN_DAMAGE_UPGRADE_NAMES = new Set([
-  'Scarab Damage',
-  'Reaver Capacity',
-  'Carrier Capacity',
-  'Chitinous Plating (Ultralisk Armor)',
-  'Adrenal Glands (Zergling Attack)',
-  'Ventral Sacs (Overlord Transport)',
-]);
-
-const upgradeCategoryForName = (upgradeName) => {
-  const value = String(upgradeName || '').trim();
-  if (setHasUpgradeLoose(HP_UPGRADE_NAMES, value)) return 'hp_upgrades';
-  if (setHasUpgradeLoose(UNIT_RANGE_UPGRADE_NAMES, value)) return 'unit_range';
-  if (setHasUpgradeLoose(UNIT_SPEED_UPGRADE_NAMES, value)) return 'unit_speed';
-  if (setHasUpgradeLoose(ENERGY_UPGRADE_NAMES, value)) return 'energy';
-  if (setHasUpgradeLoose(CAPACITY_COOLDOWN_DAMAGE_UPGRADE_NAMES, value)) return 'capacity_cooldown_damage';
-  return 'capacity_cooldown_damage';
-};
-
-// Top-level timing tabs:
-//   * Expansion & Gas — both economic timings overlaid (image markers).
-//   * Upgrades & Tech — non-HP research families overlaid via checkboxes,
-//     colour-coded, with the item name on each dot.
-//   * HP Upgrades — weapon/armor/shield tiers, with a per-race filter (these
-//     repeat per level and differ per race, so they need their own view).
-const TIMING_CATEGORY_CONFIG = [
-  { id: 'expansion_gas', labelKey: 'timings.category.expansionGas', source: 'expansion_gas', markerMode: 'image' },
-  { id: 'research', labelKey: 'timings.category.research', source: 'research' },
-  { id: 'hp_upgrades', labelKey: 'timings.category.hpUpgrades', source: 'upgrades' },
-];
-
-// Sub-categories overlaid within the "Upgrades & Tech" tab. Each carries a
-// distinct colour so overlaid families stay visually separable. HP upgrades
-// are intentionally excluded — they have their own tab.
-const RESEARCH_SUBCATEGORIES = [
-  { id: 'unit_range', labelKey: 'timings.sub.unitRange', source: 'upgrades', color: '#60a5fa' },
-  { id: 'unit_speed', labelKey: 'timings.sub.unitSpeed', source: 'upgrades', color: '#a78bfa' },
-  { id: 'energy', labelKey: 'timings.sub.energy', source: 'upgrades', color: '#22d3ee' },
-  { id: 'capacity_cooldown_damage', labelKey: 'timings.sub.capacity', source: 'upgrades', color: '#f472b6' },
-  { id: 'tech', labelKey: 'timings.sub.tech', source: 'tech', color: '#84cc16' },
-];
-
-const RESEARCH_SUBCATEGORY_BY_ID = Object.fromEntries(RESEARCH_SUBCATEGORIES.map((s) => [s.id, s]));
-
-// Sensible default overlay: the timings most players actually compare —
-// movement/range upgrades and tech — without the rarer energy/capacity noise.
-const DEFAULT_RESEARCH_SUBCATEGORIES = ['unit_range', 'unit_speed', 'tech'];
-
-const TIMING_RACE_ORDER = ['terran', 'zerg', 'protoss'];
-
-const DEFAULT_HP_UPGRADE_BY_RACE = {
-  terran: 'Terran Vehicle Weapons',
-  protoss: 'Protoss Ground Weapons',
-  zerg: 'Zerg Carapace',
-};
-
-const racePrefixForUpgrade = (race) => {
-  const value = String(race || '').trim().toLowerCase();
-  if (!value) return '';
-  return `${value.charAt(0).toUpperCase()}${value.slice(1)} `;
-};
 
 const prettyRaceName = (race) => {
   const value = String(race || '').trim().toLowerCase();
@@ -2506,6 +2369,11 @@ const filterSummaryPillPatterns = (patterns, trustGameEventsForDrops = false) =>
 };
 
 // findPatternEvent is the game event a marker pill is about: the same kind, by the same player, near its time.
+// MUTALISK_TIMING_PATTERNS are the marker pills the Mutalisk timing chart in Timings explains.
+const MUTALISK_TIMING_PATTERNS = new Set(['mutalisk_timing', 'turret_timing']);
+const opensMutaliskChart = (game, pattern) => MUTALISK_TIMING_PATTERNS.has(String(pattern?.event_type || ''))
+  && Array.isArray(game?.mutalisk_timing_chart) && game.mutalisk_timing_chart.length > 0;
+
 const findPatternEvent = (events, player, pattern) => {
   const kinds = PATTERN_EVENT_TYPES[pattern?.event_type] || [normalizeEventType(pattern?.event_type)];
   const at = Number(pattern?.detected_second);
@@ -2891,18 +2759,7 @@ function App() {
   const [productionView, setProductionView] = useState('all');
   const [productionSubFilter, setProductionSubFilter] = useState('all');
   const [productionNameFilter, setProductionNameFilter] = useState('');
-  const [mainTimingCategory, setMainTimingCategory] = useState('expansion_gas');
-  const [mainResearchSubcategories, setMainResearchSubcategories] = useState(DEFAULT_RESEARCH_SUBCATEGORIES);
-  const toggleResearchSubcategory = (id) => {
-    setMainResearchSubcategories((prev) => (
-      prev.includes(id) ? prev.filter((s) => s !== id) : [...prev, id]
-    ));
-  };
-  const [mainHpUpgradeFilters, setMainHpUpgradeFilters] = useState({
-    terran: DEFAULT_HP_UPGRADE_BY_RACE.terran,
-    zerg: DEFAULT_HP_UPGRADE_BY_RACE.zerg,
-    protoss: DEFAULT_HP_UPGRADE_BY_RACE.protoss,
-  });
+  const [mainTimingCategory, setMainTimingCategory] = useState(() => initialMainRoute.timing || 'all');
 
   const loadGlobalReplayFilterConfig = async () => {
     const data = await api.getGlobalReplayFilter();
@@ -3134,9 +2991,6 @@ function App() {
         nextTab = 'summary';
       }
       const hasMutaliskTiming = Array.isArray(data?.mutalisk_timing_chart) && data.mutalisk_timing_chart.length > 0;
-      if (nextTab === 'mutalisk-timing' && !hasMutaliskTiming) {
-        nextTab = 'summary';
-      }
       const carrierChart = opensCarrierChart(options.initialEvent);
       if (options.initialEvent) nextTab = carrierChart ? 'timings' : 'events';
       pendingGameEventRef.current = carrierChart ? null : options.initialEvent || null;
@@ -3150,13 +3004,11 @@ function App() {
       setProductionView('all');
       setProductionSubFilter('all');
       setProductionNameFilter('');
-      setMainTimingCategory(carrierChart ? 'carrier' : 'expansion_gas');
-      setMainResearchSubcategories(DEFAULT_RESEARCH_SUBCATEGORIES);
-      setMainHpUpgradeFilters({
-        terran: DEFAULT_HP_UPGRADE_BY_RACE.terran,
-        zerg: DEFAULT_HP_UPGRADE_BY_RACE.zerg,
-        protoss: DEFAULT_HP_UPGRADE_BY_RACE.protoss,
-      });
+      const wantTiming = options.initialTiming || 'all';
+      const timingAvailable = wantTiming === 'mutalisk' ? hasMutaliskTiming
+        : wantTiming === 'carrier' ? (data?.game_events || []).some(opensCarrierChart)
+          : true;
+      setMainTimingCategory(carrierChart ? 'carrier' : timingAvailable ? wantTiming : 'all');
       navigateMainView('game');
     } catch (err) {
       setError(err.message);
@@ -3391,7 +3243,7 @@ function App() {
 
   useEffect(() => {
     if (initialMainRoute.view === 'game' && initialMainRoute.replayId != null) {
-      void openMainGame(initialMainRoute.replayId, { initialGameTab: initialMainRoute.gameTab, initialBuildOrder: initialMainRoute.buildOrder });
+      void openMainGame(initialMainRoute.replayId, { initialGameTab: initialMainRoute.gameTab, initialBuildOrder: initialMainRoute.buildOrder, initialTiming: initialMainRoute.timing });
     } else if (initialMainRoute.view === 'player' && initialMainRoute.playerKey) {
       void openMainPlayer(initialMainRoute.playerKey, {
         initialPlayerTab: initialMainRoute.playerTab,
@@ -3676,6 +3528,7 @@ function App() {
       selectedPlayerKey,
       mainGameTab,
       mainGameBuildOrder,
+      mainTimingView: mainTimingCategory,
       mainPlayersTab,
       mainPlayerTab,
       mainPlayerSubtab,
@@ -3685,7 +3538,7 @@ function App() {
     }
     if (typeof window === 'undefined') return;
     window.history.pushState({ __spa: 1 }, '', mainRouteHref(next));
-  }, [activeView, selectedReplayId, selectedPlayerKey, mainGameTab, mainGameBuildOrder, mainPlayersTab, mainPlayerTab, mainPlayerSubtab]);
+  }, [activeView, selectedReplayId, selectedPlayerKey, mainGameTab, mainGameBuildOrder, mainTimingCategory, mainPlayersTab, mainPlayerTab, mainPlayerSubtab]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -3696,6 +3549,7 @@ function App() {
       setSelectedPlayerKey(r.playerKey || '');
       setMainGameTab(r.gameTab);
       setMainGameBuildOrder(r.buildOrder);
+      setMainTimingCategory(r.timing || 'all');
       setMainPlayersTab(r.playersTab);
       setMainPlayerTab(r.playerTab);
       setMainPlayerSubtab(r.playerSubtab || '');
@@ -4721,6 +4575,7 @@ function App() {
     );
   };
   const renderTurningPointCard = (key, labelKey, event, buttons, note) => {
+    if (!event && !buttons.some(Boolean) && !note) return null;
     return (
       <div key={key} className={event ? 'insight-why-watch' : 'insight-why-bare'}>
         {event ? (
@@ -4753,6 +4608,13 @@ function App() {
   // A marker pill opens the game event it matches, the same kind by the same player near its time, when the
   // events list shows one.
   const patternEventLink = (player, pattern) => {
+    if (opensMutaliskChart(mainGame, pattern)) {
+      return {
+        href: `?view=game&replay=${mainGame.replay_id}&gameTab=timings&timing=mutalisk`,
+        tab: 'timings',
+        onOpen: () => { setMainTimingCategory('mutalisk'); setMainGameTab('timings'); },
+      };
+    }
     const event = findPatternEvent(topicFilteredGameEvents, player, pattern);
     if (!event || !mainGame?.replay_id) return undefined;
     return { href: `?view=game&replay=${mainGame.replay_id}&gameTab=events`, tab: 'events', onOpen: () => openMainGameEvent(event) };
@@ -5715,202 +5577,14 @@ function App() {
     () => (Array.isArray(mainGame?.game_events) ? mainGame.game_events : []).find((e) => e?.type === 'carrier_switch' && e?.carrier_reaction) || null,
     [mainGame?.game_events],
   );
-  const mainTimingCategoryConfig = useMemo(
-    () => TIMING_CATEGORY_CONFIG.find((cfg) => cfg.id === mainTimingCategory) || TIMING_CATEGORY_CONFIG[0],
-    [mainTimingCategory],
-  );
-  const isResearchTiming = mainTimingCategory === 'research';
-  // Supply is a timing view, but not a scatter one: it renders its own chart
-  // instead of the shared TimingScatterRows the category config drives.
-  const isSupplyTiming = mainTimingCategory === 'supply' && !mainSupplyFromEngine;
-  const isHpTiming = mainTimingCategory === 'hp_upgrades';
-  const isExpansionGasTiming = mainTimingCategory === 'expansion_gas';
-  const mainTimingSeries = useMemo(() => {
-    const timings = mainGame?.timings || {};
-    const sortRows = (rows) => rows.sort((a, b) => {
-      const raceDiff = raceRank(mainPlayersById.get(a?.player_id)?.race) - raceRank(mainPlayersById.get(b?.player_id)?.race);
-      if (raceDiff !== 0) return raceDiff;
-      const nameA = String(a?.name || '').toLowerCase();
-      const nameB = String(b?.name || '').toLowerCase();
-      if (nameA !== nameB) return nameA.localeCompare(nameB);
-      return Number(a?.player_id || 0) - Number(b?.player_id || 0);
-    });
-    const withRace = (playerSeries, points) => {
-      const playerRace = String(mainPlayersById.get(playerSeries?.player_id)?.race || '').trim();
-      return {
-        ...playerSeries,
-        race: playerRace,
-        race_icon: getRaceIcon(playerRace),
-        points: points.map((p) => ({ ...p, race: playerRace })).sort((a, b) => a.second - b.second),
-      };
-    };
-    // Keyed by player_id, preserving the first series' metadata.
-    const mergeByPlayer = (collect) => {
-      const byPlayer = new Map();
-      const ensure = (ps) => {
-        const pid = ps?.player_id;
-        if (!byPlayer.has(pid)) byPlayer.set(pid, { ...ps, points: [] });
-        return byPlayer.get(pid);
-      };
-      collect(ensure);
-      return sortRows([...byPlayer.values()].map((row) => withRace(row, row.points)));
-    };
-
-    // "Expansion & Gas": both economic timings overlaid on one row per player,
-    // each shown with its own building/gas icon.
-    if (mainTimingCategoryConfig.source === 'expansion_gas') {
-      return mergeByPlayer((ensure) => {
-        const add = (series, isGas) => (Array.isArray(series) ? series : []).forEach((ps) => {
-          const row = ensure(ps);
-          const playerRace = String(mainPlayersById.get(ps?.player_id)?.race || '').trim();
-          (ps?.points || []).forEach((point) => {
-            const second = Number(point?.second);
-            if (!Number.isFinite(second)) return;
-            const order = Number(point?.order) || 0;
-            row.points.push({
-              ...point,
-              second,
-              order,
-              label: String(point?.label || '').trim(),
-              display_label: isGas ? t('timings.gasNumber', { n: order || 1 }) : t('timings.expansionNumber', { n: order || 1 }),
-              category: isGas ? 'gas' : 'expansion',
-              category_label: isGas ? t('timings.gas') : t('timings.expansion'),
-              marker_image: isGas ? getGasMarkerIconForRace(playerRace) : getExpansionMarkerIconForRace(playerRace),
-              marker_label: isGas ? t('timings.gasStructure') : t('timings.expansion'),
-              is_repeatable: false,
-              max_level: 1,
-            });
-          });
-        });
-        add(timings.expansion, false);
-        add(timings.gas, true);
-      });
-    }
-
-    // "Upgrades & Tech": merge the selected non-HP sub-categories per player so
-    // they overlay on one chart, each tinted by its sub-category colour and
-    // labelled with the upgrade/tech name.
-    if (mainTimingCategoryConfig.source === 'research') {
-      const selected = new Set(mainResearchSubcategories);
-      return mergeByPlayer((ensure) => {
-        if ([...selected].some((id) => id !== 'tech')) {
-          (Array.isArray(timings.upgrades) ? timings.upgrades : []).forEach((ps) => {
-            const row = ensure(ps);
-            (ps?.points || []).forEach((point) => {
-              const second = Number(point?.second);
-              if (!Number.isFinite(second)) return;
-              const rawLabel = String(point?.label || '').trim();
-              const cat = upgradeCategoryForName(rawLabel);
-              if (!selected.has(cat)) return;
-              const subcfg = RESEARCH_SUBCATEGORY_BY_ID[cat];
-              row.points.push({
-                ...point,
-                second,
-                order: Number(point?.order) || 0,
-                label: rawLabel,
-                display_label: normalizeTimingDisplayLabel(rawLabel),
-                category: cat,
-                category_label: subcfg ? t(subcfg.labelKey) : t('timings.category.upgrade'),
-                overlay_color: subcfg?.color || '',
-                is_repeatable: false,
-                max_level: 1,
-              });
-            });
-          });
-        }
-        if (selected.has('tech')) {
-          const techCfg = RESEARCH_SUBCATEGORY_BY_ID.tech;
-          (Array.isArray(timings.tech) ? timings.tech : []).forEach((ps) => {
-            const row = ensure(ps);
-            (ps?.points || []).forEach((point) => {
-              const second = Number(point?.second);
-              if (!Number.isFinite(second)) return;
-              const rawLabel = String(point?.label || '').trim();
-              row.points.push({
-                ...point,
-                second,
-                order: Number(point?.order) || 0,
-                label: rawLabel,
-                display_label: normalizeTimingDisplayLabel(rawLabel),
-                category: 'tech',
-                category_label: t(techCfg.labelKey),
-                overlay_color: techCfg.color,
-                is_repeatable: false,
-                max_level: 1,
-              });
-            });
-          });
-        }
-      });
-    }
-
-    // "HP Upgrades": every HP-tier point per player (filtered/labelled per race
-    // downstream by mainHpTimingByRace).
-    const rows = (Array.isArray(timings.upgrades) ? timings.upgrades : []).map((playerSeries) => {
-      const points = (Array.isArray(playerSeries?.points) ? playerSeries.points : [])
-        .map((point) => {
-          const second = Number(point?.second);
-          if (!Number.isFinite(second)) return null;
-          const rawLabel = String(point?.label || '').trim();
-          if (upgradeCategoryForName(rawLabel) !== 'hp_upgrades') return null;
-          const order = Number(point?.order) || 0;
-          return {
-            ...point,
-            second,
-            order,
-            label: rawLabel,
-            display_label: rawLabel,
-            category: 'hp_upgrades',
-            category_label: t('timings.category.hpUpgrades'),
-            is_repeatable: true,
-            max_level: 3,
-          };
-        })
-        .filter(Boolean);
-      return withRace(playerSeries, points);
-    });
-    return sortRows(rows);
-  }, [mainGame?.timings, mainTimingCategoryConfig, mainResearchSubcategories, mainPlayersById, t]);
-  const mainTimingColorBy = isResearchTiming ? 'category' : 'player';
-  const mainTimingNotice = isExpansionGasTiming
-    ? t('timings.expansionNotice')
-    : '';
-  const mainHpTimingByRace = useMemo(() => {
-    if (!isHpTiming) return [];
-    return TIMING_RACE_ORDER.map((race) => {
-      const raceSeries = mainTimingSeries.filter((playerSeries) => String(playerSeries?.race || '').trim().toLowerCase() === race);
-      const racePrefix = racePrefixForUpgrade(race);
-      const labelOptions = Array.from(new Set(
-        raceSeries.flatMap((playerSeries) => (playerSeries?.points || []).map((point) => String(point?.label || '').trim()))
-          .filter((label) => {
-            if (!label) return false;
-            if (!racePrefix) return true;
-            return label.startsWith(racePrefix);
-          }),
-      )).sort((a, b) => a.localeCompare(b));
-      const selectedValue = String(mainHpUpgradeFilters[race] || '').trim();
-      const defaultForRace = String(DEFAULT_HP_UPGRADE_BY_RACE[race] || '').trim();
-      const selected = labelOptions.includes(selectedValue)
-        ? selectedValue
-        : (labelOptions.includes(defaultForRace) ? defaultForRace : (labelOptions[0] || ''));
-      const filteredSeries = raceSeries.map((playerSeries) => ({
-        ...playerSeries,
-        points: (playerSeries?.points || [])
-          .filter((point) => selected && String(point?.label || '').trim() === selected)
-          .map((point) => ({
-            ...point,
-            display_label: `+${Math.max(1, Number(point?.order) || 1)}`,
-          })),
-      }));
-      return {
-        race,
-        raceLabel: prettyRaceName(race),
-        labelOptions,
-        selected,
-        series: filteredSeries,
-      };
-    }).filter((entry) => entry.series.some((playerSeries) => (playerSeries?.points || []).length > 0));
-  }, [isHpTiming, mainTimingSeries, mainHpUpgradeFilters, t]);
+  const mainHasMutaliskTiming = Array.isArray(mainGame?.mutalisk_timing_chart) && mainGame.mutalisk_timing_chart.length > 0;
+  const mainTimingViews = [
+    'all',
+    ...(mainCarrierEvent ? ['carrier'] : []),
+    ...(mainHasMutaliskTiming ? ['mutalisk'] : []),
+    ...(mainSupplyFromEngine ? [] : ['supply']),
+  ];
+  const mainTimingView = mainTimingViews.includes(mainTimingCategory) ? mainTimingCategory : 'all';
 
   // `view` selects the universe ('all' / 'units' / 'buildings') and
   // productionSubFilter narrows further. Under 'all', tier filters target the union
@@ -6480,18 +6154,6 @@ function App() {
                         {t('game.tabs.buildOrders')}
                       </button>
                     ) : null}
-                    {Array.isArray(mainGame?.mutalisk_timing_chart) && mainGame.mutalisk_timing_chart.length > 0 ? (
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={mainGameTab === 'mutalisk-timing'}
-                        className={`workflow-production-tab ${mainGameTab === 'mutalisk-timing' ? 'workflow-production-tab-active' : ''}`}
-                        data-tab="mutalisk-timing"
-                        onClick={() => setMainGameTab('mutalisk-timing')}
-                      >
-                        {t('game.tabs.mutaTiming')}
-                      </button>
-                    ) : null}
                     <button
                       type="button"
                       role="tab"
@@ -6611,10 +6273,11 @@ function App() {
                             lone button keeps its full label: a heading over a single
                             control is just a longer way of writing the control. */}
                         {(() => {
-                          const own = stageButton('own', 'game.stage.yourReplay', 'game.stage.tipOwn');
-                          const complete = stageButton('complete', 'game.stage.completeReplay', 'game.stage.tipComplete');
+                          const canStage = Boolean(mainGame?.can_stage);
+                          const own = canStage ? stageButton('own', 'game.stage.yourReplay', 'game.stage.tipOwn') : null;
+                          const complete = canStage ? stageButton('complete', 'game.stage.completeReplay', 'game.stage.tipComplete') : null;
                           if (!mainGame?.own_copy_file_name) {
-                            return renderTurningPointCard('one', 'insight.why', mainGameWhyEvent, [stageButton(undefined, 'game.stage.button', 'game.stage.tip')]);
+                            return renderTurningPointCard('one', 'insight.why', mainGameWhyEvent, canStage ? [stageButton(undefined, 'game.stage.button', 'game.stage.tip')] : []);
                           }
                           if (mainGameYouWhy && mainGameYouWhy === mainGameFinalWhy) {
                             return renderTurningPointCard('both', 'insight.why', mainGameYouWhy, [own, complete]);
@@ -7246,13 +6909,13 @@ function App() {
                                         <span key={label} className="insight-why-label workflow-event-row-why">{t(label)}</span>
                                       ))}
                                       <span>{renderGameEventDescription(event, markerRegistry, mainEventRaceByPlayerID)}</span>
-                                      {(event?.type === 'carrier_switch' || event?.type === 'carrier_spotted') && event?.carrier_reaction ? (
+                                      {eventChartView(event, mainHasMutaliskTiming) ? (
                                         <span
                                           role="link"
                                           tabIndex={0}
                                           className="workflow-event-row-chart-link"
-                                          onClick={(e) => { e.stopPropagation(); setMainTimingCategory('carrier'); setMainGameTab('timings'); }}
-                                          onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); setMainTimingCategory('carrier'); setMainGameTab('timings'); } }}
+                                          onClick={(e) => { e.stopPropagation(); setMainTimingCategory(eventChartView(event, mainHasMutaliskTiming)); setMainGameTab('timings'); }}
+                                          onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); setMainTimingCategory(eventChartView(event, mainHasMutaliskTiming)); setMainGameTab('timings'); } }}
                                         >
                                           {t('events.carrier.openChart')} ↗
                                         </span>
@@ -7337,151 +7000,55 @@ function App() {
 
                 {mainGameTab === 'timings' && (
                   <div className="workflow-timing-charts">
-                    <div className="workflow-section-top-row">
-                      <div className="workflow-production-tabs workflow-timing-tabs" role="tablist" aria-label={t('timings.tabsAria')}>
-                        {TIMING_CATEGORY_CONFIG.map((cfg) => (
-                          <button
-                            key={cfg.id}
-                            className={`workflow-production-tab ${mainTimingCategory === cfg.id ? 'workflow-production-tab-active' : ''}`}
-                            onClick={() => setMainTimingCategory(cfg.id)}
-                            role="tab"
-                            aria-selected={mainTimingCategory === cfg.id}
-                          >
-                            {t(cfg.labelKey)}
-                          </button>
-                        ))}
-                        <button
-                          key="others"
-                          className={`workflow-production-tab ${mainTimingCategory === 'others' ? 'workflow-production-tab-active' : ''}`}
-                          onClick={() => setMainTimingCategory('others')}
-                          role="tab"
-                          aria-selected={mainTimingCategory === 'others'}
-                        >
-                          {t('timings.category.others')}
-                        </button>
-                        {mainCarrierEvent ? (
-                          <button
-                            key="carrier"
-                            className={`workflow-production-tab ${mainTimingCategory === 'carrier' ? 'workflow-production-tab-active' : ''}`}
-                            onClick={() => setMainTimingCategory('carrier')}
-                            role="tab"
-                            aria-selected={mainTimingCategory === 'carrier'}
-                          >
-                            {t('timings.category.carrier')}
-                          </button>
-                        ) : null}
-                        {/* Without the engine, supply is a command-inferred estimate plotted
-                            against the game clock, so it sits with the other timings. It is
-                            listed by hand because the config above drives the scatter charts. */}
-                        {mainSupplyFromEngine ? null : (
-                          <button
-                            key="supply"
-                            className={`workflow-production-tab ${isSupplyTiming ? 'workflow-production-tab-active' : ''}`}
-                            onClick={() => setMainTimingCategory('supply')}
-                            role="tab"
-                            aria-selected={isSupplyTiming}
-                          >
-                            {t('game.tabs.supply')}
-                          </button>
-                        )}
+                    {mainTimingViews.length > 1 ? (
+                      <div className="workflow-section-top-row">
+                        <div className="workflow-production-tabs workflow-timing-tabs" role="tablist" aria-label={t('timings.tabsAria')}>
+                          {mainTimingViews.map((view) => (
+                            <button
+                              key={view}
+                              type="button"
+                              className={`workflow-production-tab ${mainTimingView === view ? 'workflow-production-tab-active' : ''}`}
+                              onClick={() => setMainTimingCategory(view)}
+                              role="tab"
+                              aria-selected={mainTimingView === view}
+                            >
+                              {t(TIMING_VIEW_LABELS[view])}
+                            </button>
+                          ))}
+                        </div>
                       </div>
-                      {mainTimingNotice && !isSupplyTiming ? (
-                        <div className="workflow-section-warning">{mainTimingNotice}</div>
-                      ) : null}
-                    </div>
-                    {mainTimingCategory === 'others' ? (
-                      <OtherTimings
-                        key={`others-${selectedReplayId}-${timingFocus?.units || ''}`}
-                        timeline={mainGame.production_timeline || []}
-                        durationSeconds={mainGame.duration_seconds || 0}
-                        playerColor={playerColorToCss}
-                        gamePlayers={mainGamePlayers}
-                        focus={timingFocus?.target === 'others' ? timingFocus : null}
-                      />
-                    ) : mainTimingCategory === 'carrier' ? (
+                    ) : null}
+                    {mainTimingView === 'carrier' ? (
                       <CarrierTimings event={mainCarrierEvent} playerColor={playerColorToCss} />
-                    ) : isSupplyTiming ? (
+                    ) : mainTimingView === 'mutalisk' && mainGame.mutalisk_timing_summary?.engine?.builds?.length ? (
+                      <MutaliskWave
+                        wave={mainGame.mutalisk_timing_summary.engine}
+                        zergName={mainGame.mutalisk_timing_chart.find((s) => (s.feature_key || '').includes('mutalisk'))?.name}
+                        terranName={mainGame.mutalisk_timing_chart.find((s) => (s.feature_key || '').includes('turret'))?.name}
+                      />
+                    ) : mainTimingView === 'mutalisk' ? (
+                      <MutaliskTimingChart
+                        zSide={mainGame.mutalisk_timing_chart.find((s) => (s.feature_key || '').includes('mutalisk'))}
+                        tSide={mainGame.mutalisk_timing_chart.find((s) => (s.feature_key || '').includes('turret'))}
+                        summary={mainGame.mutalisk_timing_summary}
+                      />
+                    ) : mainTimingView === 'supply' ? (
                       <SupplyTimeline
                         players={mainGamePlayers}
                         timeline={mainGame.production_timeline || []}
                         durationSeconds={mainGame.duration_seconds || 0}
                         playerColor={playerColorToCss}
                       />
-                    ) : (<>
-                    {isResearchTiming ? (
-                      <div className="workflow-timing-overlay-toggles" role="group" aria-label={t('timings.overlayAria')}>
-                        {RESEARCH_SUBCATEGORIES.map((sub) => {
-                          const active = mainResearchSubcategories.includes(sub.id);
-                          return (
-                            <label
-                              key={sub.id}
-                              className={`workflow-timing-overlay-toggle ${active ? 'is-active' : ''}`}
-                              style={active ? { borderColor: sub.color, color: sub.color } : undefined}
-                            >
-                              <input
-                                type="checkbox"
-                                checked={active}
-                                onChange={() => toggleResearchSubcategory(sub.id)}
-                              />
-                              <span className="workflow-timing-overlay-swatch" style={{ background: sub.color }} />
-                              <span>{t(sub.labelKey)}</span>
-                            </label>
-                          );
-                        })}
-                      </div>
-                    ) : null}
-                    {isHpTiming ? (
-                      mainHpTimingByRace.length === 0 ? (
-                        <div className="workflow-card"><div className="chart-empty">{t('timings.noHp')}</div></div>
-                      ) : (
-                        mainHpTimingByRace.map((raceChart) => (
-                          <div key={`hp-${raceChart.race}`} className="workflow-card">
-                            <div className="workflow-card-title"><span>{t('timings.hpTitle', { race: raceChart.raceLabel })}</span></div>
-                            <div className="workflow-radio-group">
-                              {raceChart.labelOptions.map((labelName) => (
-                                <label key={`${raceChart.race}-${labelName}`} className="workflow-radio-option">
-                                  <input
-                                    type="radio"
-                                    name={`workflow-hp-filter-${raceChart.race}`}
-                                    value={labelName}
-                                    checked={raceChart.selected === labelName}
-                                    onChange={(e) => setMainHpUpgradeFilters((prev) => ({ ...prev, [raceChart.race]: e.target.value }))}
-                                  />
-                                  <span>{t.server(`server.name.${slugKey(labelName)}`, labelName)}</span>
-                                </label>
-                              ))}
-                            </div>
-                            <TimingScatterRows
-                              title=""
-                              series={raceChart.series}
-                              durationSeconds={mainGame.duration_seconds}
-                              colorBy="player"
-                              showLegend={false}
-                              markerMode="dot"
-                              inlineLegend={true}
-                              rowLabelMode="worker-icon"
-                              rowGroupingMode="none"
-                            />
-                          </div>
-                        ))
-                      )
-                    ) : isResearchTiming && mainResearchSubcategories.length === 0 ? (
-                      <div className="workflow-card"><div className="chart-empty">{t('timings.selectCategory')}</div></div>
                     ) : (
-                      <TimingScatterRows
-                        title=""
-                        series={mainTimingSeries}
-                        durationSeconds={mainGame.duration_seconds}
-                        colorBy={mainTimingColorBy}
-                        showLegend={isResearchTiming}
-                        markerMode={mainTimingCategoryConfig.markerMode || 'dot'}
-                        inlineLegend={isResearchTiming}
-                        noticeText=""
-                        rowLabelMode={isResearchTiming ? 'worker-icon' : 'name-only'}
-                        rowGroupingMode={isResearchTiming ? 'race' : 'none'}
+                      <TimingExplorer
+                        key={`timings-${selectedReplayId}-${timingFocus?.units || ''}-${timingFocus?.aim || ''}`}
+                        game={mainGame}
+                        players={mainGamePlayers}
+                        playerColor={playerColorToCss}
+                        focus={timingFocus}
+                        mark={chartMarkSecond(selectedReplayId)}
                       />
                     )}
-                    </>)}
                   </div>
                 )}
                 {mainGameTab === 'build-orders' && (
@@ -7504,21 +7071,6 @@ function App() {
                     ) : (
                       <div className="workflow-card">
                         <div className="chart-empty">{t('buildOrders.none')}</div>
-                      </div>
-                    )}
-                  </div>
-                )}
-                {mainGameTab === 'mutalisk-timing' && (
-                  <div className="workflow-timing-charts">
-                    {Array.isArray(mainGame?.mutalisk_timing_chart) && mainGame.mutalisk_timing_chart.length > 0 ? (
-                      <MutaliskTimingChart
-                        zSide={mainGame.mutalisk_timing_chart.find((s) => (s.feature_key || '').includes('mutalisk'))}
-                        tSide={mainGame.mutalisk_timing_chart.find((s) => (s.feature_key || '').includes('turret'))}
-                        summary={mainGame.mutalisk_timing_summary}
-                      />
-                    ) : (
-                      <div className="workflow-card">
-                        <div className="chart-empty">{t('mutaTiming.none')}</div>
                       </div>
                     )}
                   </div>
@@ -7890,6 +7442,9 @@ function App() {
                                       },
                                       openEvent: (event) => openMainGame(g.replay_id, { initialEvent: event }),
                                       patternEvent: (pattern) => {
+                                        if (opensMutaliskChart(detail, pattern)) {
+                                          return { href: `?view=game&replay=${g.replay_id}&gameTab=timings&timing=mutalisk`, tab: 'timings', onOpen: () => openMainGame(g.replay_id, { initialGameTab: 'timings', initialTiming: 'mutalisk' }) };
+                                        }
                                         const event = findPatternEvent(detail.game_events, detailPlayer, pattern);
                                         if (!event) return undefined;
                                         return { href: `?view=game&replay=${g.replay_id}&gameTab=events`, tab: 'events', onOpen: () => openMainGame(g.replay_id, { initialEvent: event }) };
@@ -8028,7 +7583,7 @@ function App() {
             <>
               {t('footer.replaysInDatabase', { count: replayCount.toLocaleString() })}
               <span className="workflow-meta-sep" aria-hidden="true"> · </span>
-              <a href="https://github.com/marianogappa/screpdb" target="_blank" rel="noopener noreferrer">screpdb</a>
+              <a href="https://marianogappa.github.io/screpdb/" target="_blank" rel="noopener noreferrer">screpdb</a>
               {t('footer.by')}
               <a href="https://marianogappa.github.io" target="_blank" rel="noopener noreferrer">Mariano Gappa</a>
               {currentVersion ? (

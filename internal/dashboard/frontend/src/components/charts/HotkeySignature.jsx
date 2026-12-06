@@ -337,7 +337,7 @@ function SignatureCard({ card, oddities, rates, productionStyle }) {
         <div />
         <div className="hk-sig-axis-in">
           {[0, 5, 10, 15, 20].map((m) => (
-            <span key={m} style={{ left: `${pct(m)}%` }}>{t('chart.hotkey.minuteTick', { minute: m })}</span>
+            <span key={m} style={{ left: `${pct(m)}%` }}>{`${m}:00`}</span>
           ))}
         </div>
       </div>

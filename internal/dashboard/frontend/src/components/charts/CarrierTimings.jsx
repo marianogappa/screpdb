@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTickFont } from '../../lib/chartTicks';
 import { getUnitIcon } from '../../lib/gameAssets';
 import { useT } from '../../lib/i18nContext';
 
@@ -12,7 +13,7 @@ const W = 980;
 const LEFT = 16;
 const RIGHT = 16;
 const TOP = 56;
-const BOTTOM = 42;
+const BOTTOM = 26;
 const CAPTION = 20;
 const BEACON_ROW = 28;
 const LANE = 24;
@@ -86,6 +87,7 @@ const badges = (items, xAt) => {
 // moment it came out, the Terran's Goliaths the same way, how long the switch went unseen, when the Terran
 // attacked, and how many Carriers and Goliaths faced each other at each of those moments.
 export default function CarrierTimings({ event }) {
+  const [tickRef, tickFont] = useTickFont(W);
   const t = useT();
   const r = event?.carrier_reaction;
   if (!r) return <div className="workflow-card"><div className="chart-empty">{t('timings.carrier.none')}</div></div>;
@@ -153,7 +155,7 @@ export default function CarrierTimings({ event }) {
     <div className="workflow-card timing-chart-card">
       {r.decided ? <div className="workflow-timing-notice">{t('timings.carrier.decided')}</div> : null}
       <div className="workflow-timing-chart-wrap">
-        <svg className="workflow-timing-scatter" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMinYMin meet">
+        <svg ref={tickRef} className="workflow-timing-scatter" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMinYMin meet">
           <defs>
             <clipPath id="carrier-plot">
               <rect x={0} y={0} width={W - RIGHT + 2} height={H} />
@@ -172,8 +174,8 @@ export default function CarrierTimings({ event }) {
           {ticks.map((s) => (
             <g key={`tick-${s}`}>
               <line x1={xAt(s)} y1={TOP - 4} x2={xAt(s)} y2={plotBottom} stroke="rgba(255,255,255,0.07)" strokeWidth="1" />
-              <text x={xAt(s)} y={plotBottom + 18} textAnchor="middle" fill="rgba(255,255,255,0.75)" fontSize="11">
-                {t('chart.scatter.minuteTick', { minute: Math.floor(s / 60) })}
+              <text x={xAt(s)} y={plotBottom + 16} textAnchor="middle" fill="rgba(255,255,255,0.6)" fontSize={tickFont}>
+                {clock(s)}
               </text>
             </g>
           ))}
@@ -235,7 +237,6 @@ export default function CarrierTimings({ event }) {
           })}
 
           </g>
-          <text x={LEFT + plotW / 2} y={H - 6} textAnchor="middle" fill="rgba(255,255,255,0.8)" fontSize="12">{t('chart.scatter.gameTime')}</text>
         </svg>
       </div>
     </div>

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useTickFont } from '../../lib/chartTicks';
 import { normalizeUnitName } from '../../lib/gameAssets';
 import { useT } from '../../lib/i18nContext';
 import { slugKey } from '../../lib/i18n';
@@ -131,6 +132,7 @@ const buildEngineSeries = (curve, endSec) => {
 };
 
 function SupplyTimeline({ players, timeline, durationSeconds, playerColor, title }) {
+  const [tickRef, tickFont] = useTickFont(W);
   const t = useT();
   const duration = Math.max(1, Math.floor(Number(durationSeconds) || 0));
   const [hoveredId, setHoveredId] = useState(null);
@@ -319,6 +321,7 @@ function SupplyTimeline({ players, timeline, durationSeconds, playerColor, title
       )}
 
       <svg
+        ref={tickRef}
         width="100%"
         viewBox={`0 0 ${W} ${H + stripsH}`}
         preserveAspectRatio="xMidYMid meet"
@@ -327,13 +330,13 @@ function SupplyTimeline({ players, timeline, durationSeconds, playerColor, title
         {yTicks.map((v) => (
           <g key={`y-${v}`}>
             <line x1={M.left} y1={yAt(v)} x2={PLOT_RIGHT} y2={yAt(v)} stroke="rgba(255,255,255,0.10)" strokeWidth="1" />
-            <text x={M.left - 6} y={yAt(v) + 3} textAnchor="end" fill="rgba(255,255,255,0.55)" fontSize="11">{v}</text>
+            <text x={M.left - 6} y={yAt(v) + 3} textAnchor="end" fill="rgba(255,255,255,0.55)" fontSize={tickFont}>{v}</text>
           </g>
         ))}
         {xTicks.map((t) => (
           <g key={`x-${t}`}>
             <line x1={xAt(t)} y1={M.top} x2={xAt(t)} y2={M.top + PLOT_H} stroke="rgba(255,255,255,0.06)" strokeWidth="1" />
-            <text x={xAt(t)} y={H - 12} textAnchor="middle" fill="rgba(255,255,255,0.55)" fontSize="11">{formatTime(t)}</text>
+            <text x={xAt(t)} y={H - 12} textAnchor="middle" fill="rgba(255,255,255,0.55)" fontSize={tickFont}>{formatTime(t)}</text>
           </g>
         ))}
 

@@ -12,9 +12,11 @@ export const MAIN_GAME_TABS = [
   'economy',
   'timings',
   'build-orders',
-  'mutalisk-timing',
   'alliances',
 ];
+
+// MAIN_TIMING_VIEWS are the Timings tab's special views; 'all' is the one every game has.
+export const MAIN_TIMING_VIEWS = ['all', 'carrier', 'mutalisk', 'supply'];
 
 export const MAIN_PLAYERS_TABS = [
   'summary',
@@ -80,6 +82,12 @@ export function parseMainRouteSearch(search) {
   // Players page alike.
   const legacyGameTab = { 'supply-timeline': 'economy', macro: 'skill', 'first-unit-efficiency': 'skill', 'unit-production-cadence': 'skill', 'viewport-multitasking': 'skill' };
   let gameTab = pickEnum(legacyGameTab[gameTabRaw] || gameTabRaw, MAIN_GAME_TABS, 'summary');
+  // Mutalisk timing was its own game tab before it moved into Timings.
+  const legacyMutalisk = String(gameTabRaw || '').trim().toLowerCase() === 'mutalisk-timing';
+  if (legacyMutalisk) gameTab = 'timings';
+  const focusTarget = String(params.get('focus') || '').split('|');
+  const timingRaw = params.get('timing') || (legacyMutalisk ? 'mutalisk' : focusTarget[0] === 'timings' ? focusTarget[1] : '');
+  let timing = gameTab === 'timings' ? pickEnum(timingRaw, MAIN_TIMING_VIEWS, 'all') : 'all';
   let buildOrder = gameTab === 'build-orders' ? String(buildOrderRaw || '').trim() : '';
   const legacyPlayersTab = { 'apm-histogram': 'skill', 'unit-production-cadence': 'skill', 'viewport-multitasking': 'skill' };
   let playersTab = pickEnum(legacyPlayersTab[playersTabRaw] || playersTabRaw, MAIN_PLAYERS_TABS, 'summary');
@@ -105,6 +113,7 @@ export function parseMainRouteSearch(search) {
     playerKey,
     gameTab,
     buildOrder,
+    timing,
     playersTab,
     playerTab,
     playerSubtab,
@@ -151,6 +160,10 @@ export function buildMainRouteSearch(s) {
     const buildOrder = String(s.mainGameBuildOrder || '').trim();
     if (tab === 'build-orders' && buildOrder) {
       params.set('bo', buildOrder);
+    }
+    const timing = pickEnum(s.mainTimingView, MAIN_TIMING_VIEWS, 'all');
+    if (tab === 'timings' && timing !== 'all') {
+      params.set('timing', timing);
     }
   }
 

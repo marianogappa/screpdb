@@ -12,7 +12,7 @@ func (d *Dashboard) applyEngineMutaWave(detail *workflowGameDetail) {
 	if detail.MutaliskTimingSummary == nil {
 		return
 	}
-	dg, _ := d.engineDigest(detail.ReplayID)
+	dg, rec := d.engineDigest(detail.ReplayID)
 	if dg == nil {
 		return
 	}
@@ -20,7 +20,7 @@ func (d *Dashboard) applyEngineMutaWave(detail *workflowGameDetail) {
 	if !ok {
 		return
 	}
-	w := moments.DetectMutaWave(dg, zerg, terran)
+	w := moments.DetectMutaWave(dg, moments.LayoutBases(rec.Layout), zerg, terran)
 	if w == nil {
 		return
 	}
@@ -35,6 +35,9 @@ func mutaWavePayload(w *moments.MutaWave) *workflowMutaWave {
 		TurretsUp:            w.TurretsUp,
 		TurretsBuilding:      w.TurretsBuilding,
 		TurretReadySeconds:   []int64{},
+		GoliathsAtArrival:    w.GoliathsAtArrival,
+		ValkyriesAtArrival:   w.ValkyriesAtArrival,
+		Builds:               []workflowMutaBuild{},
 		Wave:                 mutaLedgerPayload(w.Wave),
 		Game:                 mutaLedgerPayload(w.Game),
 		Kills:                []workflowMutaKill{},
@@ -47,6 +50,19 @@ func mutaWavePayload(w *moments.MutaWave) *workflowMutaWave {
 	}
 	for _, f := range w.TurretsReady {
 		out.TurretReadySeconds = append(out.TurretReadySeconds, frameSecond(f))
+	}
+	for _, typ := range moments.MutaWaveTypes {
+		name := ""
+		if u := repcmd.UnitByID(typ); u != nil {
+			name = u.Name
+		}
+		for _, b := range w.Builds[typ] {
+			done := int64(-1)
+			if b.Done != engine.NoFrame {
+				done = frameSecond(b.Done)
+			}
+			out.Builds = append(out.Builds, workflowMutaBuild{Unit: name, StartSecond: frameSecond(b.Start), DoneSecond: done})
+		}
 	}
 	for _, k := range w.Kills {
 		name := ""

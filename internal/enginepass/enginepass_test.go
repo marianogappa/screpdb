@@ -211,7 +211,7 @@ func TestSummarizeNamesResultsByReplayPlayerAndTrustsOnlyAPassInStep(t *testing.
 		},
 		Drift: engine.Drift{ErrorFrame: engine.NoFrame, DesyncFrame: engine.NoFrame},
 	}
-	data := Summarize(d, false)
+	data := Summarize(d, nil, false)
 	want := []library.EngineResult{
 		{ReplayPlayerID: 7, Kind: library.EngineDefeated, Frame: 25112},
 		{ReplayPlayerID: 0, Kind: library.EngineWon, Frame: 25143},
@@ -221,7 +221,7 @@ func TestSummarizeNamesResultsByReplayPlayerAndTrustsOnlyAPassInStep(t *testing.
 	}
 
 	d.Drift.DesyncFrame = 20000
-	if Summarize(d, false).ResultsKnown {
+	if Summarize(d, nil, false).ResultsKnown {
 		t.Fatal("a desynced pass settled the winner")
 	}
 }

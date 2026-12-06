@@ -351,6 +351,8 @@ type workflowGameDetail struct {
 	// CompleteCopyUnplayable is true when the page shows the user's own recording because the engine could
 	// not run the game's complete copy.
 	CompleteCopyUnplayable bool `json:"complete_copy_unplayable,omitempty"`
+	// CanStage is true when the replay folder is one StarCraft lists, so a staged replay shows up in game.
+	CanStage bool `json:"can_stage,omitempty"`
 	// SkillStatus says whether the skill tiers apply: ok, too_short or custom_rules (empty: no humans to rate).
 	SkillStatus string `json:"skill_status"`
 	// SkillModel feeds the Skill explainer; set with SkillStatus ok.
@@ -574,6 +576,8 @@ type workflowGameEvent struct {
 	RebuiltAfterSecond int64 `json:"rebuilt_after_second,omitempty"`
 	// CarrierReaction is the Terran's answer to a Carrier switch, on carrier_switch and carrier_spotted.
 	CarrierReaction *workflowCarrierReaction `json:"carrier_reaction,omitempty"`
+	// MutaArrival is what met the first Mutalisks, on muta_arrival.
+	MutaArrival *workflowMutaArrival `json:"muta_arrival,omitempty"`
 	// DurationSeconds is how long a span event (a long supply block) lasted.
 	DurationSeconds int64 `json:"duration_seconds,omitempty"`
 	// Result is how an engine nuke or recall ended (moments.Nuke*, moments.Recall*).
@@ -741,6 +745,7 @@ type workflowProductionEvent struct {
 	UnitType   string `json:"unit_type"`
 	IsBuilding bool   `json:"is_building"`
 	Count      int64  `json:"count"`
+	DoneSecond int64  `json:"done_second,omitempty"`
 }
 
 type workflowReplayTimings struct {
@@ -758,9 +763,10 @@ type workflowPlayerTimingSeries struct {
 }
 
 type workflowTimingPoint struct {
-	Second int64  `json:"second"`
-	Order  int64  `json:"order"`
-	Label  string `json:"label,omitempty"`
+	Second     int64  `json:"second"`
+	Order      int64  `json:"order"`
+	Label      string `json:"label,omitempty"`
+	DoneSecond int64  `json:"done_second,omitempty"`
 }
 
 type workflowPlayerRaceBreakdown struct {
@@ -1000,4 +1006,10 @@ type workflowWhyForce struct {
 type workflowWhyForceUnit struct {
 	Name  string `json:"name"`
 	Count int64  `json:"count"`
+}
+
+type workflowMutaArrival struct {
+	Mutas           int64 `json:"mutas"`
+	TurretsUp       int64 `json:"turrets_up"`
+	TurretsBuilding int64 `json:"turrets_building"`
 }

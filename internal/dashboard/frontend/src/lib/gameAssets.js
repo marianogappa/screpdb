@@ -15,6 +15,10 @@ const iconQuery = (mapKey, { color, variant, shadow } = {}) => {
 
 const unitIconURL = (mapKey, opts) => `/api/custom/game-assets/unit?${iconQuery(mapKey, opts)}`;
 
+export const getUpgradeIcon = (name) => (String(name || '').trim()
+  ? `/api/custom/game-assets/upgrade?name=${encodeURIComponent(String(name).trim())}&v=${encodeURIComponent(GAME_ASSET_ICON_RENDER_VERSION)}`
+  : null);
+
 const buildingIconURL = (mapKey, opts) => `/api/custom/game-assets/building?${iconQuery(mapKey, opts)}`;
 
 export const normalizeUnitName = (value) =>

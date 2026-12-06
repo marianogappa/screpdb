@@ -12,6 +12,10 @@ func (d *Dashboard) handlerGameAssetBuilding(w http.ResponseWriter, r *http.Requ
 	http.NotFound(w, r)
 }
 
+func (d *Dashboard) handlerGameAssetUpgrade(w http.ResponseWriter, r *http.Request) {
+	http.NotFound(w, r)
+}
+
 func (d *Dashboard) handlerSpriteMetrics(w http.ResponseWriter, r *http.Request) {
 	http.NotFound(w, r)
 }
