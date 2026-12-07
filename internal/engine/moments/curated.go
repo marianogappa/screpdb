@@ -146,6 +146,8 @@ type Event struct {
 	Carrier *CarrierReaction `json:",omitempty"`
 	// Muta is what met the first Mutalisks on a muta_arrival.
 	Muta *MutaArrival `json:",omitempty"`
+	// Hydra is how a hydra_bust was built and what it met.
+	Hydra *HydraTimings `json:",omitempty"`
 }
 
 const (

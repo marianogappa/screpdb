@@ -293,6 +293,7 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 
 <!-- IO-AUDIT:START -->
 ```
+2026-12-07  OK. Hydra bust Timings chart: the engine's hydra_bust event now carries the Den, Hydralisk, Forge, natural Cannon, gateway army and upgrade timings read from the cached digest; no new paths, network calls or allowlists.
 2026-12-07  OK. Top bar shows one SC:R pill (the server played on last, from the library's latest Battle.net and ShieldBattery games), Around lately is one row capped at 6 hours, the No anti-air games-list chip is gone. No new file, network or process access.
 ```
 

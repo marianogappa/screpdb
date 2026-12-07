@@ -534,6 +534,34 @@ type workflowCarrierArmy struct {
 	Carriers int64 `json:"carriers"`
 }
 
+// workflowHydraTimings is a Hydra bust's builds and face-offs; a build's done_second is -1 when it never finished.
+type workflowHydraTimings struct {
+	ArrivalSecond int64                `json:"arrival_second"`
+	EndSecond     int64                `json:"end_second"`
+	Builds        []workflowMutaBuild  `json:"builds"`
+	Upgrades      []workflowMutaBuild  `json:"upgrades"`
+	AtDen         workflowHydraArmy    `json:"at_den"`
+	PeakSecond    int64                `json:"peak_second"`
+	AtPeak        workflowHydraArmy    `json:"at_peak"`
+	Committed     workflowHydraArmy    `json:"committed"`
+	Killed        []workflowUnitCount  `json:"killed"`
+	Lost          []workflowUnitCount  `json:"lost"`
+	DarkTemplar   *workflowDarkTemplar `json:"dark_templar,omitempty"`
+}
+
+// workflowDarkTemplar is when Dark Templar the Zerg could not see broke a Hydra bust up.
+type workflowDarkTemplar struct {
+	Second    int64  `json:"second"`
+	Kills     int64  `json:"kills"`
+	Detection string `json:"detection"`
+}
+
+// workflowHydraArmy is every unit standing at the Protoss front, per side, costliest first.
+type workflowHydraArmy struct {
+	Zerg    []workflowUnitCount `json:"zerg"`
+	Protoss []workflowUnitCount `json:"protoss"`
+}
+
 type workflowGameEvent struct {
 	Type             string                   `json:"type"`
 	Second           int64                    `json:"second"`
@@ -583,6 +611,8 @@ type workflowGameEvent struct {
 	CarrierReaction *workflowCarrierReaction `json:"carrier_reaction,omitempty"`
 	// MutaArrival is what met the first Mutalisks, on muta_arrival.
 	MutaArrival *workflowMutaArrival `json:"muta_arrival,omitempty"`
+	// HydraTimings is how a Hydra bust was built and what it met, on hydra_bust.
+	HydraTimings *workflowHydraTimings `json:"hydra_timings,omitempty"`
 	// DurationSeconds is how long a span event (a long supply block) lasted.
 	DurationSeconds int64 `json:"duration_seconds,omitempty"`
 	// Result is how an engine nuke or recall ended (moments.Nuke*, moments.Recall*).

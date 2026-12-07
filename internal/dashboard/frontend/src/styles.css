@@ -5330,6 +5330,20 @@ html.events-snap .workflow-nav-app {
   position: relative;
 }
 
+.timeline-link {
+  cursor: pointer;
+}
+
+.timeline-link {
+  outline: none;
+}
+
+.timeline-link:hover .timeline-badge,
+.timeline-link:focus-visible .timeline-badge {
+  stroke: rgba(255, 255, 255, 0.6);
+  fill: #1a1a1f;
+}
+
 .workflow-timing-scatter {
   width: 100%;
   height: auto;
