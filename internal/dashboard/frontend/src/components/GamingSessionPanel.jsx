@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { getWorkerIconForRace } from '../lib/gameAssets';
 import { slugKey } from '../lib/i18n';
 import { t, useT } from '../lib/i18nContext';
@@ -319,9 +319,24 @@ function PlayerTable({ players, renderName, renderBadge, showRecord, showSkill, 
   );
 }
 
+const MORE_WIDTH = 44;
+
+// fitCount is how many of a row's chips fit its width, leaving room for a "+N" chip when some do not.
+const fitCount = (row) => {
+  if (!row) return Infinity;
+  const chips = [...row.children];
+  const width = row.clientWidth;
+  if (!chips.length || chips[chips.length - 1].offsetLeft + chips[chips.length - 1].offsetWidth <= width) return chips.length;
+  let n = 0;
+  while (n < chips.length && chips[n].offsetLeft + chips[n].offsetWidth <= width - MORE_WIDTH) n += 1;
+  return Math.max(1, n);
+};
+
 function RegularsPulse({ regulars, onPlayerClick }) {
   const t = useT();
   const all = regulars || [];
+  const measureRef = useRef(null);
+  const [fits, setFits] = useState(Infinity);
   // Most recently seen first. The list this comes from is ranked by how much
   // the user plays with each person, which is the right order for a roster and
   // the wrong one here: the question this line answers is who is around, so the
@@ -331,26 +346,49 @@ function RegularsPulse({ regulars, onPlayerClick }) {
   const lately = all.filter((regular) => regular.freshness === 'lately').sort(byRecency);
   const live = now.length > 0;
   const shown = live ? now : lately;
+  const keys = shown.map((regular) => regular.player_key).join(',');
+  useLayoutEffect(() => {
+    const row = measureRef.current;
+    if (!row) return undefined;
+    const update = () => setFits(fitCount(row));
+    update();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(update);
+    ro.observe(row);
+    return () => ro.disconnect();
+  }, [keys]);
   if (shown.length === 0) return null;
+  const chip = (regular, measure) => (
+    <button
+      key={regular.player_key}
+      type="button"
+      className="session-pulse-name"
+      tabIndex={measure ? -1 : undefined}
+      onClick={measure ? undefined : () => onPlayerClick?.(regular.player_key)}
+      title={measure ? undefined : t('player.viewThisPlayer')}
+    >
+      {regular.player_name}
+      <span className="session-pulse-when">{formatLastGame(regular.last_seen)}</span>
+    </button>
+  );
+  const visible = shown.slice(0, fits);
+  const hidden = shown.slice(visible.length);
   return (
     <div className={`session-pulse${live ? ' session-pulse--live' : ''}`}>
       <span className="session-pulse-label">
         {live ? <span className="session-pulse-dot" aria-hidden="true" /> : null}
         {t(live ? 'session.pulse.now' : 'session.pulse.lately')}
       </span>
-      <span className="session-pulse-names">
-        {shown.map((regular) => (
-          <button
-            key={regular.player_key}
-            type="button"
-            className="session-pulse-name"
-            onClick={() => onPlayerClick?.(regular.player_key)}
-            title={t('player.viewThisPlayer')}
-          >
-            {regular.player_name}
-            <span className="session-pulse-when">{formatLastGame(regular.last_seen)}</span>
-          </button>
-        ))}
+      <span className="session-pulse-row">
+        <span className="session-pulse-names session-pulse-measure" ref={measureRef} aria-hidden="true">
+          {shown.map((regular) => chip(regular, true))}
+        </span>
+        <span className="session-pulse-names">
+          {visible.map((regular) => chip(regular, false))}
+          {hidden.length ? (
+            <span className="session-pulse-more" title={hidden.map((regular) => regular.player_name).join(', ')}>{`+${hidden.length}`}</span>
+          ) : null}
+        </span>
       </span>
     </div>
   );

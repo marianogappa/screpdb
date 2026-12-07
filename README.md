@@ -293,6 +293,7 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 
 <!-- IO-AUDIT:START -->
 ```
+2026-12-07  OK. Top bar shows one SC:R pill (the server played on last, from the library's latest Battle.net and ShieldBattery games), Around lately is one row capped at 6 hours, the No anti-air games-list chip is gone. No new file, network or process access.
 2026-12-06  OK. Starred games with an optional note, kept in stars.json under the app-data root through iofacade (atomic temp file and rename, same as settings.json); the loader also reads starred files past the newest-replays cap, from paths it already scanned. A --anonymise flag (or SCREPDB_ANONYMISE=1) rewrites player names in API responses in memory; no new paths, network calls or allowlists.
 ```
 

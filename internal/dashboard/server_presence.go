@@ -22,9 +22,9 @@ type sbStatus struct {
 // serverPresence says which servers the library has games from, so a user who only plays on one never sees
 // the other.
 type serverPresence struct {
-	generation, version uint64
-	bnetGames, sbGames  int
-	sbLastGameEnd       time.Time
+	generation, version            uint64
+	bnetGames, sbGames             int
+	sbLastGameEnd, bnetLastGameEnd time.Time
 }
 
 func (d *Dashboard) serverPresence() serverPresence {
@@ -37,14 +37,18 @@ func (d *Dashboard) serverPresence() serverPresence {
 	}
 	p := serverPresence{generation: snap.Generation, version: snap.Version}
 	for _, r := range snap.Replays {
+		end := r.Date.Add(time.Duration(r.Duration) * time.Second)
 		switch {
 		case r.ShieldBattery != nil:
 			p.sbGames++
-			if end := r.Date.Add(time.Duration(r.Duration) * time.Second); end.After(p.sbLastGameEnd) {
+			if end.After(p.sbLastGameEnd) {
 				p.sbLastGameEnd = end
 			}
 		case library.Strings.Name(r.GameSource) == bnetGameSourceName:
 			p.bnetGames++
+			if end.After(p.bnetLastGameEnd) {
+				p.bnetLastGameEnd = end
+			}
 		}
 	}
 	d.presence.Store(&p)
