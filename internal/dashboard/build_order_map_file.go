@@ -18,11 +18,6 @@ import (
 	"github.com/marianogappa/screpdb/internal/screp"
 )
 
-var screpBuildingNames = map[string]string{
-	"ComSat":      "Comsat Station",
-	"Queens Nest": "Queen's Nest",
-}
-
 func (d *Dashboard) handlerBuildOrderMapData(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	replayID, err := strconv.ParseInt(strings.TrimSpace(q.Get("replay_id")), 10, 64)

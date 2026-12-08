@@ -53,24 +53,39 @@ const VERDICT_COLORS = {
 };
 
 const REFERENCE_COLORS = {
-  pro: { band: 'rgba(251, 191, 36, 0.35)', tick: 'rgba(251, 191, 36, 1)', build: 'rgba(251, 191, 36, 0.55)' },
-  player: { band: 'rgba(56, 189, 248, 0.32)', tick: 'rgba(56, 189, 248, 1)', build: 'rgba(56, 189, 248, 0.55)' },
+  pro: { band: 'rgba(251, 191, 36, 0.35)', tick: 'rgba(251, 191, 36, 1)' },
+  player: { band: 'rgba(56, 189, 248, 0.32)', tick: 'rgba(56, 189, 248, 1)' },
+};
+
+const stepBuild = (e) => Number(e?.build_time_seconds) || 0;
+
+// Every mark sits where the building finished, so a band moves with its step by the step's build time.
+const finishedBand = (e, reference) => {
+  const band = referenceBand(e, reference);
+  if (!band) return null;
+  const build = stepBuild(e);
+  return { lo: band.lo + build, hi: band.hi + build, mid: band.mid + build };
 };
 
 const bounds = (columns, reference) => {
   let lo = Infinity;
   let hi = -Infinity;
+  const take = (second) => {
+    lo = Math.min(lo, second);
+    hi = Math.max(hi, second);
+  };
   columns.forEach((c) => {
-    lo = Math.min(lo, c.second);
-    hi = Math.max(hi, c.second);
+    c.buildings.forEach((b) => take(b.second + (Number(b.build_seconds) || 0)));
     const e = c.step;
     if (!e) return;
-    const build = Number(e.build_time_seconds) || 0;
-    if (e.found) hi = Math.max(hi, Number(e.actual_built_second) || (Number(e.actual_second) + build));
-    const band = referenceBand(e, reference);
+    if (e.found) {
+      take(Number(e.actual_second) || 0);
+      take((Number(e.actual_second) || 0) + stepBuild(e));
+    }
+    const band = finishedBand(e, reference);
     if (band) {
-      lo = Math.min(lo, band.lo);
-      hi = Math.max(hi, band.hi, band.done || 0);
+      take(band.lo);
+      take(band.hi);
     }
   });
   if (!Number.isFinite(lo)) lo = 0;
@@ -91,6 +106,25 @@ function MapBuilding({ building, number, color, active, scale, onEnter, onLeave 
         <rect className="bo-map-badge" width={badge} height={badge} rx={badge / 2} vectorEffect="non-scaling-stroke" style={{ stroke: color }} />
         <text x={badge / 2} y={badge / 2} dominantBaseline="central" textAnchor="middle" fontSize={17 * scale}>{number}</text>
       </g>
+    </g>
+  );
+}
+
+// A building's mark: a dot when it was ordered, a dotted line while it builds, and its picture once done.
+function BuildMark({ x, y, start, done, color, icon, onHover, onLeave }) {
+  const ys = y(start);
+  const yd = y(done);
+  return (
+    <g onMouseEnter={onHover} onMouseMove={onHover} onMouseLeave={onLeave}>
+      {done > start ? (
+        <>
+          <line x1={x} x2={x} y1={ys} y2={yd - ICON / 2 - 2} stroke={color} strokeWidth="2" strokeDasharray="2,3" opacity="0.85" />
+          <circle cx={x} cy={ys} r="3.5" fill={color} />
+        </>
+      ) : null}
+      <circle cx={x} cy={yd} r={ICON / 2 + 2} fill="rgba(9,10,16,0.92)" stroke={color} strokeWidth="1.75" />
+      {icon ? <image href={icon} x={x - ICON / 2} y={yd - ICON / 2} width={ICON} height={ICON} /> : <circle cx={x} cy={yd} r="5" fill={color} />}
+      <text x={x} y={yd + ICON / 2 + 14} textAnchor="middle" className="bo-time" fill={color}>{formatTime(done)}</text>
     </g>
   );
 }
@@ -162,10 +196,8 @@ export default function BuildOrderColumns({ group, reference = 'pro', replayId, 
   );
   const [engineSnapshot, setEngineSnapshot] = useState(null);
   const shownBuildings = useMemo(() => columns.flatMap((c) => c.buildings), [columns]);
-  const snapped = useMemo(
-    () => (exact ? shownBuildings : snapToEngine(shownBuildings, engineSnapshot, group?.player_id)),
-    [exact, shownBuildings, engineSnapshot, group?.player_id],
-  );
+  // Even exact placements snap: a Terran building lifted off and landed elsewhere stands where the map shows it.
+  const snapped = useMemo(() => snapToEngine(shownBuildings, engineSnapshot, group?.player_id), [shownBuildings, engineSnapshot, group?.player_id]);
   const footprintOf = new Map(shownBuildings.map((b, i) => [b, snapped[i].footprint]));
   // Badges keep a readable on-screen size however much map the crop takes in.
   const badgeScale = crop ? Math.max(1, Math.max(crop.w, crop.h) / 1400) : 1;
@@ -238,9 +270,9 @@ export default function BuildOrderColumns({ group, reference = 'pro', replayId, 
               const icon = getUnitIcon(e?.subject || c.building?.building || name);
               const found = e ? e.found : true;
               const actual = e ? Number(e.actual_second) || 0 : c.building.second;
-              const build = Number(e?.build_time_seconds) || 0;
-              const actualDone = Number(e?.actual_built_second) || (actual + build);
-              const band = e ? referenceBand(e, reference) : null;
+              const build = stepBuild(e);
+              const actualDone = actual + build;
+              const band = e ? finishedBand(e, reference) : null;
               const isActive = active === idx;
               const number = numberOf.get(idx);
               const bandHover = band ? {
@@ -285,37 +317,40 @@ export default function BuildOrderColumns({ group, reference = 'pro', replayId, 
                   {band ? (
                     <g onMouseEnter={(ev) => showHover(ev, bandHover, idx)} onMouseMove={(ev) => showHover(ev, bandHover, idx)} onMouseLeave={clearHover}>
                       <line x1={x} x2={x} y1={yAt(band.lo)} y2={yAt(band.hi)} stroke={refColors.band} strokeWidth="14" strokeLinecap="round" />
-                      {band.done ? (
-                        <line x1={x - 5} x2={x - 5} y1={yAt(band.mid)} y2={yAt(band.done)} stroke={refColors.build} strokeWidth="2" strokeDasharray="2,3" />
-                      ) : null}
-                      <line x1={x - 10} x2={x + 10} y1={yAt(band.mid)} y2={yAt(band.mid)} stroke={refColors.tick} strokeWidth="2" />
+                      <line x1={x - 20} x2={x + 20} y1={yAt(band.mid)} y2={yAt(band.mid)} stroke={refColors.tick} strokeWidth="2" />
                     </g>
                   ) : null}
                   {!e ? c.buildings.map((b, k) => {
-                    const dotHover = { ...actualHover, time: b.second };
+                    const bBuild = Number(b.build_seconds) || 0;
+                    const dotHover = {
+                      ...actualHover,
+                      time: b.second,
+                      detail: bBuild > 0 ? t('chart.bo.buildDetail', { seconds: bBuild, time: formatTime(b.second + bBuild) }) : null,
+                    };
                     return (
-                      <g key={`b-${k}`} onMouseEnter={(ev) => showHover(ev, dotHover, idx)} onMouseMove={(ev) => showHover(ev, dotHover, idx)} onMouseLeave={clearHover}>
-                        <circle cx={x} cy={yAt(b.second)} r={ICON / 2 + 2} fill="rgba(9,10,16,0.92)" stroke={color} strokeWidth="1.75" />
-                        {icon ? <image href={icon} x={x - ICON / 2} y={yAt(b.second) - ICON / 2} width={ICON} height={ICON} /> : <circle cx={x} cy={yAt(b.second)} r="5" fill={color} />}
-                        <text x={x} y={yAt(b.second) - ICON / 2 - 6} textAnchor="middle" className="bo-time" fill={color}>{formatTime(b.second)}</text>
-                      </g>
+                      <BuildMark
+                        key={`b-${k}`}
+                        x={x}
+                        y={yAt}
+                        start={b.second}
+                        done={b.second + bBuild}
+                        color={color}
+                        icon={icon}
+                        onHover={(ev) => showHover(ev, dotHover, idx)}
+                        onLeave={clearHover}
+                      />
                     );
                   }) : found ? (
-                    <g onMouseEnter={(ev) => showHover(ev, actualHover, idx)} onMouseMove={(ev) => showHover(ev, actualHover, idx)} onMouseLeave={clearHover}>
-                      {build > 0 ? (
-                        <>
-                          <line x1={x + 5} x2={x + 5} y1={yAt(actual)} y2={yAt(actualDone)} stroke={color} strokeWidth="2" strokeDasharray="2,3" opacity="0.85" />
-                          <line x1={x} x2={x + 10} y1={yAt(actualDone)} y2={yAt(actualDone)} stroke={color} strokeWidth="2" />
-                        </>
-                      ) : null}
-                      <circle cx={x} cy={yAt(actual)} r={ICON / 2 + 2} fill="rgba(9,10,16,0.92)" stroke={color} strokeWidth="1.75" />
-                      {icon ? (
-                        <image href={icon} x={x - ICON / 2} y={yAt(actual) - ICON / 2} width={ICON} height={ICON} />
-                      ) : (
-                        <circle cx={x} cy={yAt(actual)} r="5" fill={color} />
-                      )}
-                      <text x={x} y={yAt(actual) - ICON / 2 - 6} textAnchor="middle" className="bo-time" fill={color}>{formatTime(actual)}</text>
-                    </g>
+                    <BuildMark
+                      x={x}
+                      y={yAt}
+                      start={actual}
+                      done={actualDone}
+                      color={color}
+                      icon={icon}
+                      onHover={(ev) => showHover(ev, actualHover, idx)}
+                      onLeave={clearHover}
+                    />
                   ) : (
                     <text x={x} y={yAt(band ? band.mid : actual) + 4} textAnchor="middle" fill={color} fontSize="12">–</text>
                   )}
@@ -328,7 +363,7 @@ export default function BuildOrderColumns({ group, reference = 'pro', replayId, 
                 <text x={toggleX} y={HEAD_H - 16} textAnchor="middle" className="bo-col-toggle-label">{expanded ? '−' : `+${folded.length}`}</text>
                 <line x1={toggleX} x2={toggleX} y1={HEAD_H} y2={HEAD_H + PAD_TOP + PLOT_H} stroke="rgba(255,255,255,0.08)" />
                 {expanded ? null : foldedBuildings.map((b, k) => (
-                  <circle key={`f-${k}`} cx={toggleX} cy={yAt(b.second)} r="4" fill={VERDICT_COLORS.missing} />
+                  <circle key={`f-${k}`} cx={toggleX} cy={yAt(b.second + (Number(b.build_seconds) || 0))} r="4" fill={VERDICT_COLORS.missing} />
                 ))}
               </g>
             ) : null}

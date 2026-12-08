@@ -1,9 +1,12 @@
 package dashboard
 
 import (
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
+
+	"github.com/marianogappa/screpdb/internal/models"
 )
 
 // The build order map shows where a player's opening buildings went. The library keeps no coordinates,
@@ -25,9 +28,10 @@ type buildOrderMapPlacement struct {
 }
 
 type buildOrderMapWireBuilding struct {
-	Building  string        `json:"building"`
-	Second    int           `json:"second"`
-	Footprint hotkeyMapRect `json:"footprint"`
+	Building     string        `json:"building"`
+	Second       int           `json:"second"`
+	BuildSeconds int           `json:"build_seconds,omitempty"`
+	Footprint    hotkeyMapRect `json:"footprint"`
 }
 
 const (
@@ -68,9 +72,10 @@ func buildOrderMapData(placements []buildOrderMapPlacement, start *[2]int) build
 		seen[spot] = true
 		fp := footprintOf(p.building)
 		out.Buildings = append(out.Buildings, buildOrderMapWireBuilding{
-			Building:  p.building,
-			Second:    p.second,
-			Footprint: hotkeyMapRect{X: p.tileX * tilePixels, Y: p.tileY * tilePixels, W: fp[0] * tilePixels, H: fp[1] * tilePixels},
+			Building:     p.building,
+			Second:       p.second,
+			BuildSeconds: buildSecondsOf(p.building),
+			Footprint:    hotkeyMapRect{X: p.tileX * tilePixels, Y: p.tileY * tilePixels, W: fp[0] * tilePixels, H: fp[1] * tilePixels},
 		})
 	}
 	return out
@@ -98,4 +103,29 @@ func relocateReplaced(kept, raw []buildOrderMapPlacement) []buildOrderMapPlaceme
 		}
 	}
 	return out
+}
+
+var screpBuildingNames = map[string]string{
+	"ComSat":      "Comsat Station",
+	"Queens Nest": "Queen's Nest",
+}
+
+// buildOrderLateBuildSeconds covers the buildings the canonical table leaves out. They stay here rather
+// than in models.BuildTimeOf because ingest's build dedup reads that table and would change with it.
+var buildOrderLateBuildSeconds = map[string]float64{
+	"Comsat Station": 25.2, "Nuclear Silo": 25.2, "Control Tower": 25.2, "Covert Ops": 25.2, "Physics Lab": 25.2,
+	"Science Facility": 37.8, "Armory": 50.4,
+	"Robotics Facility": 50.4, "Stargate": 44.1, "Citadel of Adun": 37.8, "Templar Archives": 37.8,
+	"Robotics Support Bay": 18.9, "Observatory": 18.9, "Fleet Beacon": 37.8, "Arbiter Tribunal": 37.8, "Shield Battery": 18.9,
+	"Hydralisk Den": 25.2, "Queen's Nest": 37.8, "Spore Colony": 12.6, "Ultralisk Cavern": 50.4, "Defiler Mound": 37.8, "Nydus Canal": 25.2,
+}
+
+func buildSecondsOf(name string) int {
+	if canonical, ok := screpBuildingNames[name]; ok {
+		name = canonical
+	}
+	if t, ok := models.BuildTimeOf(name); ok {
+		return int(math.Round(t))
+	}
+	return int(math.Round(buildOrderLateBuildSeconds[name]))
 }

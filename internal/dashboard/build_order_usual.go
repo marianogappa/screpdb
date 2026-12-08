@@ -18,9 +18,10 @@ func applyUsualTimings(events []workflowMarkerEvent, history []db.PlayerBuildOrd
 		if game.ReplayID == replayID {
 			continue
 		}
-		for idx, actual := range markers.DecodeExpertActuals([]byte(game.Payload)) {
-			if idx < len(events) && actual.Found {
-				seconds[idx] = append(seconds[idx], int64(actual.Second))
+		actuals := markers.DecodeExpertActuals([]byte(game.Payload))
+		for idx, e := range events {
+			if slot := e.expertSlot - 1; slot >= 0 && slot < len(actuals) && actuals[slot].Found {
+				seconds[idx] = append(seconds[idx], int64(actuals[slot].Second))
 			}
 		}
 	}

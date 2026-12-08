@@ -17,7 +17,7 @@ func TestApplyUsualTimingsUsesMedianOfOtherGames(t *testing.T) {
 		{ReplayID: 4, Payload: payload("80", `{"second":110,"found":true}`)},
 		{ReplayID: 9, Payload: payload("999", `{"second":999,"found":true}`)},
 	}
-	events := []workflowMarkerEvent{{Key: "Pylon"}, {Key: "Gateway"}}
+	events := []workflowMarkerEvent{{Key: "Pylon", expertSlot: 1}, {Key: "Gateway", expertSlot: 2}}
 
 	applyUsualTimings(events, history, 9)
 
@@ -37,7 +37,7 @@ func TestApplyUsualTimingsNeedsEnoughGames(t *testing.T) {
 		{ReplayID: 1, Payload: `{"expert_actuals":[{"second":50,"found":true}]}`},
 		{ReplayID: 2, Payload: `{"expert_actuals":[{"second":60,"found":true}]}`},
 	}
-	events := []workflowMarkerEvent{{Key: "Pylon"}}
+	events := []workflowMarkerEvent{{Key: "Pylon", expertSlot: 1}}
 
 	applyUsualTimings(events, history, 9)
 
