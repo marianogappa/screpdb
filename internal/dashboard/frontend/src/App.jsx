@@ -259,6 +259,18 @@ const playerGameSummarySignalParts = (player, gameEvents) => {
     }
   }
 
+  if (playerIsActorForGameEventTypes(events, pid, ['forge_snipe'])) {
+    const snipe = pillEvent(events, pid, ['forge_snipe']);
+    positive.push({
+      event: snipe,
+      key: 'forge_snipe',
+      domKey: `ge-forge-snipe-${pid}`,
+      icon: getUnitIcon('forge'),
+      label: t('events.delaysUpgrade', { level: Number(snipe?.unit_count || 1) }),
+      className: 'workflow-pattern-pill',
+    });
+  }
+
   // Drop pills — one per variant the player was the actor for. Filter UI
   // dictates the icon layout: generic Drop and Cliff drop keep the
   // single transport icon. The post-process elideGenericDropPill drops the
@@ -409,7 +421,7 @@ const TIMING_VIEW_LABELS = {
 
 // eventChartView is the Timings view that charts a game event, if any.
 const eventChartView = (event, hasMutaliskChart) => {
-  if ((event?.type === 'carrier_switch' || event?.type === 'carrier_spotted') && event?.carrier_reaction) return 'carrier';
+  if ((event?.type === 'carrier_switch' || event?.type === 'carrier_spotted' || event?.type === 'carrier_counter') && event?.carrier_reaction) return 'carrier';
   if (event?.type === 'muta_arrival' && hasMutaliskChart) return 'mutalisk';
   if (event?.type === 'hydra_bust' && event?.hydra_timings) return 'hydra';
   return '';
@@ -552,6 +564,11 @@ const INSIGHT_TYPES = new Set([
 const insightUnitName = (event) => {
   const raw = String(event?.attack_unit_types?.[0] || '').trim();
   return raw ? t.server(`server.name.${slugKey(raw)}`, raw) : '';
+};
+
+const forgeKillSuffix = (event) => {
+  const kill = (event?.hydra_timings?.forge_kills || [])[0];
+  return kill ? t('insight.sentence.hydraBust.forgeKill', { level: kill.level, time: formatDuration(kill.second) }) : '';
 };
 
 const darkTemplarSuffix = (event, actor) => {
@@ -922,6 +939,12 @@ const carrierSentence = (eventType, event) => {
   return out;
 };
 
+const carrierCounterKey = (event) => (event?.carrier_reaction?.seen_carrier ? 'events.sentence.carrierCounter' : 'events.sentence.carrierCounterBeacon');
+const carrierCounterAfter = (event) => {
+  const r = event?.carrier_reaction;
+  return spokenDuration(r ? r.charge_second - r.seen_second : 0);
+};
+
 const gameEventLeadDescription = (event, registry) => {
   const eventType = normalizeEventType(event?.type);
   const actor = String(event?.actor?.name || '').trim();
@@ -975,7 +998,7 @@ const gameEventLeadDescription = (event, registry) => {
   const fight = fightSentence(event, eventType, Boolean(actor), Boolean(target), location);
   if (fight) return fight.key ? t(fight.key, { actor, target, ...fight.params }) : t(fight.fallback);
   const insight = insightSentence(event, eventType, Boolean(actor), location);
-  if (insight) return (insight.key ? t(insight.key, { actor, target, ...insight.params }) : t(insight.fallback)) + darkTemplarSuffix(event, actor);
+  if (insight) return (insight.key ? t(insight.key, { actor, target, ...insight.params }) : t(insight.fallback)) + forgeKillSuffix(event) + darkTemplarSuffix(event, actor);
   if (eventType === 'scout') return actor && target && location ? t('events.sentence.scouts', { actor, target, location }) : t('events.scout');
   if (DROP_TEXT[eventType]) {
     const fallback = t(DROP_TEXT[eventType].label);
@@ -1049,6 +1072,8 @@ const gameEventLeadDescription = (event, registry) => {
     return mutaArrivalSentence(t, event).map(([key, params]) => t(key, { actor, target, ...params })).join('');
   }
   if (eventType === 'maxed_out') return actor ? t('events.sentence.maxedOut', { actor }) : t('events.maxedOut');
+  if (eventType === 'carrier_counter') return actor && target ? t(carrierCounterKey(event), { actor, target, duration: carrierCounterAfter(event) }) : t('events.carrierCounter');
+  if (eventType === 'forge_snipe') return actor && target ? t('events.sentence.forgeSnipe', { actor, target, level: Number(event?.unit_count || 1) }) : t('events.forgeSnipe');
   return fallbackEventName(event);
 };
 
@@ -1652,8 +1677,8 @@ const renderGameEventLeadDescription = (event, registry, playerRaceByID) => {
     const iconName = insight.iconUnit ? t.server(`server.name.${insight.iconUnit.name}`, insight.iconUnit.fallback) : '';
     const icon = iconURL ? <img src={iconURL} alt={iconName} title={iconName} className="workflow-event-row-recall-arbiter" /> : '';
     const sentence = fill(insight.key, { actor: actorSpan, target: targetSpan, ...insight.params, icon });
-    const dark = darkTemplarSuffix(event, actorName);
-    return dark ? <>{sentence}{dark}</> : sentence;
+    const suffix = forgeKillSuffix(event) + darkTemplarSuffix(event, actorName);
+    return suffix ? <>{sentence}{suffix}</> : sentence;
   }
   if (eventType === 'scout') {
     return actorName && targetName && location
@@ -1752,6 +1777,8 @@ const renderGameEventLeadDescription = (event, registry, playerRaceByID) => {
     return mutaArrivalSentence(t, event).map(([key, params]) => <React.Fragment key={key}>{fill(key, { actor: actorSpan, target: targetSpan, ...params })}</React.Fragment>);
   }
   if (eventType === 'maxed_out') return actorName ? fill('events.sentence.maxedOut', { actor: actorSpan }) : t('events.maxedOut');
+  if (eventType === 'carrier_counter') return actorName && targetName ? fill(carrierCounterKey(event), { actor: actorSpan, target: targetSpan, duration: carrierCounterAfter(event) }) : t('events.carrierCounter');
+  if (eventType === 'forge_snipe') return actorName && targetName ? fill('events.sentence.forgeSnipe', { actor: actorSpan, target: targetSpan, level: Number(event?.unit_count || 1) }) : t('events.forgeSnipe');
   return fallbackEventName(event);
 };
 

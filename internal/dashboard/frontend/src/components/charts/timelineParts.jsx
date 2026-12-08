@@ -67,11 +67,20 @@ export const VLine = ({ x, y1, y2, color, width = 1, title }) => (
 
 // Build is one unit's row entry: a ring when it was ordered, a dotted line, its picture when it came out, and
 // how many came out together when more than one did.
-export const Build = ({ from, to, y, icon, size, ring, done, title, count = 1 }) => (
+export const Build = ({ from, to, y, icon, size, ring, done, title, count = 1, stopped = null }) => (
   <g>
     <title>{title}</title>
     {ring ? <circle cx={from} cy={y} r="3" fill="none" stroke="rgba(255,255,255,0.55)" strokeWidth="1" /> : null}
-    <line x1={from + 3.5} y1={y} x2={to - (done ? size / 2 : 0)} y2={y} stroke="rgba(255,255,255,0.32)" strokeWidth="1" strokeDasharray="2 3" />
+    <line x1={from + 3.5} y1={y} x2={to - (done || stopped ? size / 2 : 0)} y2={y} stroke="rgba(255,255,255,0.32)" strokeWidth="1" strokeDasharray="2 3" />
+    {stopped ? (
+      <g>
+        <image href={icon} x={to - size / 2} y={y - size / 2} width={size} height={size} />
+        <circle cx={to + size / 2 - 1} cy={y + size / 2 - 1} r="4.5" fill="#0b0b0f" stroke={BAD} strokeWidth="1.2" />
+        <path d={`M ${to + size / 2 - 3.2} ${y + size / 2 - 3.2} L ${to + size / 2 + 1.2} ${y + size / 2 + 1.2} M ${to + size / 2 + 1.2} ${y + size / 2 - 3.2} L ${to + size / 2 - 3.2} ${y + size / 2 + 1.2}`}
+          stroke={BAD} strokeWidth="1.4" strokeLinecap="round" />
+        <text x={to + size / 2 + 5} y={y + 4} fill={BAD} fontSize="10" fontWeight="600" textDecoration="line-through">{stopped}</text>
+      </g>
+    ) : null}
     {done ? <image href={icon} x={to - size / 2} y={y - size / 2} width={size} height={size} /> : null}
     {done && count > 1 ? <text x={to + size / 2 + 1} y={y + 4} fill="rgba(255,255,255,0.85)" fontSize="10">{`×${count}`}</text> : null}
   </g>

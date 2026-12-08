@@ -614,6 +614,16 @@ func hydraTimingsOf(h *moments.HydraTimings) *workflowHydraTimings {
 		}
 	}
 	out.Killed, out.Lost = unitCounts(h.Killed), unitCounts(h.Lost)
+	out.Attacks = []int64{}
+	for _, a := range h.Attacks {
+		out.Attacks = append(out.Attacks, int64(a))
+	}
+	out.ForgeKills = []workflowForgeKill{}
+	for _, k := range h.ForgeKills {
+		if u := repcmd.UpgradeByID(k.Upgrade); u != nil {
+			out.ForgeKills = append(out.ForgeKills, workflowForgeKill{Upgrade: u.Name, Level: int64(k.Level), StartSecond: int64(k.Start), Second: int64(k.Second), CostLost: k.CostLost})
+		}
+	}
 	if dt := h.DarkTemplar; dt != nil {
 		out.DarkTemplar = &workflowDarkTemplar{Second: int64(dt.Second), Kills: int64(dt.Kills), Detection: dt.Detection}
 	}

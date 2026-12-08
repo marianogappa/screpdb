@@ -26,7 +26,7 @@ const PROTOSS_ROWS = [
   { unit: 'Archon', size: 20, lane: 24 },
   { unit: 'Dark Templar', size: 18, lane: 22 },
   { unit: 'Reaver', size: 18, lane: 22 },
-  { upgrades: ['Singularity Charge (Dragoon Range)', 'Leg Enhancement (Zealot Speed)'], size: 18, lane: 24 },
+  { upgrades: ['Singularity Charge (Dragoon Range)', 'Leg Enhancement (Zealot Speed)', 'Protoss Ground Weapons'], size: 18, lane: 24 },
 ];
 const ZERG_WON = new Set(['busted', 'traded_well']);
 const RESULTS = new Set(['busted', 'held', 'traded_well', 'traded_poorly']);
@@ -54,7 +54,11 @@ export default function HydraBustTimings({ event, eventLink }) {
   if (!h) return <div className="workflow-card"><div className="chart-empty">{t('timings.hydra.none')}</div></div>;
   const nameOf = (name) => t.server(`server.name.${slugKey(name)}`, name);
   const builds = (h.builds || []).filter((b) => b.start_second >= 0);
-  const upgrades = (h.upgrades || []).filter((b) => b.start_second >= 0);
+  const forgeKills = h.forge_kills || [];
+  const upgrades = (h.upgrades || []).filter((b) => b.start_second >= 0).map((b) => {
+    const kill = forgeKills.find((k) => k.upgrade === b.unit && k.start_second === b.start_second);
+    return kill ? { ...b, stopped_second: kill.second, level: kill.level } : b;
+  });
   const of = (row) => (row.upgrades ? upgrades.filter((b) => row.upgrades.includes(b.unit)) : builds.filter((b) => b.unit === row.unit))
     .sort((a, b) => a.start_second - b.start_second);
   const arrival = h.arrival_second;
@@ -66,7 +70,7 @@ export default function HydraBustTimings({ event, eventLink }) {
   const end = fightEnd + 40;
   const plotW = W - LEFT - RIGHT;
   const xAt = (sec) => LEFT + ((Math.min(end, Math.max(start, sec)) - start) / (end - start)) * plotW;
-  const doneAt = (b) => (b.done_second >= 0 ? b.done_second : end);
+  const doneAt = (b) => (b.stopped_second != null ? b.stopped_second : b.done_second >= 0 ? b.done_second : end);
   const openEvent = eventLink?.('hydra_bust') || null;
   const linkTitle = t('timings.openEvent');
 
@@ -89,7 +93,8 @@ export default function HydraBustTimings({ event, eventLink }) {
     { key: 'protoss', label: t('timings.lost', { name: event.target?.name }), items: fold(outOf(h.killed, h.committed?.protoss), CARD_MAX) },
   ].filter((l) => l.items.length);
   const ofText = (it) => (it.of ? `/${it.of}` : '');
-  const range = `${clock(arrival)} → ${clock(fightEnd)}`;
+  const attacks = h.attacks || [];
+  const range = `${attacks.length > 1 ? `${t('timings.hydra.attacks', { count: attacks.length })} · ` : ''}${clock(arrival)} → ${clock(fightEnd)}`;
   const labelW = Math.max(0, ...lossLines.map((l) => textWidth(l.label, 11)));
   const itemW = (it) => (it.more ? 0 : BADGE_ICON + 3) + textWidth(it.more ? `+${it.count}` : `×${it.count}`, 11) + textWidth(ofText(it), 10) + 10;
   const itemsW = Math.max(0, ...lossLines.map((l) => l.items.reduce((sum, it) => sum + itemW(it), -10)));
@@ -133,7 +138,7 @@ export default function HydraBustTimings({ event, eventLink }) {
     ...(den && den.start_second < arrival && (atDen[0].length || atDen[1].length) ? [{ key: 'den', second: den.start_second, sides: atDen }] : []),
     { key: 'peak', second: peak, sides: sides(h.at_peak), open: openEvent, legend: t('timings.faceoff') },
   ], xAt);
-  const peakTitle = t('timings.hydra.peak', { time: clock(peak) });
+  const peakTitle = `${t('timings.faceoff')} ${clock(peak)}`;
   const marks = [
     ...(den ? [{ key: 'den', second: den.start_second, color: 'rgba(255,255,255,0.7)', title: `${nameOf('Hydralisk Den')} ${clock(den.start_second)}` }] : []),
     { key: 'arrival', second: arrival, color, title: t('timings.hydra.arrive', { time: clock(arrival) }) },
@@ -147,7 +152,10 @@ export default function HydraBustTimings({ event, eventLink }) {
       {s.laid.map((row) => row.list.map((b, i) => (
         <Build key={`${row.unit || 'up'}-${i}`} from={xAt(b.start_second)} to={xAt(doneAt(b))} y={row.rowTop + row.laneOf[i] * row.lane + row.lane / 2}
           icon={iconOf(row, b)} size={row.size} ring={b.start_second >= start} done={b.done_second >= 0 && b.done_second <= end} count={b.count}
-          title={`${b.count > 1 ? `${b.count} × ` : ''}${nameOf(b.unit)} ${clock(b.start_second)} → ${b.done_second >= 0 ? clock(b.done_second) : '…'}`} />
+          stopped={b.stopped_second != null ? `+${b.level}` : null}
+          title={b.stopped_second != null
+            ? t('timings.hydra.forgeStopped', { upgrade: nameOf(b.unit), name: event.actor?.name, time: clock(b.stopped_second), level: b.level })
+            : `${b.count > 1 ? `${b.count} × ` : ''}${nameOf(b.unit)} ${clock(b.start_second)} → ${b.done_second >= 0 ? clock(b.done_second) : '…'}`} />
       )))}
     </g>
   );
@@ -168,6 +176,12 @@ export default function HydraBustTimings({ event, eventLink }) {
 
             {den ? <VLine x={xAt(den.start_second)} y1={top - 4} y2={plotBottom + 4} color={NEUTRAL} title={marks[0].title} /> : null}
             <VLine x={xAt(arrival)} y1={HEAD_TOP + cardH} y2={plotBottom + 4} color={color} width={1.5} title={marks.find((m) => m.key === 'arrival').title} />
+            {attacks.length > 1 ? attacks.map((a, i) => (
+              <g key={`attack-${a}`}>
+                <title>{t('timings.hydra.attackAt', { n: i + 1, time: clock(a) })}</title>
+                <path d={`M ${xAt(a) - 4} ${top - 4} L ${xAt(a) + 4} ${top - 4} L ${xAt(a)} ${top + 3} Z`} fill={BAD} />
+              </g>
+            )) : null}
             {peakApart ? <VLine x={xAt(peak)} y1={top - 4} y2={plotBottom + 4} color={SUBTLE} title={peakTitle} /> : null}
 
             <Clickable open={openEvent} title={linkTitle} tipAt={{ x: cardX + cardW / 2, y: HEAD_TOP + cardH + 4 }}>

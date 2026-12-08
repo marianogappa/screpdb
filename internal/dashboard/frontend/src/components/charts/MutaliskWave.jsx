@@ -96,7 +96,13 @@ export default function MutaliskWave({ wave, zergName, terranName, eventLink }) 
   ], xAt);
 
   const arriveLabel = arrival != null ? t('timings.muta.arrive', { time: clock(arrival) }) : t('timings.muta.noArrival');
-  const arriveSub = arrival == null ? '' : turretsUp < low ? t('timings.muta.fewerTurrets') : turretsUp > high ? t('timings.muta.moreTurrets') : '';
+  const goliaths = Number(wave?.goliaths_at_arrival) || 0;
+  const [airLow, , airHigh] = wave?.pro_anti_air_with_goliaths || [7, 9, 13];
+  const antiAir = turretsUp + goliaths + (Number(wave?.valkyries_at_arrival) || 0);
+  const arriveSub = arrival == null ? ''
+    : goliaths > 0 ? (antiAir < airLow ? t('timings.muta.lessAntiAir') : antiAir > airHigh ? t('timings.muta.moreAntiAir') : '')
+      : turretsUp < low ? t('timings.muta.fewerTurrets') : turretsUp > high ? t('timings.muta.moreTurrets') : '';
+  const arriveTip = goliaths > 0 ? t('timings.muta.arriveTipGoliaths', { low: airLow, high: airHigh }) : t('timings.muta.arriveTip', { low, high });
   const labelX = arrival != null ? xAt(arrival) : xAt(end) - 4;
   const labelW = Math.max(textWidth(arriveLabel, 11, true), textWidth(arriveSub, 10));
   const labelLeft = arrival == null || labelX + 5 + labelW > W - RIGHT;
@@ -132,7 +138,7 @@ export default function MutaliskWave({ wave, zergName, terranName, eventLink }) 
           ) : null}
           {arrival != null ? (
             <g>
-              <title>{t('timings.muta.arriveTip', { low, high })}</title>
+              <title>{arriveTip}</title>
               <VLine x={xAt(arrival)} y1={TOP - 4} y2={plotBottom} color={ARRIVAL} width={1.5} />
             </g>
           ) : null}

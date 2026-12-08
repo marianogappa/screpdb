@@ -4,6 +4,7 @@ import (
 	"slices"
 	"sort"
 
+	"github.com/marianogappa/openbw-go"
 	"github.com/marianogappa/openbw-go/bwgame"
 	"github.com/marianogappa/screpdb/internal/engine"
 )
@@ -25,8 +26,115 @@ type HydraTimings struct {
 	Committed HydraArmy
 	// Killed and Lost are the units and buildings, by type, the fight cost the Protoss and the Zerg.
 	Killed, Lost map[uint16]int
+	// Attacks are when each push into the front began: Zerg losses there with no quiet stretch of attackQuiet
+	// seconds, at least attackMinLosses of them.
+	Attacks []int `json:",omitempty"`
+	// ForgeKills are the Forge upgrades the bust stopped by killing the Forge researching them.
+	ForgeKills []ForgeKill `json:",omitempty"`
 	// DarkTemplar is set when Dark Templar the Zerg could not see broke the bust up.
 	DarkTemplar *DarkTemplarEnding `json:",omitempty"`
+}
+
+// ForgeKill is a Forge upgrade the Zerg stopped by killing the Forge researching it: when it started, when the
+// Forge died, and whether the Protoss lost its cost (the Forge died still researching; a cancel just before
+// gets the money back).
+type ForgeKill struct {
+	Upgrade       uint8
+	Level         int
+	Start, Second int
+	CostLost      bool
+	X, Y          int32 `json:"-"`
+}
+
+// forgeUpgradeCosts are each Forge upgrade's first level cost and how much each further level adds.
+var forgeUpgradeCosts = map[uint8][2]engine.Cost{
+	uint8(bwgame.UpgradeTypesProtossGroundWeapons): {{Minerals: 100, Gas: 100}, {Minerals: 50, Gas: 50}},
+	uint8(bwgame.UpgradeTypesProtossGroundArmor):   {{Minerals: 100, Gas: 100}, {Minerals: 75, Gas: 75}},
+	uint8(bwgame.UpgradeTypesProtossPlasmaShields): {{Minerals: 200, Gas: 200}, {Minerals: 100, Gas: 100}},
+}
+
+const forgeKillCancelReach = 20
+
+// forgeKills are the Forge upgrades in progress when the Zerg killed their Forge, or cancelled shortly before.
+func (g *game) forgeKills(zerg, prot int8, from, to int) []ForgeKill {
+	var out []ForgeKill
+	for _, r := range g.d.Research {
+		if r.Owner != prot || !r.Upgrade || r.Cancel == engine.NoFrame {
+			continue
+		}
+		if _, forge := forgeUpgradeCosts[r.ID]; !forge {
+			continue
+		}
+		for _, d := range g.deaths {
+			if d.Unit != r.Producer || d.Owner != prot || d.KillerOwner != zerg || d.Frame < r.Cancel || second(d.Frame)-second(r.Cancel) > forgeKillCancelReach {
+				continue
+			}
+			if sec := second(d.Frame); sec >= from && sec <= to {
+				out = append(out, ForgeKill{Upgrade: r.ID, Level: int(max(r.Level, 1)), Start: second(r.Start), Second: sec, CostLost: d.Frame-r.Cancel <= framesPerSecond, X: d.X, Y: d.Y})
+			}
+			break
+		}
+	}
+	return out
+}
+
+const (
+	attackQuiet     = 15
+	attackMinLosses = 2
+)
+
+func attacks(zerg int8, deaths []engine.Death) []int {
+	var out []int
+	start, last, losses := 0, -attackQuiet-1, 0
+	flush := func() {
+		if losses >= attackMinLosses {
+			out = append(out, start)
+		}
+	}
+	for _, d := range deaths {
+		if d.Owner != zerg {
+			continue
+		}
+		sec := second(d.Frame)
+		if sec-last > attackQuiet {
+			flush()
+			start, losses = sec, 0
+		}
+		losses++
+		last = sec
+	}
+	flush()
+	return out
+}
+
+// EventForgeSnipe is a Zerg killing the Protoss Forge while it researched an upgrade, stopping it.
+const EventForgeSnipe = "forge_snipe"
+
+func (g *game) forgeSnipes() []Event {
+	hs := g.humans()
+	if len(hs) != 2 {
+		return nil
+	}
+	zerg, prot := hs[0], hs[1]
+	if zerg.Race != openbw.RaceZerg {
+		zerg, prot = prot, zerg
+	}
+	if zerg.Race != openbw.RaceZerg || prot.Race != openbw.RaceProtoss {
+		return nil
+	}
+	var out []Event
+	for _, k := range g.forgeKills(zerg.Slot, prot.Slot, 0, g.trusted) {
+		e := g.event(EventForgeSnipe, k.Second, zerg.Slot, prot.Slot, g.baseOf(k.X, k.Y), k.X, k.Y, []uint16{ut(bwgame.UnitTypesProtossForge)})
+		e.Count = k.Level
+		out = append(out, e)
+	}
+	return out
+}
+
+// value is what the Protoss paid for the upgrade level the kill stopped.
+func (k ForgeKill) value() int32 {
+	c := forgeUpgradeCosts[k.Upgrade]
+	return c[0].Value() + int32(k.Level-1)*c[1].Value()
 }
 
 // DarkTemplarEnding is when Dark Templar started killing the bust's Zerg, how many they killed in it, and the
@@ -56,6 +164,7 @@ var (
 	HydraTimingUpgrades = []uint8{
 		uint8(bwgame.UpgradeTypesGroovedSpines), uint8(bwgame.UpgradeTypesMuscularAugments),
 		uint8(bwgame.UpgradeTypesSingularityCharge), uint8(bwgame.UpgradeTypesLegEnhancements),
+		uint8(bwgame.UpgradeTypesProtossGroundWeapons),
 	}
 	hydraZergUpgrades = map[uint8]bool{uint8(bwgame.UpgradeTypesGroovedSpines): true, uint8(bwgame.UpgradeTypesMuscularAugments): true}
 )
@@ -69,6 +178,7 @@ func (g *game) hydraTimings(zerg, prot int8, front func(x, y int32) bool, arriva
 		}
 		return second(f)
 	}
+	h.ForgeKills = g.forgeKills(zerg, prot, arrival-bustFightBefore, end+bustFightBefore)
 	for _, pr := range g.d.Productions {
 		if pr.Cancel != engine.NoFrame || second(pr.Start) >= until || !slices.Contains(HydraTimingTypes, pr.Type) {
 			continue
@@ -79,7 +189,8 @@ func (g *game) hydraTimings(zerg, prot int8, front func(x, y int32) bool, arriva
 		h.Builds[pr.Type] = append(h.Builds[pr.Type], Build{second(pr.Start), done(pr.Complete)})
 	}
 	for _, r := range g.d.Research {
-		if !r.Upgrade || r.Cancel != engine.NoFrame || second(r.Start) >= until || !slices.Contains(HydraTimingUpgrades, r.ID) {
+		stopped := slices.ContainsFunc(h.ForgeKills, func(k ForgeKill) bool { return k.Upgrade == r.ID && k.Start == second(r.Start) })
+		if !r.Upgrade || r.Cancel != engine.NoFrame && !stopped || second(r.Start) >= until || !slices.Contains(HydraTimingUpgrades, r.ID) {
 			continue
 		}
 		if hydraZergUpgrades[r.ID] && r.Owner != zerg || !hydraZergUpgrades[r.ID] && r.Owner != prot {
@@ -93,7 +204,8 @@ func (g *game) hydraTimings(zerg, prot int8, front func(x, y int32) bool, arriva
 	if dens := h.Builds[hydraDen]; len(dens) > 0 {
 		h.AtDen = g.frontArmy(zerg, prot, front, dens[0].Start)
 	}
-	h.AtPeak = g.frontArmy(zerg, prot, front, peak)
+	h.Attacks = attacks(zerg, deaths)
+	h.AtPeak = g.frontArmy(zerg, prot, front, g.fullestSnapshot(zerg, front, peak))
 	h.Committed = g.committed(zerg, prot, front, arrival, end)
 	for _, d := range deaths {
 		switch d.Owner {
@@ -158,6 +270,30 @@ func (g *game) committed(zerg, prot int8, front func(x, y int32) bool, from, to 
 	}
 	return a
 }
+
+// fullestSnapshot is the second of the snapshot near sec with the most Zerg fighters at the front: the peak of
+// deaths can fall between a snapshot from before the army arrived and one with all of it there.
+func (g *game) fullestSnapshot(zerg int8, front func(x, y int32) bool, sec int) int {
+	best, most := sec, -1
+	for _, s := range g.d.Army {
+		at := second(s.Frame)
+		if abs(at-sec) > faceoffReach {
+			continue
+		}
+		n := 0
+		for _, u := range s.Units {
+			if u.Owner == zerg && fighting(u.Type) && front(armyCell(u)) {
+				n++
+			}
+		}
+		if n > most {
+			best, most = at, n
+		}
+	}
+	return best
+}
+
+const faceoffReach = 10
 
 func (g *game) snapshotAt(sec int) (engine.ArmySnapshot, bool) {
 	best, bestGap := -1, 1<<30

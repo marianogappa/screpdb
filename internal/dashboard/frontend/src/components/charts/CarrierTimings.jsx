@@ -4,7 +4,7 @@ import { getUnitIcon, getWorkerIconForRace } from '../../lib/gameAssets';
 import { useT } from '../../lib/i18nContext';
 import {
   W, LEFT, RIGHT, TOP, BOTTOM, CAPTION, STRIP, NEUTRAL, GOOD, BAD, SUBTLE,
-  clock, textWidth, lanes, VLine, Build, timeTicks, TickGrid, badges, FaceoffStrip, Tips,
+  clock, textWidth, lanes, VLine, Build, timeTicks, TickGrid, badges, FaceoffStrip, Tips, Clickable,
 } from './timelineParts';
 
 // Medians from 303 ladder TvP Carrier switches: the Terran first saw the Fleet Beacon or a Carrier 168 seconds
@@ -86,12 +86,16 @@ export default function CarrierTimings({ event, eventLink }) {
   const carrierIcon = getUnitIcon('Carrier');
   const goliathIcon = getUnitIcon('Goliath');
   const beaconIcon = getUnitIcon('Fleet Beacon');
+  const switchLink = eventLink?.('carrier_switch') || null;
+  const spottedLink = eventLink?.('carrier_spotted') || null;
+  const counterLink = eventLink?.('carrier_counter') || null;
+  const openTitle = t('timings.openEvent');
   const army = (a) => [{ key: 'goliath', icon: goliathIcon, count: Number(a?.goliaths) || 0 }];
   const faceoffs = badges([
-    ...(atOnce ? [] : [{ key: 'beacon', second: beacon, open: eventLink?.('carrier_switch') || null, units: army(r.at_beacon) }]),
-    ...(seen != null ? [{ key: 'seen', second: seen, units: army(r.at_seen), open: eventLink?.('carrier_spotted') || null }] : []),
-    ...(charge != null ? [{ key: 'charge', second: charge, units: army(r.at_charge) }] : []),
-  ].map((b, i, all) => (i === all.length - 1 && b.key !== 'beacon' ? { ...b, legend: t('timings.faceoff') } : b)), xAt);
+    ...(atOnce ? [] : [{ key: 'beacon', second: beacon, open: switchLink, units: army(r.at_beacon) }]),
+    ...(seen != null ? [{ key: 'seen', second: seen, units: army(r.at_seen), open: spottedLink }] : []),
+    ...(charge != null ? [{ key: 'charge', second: charge, units: army(r.at_charge), open: counterLink, legend: t('timings.faceoff') }] : []),
+  ], xAt);
 
   return (
     <div className="workflow-card timing-chart-card">
@@ -108,11 +112,13 @@ export default function CarrierTimings({ event, eventLink }) {
 
           <rect x={bandLeft} y={TOP - 4} width={Math.max(0, xAt(bandEnd) - bandLeft)} height={plotBottom - TOP + 4}
             fill={unseenColor} fillOpacity={unseenGood ? 0.06 : 0.11} />
+          <Clickable open={switchLink} title={openTitle} tipAt={{ x: unseenAt.x, y: TOP - 8 }}>
           <g>
             <title>{t('timings.carrier.unseenTip', { median: clock(LADDER_UNSEEN) })}</title>
             <text x={unseenAt.x} y={TOP - 30} textAnchor={unseenAt.anchor} fill={unseenColor} fontSize="11" fontWeight="600">{unseenLabel}</text>
             {unseenSub ? <text x={unseenAt.x} y={TOP - 16} textAnchor={unseenAt.anchor} fill={SUBTLE} fontSize="10">{unseenSub}</text> : null}
           </g>
+          </Clickable>
 
           <TickGrid ticks={timeTicks(start, end)} xAt={xAt} bottom={plotBottom} font={tickFont} />
 
@@ -142,15 +148,19 @@ export default function CarrierTimings({ event, eventLink }) {
             <g>
               <title>{`${t('timings.carrier.spotted')} ${clock(seen)}`}</title>
               <VLine x={xAt(seen)} y1={TOP - 4} y2={plotBottom} color={NEUTRAL} />
-              <Eyes x={xAt(seen)} y={TOP - 26} />
+              <Clickable open={spottedLink} title={openTitle} tipAt={{ x: xAt(seen), y: TOP - 8 }}>
+                <Eyes x={xAt(seen)} y={TOP - 26} />
+              </Clickable>
             </g>
           ) : null}
           {charge != null ? (
             <g>
               <title>{t('timings.carrier.attackTip', { after: clock(charge - seen), median: clock(LADDER_ATTACK) })}</title>
               <VLine x={xAt(charge)} y1={TOP - 4} y2={plotBottom} color={attackGood ? GOOD : BAD} width={1.5} />
-              <text x={xAt(charge) + 5} y={TOP - 30} fill={attackGood ? GOOD : BAD} fontSize="11" fontWeight="600">{t('timings.carrier.attack', { name: event.target?.name })}</text>
-              <text x={xAt(charge) + 5} y={TOP - 16} fill={SUBTLE} fontSize="10">{t(attackGood ? 'timings.carrier.earlier' : 'timings.carrier.later')}</text>
+              <Clickable open={counterLink} title={openTitle} tipAt={{ x: xAt(charge) + 5, y: TOP - 8 }}>
+                <text x={xAt(charge) + 5} y={TOP - 30} fill={attackGood ? GOOD : BAD} fontSize="11" fontWeight="600">{t('timings.carrier.attack', { name: event.target?.name })}</text>
+                <text x={xAt(charge) + 5} y={TOP - 16} fill={SUBTLE} fontSize="10">{t(attackGood ? 'timings.carrier.earlier' : 'timings.carrier.later')}</text>
+              </Clickable>
             </g>
           ) : null}
 

@@ -1,6 +1,7 @@
 package moments
 
 import (
+	"slices"
 	"sort"
 
 	"github.com/marianogappa/openbw-go"
@@ -13,10 +14,11 @@ import (
 // vision. A Stargate alone does not count as seeing it: Stargates also make Corsairs, Scouts and Arbiters.
 const (
 	carrierSwitchCarriers = 2
-	// The army moved in when at least 6 Terran combat units, half of them or more, stand within 25 tiles of a
-	// base the Protoss holds.
-	chargeReach    = 25 * tile
-	chargeMinUnits = 6
+	// The army moved in when at least 6 Terran combat units, half of them or more, stand inside a base the
+	// Protoss holds or within 6 tiles of its edge. A base with no outline counts 25 tiles around its town hall.
+	chargeEdgeReach = 6 * tile
+	chargeReach     = 25 * tile
+	chargeMinUnits  = 6
 	// A Terran who already had that many more supply when they first saw the switch was winning anyway: their
 	// reaction did not decide the game.
 	decidedSupplyLead = 40
@@ -59,7 +61,13 @@ type CarrierReaction struct {
 	// AtBeacon, AtSeen and AtCharge are the armies facing off when the switch started, when the Terran saw it
 	// and when the Terran moved in.
 	AtBeacon, AtSeen, AtCharge Army
+	chargeBase                 int
+	chargeTypes                []uint16
+	chargeRegion               Region
 }
+
+// EventCarrierCounter is the Terran army moving on the Protoss bases after spotting a Carrier switch.
+const EventCarrierCounter = "carrier_counter"
 
 type Army struct{ Goliaths, Carriers int }
 
@@ -127,6 +135,12 @@ func (g *game) carrierSwitch() []Event {
 		seen.Carrier = &r
 		out = append(out, seen)
 	}
+	if r.Charge != NotYet {
+		counter := g.event(EventCarrierCounter, r.Charge, terran.Slot, protoss.Slot, r.chargeBase, g.bases[r.chargeBase].X, g.bases[r.chargeBase].Y, r.chargeTypes)
+		counter.Region = r.chargeRegion
+		counter.Carrier = &r
+		out = append(out, counter)
+	}
 	return out
 }
 
@@ -180,8 +194,8 @@ func (g *game) carrierReaction(protoss, terran int8, beacon int) CarrierReaction
 		if sec <= r.Seen || sec >= g.trusted {
 			continue
 		}
-		if g.charging(snap, terran, protoss, sec) {
-			r.Charge = sec
+		if c, ok := g.charging(snap, terran, protoss, sec); ok {
+			r.Charge, r.chargeBase, r.chargeTypes, r.chargeRegion = sec, c.base, c.types, c.region
 			r.AtCharge = g.armyAt(terran, protoss, sec)
 			break
 		}
@@ -242,14 +256,25 @@ func (g *game) supplyLead(a, b int8, sec int) int {
 	return g.supplyOf(a, sec) - g.supplyOf(b, sec)
 }
 
-func (g *game) charging(snap engine.ArmySnapshot, terran, protoss int8, sec int) bool {
-	var held []Base
-	for i, b := range g.bases {
+type charge struct {
+	base   int
+	types  []uint16
+	region Region
+}
+
+// charging finds the Terran army moving on the Protoss: the base most of it reached, every combat unit type
+// that came, and the patch of map from those units to that base.
+func (g *game) charging(snap engine.ArmySnapshot, terran, protoss int8, sec int) (charge, bool) {
+	var held []int
+	for i := range g.bases {
 		if g.holder(i, sec) == protoss {
-			held = append(held, b)
+			held = append(held, i)
 		}
 	}
-	total, near := 0, 0
+	type spot struct{ x, y int32 }
+	total := 0
+	reached := map[int][]spot{}
+	types := map[int]map[uint16]bool{}
 	for _, u := range snap.Units {
 		if u.Owner != terran || !terranCombat[u.Type] {
 			continue
@@ -257,11 +282,47 @@ func (g *game) charging(snap engine.ArmySnapshot, terran, protoss int8, sec int)
 		total++
 		x, y := u.X*engine.ArmyCellPixels, u.Y*engine.ArmyCellPixels
 		for _, b := range held {
-			if dist2(x, y, b.X, b.Y) <= int64(chargeReach)*int64(chargeReach) {
-				near++
+			if g.nearBase(b, x, y) {
+				reached[b] = append(reached[b], spot{x, y})
+				if types[b] == nil {
+					types[b] = map[uint16]bool{}
+				}
+				types[b][u.Type] = true
 				break
 			}
 		}
 	}
-	return near >= chargeMinUnits && 2*near >= total
+	near, most := 0, -1
+	for b, spots := range reached {
+		near += len(spots)
+		if most < 0 || len(spots) > len(reached[most]) || len(spots) == len(reached[most]) && b < most {
+			most = b
+		}
+	}
+	if near < chargeMinUnits || 2*near < total {
+		return charge{}, false
+	}
+	b := g.bases[most]
+	minX, minY, maxX, maxY := b.X, b.Y, b.X, b.Y
+	for _, p := range reached[most] {
+		minX, minY, maxX, maxY = min(minX, p.x), min(minY, p.y), max(maxX, p.x), max(maxY, p.y)
+	}
+	var kinds []uint16
+	for t := range types[most] {
+		kinds = append(kinds, t)
+	}
+	slices.Sort(kinds)
+	return charge{base: most, types: kinds, region: regionAround(minX, minY, maxX, maxY)}, true
+}
+
+// nearBase says a point is inside a base or within chargeEdgeReach of its outline.
+func (g *game) nearBase(i int, x, y int32) bool {
+	b := g.bases[i]
+	if len(b.Polygon) < 3 {
+		return dist2(x, y, b.X, b.Y) <= int64(chargeReach)*int64(chargeReach)
+	}
+	if inPolygon(b.Polygon, x, y) {
+		return true
+	}
+	return edgeDist2(b.Polygon, x, y) <= int64(chargeEdgeReach)*int64(chargeEdgeReach)
 }

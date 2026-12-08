@@ -1,6 +1,8 @@
 package moments
 
 import (
+	"slices"
+
 	"github.com/marianogappa/openbw-go"
 	"github.com/marianogappa/openbw-go/bwgame"
 	"github.com/marianogappa/screpdb/internal/engine"
@@ -26,14 +28,20 @@ const (
 	bustChokeReach        = 7 * tile
 	bustFightReach        = 18 * tile
 	bustCampReach         = 20 * tile
-	bustArrivalLookBack   = 60
+	bustArrivalLookBack   = 90
 	bustMutaGame          = 5
-	bustSnapshotGap       = 10
+	bustSnapshotGap       = 30
+	bustSnapshotStep      = 10
+	bustSustained         = 3
 	bustStayGap           = 90
 	bustFightBefore       = 20
 	bustFightAfter        = 90
-	bustCannonsBroken     = 2
 	bustMinTrade          = 300
+	// bustWorkersBroken is how many workers the Hydralisks must kill to have broken in.
+	bustWorkersBroken = 8
+	// bustTradedWell is how much more the Zerg must kill than lose to trade well: an even trade into static
+	// defence is not one.
+	bustTradedWell        = 1.25
 	runbyEpisodeGap       = 30
 	runbyLookBack         = 40
 	runbyBreakLookBack    = 60
@@ -233,25 +241,46 @@ func (g *game) hydraBusts() []Event {
 		if g.made(zerg.Slot, mutalisk, sec) >= bustMutaGame {
 			return nil
 		}
-		arrival := sec
-		for j := i - 1; j >= 0; j-- {
-			s := second(g.d.Army[j].Frame)
-			if h, _ := hydrasAt(g.d.Army[j]); s < sec-bustArrivalLookBack || arrival-s > bustSnapshotGap || 2*h < bustMinHydras {
+		arrival := g.bustArrival(i, hydrasAt)
+		contain, contained := g.containOf(zerg.Slot, prot.Slot, arrival)
+		if contained && contain <= sec+bustFightAfter {
+			return nil
+		}
+		stay := sec
+		for _, later := range g.d.Army[i+1:] {
+			s := second(later.Frame)
+			if s-stay > bustStayGap || contained && s >= contain {
 				break
 			}
-			arrival = s
+			if h, _ := hydrasAt(later); h > 0 {
+				stay = s
+			}
 		}
-		deaths := g.deathsWhere(zerg.Slot, prot.Slot, inFight, arrival-bustFightBefore, sec+bustFightAfter)
+		end := max(sec+bustFightAfter, stay+bustFightBefore)
+		if contained {
+			end = min(end, contain)
+		}
+		deaths := slices.DeleteFunc(g.deathsWhere(zerg.Slot, prot.Slot, inFight, arrival-bustFightBefore, end), func(d engine.Death) bool {
+			return d.Owner == zerg.Slot && d.Type == lurker
+		})
+		if len(deaths) == 0 {
+			continue
+		}
 		o := g.outcome(zerg.Slot, deaths)
+		for _, k := range g.forgeKills(zerg.Slot, prot.Slot, arrival-bustFightBefore, second(deaths[len(deaths)-1].Frame)+bustFightBefore) {
+			if k.CostLost {
+				o.Killed += k.value()
+			}
+		}
 		if o.Killed+o.Lost < bustMinTrade {
 			continue
 		}
 		result := HydraBustTradedPoorly
-		if o.Killed >= o.Lost {
+		if float64(o.Killed) >= bustTradedWell*float64(o.Lost) {
 			result = HydraBustTradedWell
 		}
 		switch {
-		case countOf(deaths, prot.Slot, ut(bwgame.UnitTypesProtossNexus)) > 0 || countOf(deaths, prot.Slot, photonCannon) >= bustCannonsBroken && o.Killed > o.Lost:
+		case countOf(deaths, prot.Slot, ut(bwgame.UnitTypesProtossNexus)) > 0 || o.Workers >= bustWorkersBroken:
 			result = HydraBustBusted
 		case o.Lost >= 2*o.Killed:
 			result = HydraBustHeld
@@ -263,20 +292,50 @@ func (g *game) hydraBusts() []Event {
 		e.Seconds = max(0, second(deaths[len(deaths)-1].Frame)-arrival)
 		e.Region = fightRegion(deaths, g.regionOfBase(nat, nb.X, nb.Y), nb.X, nb.Y)
 		e.Hydra = g.hydraTimings(zerg.Slot, prot.Slot, there, arrival, e.SnapshotSecond, arrival+e.Seconds, deaths)
-		stay := sec
-		for _, later := range g.d.Army[i+1:] {
-			s := second(later.Frame)
-			if s-stay > bustStayGap {
-				break
-			}
-			if h, _ := hydrasAt(later); h > 0 {
-				stay = s
-			}
-		}
 		e.Hydra.DarkTemplar = g.darkTemplarEnding(zerg.Slot, prot.Slot, inFight, arrival, stay)
 		return []Event{e}
 	}
 	return nil
+}
+
+// containOf is when the Zerg's Lurker contain on the Protoss that started after a bust's arrival began, if any:
+// with Lurkers at the choke the bust has become a contain.
+func (g *game) containOf(zerg, prot int8, arrival int) (int, bool) {
+	for _, c := range g.lurkerContains() {
+		if c.Actor == zerg && c.Target == prot && c.Second+c.Seconds >= arrival {
+			return c.Second, true
+		}
+	}
+	return 0, false
+}
+
+// bustArrival dates a bust back to when its Hydralisks first gathered at the front: over earlier snapshots
+// with half the bust's Hydralisks, across a short gap only to a group that stayed there (bustSustained
+// snapshots), so Hydralisks passing by before the push do not start it.
+func (g *game) bustArrival(at int, hydrasAt func(engine.ArmySnapshot) (int, int)) int {
+	sec := second(g.d.Army[at].Frame)
+	arrival, run, runStart, last := sec, 0, sec, sec
+	for j := at - 1; j >= 0; j-- {
+		s := second(g.d.Army[j].Frame)
+		if s < sec-bustArrivalLookBack {
+			break
+		}
+		if h, _ := hydrasAt(g.d.Army[j]); 2*h < bustMinHydras {
+			continue
+		}
+		switch gap := last - s; {
+		case gap > bustSnapshotGap:
+			return arrival
+		case gap > bustSnapshotStep:
+			run, runStart = 0, s
+		}
+		run++
+		runStart, last = s, s
+		if runStart < arrival && (arrival-runStart <= bustSnapshotStep || run >= bustSustained) {
+			arrival = runStart
+		}
+	}
+	return arrival
 }
 
 // runbys are Vultures or Zerglings, and nothing else, slipping past what guards a main (static defence or an

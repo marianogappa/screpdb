@@ -29,9 +29,13 @@ func TestHydraBustProfile(t *testing.T) {
 	}
 	var hash [32]byte
 	hex.Decode(hash[:], []byte(data.FilesHash()))
-	iofacade.AllowDir(filepath.Dir(procorpus.DefaultDigestsPath()))
+	digestsPath := procorpus.DefaultDigestsPath()
+	if p := os.Getenv("HYDRA_PROFILE_DIGESTS"); p != "" {
+		digestsPath = p
+	}
+	iofacade.AllowDir(filepath.Dir(digestsPath))
 	iofacade.AllowDir(dir)
-	cache, err := digestcache.Open(procorpus.DefaultDigestsPath(), func(digestcache.Key) bool { return true })
+	cache, err := digestcache.Open(digestsPath, func(digestcache.Key) bool { return true })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +72,20 @@ func profileHydraGame(digests cachedDigests, path string) string {
 		}
 	}
 	if ev := g.hydraBusts(); len(ev) > 0 {
-		fmt.Fprintf(&b, "  DETECTED %s %s dt=%+v\n", clk(ev[0].Second), ev[0].Result, ev[0].Hydra.DarkTemplar)
+		fmt.Fprintf(&b, "  DETECTED %s %s seconds=%d peak=%s workers=%d killed=%d lost=%d killedBy=%v lost=%v dt=%+v\n", clk(ev[0].Second), ev[0].Result, ev[0].Seconds, clk(ev[0].SnapshotSecond), ev[0].Outcome.Workers, ev[0].Outcome.Killed, ev[0].Outcome.Lost, ev[0].Hydra.Killed, ev[0].Hydra.Lost, ev[0].Hydra.DarkTemplar)
+	}
+	for _, e := range g.lurkerContains() {
+		fmt.Fprintf(&b, "  LURKER CONTAIN %s for %ds actor=%d\n", clk(e.Second), e.Seconds, e.Actor)
+	}
+	for _, r := range g.d.Research {
+		if r.Owner == prot && r.Upgrade && r.ID == uint8(bwgame.UpgradeTypesProtossGroundWeapons) {
+			fmt.Fprintf(&b, "  +1 ground weapons start %s complete %d cancel %d\n", clk(second(r.Start)), r.Complete, r.Cancel)
+		}
+	}
+	for _, d := range g.deaths {
+		if d.Owner == prot && d.Type == ut(bwgame.UnitTypesProtossForge) {
+			fmt.Fprintf(&b, "  forge died %s killer=%d\n", clk(second(d.Frame)), d.KillerOwner)
+		}
 	}
 	there := g.bustFront(main, nat)
 	home := func(x, y int32) bool {

@@ -547,6 +547,17 @@ type workflowHydraTimings struct {
 	Killed        []workflowUnitCount  `json:"killed"`
 	Lost          []workflowUnitCount  `json:"lost"`
 	DarkTemplar   *workflowDarkTemplar `json:"dark_templar,omitempty"`
+	Attacks       []int64              `json:"attacks"`
+	ForgeKills    []workflowForgeKill  `json:"forge_kills"`
+}
+
+// workflowForgeKill is a Forge upgrade a Hydra bust stopped by killing the Forge researching it.
+type workflowForgeKill struct {
+	Upgrade     string `json:"upgrade"`
+	Level       int64  `json:"level"`
+	StartSecond int64  `json:"start_second"`
+	Second      int64  `json:"second"`
+	CostLost    bool   `json:"cost_lost"`
 }
 
 // workflowDarkTemplar is when Dark Templar the Zerg could not see broke a Hydra bust up.
