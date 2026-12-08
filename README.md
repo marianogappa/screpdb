@@ -293,6 +293,7 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 
 <!-- IO-AUDIT:START -->
 ```
+2026-12-08  OK. Built-in pro pages also ask ShieldBattery for the pros' known accounts (the same public profile endpoint and request pacer ShieldBattery player pages already use), in the background and alongside Battle.net; every game a fetched ShieldBattery profile lists is kept in shieldbattery/archive.json under the app-data root through iofacade (atomic temp file and rename). No new hosts or allowlists.
 2026-12-06  OK. Starred games with an optional note, kept in stars.json under the app-data root through iofacade (atomic temp file and rename, same as settings.json); the loader also reads starred files past the newest-replays cap, from paths it already scanned. A --anonymise flag (or SCREPDB_ANONYMISE=1) rewrites player names in API responses in memory; no new paths, network calls or allowlists.
 ```
 

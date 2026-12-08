@@ -875,8 +875,10 @@ type workflowPlayerOverview struct {
 	CountryCode         string                        `json:"country_code,omitempty"`
 	BnetProfile         *bnetProfileDetail            `json:"bnet_profile,omitempty"`
 	BnetRefreshing      bool                          `json:"bnet_refreshing,omitempty"`
-	// SBProfile is set for ShieldBattery players, who never have a Battle.net section.
-	SBProfile *sbProfileDetail `json:"sb_profile,omitempty"`
+	// SBProfile is set for ShieldBattery players, who never have a Battle.net
+	// section, and for built-in pros with a known ShieldBattery account.
+	SBProfile    *sbProfileDetail `json:"sb_profile,omitempty"`
+	SBRefreshing bool             `json:"sb_refreshing,omitempty"`
 	// YouProfiles lists the user's other profiles, set only on the user's own pages.
 	YouProfiles []workflowYouProfile `json:"you_profiles,omitempty"`
 	// The summary tab shows its Battle.net section only when this is non-zero.
