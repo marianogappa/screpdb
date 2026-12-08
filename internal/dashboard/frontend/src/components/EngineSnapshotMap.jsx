@@ -301,7 +301,7 @@ function BaseTooltip({ hover, color, nameOf }) {
 // bar with a wrench while it is being built), every unit at its real size and place. It opens zoomed to the event.
 // eventSeconds are the snapshot seconds of every event of this game: the first exact request computes
 // them all in one engine pass, so moving between events afterwards is instant.
-export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUrl, mapWidth, mapHeight, colorByPlayerId, nameByPlayerId, teamColorByPlayerId, leaveMarker, mapAlt, title, titleText, centerTitle, progress }) {
+export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUrl, mapWidth, mapHeight, colorByPlayerId, nameByPlayerId, teamColorByPlayerId, leaveMarker, mapAlt, title, titleText, centerTitle, progress, overlay, maxHeight = '100vh', frameClassName = '', fallbackSnapshot = null, onSnapshot }) {
   const t = useT();
   const [hover, setHover] = useState(null);
   const rootRef = useRef(null);
@@ -316,16 +316,21 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
   const ids = useId().replace(/:/g, '');
   const engine = event?.engine;
   const second = engine?.snapshot_second ?? event?.second ?? 0;
-  const [snapshot, setSnapshot] = useState(null);
+  const [fetched, setSnapshot] = useState(null);
+  const [unavailable, setUnavailable] = useState(false);
   const [loadingExact, setLoadingExact] = useState(false);
+  // A game the engine cannot run still shows what the caller knows, rather than bare terrain.
+  const snapshot = fetched || (unavailable ? fallbackSnapshot : null);
+  useEffect(() => { if (fetched) onSnapshot?.(fetched); }, [fetched, onSnapshot]);
 
   useEffect(() => {
     let cancelled = false;
     let exactArrived = false;
     setLoadingExact(true);
+    setUnavailable(false);
     api.getEngineSnapshot(replayId, second)
       .then((data) => { if (!cancelled && !exactArrived) setSnapshot(data); })
-      .catch(() => {});
+      .catch(() => { if (!cancelled) setUnavailable(true); });
     api.getEngineSnapshot(replayId, second, { exact: true, seconds: eventSeconds || [] })
       .then((data) => {
         if (cancelled) return;
@@ -504,13 +509,13 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
   return (
     <div className="engine-snapshot" ref={rootRef}>
       <GameMap
-        className="engine-snapshot-frame"
+        className={`engine-snapshot-frame${frameClassName ? ` ${frameClassName}` : ''}`}
         mapUrl={mapUrl}
         mapWidth={width}
         mapHeight={height}
         view={showZoomed ? view : null}
         detail={crop}
-        maxHeight="100vh"
+        maxHeight={maxHeight}
         alt={mapAlt}
         mapLayers={(
           <>
@@ -551,6 +556,7 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
             {shadows}
             {ground.map((g) => g.node)}
             {air.map((a) => a.node)}
+            {overlay}
             {focus ? <rect className="engine-focus-dim" width={width} height={height} fill={`url(#${focusId})`} /> : null}
 
             {ghost ? (

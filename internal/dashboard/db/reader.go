@@ -147,6 +147,10 @@ type Reader interface {
 	ListPlayerHotkeyStreamsByKey(ctx context.Context, playerKey string) ([]PlayerHotkeyStreamRow, error)
 	GetReplayPlayerHotkeyStream(ctx context.Context, replayID, playerID int64) (*ReplayPlayerHotkeyStream, error)
 
+	// Build orders: where a player's opening buildings went.
+	GetReplayPlayerPlacement(ctx context.Context, replayID, playerID int64) (*ReplayPlayerPlacement, error)
+	ListPlayerBuildOrderPayloads(ctx context.Context, playerKey, featureKey string) ([]PlayerBuildOrderPayload, error)
+
 	// Bnet: the distilled Battle.net profile store and the game archive.
 	GetBnetProfile(ctx context.Context, toon string, gateway int64) (*persist.BnetProfile, error)
 	UpsertBnetProfile(ctx context.Context, p persist.BnetProfile) error

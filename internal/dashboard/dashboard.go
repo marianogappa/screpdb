@@ -309,6 +309,7 @@ func (d *Dashboard) setupRouter() *mux.Router {
 	r.HandleFunc("/api/custom/game-assets/creep", d.handlerCreepArt).Methods(http.MethodGet)
 	r.HandleFunc("/api/custom/hotkeys/map-data", d.handlerHotkeyMapData).Methods(http.MethodGet)
 	r.HandleFunc("/api/custom/game-assets/map-crop", d.handlerMapTerrainCrop).Methods(http.MethodGet)
+	r.HandleFunc("/api/custom/build-order/map-data", d.handlerBuildOrderMapData).Methods(http.MethodGet)
 	r.HandleFunc("/api/custom/debug/map-layout/{replayID}", d.handlerDebugMapLayout).Methods(http.MethodGet)
 	r.HandleFunc("/api/custom/markers/definitions", d.handlerMarkersDefinitions).Methods(http.MethodGet)
 	r.HandleFunc("/api/custom/sample-set/load", d.handlerLoadSampleSet).Methods(http.MethodPost)

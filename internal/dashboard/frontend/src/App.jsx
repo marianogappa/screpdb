@@ -24,7 +24,7 @@ import NoValue from './components/NoValue';
 import { StarButton, StarNoteInput } from './components/GameStar';
 import LanguageSwitcher from './components/LanguageSwitcher';
 import TimingExplorer from './components/charts/TimingExplorer';
-import BuildOrderTimelineRows from './components/charts/BuildOrderTimelineRows';
+import BuildOrderColumns, { BuildOrderReferenceSwitch, MIN_PLAYER_GAMES, buildOrderLabel, hasPlayerReference } from './components/charts/BuildOrderColumns';
 import MutaliskTimingChart from './components/charts/MutaliskTimingChart';
 import MutaliskWave from './components/charts/MutaliskWave';
 import SupplyTimeline from './components/charts/SupplyTimeline';
@@ -96,9 +96,12 @@ import {
   collectPlayerSpells,
 } from './lib/compositionPill';
 import {
+  getStoredBuildOrderReference,
   getStoredShowFeaturedPros,
+  saveBuildOrderReference,
   saveShowFeaturedPros,
 } from './lib/dashboardStorage';
+import { useStoredSetting } from './lib/useStoredSetting';
 import { formatLoadingShortWith, isLibraryLoading, stillLoadingCopyWith } from './lib/libraryProgress';
 import {
   formatDuration,
@@ -4551,6 +4554,41 @@ function App() {
     return topicFilteredGameEvents[0];
   }, [topicFilteredGameEvents, mainSelectedGameEventKey, mainPhaseSnapshots]);
   const mainGamePlayers = mainGame?.players || [];
+  // The Build Orders tab shows one player at a time: the linked build order's player, else the viewer,
+  // else the first player. A player whose build matched several overlapping definitions defaults to the
+  // most detailed one.
+  const mainBuildOrderView = useMemo(() => {
+    const groups = Array.isArray(mainGame?.build_orders) ? mainGame.build_orders : [];
+    if (groups.length === 0) return null;
+    const order = (mainGame?.players || []).map((p) => p.player_id);
+    const byPlayer = new Map();
+    groups.forEach((bo) => {
+      if (!byPlayer.has(bo.player_id)) byPlayer.set(bo.player_id, []);
+      byPlayer.get(bo.player_id).push(bo);
+    });
+    const players = [...byPlayer.entries()]
+      .sort(([a], [b]) => order.indexOf(a) - order.indexOf(b))
+      .map(([playerId, list]) => ({
+        playerId,
+        name: list[0].name,
+        groups: list,
+        primary: list.reduce((best, bo) => ((bo.events?.length || 0) > (best.events?.length || 0) ? bo : best), list[0]),
+      }));
+    const linked = groups.find((bo) => buildOrderKey(bo) === mainGameBuildOrder);
+    const you = (mainGame?.players || []).find((p) => isYouPlayer(p) && byPlayer.has(p.player_id));
+    // A link names a player and a build order; if that player's build order reads differently now, the link
+    // still opens their tab.
+    const linkedPlayerId = Number(String(mainGameBuildOrder || '').split(':')[0]) || null;
+    const entry = players.find((p) => p.playerId === (linked?.player_id ?? linkedPlayerId ?? you?.player_id))
+      || players.find((p) => p.playerId === you?.player_id)
+      || players[0];
+    const group = linked || entry.primary;
+    return { players, groups: entry.groups, group, key: buildOrderKey(group) };
+  }, [mainGame, mainGameBuildOrder]);
+  const [mainBuildOrderReference, chooseBuildOrderReference] = useStoredSetting(getStoredBuildOrderReference, saveBuildOrderReference);
+  const mainBuildOrderIsYou = isYouPlayer(mainGame?.players?.find((p) => p.player_id === mainBuildOrderView?.group?.player_id));
+  const mainBuildOrderHasPlayerReference = Boolean(mainBuildOrderView?.group && hasPlayerReference(mainBuildOrderView.group));
+  const mainBuildOrderShownReference = mainBuildOrderHasPlayerReference ? mainBuildOrderReference : 'pro';
   const mainGameIsEngine = mainGame?.mode === 'engine';
   const mainGameHasSkill = mainGame?.skill_status === 'ok';
   const mainGameSkillUnratedReason = { too_short: 'skill.status.tooShort', custom_rules: 'skill.status.customRules' }[mainGame?.skill_status];
@@ -7105,21 +7143,72 @@ function App() {
                 )}
                 {mainGameTab === 'build-orders' && (
                   <div className="workflow-timing-charts">
-                    {Array.isArray(mainGame?.build_orders) && mainGame.build_orders.length > 0 ? (
-                      mainGame.build_orders.map((bo) => {
-                        const key = buildOrderKey(bo);
-                        return (
-                          <BuildOrderTimelineRows
-                            key={`build-order-${key}`}
-                            id={buildOrderDomId(key)}
-                            group={bo}
-                            beta={featureIsBeta(markerRegistry?.[bo.feature_key])}
-                            href={buildOrderHref(key)}
-                            focused={key === mainGameBuildOrder}
-                            onOpen={() => openBuildOrder(key)}
+                    {mainBuildOrderView ? (
+                      <div id={buildOrderDomId(mainBuildOrderView.key)} className="workflow-card build-order-section">
+                        <div className="workflow-section-top-row bo-tabs-row">
+                          <div className="workflow-production-tabs" role="tablist">
+                            {mainBuildOrderView.players.map((entry) => (
+                              <button
+                                key={entry.playerId}
+                                type="button"
+                                role="tab"
+                                aria-selected={entry.playerId === mainBuildOrderView.group.player_id}
+                                className={`workflow-production-tab ${entry.playerId === mainBuildOrderView.group.player_id ? 'workflow-production-tab-active' : ''}`}
+                                onClick={() => openBuildOrder(buildOrderKey(entry.primary))}
+                              >
+                                {entry.name}
+                              </button>
+                            ))}
+                          </div>
+                          <BuildOrderReferenceSwitch
+                            reference={mainBuildOrderShownReference}
+                            onChange={chooseBuildOrderReference}
+                            playerLabel={mainBuildOrderIsYou ? t('chart.bo.ref.yours') : t('chart.bo.ref.player', { name: mainBuildOrderView.group.name })}
+                            playerUnavailable={mainBuildOrderHasPlayerReference ? null : t('chart.bo.ref.playerUnavailable', { games: MIN_PLAYER_GAMES })}
                           />
-                        );
-                      })
+                        </div>
+                        <div className="bo-header">
+                          <h3 className="bo-title">
+                            {buildOrderLabel(mainBuildOrderView.group)}
+                            {featureIsBeta(markerRegistry?.[mainBuildOrderView.group.feature_key]) ? (
+                              <sup className="workflow-beta-tag" data-tip={t('marker.betaTooltip')} aria-label={t('chart.bo.betaAria')}>β</sup>
+                            ) : null}
+                          </h3>
+                          {mainBuildOrderView.groups.filter((bo) => buildOrderKey(bo) !== mainBuildOrderView.key).map((bo) => {
+                            const key = buildOrderKey(bo);
+                            return (
+                              <a
+                                key={key}
+                                href={buildOrderHref(key)}
+                                className="bo-variant"
+                                onClick={(event) => {
+                                  if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+                                  event.preventDefault();
+                                  openBuildOrder(key);
+                                }}
+                              >
+                                {buildOrderLabel(bo)}
+                                {featureIsBeta(markerRegistry?.[bo.feature_key]) ? (
+                                  <sup className="workflow-beta-tag" data-tip={t('marker.betaTooltip')} aria-label={t('chart.bo.betaAria')}>β</sup>
+                                ) : null}
+                              </a>
+                            );
+                          })}
+                        </div>
+                        <BuildOrderColumns
+                          key={mainBuildOrderView.key}
+                          group={mainBuildOrderView.group}
+                          reference={mainBuildOrderShownReference}
+                          replayId={selectedReplayId}
+                          gameMode={mainGame?.mode}
+                          mapUrl={mainMapVisualAvailable ? mainMapVisualURL : null}
+                          mapWidth={mainGame?.map_width_pixels}
+                          mapHeight={mainGame?.map_height_pixels}
+                          colorByPlayerId={new Map(mainGamePlayers.map((p) => [p.player_id, playerColorToCss(p.color)]))}
+                          nameByPlayerId={new Map(mainGamePlayers.map((p) => [p.player_id, p.name]))}
+                          mapAlt={t('events.mapAlt', { map: mainGame?.map_name })}
+                        />
+                      </div>
                     ) : (
                       <div className="workflow-card">
                         <div className="chart-empty">{t('buildOrders.none')}</div>

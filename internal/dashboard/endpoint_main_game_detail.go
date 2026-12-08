@@ -875,6 +875,9 @@ func (d *Dashboard) populateMarkersForGameDetail(detail *workflowGameDetail) err
 					}
 					events = append(events, event)
 				}
+				if history, err := d.dbStore.ListPlayerBuildOrderPayloads(d.ctx, player.PlayerKey, bo.FeatureKey); err == nil {
+					applyUsualTimings(events, history, detail.ReplayID)
+				}
 			}
 			detail.Markers = append(detail.Markers, workflowMarkerPlayer{
 				PlayerID:   player.PlayerID,
