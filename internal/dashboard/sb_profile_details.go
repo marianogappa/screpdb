@@ -2,8 +2,13 @@ package dashboard
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/hex"
 	"log"
+	"net/url"
 	"sort"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -42,6 +47,7 @@ type sbRecentPlayer struct {
 
 type sbRecentGame struct {
 	ID              string           `json:"id"`
+	URL             string           `json:"url,omitempty"`
 	PlayedAt        string           `json:"played_at"`
 	MapName         string           `json:"map_name,omitempty"`
 	Ranked          bool             `json:"ranked"`
@@ -55,6 +61,7 @@ type sbRecentGame struct {
 // sbProfileDetail is the ShieldBattery section of a ShieldBattery player's page.
 type sbProfileDetail struct {
 	Name          string           `json:"name"`
+	Accounts      []sbAccountLink  `json:"accounts"`
 	Ladder        []sbLadderDetail `json:"ladder"`
 	LifetimeGames int              `json:"lifetime_games"`
 	LastPlayedAt  string           `json:"last_played_at,omitempty"`
@@ -62,8 +69,30 @@ type sbProfileDetail struct {
 	RecentGames   []sbRecentGame   `json:"recent_games"`
 }
 
+type sbAccountLink struct {
+	Name string `json:"name"`
+	URL  string `json:"url"`
+}
+
+const sbSiteURL = "https://shieldbattery.net"
+
+func sbProfileURL(userID uint32, name string) string {
+	return sbSiteURL + "/users/" + strconv.FormatUint(uint64(userID), 10) + "/" + url.PathEscape(name)
+}
+
+// sbGameURL links to the game's results page, whose route carries the game
+// UUID as unpadded base64url rather than in its usual dashed form.
+func sbGameURL(gameID string) string {
+	raw, err := hex.DecodeString(strings.ReplaceAll(gameID, "-", ""))
+	if err != nil || len(raw) != 16 {
+		return ""
+	}
+	return sbSiteURL + "/games/" + base64.RawURLEncoding.EncodeToString(raw)
+}
+
 type sbProfiles struct {
 	store    *persist.SBProfiles
+	archive  *persist.SBArchive
 	fetch    func(ctx context.Context, userID uint32) (*sbfacade.Profile, error)
 	now      func() time.Time
 	mu       sync.Mutex
@@ -73,6 +102,7 @@ type sbProfiles struct {
 func newSBProfiles(root string) *sbProfiles {
 	return &sbProfiles{
 		store:    persist.NewSBProfiles(root),
+		archive:  persist.NewSBArchive(root),
 		fetch:    sbfacade.FetchProfile,
 		now:      time.Now,
 		failedAt: map[uint32]time.Time{},
@@ -90,30 +120,56 @@ func (s *sbProfiles) profile(ctx context.Context, userID uint32) (*persist.SBPro
 	if ok && now.Sub(cached.FetchedAt) < sbProfileTTL {
 		return &cached, true
 	}
-	s.mu.Lock()
-	failed, recentlyFailed := s.failedAt[userID]
-	recentlyFailed = recentlyFailed && now.Sub(failed) < sbProfileFailureBackoff
-	s.mu.Unlock()
-	if !recentlyFailed {
+	if !s.recentlyFailed(userID, now) {
 		ctx, cancel := context.WithTimeout(ctx, sbProfileFetchTimeout)
-		fetched, err := s.fetch(ctx, userID)
+		fresh, err := s.refresh(ctx, userID)
 		cancel()
 		if err == nil {
-			fresh := persist.SBProfile{Profile: *fetched, FetchedAt: now.UTC()}
-			if err := s.store.Put(userID, fresh); err != nil {
-				log.Printf("shieldbattery profiles: caching %d: %v", userID, err)
-			}
-			return &fresh, true
+			return fresh, true
 		}
-		log.Printf("shieldbattery profiles: %d: %v", userID, err)
-		s.mu.Lock()
-		s.failedAt[userID] = now
-		s.mu.Unlock()
 	}
 	if ok {
 		return &cached, true
 	}
 	return nil, false
+}
+
+// refresh asks ShieldBattery for the profile and caches the answer, archiving the games it lists.
+func (s *sbProfiles) refresh(ctx context.Context, userID uint32) (*persist.SBProfile, error) {
+	fetched, err := s.fetch(ctx, userID)
+	if err != nil {
+		log.Printf("shieldbattery profiles: %d: %v", userID, err)
+		s.mu.Lock()
+		s.failedAt[userID] = s.now()
+		s.mu.Unlock()
+		return nil, err
+	}
+	fresh := persist.SBProfile{Profile: *fetched, FetchedAt: s.now().UTC()}
+	if err := s.store.Put(userID, fresh); err != nil {
+		log.Printf("shieldbattery profiles: caching %d: %v", userID, err)
+	}
+	if s.archive != nil {
+		if err := s.archive.Merge(userID, fetched.RecentGames); err != nil {
+			log.Printf("shieldbattery profiles: archiving %d: %v", userID, err)
+		}
+	}
+	return &fresh, nil
+}
+
+// cached serves the stored profile without asking ShieldBattery.
+func (s *sbProfiles) cached(userID uint32) (persist.SBProfile, bool) {
+	p, ok, err := s.store.Get(userID)
+	if err != nil {
+		log.Printf("shieldbattery profiles: reading cache: %v", err)
+	}
+	return p, ok
+}
+
+func (s *sbProfiles) recentlyFailed(userID uint32, now time.Time) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	failed, ok := s.failedAt[userID]
+	return ok && now.Sub(failed) < sbProfileFailureBackoff
 }
 
 func (d *Dashboard) sbProfileDetail(ctx context.Context, playerKey string) *sbProfileDetail {
@@ -126,7 +182,7 @@ func (d *Dashboard) sbProfileDetail(ctx context.Context, playerKey string) *sbPr
 		return nil
 	}
 	detail := sbProfileDetailFrom(cached)
-	d.markLocalSBPlayers(ctx, detail)
+	detail.RecentGames = []sbRecentGame{}
 	return detail
 }
 
@@ -134,6 +190,7 @@ func sbProfileDetailFrom(cached *persist.SBProfile) *sbProfileDetail {
 	p := cached.Profile
 	detail := &sbProfileDetail{
 		Name:        p.Name,
+		Accounts:    []sbAccountLink{{Name: p.Name, URL: sbProfileURL(p.UserID, p.Name)}},
 		FetchedAt:   cached.FetchedAt.UTC().Format(time.RFC3339),
 		Ladder:      []sbLadderDetail{},
 		RecentGames: []sbRecentGame{},
@@ -165,33 +222,39 @@ func sbProfileDetailFrom(cached *persist.SBProfile) *sbProfileDetail {
 		if g.StartTime.After(lastPlayed) {
 			lastPlayed = g.StartTime
 		}
-		row := sbRecentGame{
-			ID:              g.ID,
-			PlayedAt:        g.StartTime.UTC().Format(time.RFC3339),
-			MapName:         g.MapName,
-			Ranked:          g.GameSource == sbfacade.SourceMatchmaking,
-			MatchmakingType: g.MatchmakingType,
-			DurationSeconds: int(g.GameLength / time.Second),
-			Opponents:       []sbRecentPlayer{},
-		}
-		ownTeam := -1
-		for _, pl := range g.Players {
-			if pl.UserID == p.UserID {
-				row.Race, row.Result, ownTeam = sbRaceName(pl.Race), string(pl.Result), pl.Team
-			}
-		}
-		for _, pl := range g.Players {
-			if pl.UserID == p.UserID || (pl.Team == ownTeam && len(g.Players) > 2) {
-				continue
-			}
-			row.Opponents = append(row.Opponents, sbRecentPlayer{Name: pl.Name, Race: sbRaceName(pl.Race), PlayerKey: library.SBPlayerKey(pl.UserID)})
-		}
-		detail.RecentGames = append(detail.RecentGames, row)
+		detail.RecentGames = append(detail.RecentGames, sbRecentGameRow(g, map[uint32]bool{p.UserID: true}))
 	}
 	if !lastPlayed.IsZero() {
 		detail.LastPlayedAt = lastPlayed.UTC().Format(time.RFC3339)
 	}
 	return detail
+}
+
+// sbRecentGameRow shows the game from the side of whichever of own played it.
+func sbRecentGameRow(g sbfacade.RecentGame, own map[uint32]bool) sbRecentGame {
+	row := sbRecentGame{
+		ID:              g.ID,
+		URL:             sbGameURL(g.ID),
+		PlayedAt:        g.StartTime.UTC().Format(time.RFC3339),
+		MapName:         g.MapName,
+		Ranked:          g.GameSource == sbfacade.SourceMatchmaking,
+		MatchmakingType: g.MatchmakingType,
+		DurationSeconds: int(g.GameLength / time.Second),
+		Opponents:       []sbRecentPlayer{},
+	}
+	ownTeam := -1
+	for _, pl := range g.Players {
+		if own[pl.UserID] {
+			row.Race, row.Result, ownTeam = sbRaceName(pl.Race), string(pl.Result), pl.Team
+		}
+	}
+	for _, pl := range g.Players {
+		if own[pl.UserID] || (pl.Team == ownTeam && len(g.Players) > 2) {
+			continue
+		}
+		row.Opponents = append(row.Opponents, sbRecentPlayer{Name: pl.Name, Race: sbRaceName(pl.Race), PlayerKey: library.SBPlayerKey(pl.UserID)})
+	}
+	return row
 }
 
 func ladderRank(t string) int {

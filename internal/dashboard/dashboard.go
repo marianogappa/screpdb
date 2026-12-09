@@ -73,6 +73,8 @@ type Dashboard struct {
 	regularsRefresh regularsRefreshState
 	// featuredRefresh dedupes the Battle.net refreshes of built-in pro pages.
 	featuredRefresh featuredProRefreshState
+	// featuredSBRefresh dedupes their ShieldBattery refreshes.
+	featuredSBRefresh featuredProSBState
 	// youKeys holds the set of replay names that are the user, derived from
 	// CSettings.json. Kept in memory rather than persisted: it is a pure
 	// function of that file, so a stored copy could only go stale.

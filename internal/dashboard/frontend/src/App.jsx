@@ -109,6 +109,7 @@ import {
   formatRelativeReplayDate,
   formatDaysAgoCompact,
   formatPercent,
+  formatDaysAgoCompactWith,
 } from './lib/formatters';
 import {
   parseMainRouteSearch,
@@ -1156,18 +1157,23 @@ const isShieldBatteryKey = (key) => String(key || '').startsWith('sb:');
 
 const SB_LADDER_LABELS = { '1v1': '1v1', '2v2': '2v2', '2v2bgh': '2v2 BGH' };
 
-function ShieldBatterySection({ profile, onOpenPlayer }) {
+function ShieldBatterySection({ profile, refreshing }) {
   const t = useT();
-  const recent = Array.isArray(profile?.recent_games) ? profile.recent_games : [];
   const ladder = Array.isArray(profile?.ladder) ? profile.ladder : [];
   const main = ladder[0];
   return (
     <div className="wps-section">
-      <div className="workflow-card-title wps-section-title">
+      <div className="workflow-card-title wps-section-title wps-section-title--with-notice">
         <span>{t('player.sb.title')}</span>
+        {(profile?.accounts || []).map((a) => (
+          <a key={a.url} className="wps-section-link" href={a.url} target="_blank" rel="noopener noreferrer">{a.name} ↗</a>
+        ))}
+        {refreshing ? (
+          <span className="engine-notice engine-notice--running" role="status">{t('player.sb.refreshing')}</span>
+        ) : null}
       </div>
       {!profile ? (
-        <div className="chart-empty">{t('player.sb.unavailable')}</div>
+        <div className="chart-empty">{refreshing ? t('player.sb.fetchingProfile') : t('player.sb.unavailable')}</div>
       ) : (<>
         <div className="wps-stats">
           <div className="wps-stat">
@@ -1190,60 +1196,65 @@ function ShieldBatterySection({ profile, onOpenPlayer }) {
             <span className="wps-stat-value">{profile.last_played_at ? formatRelativeReplayDate(profile.last_played_at) : <NoValue />}</span>
           </div>
         </div>
-        <div className="workflow-card-title wps-section-title"><span>{t('player.bnet.recentGames')}</span></div>
-        {recent.length === 0 ? (
-          <div className="chart-empty">{t('player.sb.noRecentGames')}</div>
-        ) : (
-          <div className="workflow-bnet-games">
-            <div className="workflow-bnet-game-row wbg-head">
-              <span className="wbg-race" />
-              <span className="wbg-when">{t('player.bnet.table.when')}</span>
-              <span className="wbg-map">{t('common.map')}</span>
-              <span className="wbg-type">{t('player.lastGames.type')}</span>
-              <span className="wbg-length">{t('common.time')}</span>
-              <span className="wbg-result">{t('common.winLoss')}</span>
-              <span className="wbg-apm" />
-              <span className="wbg-opp">{t('player.bnet.table.opponent')}</span>
-            </div>
-            {recent.map((g) => {
-              const raceIcon = getWorkerIconForRace(g.race);
-              const result = String(g.result || '');
-              const resultEmoji = result === 'win' ? '✅' : result === 'loss' ? '❌' : '❓';
-              const resultTitle = result === 'win' ? t('player.result.win')
-                : result === 'loss' ? t('player.result.loss')
-                : t('player.result.undetermined');
-              return (
-                <div key={g.id} className="workflow-bnet-game-row">
-                  <span className="wbg-race">{raceIcon ? <img src={raceIcon} alt={raceLabel(g.race)} title={raceLabel(g.race)} /> : null}</span>
-                  <span className="wbg-when" title={g.played_at}>{formatRelativeReplayDate(g.played_at)}</span>
-                  <span className="wbg-map" title={g.map_name}>
-                    {g.map_name || <NoValue />}
-                    {g.ranked ? <span className="wbg-ladder">{t('player.bnet.ladder')}</span> : null}
-                  </span>
-                  <span className="wbg-type">{SB_LADDER_LABELS[g.matchmaking_type] || g.matchmaking_type || ''}</span>
-                  <span className="wbg-length">{g.duration_seconds ? formatDuration(g.duration_seconds) : ''}</span>
-                  <span className="wbg-result" title={resultTitle}>{resultEmoji}</span>
-                  <span className="wbg-apm" />
-                  <span className="wbg-opp">
-                    {(g.opponents || []).map((o, i) => (
-                      <span key={o.player_key}>
-                        {i > 0 ? ', ' : ''}
-                        {o.local ? (
-                          <button type="button" className="wps-alias wps-alias-known" onClick={() => onOpenPlayer(o.player_key)}>{o.name}</button>
-                        ) : o.name}
-                        {o.race ? ` (${o.race.slice(0, 1)})` : ''}
-                      </span>
-                    ))}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        )}
       </>)}
     </div>
   );
 }
+
+// A ShieldBattery game opens its results page on shieldbattery.net from
+// anywhere on the row except the opponent links, which open the local player.
+const externalGameRowProps = (url) => {
+  if (!url) return {};
+  const open = () => window.open(url, '_blank', 'noopener,noreferrer');
+  return {
+    role: 'link',
+    tabIndex: 0,
+    'data-href': url,
+    'data-linked': 'true',
+    onClick: (e) => { if (!e.target.closest('button, a')) open(); },
+    onKeyDown: (e) => { if (e.key === 'Enter') open(); },
+  };
+};
+
+// A built-in pro may play on both servers. Their games read as one history,
+// newest first, with a server column only when both servers show up in it.
+const sbMatchup = (g) => {
+  const opponents = g.opponents || [];
+  if (g.race && opponents.length === 1 && opponents[0].race) {
+    return `${g.race.slice(0, 1)}v${opponents[0].race.slice(0, 1)}`;
+  }
+  return SB_LADDER_LABELS[g.matchmaking_type] || g.matchmaking_type || '';
+};
+
+const mergeServerRecentGames = (bnetGames, sbGames) => [
+  ...(bnetGames || []).map((g) => ({
+    key: `bnet:${g.match_guid || g.game_id || g.played_at}`,
+    server: 'bnet',
+    race: g.race,
+    playedAt: g.played_at,
+    mapName: g.map_name,
+    ladder: !!g.ladder,
+    type: g.matchup,
+    playerCount: g.player_count,
+    durationSeconds: g.duration_seconds,
+    result: g.result,
+    apm: g.apm,
+    opponents: (g.opponents || []).map((o) => ({ name: o.toon, race: o.race })),
+  })),
+  ...(sbGames || []).map((g) => ({
+    key: `sb:${g.id}`,
+    server: 'sb',
+    url: g.url,
+    race: g.race,
+    playedAt: g.played_at,
+    mapName: g.map_name,
+    ladder: !!g.ranked,
+    type: sbMatchup(g),
+    durationSeconds: g.duration_seconds,
+    result: g.result,
+    opponents: (g.opponents || []).map((o) => ({ name: o.name, race: o.race, playerKey: o.player_key, local: o.local })),
+  })),
+].sort((a, b) => String(b.playedAt || '').localeCompare(String(a.playedAt || '')));
 
 function useCountryFlagBackfill(missingKeys, enabled) {
   const [overrides, setOverrides] = useState({});
@@ -4004,6 +4015,8 @@ function App() {
           bnet_profile: data.bnet_profile,
           bnet_games: data.bnet_games,
           bnet_refreshing: data.bnet_refreshing,
+          sb_profile: data.sb_profile,
+          sb_refreshing: data.sb_refreshing,
           country_code: data.country_code || prev.country_code,
         }
         : prev));
@@ -7346,7 +7359,9 @@ function App() {
                       <div className="workflow-card">
                         <div className="wps-top-row">
                         {skillCard}
-                        {isSBPlayer ? <ShieldBatterySection profile={mainPlayer?.sb_profile} onOpenPlayer={openMainPlayer} /> : null}
+                        {isSBPlayer || (isFeaturedPlayer && (mainPlayer?.sb_profile || mainPlayer?.sb_refreshing)) ? (
+                          <ShieldBatterySection profile={mainPlayer?.sb_profile} refreshing={!!mainPlayer?.sb_refreshing} />
+                        ) : null}
                         {showBnet ? (
                           <div className="wps-section">
                             <div className="workflow-card-title wps-section-title wps-section-title--with-notice">
@@ -7430,6 +7445,11 @@ function App() {
                                     ? <NoValue />
                                     : t('player.bnet.gamesLastWeek', { count: bnet.games_last_week })}
                                 </span>
+                                {bnet.fetched_at ? (
+                                  <span className="wps-stat-sub" title={bnet.fetched_at}>
+                                    {t('player.bnet.checked', { when: formatDaysAgoCompactWith(t, Math.floor((Date.now() - Date.parse(bnet.fetched_at)) / 86400000)).toLowerCase() })}
+                                  </span>
+                                ) : null}
                               </div>
                               )}
                             </div>
@@ -7437,26 +7457,31 @@ function App() {
                           </div>
                         ) : null}
                         </div>
-                        {isFeaturedPlayer ? (
+                        {isFeaturedPlayer ? (() => {
+                          const sbRecent = Array.isArray(mainPlayer?.sb_profile?.recent_games) ? mainPlayer.sb_profile.recent_games : [];
+                          const recentGames = mergeServerRecentGames(bnetHasAnswer ? bnetRecent : [], sbRecent);
+                          const showServer = new Set(recentGames.map((g) => g.server)).size > 1;
+                          const showApm = recentGames.some((g) => g.apm);
+                          const rowClass = `workflow-bnet-game-row${showServer ? ' wbg-with-server' : ''}`;
+                          return (
                           <div className="wps-section">
                             <div className="workflow-card-title wps-section-title"><span>{t('player.bnet.recentGames')}</span></div>
-                            {!bnetHasAnswer ? (
-                              <div className="chart-empty">{bnetAbsenceMessage}</div>
-                            ) : bnetRecent.length === 0 ? (
-                              <div className="chart-empty">{t('player.bnet.noRecentGames')}</div>
+                            {recentGames.length === 0 ? (
+                              <div className="chart-empty">{!bnetHasAnswer && !mainPlayer?.sb_profile ? bnetAbsenceMessage : t('player.bnet.noRecentGames')}</div>
                             ) : (
                               <div className="workflow-bnet-games">
-                                <div className="workflow-bnet-game-row wbg-head">
+                                <div className={`${rowClass} wbg-head`}>
                                   <span className="wbg-race" />
                                   <span className="wbg-when">{t('player.bnet.table.when')}</span>
+                                  {showServer ? <span className="wbg-server">{t('player.bnet.table.server')}</span> : null}
                                   <span className="wbg-map">{t('common.map')}</span>
                                   <span className="wbg-type">{t('player.lastGames.type')}</span>
                                   <span className="wbg-length">{t('common.time')}</span>
                                   <span className="wbg-result">{t('common.winLoss')}</span>
-                                  <span className="wbg-apm">APM</span>
+                                  <span className="wbg-apm">{showApm ? 'APM' : ''}</span>
                                   <span className="wbg-opp">{t('player.bnet.table.opponent')}</span>
                                 </div>
-                                {bnetRecent.map((g) => {
+                                {recentGames.map((g) => {
                                   const raceIcon = getWorkerIconForRace(g.race);
                                   const result = String(g.result || '');
                                   // ❓ for an unknown result, matching the session record. A middle dot
@@ -7466,29 +7491,40 @@ function App() {
                                   const resultTitle = result === 'win' ? t('player.result.win')
                                     : result === 'loss' ? t('player.result.loss')
                                     : t('player.result.undetermined');
-                                  const opponents = Array.isArray(g.opponents) ? g.opponents : [];
                                   return (
-                                    <div key={`${g.match_guid || g.played_at}`} className="workflow-bnet-game-row">
+                                    <div key={g.key} className={rowClass} {...externalGameRowProps(g.url)}>
                                       <span className="wbg-race">{raceIcon ? <img src={raceIcon} alt={raceLabel(g.race)} title={raceLabel(g.race)} /> : null}</span>
-                                      <span className="wbg-when" title={g.played_at}>{formatRelativeReplayDate(g.played_at)}</span>
-                                      <span className="wbg-map" title={g.map_name}>
-                                        {g.map_name || <NoValue />}
+                                      <span className="wbg-when" title={g.playedAt}>{formatRelativeReplayDate(g.playedAt)}</span>
+                                      {showServer ? <span className="wbg-server">{t(g.server === 'sb' ? 'player.sb.title' : 'player.bnet.title')}</span> : null}
+                                      <span className="wbg-map" title={g.mapName}>
+                                        {g.mapName || <NoValue />}
                                         {g.ladder ? <span className="wbg-ladder">{t('player.bnet.ladder')}</span> : null}
                                       </span>
                                       <span className="wbg-type">
-                                        {g.matchup || (g.player_count ? t('player.bnet.playersCount', { count: g.player_count }) : '')}
+                                        {g.type || (g.playerCount ? t('player.bnet.playersCount', { count: g.playerCount }) : '')}
                                       </span>
-                                      <span className="wbg-length">{g.duration_seconds ? formatDuration(g.duration_seconds) : ''}</span>
+                                      <span className="wbg-length">{g.durationSeconds ? formatDuration(g.durationSeconds) : ''}</span>
                                       <span className="wbg-result" title={resultTitle}>{resultEmoji}</span>
                                       <span className="wbg-apm">{g.apm || ''}</span>
-                                      <span className="wbg-opp">{opponents.map((o) => `${o.toon}${o.race ? ` (${o.race.slice(0, 1)})` : ''}`).join(', ')}</span>
+                                      <span className="wbg-opp">
+                                        {g.opponents.map((o, i) => (
+                                          <span key={`${o.playerKey || o.name}-${i}`}>
+                                            {i > 0 ? ', ' : ''}
+                                            {o.local ? (
+                                              <button type="button" className="wps-alias wps-alias-known" onClick={() => openMainPlayer(o.playerKey)}>{o.name}</button>
+                                            ) : o.name}
+                                            {o.race ? ` (${o.race.slice(0, 1)})` : ''}
+                                          </span>
+                                        ))}
+                                      </span>
                                     </div>
                                   );
                                 })}
                               </div>
                             )}
                           </div>
-                        ) : null}
+                          );
+                        })() : null}
                         {!isFeaturedPlayer ? (
                         <div className="wps-section">
                           <div className="workflow-card-title wps-section-title wps-section-title--with-meta">
