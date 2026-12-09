@@ -1,5 +1,35 @@
 [
   {
+    "date": "2026-12-09",
+    "kind": "release",
+    "version": "2.8.0",
+    "title": "A new Build Orders tab",
+    "items": [
+      "The Build Orders tab is rebuilt: one column per player with every building, a map of where each one went, when it finished, and how that compares to the player's usual timings.",
+      "Built-in progamer pages now show each pro's ShieldBattery games next to their Battle.net ones, with when each was last checked.",
+      "The Timings tab has a new Hydra bust chart, and every timing chart marks when the armies faced off. Game Events now catch Forges killed in the middle of an upgrade and the attack that follows spotting Carriers.",
+      "The top bar shows only the SC:R server you played on last, Around lately fits on one row and covers the last 6 hours, and the No anti-air chip is gone from the games list."
+    ],
+    "ko": {
+      "title": "새로워진 빌드 오더 탭",
+      "items": [
+        "빌드 오더 탭을 새로 만들었습니다. 플레이어마다 한 열씩 모든 건물을 보여주고, 각 건물을 어디에 지었는지 지도로, 언제 완성됐는지, 그리고 그 플레이어의 평소 타이밍과 비교해 보여줍니다.",
+        "내장 프로게이머 페이지에서 배틀넷 게임과 함께 ShieldBattery 게임도 볼 수 있고, 각각 마지막으로 확인한 시점도 표시됩니다.",
+        "타이밍 탭에 히드라 찌르기 차트가 추가됐고, 모든 타이밍 차트에 병력이 맞붙은 시점이 표시됩니다. 게임 이벤트는 이제 업그레이드 중에 파괴된 포지와 캐리어를 발견한 뒤 이어지는 공격도 잡아냅니다.",
+        "상단 바에는 마지막으로 플레이한 SC:R 서버만 표시되고, 최근 활동은 한 줄에 최근 6시간까지만 보여주며, 게임 목록의 대공 없음 칩은 없어졌습니다."
+      ]
+    }
+  },
+  {
+    "date": "2026-12-09",
+    "kind": "video",
+    "title": "screpdb v2.8.0: what's new, and 6 reasons to try it",
+    "url": "https://www.youtube.com/watch?v=7V2Onut1z-M",
+    "ko": {
+      "title": "screpdb v2.8.0: 새로운 기능, 그리고 써봐야 할 6가지 이유"
+    }
+  },
+  {
     "date": "2026-12-06",
     "kind": "release",
     "version": "2.7.1",
