@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.8.0](https://github.com/marianogappa/screpdb/compare/v2.7.1...v2.8.0) (2026-12-09)
+
+
+### New
+
+* a new Build Orders tab with each player's buildings, placement map and usual timings ([#582](https://github.com/marianogappa/screpdb/issues/582)) ([28b42f3](https://github.com/marianogappa/screpdb/commit/28b42f36b907e236a29e02af1f4a7b8089c701f8))
+* built-in pros check ShieldBattery alongside Battle.net ([#581](https://github.com/marianogappa/screpdb/issues/581)) ([198c23b](https://github.com/marianogappa/screpdb/commit/198c23bda3f3847015deabad313ab964ea0d87b0))
+* Hydra bust timing chart, plus Forge kills and Carrier pushes in Game Events ([#580](https://github.com/marianogappa/screpdb/issues/580)) ([69807e7](https://github.com/marianogappa/screpdb/commit/69807e70cd5db60d88d41e47ea9374565e8efdd0))
+
+
+### Fixed
+
+* one SC:R pill, Around lately on one row capped at 6 hours, no No anti-air chip ([#578](https://github.com/marianogappa/screpdb/issues/578)) ([6aeff38](https://github.com/marianogappa/screpdb/commit/6aeff387ada4b7046f13c8e7a9ca63697ab6707e))
+
 ## [2.7.1](https://github.com/marianogappa/screpdb/compare/v2.7.0...v2.7.1) (2026-12-06)
 
 
