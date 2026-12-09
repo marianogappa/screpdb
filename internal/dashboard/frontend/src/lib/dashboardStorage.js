@@ -21,13 +21,19 @@ export const saveShowFeaturedPros = (enabled) => {
 
 // Hotkey chart view options, shared by every replay in this browser.
 const HOTKEY_VIEW_KEY = 'dashboard_hotkey_view';
+let hotkeyViewCache = { raw: null, view: { fit: false, noImages: false } };
 
 export const getStoredHotkeyView = () => {
   try {
-    const stored = JSON.parse(localStorage.getItem(HOTKEY_VIEW_KEY) || '{}');
-    return { fit: stored.fit === true, noImages: stored.noImages === true };
+    const raw = localStorage.getItem(HOTKEY_VIEW_KEY) || '{}';
+    // The same object back while nothing changed, so a subscribed component does not re-render forever.
+    if (raw !== hotkeyViewCache.raw) {
+      const stored = JSON.parse(raw);
+      hotkeyViewCache = { raw, view: { fit: stored.fit === true, noImages: stored.noImages === true } };
+    }
+    return hotkeyViewCache.view;
   } catch (e) {
-    return { fit: false, noImages: false };
+    return hotkeyViewCache.view;
   }
 };
 
@@ -36,5 +42,24 @@ export const saveHotkeyView = (view) => {
     localStorage.setItem(HOTKEY_VIEW_KEY, JSON.stringify({ fit: !!view.fit, noImages: !!view.noImages }));
   } catch (e) {
     console.error('Failed to save hotkey view preference to localStorage:', e);
+  }
+};
+
+// Which usual timings the build order chart compares against, shared by every replay in this browser.
+const BUILD_ORDER_REFERENCE_KEY = 'dashboard_build_order_reference';
+
+export const getStoredBuildOrderReference = () => {
+  try {
+    return localStorage.getItem(BUILD_ORDER_REFERENCE_KEY) === 'player' ? 'player' : 'pro';
+  } catch (e) {
+    return 'pro';
+  }
+};
+
+export const saveBuildOrderReference = (reference) => {
+  try {
+    localStorage.setItem(BUILD_ORDER_REFERENCE_KEY, reference === 'player' ? 'player' : 'pro');
+  } catch (e) {
+    console.error('Failed to save build order reference to localStorage:', e);
   }
 };

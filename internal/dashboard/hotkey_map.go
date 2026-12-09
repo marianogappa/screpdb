@@ -35,6 +35,10 @@ var hotkeyBuildingFootprints = map[string][2]int{
 	"Spire": {2, 2}, "Greater Spire": {2, 2}, "Queen's Nest": {3, 2},
 	"Defiler Mound": {4, 2}, "Ultralisk Cavern": {3, 2}, "Extractor": {4, 2},
 	"Comsat Station": {2, 2}, "Nuclear Silo": {2, 2}, "Machine Shop": {2, 2}, "Control Tower": {2, 2},
+	"Covert Ops": {2, 2}, "Physics Lab": {2, 2},
+	"Supply Depot": {3, 2}, "Bunker": {3, 2}, "Missile Turret": {2, 2}, "Refinery": {4, 2},
+	"Pylon": {2, 2}, "Photon Cannon": {2, 2}, "Shield Battery": {3, 2}, "Assimilator": {4, 2},
+	"Creep Colony": {2, 2}, "Sunken Colony": {2, 2}, "Spore Colony": {2, 2}, "Nydus Canal": {2, 2},
 }
 
 const (

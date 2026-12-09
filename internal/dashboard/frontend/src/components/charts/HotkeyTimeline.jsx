@@ -3,6 +3,7 @@ import { getUnitIcon } from '../../lib/gameAssets';
 import { useT } from '../../lib/i18nContext';
 import { slugKey } from '../../lib/i18n';
 import { getStoredHotkeyView, saveHotkeyView } from '../../lib/dashboardStorage';
+import { useStoredSetting } from '../../lib/useStoredSetting';
 
 // Hotkey timeline: one row per hotkey group per player, the whole game fitted to the width. Building assigns render the actual building sprite,
 // unit assigns a race silhouette with the selection count, and the tick
@@ -194,12 +195,8 @@ export default function HotkeyTimeline({ payload, chartFocus = null, markSecond 
   const minutesTotal = durationSeconds / 60;
 
   const containerRef = useRef(null);
-  const [view, setView] = useState(getStoredHotkeyView);
-  const setOption = (key) => (ev) => {
-    const next = { ...view, [key]: ev.target.checked };
-    setView(next);
-    saveHotkeyView(next);
-  };
+  const [view, setView] = useStoredSetting(getStoredHotkeyView, saveHotkeyView);
+  const setOption = (key) => (ev) => setView({ ...view, [key]: ev.target.checked });
   const [rowHeight, setRowHeight] = useState(MAX_ROW_HEIGHT);
   const [laneWidth, setLaneWidth] = useState(0);
   useEffect(() => {
@@ -252,8 +249,7 @@ export default function HotkeyTimeline({ payload, chartFocus = null, markSecond 
     .filter(({ used }) => used), [players]);
 
   const rowCount = rowsByPlayer.length * KEYBOARD_GROUPS.length;
-  const canFit = rowsByPlayer.length === 2;
-  const fit = canFit && view.fit;
+  const fit = view.fit;
   // Everything but the rows (page header, player names, axes, options) stays the same height, so the
   // rows get whatever the viewport has left after it.
   useLayoutEffect(() => {
@@ -407,12 +403,10 @@ export default function HotkeyTimeline({ payload, chartFocus = null, markSecond 
         );
       })}
       <div className="hk-options">
-        {canFit ? (
-          <label>
-            <input type="checkbox" checked={!!view.fit} onChange={setOption('fit')} />
-            {t('chart.hotkey.fitToViewport')}
-          </label>
-        ) : null}
+        <label>
+          <input type="checkbox" checked={!!view.fit} onChange={setOption('fit')} />
+          {t('chart.hotkey.fitToViewport')}
+        </label>
         <label>
           <input type="checkbox" checked={!!view.noImages} onChange={setOption('noImages')} />
           {t('chart.hotkey.removeImages')}

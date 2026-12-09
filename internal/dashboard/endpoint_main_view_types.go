@@ -465,6 +465,12 @@ type workflowMarkerEvent struct {
 	DeltaSeconds          int64  `json:"delta_seconds"` // actual - target; + late, - early
 	WithinTolerance       bool   `json:"within_tolerance"`
 	NoExpert              bool   `json:"no_expert,omitempty"` // true = no golden range; render actual only
+	UsualSecond           int64  `json:"usual_second,omitempty"`
+	UsualLowSecond        int64  `json:"usual_low_second,omitempty"`
+	UsualHighSecond       int64  `json:"usual_high_second,omitempty"`
+	UsualGames            int    `json:"usual_games,omitempty"`
+	// expertSlot is the 1-based index of the build order expert step this event shows; 0 when none.
+	expertSlot int
 	// When >0 the chart renders a span from the start tick to start+BuildTime,
 	// making it visually obvious that the tick is "build started" while the
 	// unit is only available at the end. 0 renders without a span bar.

@@ -651,102 +651,39 @@ func (d *Dashboard) populatePhaseMarkersForGameDetail(detail *workflowGameDetail
 	return nil
 }
 
-// zergBOEventSchema describes the per-BO event list for the count-based Zerg
-// BOs: Drones is the ordered drone-morph count to render, and the booleans
-// control the Pool / Overlord / Hatchery rows. Their ticks come from the command
-// stream at game-detail time, not from the persisted detection.
-type zergBOEventSchema struct {
-	Drones      int
-	HasOverlord bool
-	HasPool     bool
-	HasHatchery bool
+// appendFirstOverlord adds the first Overlord to a Zerg opener that does not already time it: when it
+// popped says as much about the opening as the steps that define it.
+func appendFirstOverlord(events []workflowMarkerEvent, t db.EarlyZergTimingsRow) []workflowMarkerEvent {
+	for _, e := range events {
+		if e.Subject == models.GeneralUnitOverlord {
+			return events
+		}
+	}
+	overlord := workflowMarkerEvent{Key: "Overlord", Subject: models.GeneralUnitOverlord, NoExpert: true}
+	if t.FirstOverlordSec != nil {
+		overlord.Found = true
+		overlord.ActualSecond = int64(*t.FirstOverlordSec)
+	}
+	return append(events, overlord)
 }
 
-// Expert (golden) ranges from the marker definition are attached when
-// available, else NoExpert is set so the frontend renders the tick alone.
-func buildZergBOEvents(schema zergBOEventSchema, expert []markers.ExpertEvent, t db.EarlyZergTimingsRow) []workflowMarkerEvent {
-	expertBySubject := map[string]*markers.ExpertEvent{}
-	for i := range expert {
-		e := &expert[i]
-		expertBySubject[e.Match.Subject] = e
+func expertStepEvent(idx int, expert markers.ExpertEvent, actuals []markers.ExpertActual) workflowMarkerEvent {
+	event := workflowMarkerEvent{
+		Key:                   expert.Key,
+		Subject:               expert.Match.Subject,
+		TargetSecond:          int64(expert.TargetSecond),
+		ToleranceEarlySeconds: int64(expert.Tolerance.EarlySeconds),
+		ToleranceLateSeconds:  int64(expert.Tolerance.LateSeconds),
+		expertSlot:            idx + 1,
 	}
-	events := make([]workflowMarkerEvent, 0, schema.Drones+3)
-
-	// Labels start at "5th": the player begins with 4 drones.
-	const startingDrones = 4
-	for i := 0; i < schema.Drones; i++ {
-		ordinal := i + 1 + startingDrones
-		ev := workflowMarkerEvent{
-			Key:      fmt.Sprintf("%d%s Drone", ordinal, ordinalSuffix(ordinal)),
-			Subject:  models.GeneralUnitDrone,
-			NoExpert: true,
-		}
-		if i < len(t.DroneMorphSecs) {
-			ev.Found = true
-			ev.ActualSecond = int64(t.DroneMorphSecs[i])
-		}
-		events = append(events, ev)
+	if idx < len(actuals) && actuals[idx].Found {
+		event.Found = true
+		event.ActualSecond = int64(actuals[idx].Second)
+		event.DeltaSeconds = event.ActualSecond - event.TargetSecond
+		event.WithinTolerance = (event.DeltaSeconds >= -event.ToleranceEarlySeconds) &&
+			(event.DeltaSeconds <= event.ToleranceLateSeconds)
 	}
-	if schema.HasOverlord {
-		ev := workflowMarkerEvent{Key: "Overlord", Subject: models.GeneralUnitOverlord, NoExpert: true}
-		if t.FirstOverlordSec != nil {
-			ev.Found = true
-			ev.ActualSecond = int64(*t.FirstOverlordSec)
-		}
-		events = append(events, ev)
-	}
-	if schema.HasPool {
-		ev := workflowMarkerEvent{Key: "Spawning Pool", Subject: models.GeneralUnitSpawningPool}
-		if t.FirstPoolSec != nil {
-			ev.Found = true
-			ev.ActualSecond = int64(*t.FirstPoolSec)
-		}
-		if exp, ok := expertBySubject[models.GeneralUnitSpawningPool]; ok {
-			ev.TargetSecond = int64(exp.TargetSecond)
-			ev.ToleranceEarlySeconds = int64(exp.Tolerance.EarlySeconds)
-			ev.ToleranceLateSeconds = int64(exp.Tolerance.LateSeconds)
-			if ev.Found {
-				ev.DeltaSeconds = ev.ActualSecond - ev.TargetSecond
-				ev.WithinTolerance = (ev.DeltaSeconds >= -ev.ToleranceEarlySeconds) &&
-					(ev.DeltaSeconds <= ev.ToleranceLateSeconds)
-			}
-		} else {
-			ev.NoExpert = true
-		}
-		events = append(events, ev)
-	}
-	if schema.HasHatchery {
-		ev := workflowMarkerEvent{Key: "Hatchery", Subject: models.GeneralUnitHatchery}
-		if t.FirstHatcherySec != nil {
-			ev.Found = true
-			ev.ActualSecond = int64(*t.FirstHatcherySec)
-		}
-		if exp, ok := expertBySubject[models.GeneralUnitHatchery]; ok {
-			ev.TargetSecond = int64(exp.TargetSecond)
-			ev.ToleranceEarlySeconds = int64(exp.Tolerance.EarlySeconds)
-			ev.ToleranceLateSeconds = int64(exp.Tolerance.LateSeconds)
-			if ev.Found {
-				ev.DeltaSeconds = ev.ActualSecond - ev.TargetSecond
-				ev.WithinTolerance = (ev.DeltaSeconds >= -ev.ToleranceEarlySeconds) &&
-					(ev.DeltaSeconds <= ev.ToleranceLateSeconds)
-			}
-		} else {
-			ev.NoExpert = true
-		}
-		events = append(events, ev)
-	}
-	return events
-}
-
-var zergBOEventSchemas = map[string]zergBOEventSchema{
-	"bo_4_pool":     {Drones: 0, HasPool: true},
-	"bo_9_pool":     {Drones: 5, HasPool: true},
-	"bo_9_overpool": {Drones: 5, HasOverlord: true, HasPool: true},
-	"bo_12_pool":    {Drones: 8, HasOverlord: true, HasPool: true},
-	"bo_9_hatch":    {Drones: 5, HasHatchery: true},
-	"bo_10_hatch":   {Drones: 6, HasOverlord: true, HasHatchery: true},
-	"bo_11_hatch":   {Drones: 7, HasOverlord: true, HasHatchery: true},
-	"bo_12_hatch":   {Drones: 8, HasOverlord: true, HasHatchery: true},
+	return event
 }
 
 func ordinalSuffix(n int) string {
@@ -852,29 +789,21 @@ func (d *Dashboard) populateMarkersForGameDetail(detail *workflowGameDetail) err
 			if resolved, ok := markers.DecodePayloadLabel([]byte(row.Payload)); ok {
 				boLabel = resolved
 			}
-			var events []workflowMarkerEvent
-			if schema, isSimplifiedZerg := zergBOEventSchemas[bo.FeatureKey]; isSimplifiedZerg {
-				events = buildZergBOEvents(schema, bo.Expert, zergTimings[player.PlayerID])
-			} else {
-				actuals := markers.DecodeExpertActuals([]byte(row.Payload))
-				events = make([]workflowMarkerEvent, 0, len(bo.Expert))
-				for idx, expert := range bo.Expert {
-					event := workflowMarkerEvent{
-						Key:                   expert.Key,
-						Subject:               expert.Match.Subject,
-						TargetSecond:          int64(expert.TargetSecond),
-						ToleranceEarlySeconds: int64(expert.Tolerance.EarlySeconds),
-						ToleranceLateSeconds:  int64(expert.Tolerance.LateSeconds),
-					}
-					if idx < len(actuals) && actuals[idx].Found {
-						event.Found = true
-						event.ActualSecond = int64(actuals[idx].Second)
-						event.DeltaSeconds = event.ActualSecond - event.TargetSecond
-						event.WithinTolerance = (event.DeltaSeconds >= -event.ToleranceEarlySeconds) &&
-							(event.DeltaSeconds <= event.ToleranceLateSeconds)
-					}
-					events = append(events, event)
+			actuals := markers.DecodeExpertActuals([]byte(row.Payload))
+			events := make([]workflowMarkerEvent, 0, len(bo.Expert)+1)
+			for idx, expert := range bo.Expert {
+				events = append(events, expertStepEvent(idx, expert, actuals))
+			}
+			if bo.Race == markers.RaceZerg {
+				events = appendFirstOverlord(events, zergTimings[player.PlayerID])
+			}
+			for i := range events {
+				if events[i].BuildTimeSeconds == 0 {
+					events[i].BuildTimeSeconds = int64(buildSecondsOf(events[i].Subject))
 				}
+			}
+			if history, err := d.dbStore.ListPlayerBuildOrderPayloads(d.ctx, player.PlayerKey, bo.FeatureKey); err == nil {
+				applyUsualTimings(events, history, detail.ReplayID)
 			}
 			detail.Markers = append(detail.Markers, workflowMarkerPlayer{
 				PlayerID:   player.PlayerID,
@@ -1127,22 +1056,10 @@ func (d *Dashboard) populateMutaliskTimingForGameDetail(detail *workflowGameDeta
 	return nil
 }
 
-// For non-Zerg openers the events array is position-aligned with bo.Expert, so
-// walk Expert and take the first KindMakeBuilding. Simplified-Zerg BOs reshape
-// the array, so scan it for the first known building Subject instead.
+// The events array is position-aligned with bo.Expert, so walk Expert and take the first
+// KindMakeBuilding.
 func firstBuildingActualSecond(bo *markers.Marker, events []workflowMarkerEvent) (int, bool) {
 	if bo == nil {
-		return 0, false
-	}
-	if _, isSimplifiedZerg := zergBOEventSchemas[bo.FeatureKey]; isSimplifiedZerg {
-		for _, ev := range events {
-			if !ev.Found {
-				continue
-			}
-			if ev.Subject == models.GeneralUnitSpawningPool || ev.Subject == models.GeneralUnitHatchery {
-				return int(ev.ActualSecond), true
-			}
-		}
 		return 0, false
 	}
 	for idx, expert := range bo.Expert {

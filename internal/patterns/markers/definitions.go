@@ -576,14 +576,18 @@ func allMarkers() []Marker {
 		// classified the post-opening tech composition, not the opening itself. They
 		// are timing / composition markers below instead.
 
-		// Protoss cannon-contain openers (PvZ). The three permutations differ only in
-		// the build order of {Gate, Forge, Cannon}, so they are disjoint by ordering.
-		// TierPreferred so they refine the base opener when the shape is present.
+		// Protoss cannon openers. The three permutations differ only in the build order
+		// of {Gate, Forge, Cannon}, so they are disjoint by ordering. TierPreferred so
+		// they refine the base opener when the shape is present. Gate Forge Cannon fires
+		// in every matchup: a Gate into Forge and Cannon before the Nexus is the same
+		// opening in team games, where it otherwise read as a plain Gate Expand. Its one
+		// Gateway before the Forge keeps a 2 Gate that adds a Forge later a 2 Gate.
 		{
 			Name: "Gate Forge Cannon before expa", PatternName: InitialBuildOrderPatternNamePrefix + "Gate Forge Cannon before expa", FeatureKey: "bo_p_gate_forge_cannon",
-			Race: RaceProtoss, Kind: KindInitialBuildOrder, Tier: TierPreferred, Matchup: []string{"PvZ"},
+			Race: RaceProtoss, Kind: KindInitialBuildOrder, Tier: TierPreferred,
 			Rule: All(
 				BuildBefore(subjGateway, subjForge),
+				BuildCountBeforeFirstBuildOf(subjGateway, subjForge, 1),
 				BuildBefore(subjForge, subjPhotonCannon),
 				FirstBuildExists(subjPhotonCannon),
 				BuildBefore(subjPhotonCannon, subjCyberneticsCore),
