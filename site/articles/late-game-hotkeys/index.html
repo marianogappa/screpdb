@@ -34,11 +34,16 @@
   </script>
 </head>
 <body>
-  <header class="article-nav">
+  <header class="nav">
     <div class="wrap nav-row">
-      <a class="logo logo-sm" href="../../" aria-label="screpdb">screp<b>db</b></a>
-      <a class="lab" href="../">Articles</a>
-      <span class="spacer"></span>
+      <a class="logo" href="../../" aria-label="screpdb">screp<b>db</b></a>
+      <nav class="nav-links" aria-label="Sections">
+        <a href="../../#learn">Learn</a>
+        <a href="../../#news">News</a>
+        <a href="../../articles/">Articles</a>
+        <a href="../../#author">About</a>
+        <a href="https://github.com/marianogappa/screpdb">GitHub</a>
+      </nav>
       <a class="btn btn-sm btn-primary" href="../../#install">Install</a>
     </div>
   </header>
@@ -187,10 +192,35 @@
 
     <h2>Out now in screpdb v2.6.0</h2>
     <p>Free, open source, and it runs on your own computer. Insights are still in beta, so I need your help: if one gets you wrong, tell me.</p>
-    <div class="cta">
-      <a class="btn btn-primary" href="../../#install">Install screpdb</a>
-      <a class="btn btn-ghost" href="https://github.com/marianogappa/screpdb">See the code</a>
-    </div>
+    <section class="look-first" aria-labelledby="look-first">
+      <h2 id="look-first">Have a look before you install</h2>
+      <p>Nothing to sign up for. If you would rather see it first:</p>
+      <div class="look-cards">
+        <a class="look-card" href="../../#learn"><b>See how it works</b><span>A short walk through what it shows you after a game.</span></a>
+        <a class="look-card" href="../../#tour"><b>Watch the tour</b><span>The ten minute video tour, and more on YouTube.</span></a>
+        <a class="look-card" href="https://www.youtube.com/watch?v=p5fUvRRv-Rc"><b>Is it safe to install?</b><span>A short video on what screpdb does on your computer.</span></a>
+        <a class="look-card" href="../../#news"><b>What's new</b><span>Every release, video and article, newest first.</span></a>
+      </div>
+      <div class="cta">
+        <a class="btn btn-primary" href="../../#install">Install screpdb</a>
+        <a class="btn btn-ghost" href="https://github.com/marianogappa/screpdb">See the code</a>
+      </div>
+    </section>
   </main>
+
+  <footer class="footer">
+    <div class="wrap footer-row">
+      <a class="logo logo-sm" href="../../">screp<b>db</b></a>
+      <nav aria-label="Links">
+        <a href="https://github.com/marianogappa/screpdb">GitHub</a>
+        <a href="https://www.youtube.com/@screpdb">YouTube</a>
+        <a href="https://discord.com/users/516408972652183576">Discord</a>
+        <a href="../../#news">Changelog</a>
+        <a href="https://tl.net/forum/brood-war/645718-screpdb-new-starcraft-reporting-tool">TL.net thread</a>
+        <a href="https://github.com/marianogappa/screpdb/issues">Report an issue</a>
+      </nav>
+      <p class="footer-k">MIT license. Made by Mariano Gappa. StarCraft is a trademark of Blizzard Entertainment; screpdb is not affiliated with Blizzard.</p>
+    </div>
+  </footer>
 </body>
 </html>

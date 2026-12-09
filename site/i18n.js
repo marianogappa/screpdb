@@ -60,6 +60,7 @@ window.SCREPDB_KO = {
   "footer.legal": "MIT 라이선스. 제작: Mariano Gappa. StarCraft는 Blizzard Entertainment의 상표이며, screpdb는 Blizzard와 관련이 없습니다.",
 
   "nav.about": "소개",
+  "nav.articles": "글",
   "step1.t": "설치",
   "step1.b": "Windows는 다운로드 한 번, macOS와 Linux는 명령어 한 줄이면 됩니다.",
   "step2.t": "리플레이 자동 인식",
