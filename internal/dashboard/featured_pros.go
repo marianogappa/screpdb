@@ -324,6 +324,8 @@ func (d *Dashboard) buildFeaturedPlayerOverview(playerKey string) (workflowPlaye
 		}
 	}
 	result.BnetRefreshing = d.refreshFeaturedProBnet(pro, profiles, bnetfacade.PriorityUser, featuredProVisitMaxAge)
+	result.SBProfile = d.featuredProSBDetail(pro, time.Now())
+	result.SBRefreshing = d.refreshFeaturedProSB(pro, sbProfileTTL)
 	return result, nil
 }
 

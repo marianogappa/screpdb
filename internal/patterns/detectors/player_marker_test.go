@@ -195,6 +195,24 @@ func TestBuildDedup_SameTileWithinOpeningCollapses(t *testing.T) {
 	}
 }
 
+// A worker re-sent to a tile that already holds the building is the same building,
+// however long after the first order: a tile cannot take two (a single Gateway
+// clicked at 1:21 and again at 1:24 read as 2 Gate).
+func TestBuildDedup_SameTileAfterGapIsSameBuilding(t *testing.T) {
+	d, rec := newRecordingBuildDetector()
+	d.enqueueDedup(buildFactAt("Gateway", 81, 5, 5))
+	d.flushDedupBefore(84)
+	d.enqueueDedup(buildFactAt("Gateway", 84, 5, 5))
+	d.flushAllPending()
+
+	if got := len(rec.observed); got != 1 {
+		t.Fatalf("expected 1 observation, got %d", got)
+	}
+	if rec.observed[0].Second != 81 {
+		t.Fatalf("expected the first placement at second=81, got %d", rec.observed[0].Second)
+	}
+}
+
 // Two same-subject Build facts within the 3s gap but at DIFFERENT tiles are
 // genuinely distinct buildings (e.g. two Gateways going down back-to-back at
 // separate spots). Dedup must NOT collapse them — both observations land.

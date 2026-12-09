@@ -23,6 +23,7 @@ type MarkerPlayerDetector struct {
 
 	state   markers.PredicateState
 	pending map[string]cmdenrich.EnrichedCommand // dedup tail for KindMakeBuilding facts
+	placed  map[buildTile]bool
 	// observed records every fact past dedup, in stream order, so Expert milestones
 	// resolve once at save time instead of on every dashboard page load. Only
 	// populated for markers with non-empty Expert.
@@ -178,9 +179,35 @@ func (d *MarkerPlayerDetector) enqueueDedup(f cmdenrich.EnrichedCommand) {
 			d.pending[f.Subject] = f
 			return
 		}
+	}
+	// A tile that already holds this building cannot take a second one, so a later
+	// re-click there (a worker re-sent after the first order stalled) is the same building.
+	tile, hasTile := buildTileOf(f)
+	if hasTile && d.placed[tile] {
+		return
+	}
+	if prior, ok := d.pending[f.Subject]; ok {
 		d.observeRuleFact(prior)
 	}
 	d.pending[f.Subject] = f
+	if hasTile {
+		if d.placed == nil {
+			d.placed = map[buildTile]bool{}
+		}
+		d.placed[tile] = true
+	}
+}
+
+type buildTile struct {
+	subject string
+	x, y    int
+}
+
+func buildTileOf(f cmdenrich.EnrichedCommand) (buildTile, bool) {
+	if f.X == nil || f.Y == nil {
+		return buildTile{}, false
+	}
+	return buildTile{f.Subject, *f.X, *f.Y}, true
 }
 
 // Dedup only collapses repeat placements of the same building at the same spot

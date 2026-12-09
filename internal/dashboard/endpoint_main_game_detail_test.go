@@ -5,7 +5,6 @@ import (
 
 	db "github.com/marianogappa/screpdb/internal/dashboard/db"
 	"github.com/marianogappa/screpdb/internal/models"
-	"github.com/marianogappa/screpdb/internal/patterns/markers"
 )
 
 // TestOverlayBaseMetas_StampsNaturalOfClock ensures natural expansions in the
@@ -134,33 +133,14 @@ func TestBaseLabel_CenterBase(t *testing.T) {
 	}
 }
 
-// TestBuildZergBOEvents_RungBand exercises the render path the Zerg rung chart
-// uses: the rung's schema plus its golden band, over raw command timings.
-// Drone/Overlord rows stay actual-only; the defining building carries the band
-// and the in-band verdict.
-func TestBuildZergBOEvents_RungBand(t *testing.T) {
-	schema := zergBOEventSchemas["bo_9_overpool"]
-	expert := markers.ByFeatureKey("bo_9_overpool").Expert
-	poolSec := expert[0].TargetSecond
-	overlord := 55
-	events := buildZergBOEvents(schema, expert, db.EarlyZergTimingsRow{
-		DroneMorphSecs:   []int{10, 18, 26, 34, 42},
-		FirstOverlordSec: &overlord,
-		FirstPoolSec:     &poolSec,
-	})
-	if len(events) != schema.Drones+2 {
-		t.Fatalf("expected %d events, got %d", schema.Drones+2, len(events))
+func TestAppendFirstOverlord(t *testing.T) {
+	popped := 70
+	events := appendFirstOverlord([]workflowMarkerEvent{{Key: "Spawning Pool", Subject: models.GeneralUnitSpawningPool}}, db.EarlyZergTimingsRow{FirstOverlordSec: &popped})
+	if len(events) != 2 || events[1].Subject != models.GeneralUnitOverlord || !events[1].Found || events[1].ActualSecond != 70 || !events[1].NoExpert {
+		t.Fatalf("expected a found, actual-only Overlord step, got %+v", events)
 	}
-	for _, ev := range events[:schema.Drones] {
-		if !ev.NoExpert || !ev.Found {
-			t.Fatalf("drone row should be found and actual-only: %+v", ev)
-		}
-	}
-	pool := events[len(events)-1]
-	if pool.Key != "Spawning Pool" || pool.NoExpert || !pool.Found {
-		t.Fatalf("pool row should carry the band: %+v", pool)
-	}
-	if pool.TargetSecond != int64(expert[0].TargetSecond) || !pool.WithinTolerance {
-		t.Fatalf("pool at the target second should be in band: %+v", pool)
+	timed := []workflowMarkerEvent{{Key: "Overlord", Subject: models.GeneralUnitOverlord}}
+	if got := appendFirstOverlord(timed, db.EarlyZergTimingsRow{FirstOverlordSec: &popped}); len(got) != 1 {
+		t.Fatalf("an opener that already times the Overlord should keep one, got %+v", got)
 	}
 }

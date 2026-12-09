@@ -364,6 +364,7 @@ func (d *Dashboard) startFeaturedProSweep(ctx context.Context) {
 				return
 			case <-ticker.C:
 				d.sweepOneFeaturedPro()
+				d.sweepOneFeaturedProSB()
 			}
 		}
 	}()

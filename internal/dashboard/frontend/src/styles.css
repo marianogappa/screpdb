@@ -7320,7 +7320,7 @@ span[data-tip],
 .wps-section + .wps-section { margin-top: 22px; }
 .wps-top-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 22px 32px; }
 .wps-top-row:empty { display: none; }
-.wps-top-row > .wps-section { flex: 1 1 420px; min-width: 0; }
+.wps-top-row > .wps-section { flex: 1 1 420px; min-width: 0; margin-top: 0; }
 .wps-top-row + .wps-section { margin-top: 22px; }
 .skill-card { position: relative; flex: none; max-width: 100%; }
 .skill-card > svg { display: block; max-width: 100%; height: auto; }
@@ -7478,6 +7478,13 @@ h2 .featured-badge { font-size: 0.42em; vertical-align: middle; margin-left: 10p
 .workflow-featured-expand { justify-self: start; align-self: center; font-size: 11.5px; padding: 5px 8px; }
 .workflow-panel--player .workflow-title-row.workflow-player-title-featured { justify-content: flex-start; }
 .workflow-bnet-game-row { grid-template-columns: 26px 118px 1fr 64px 48px 36px 56px minmax(120px, 1.2fr); }
+.workflow-bnet-game-row.wbg-with-server { grid-template-columns: 26px 118px 120px 1fr 64px 48px 36px 56px minmax(120px, 1.2fr); }
+.wps-section-link { font-size: 12.5px; font-weight: 500; color: var(--e-accent); text-decoration: none; }
+.wps-section-link:hover { text-decoration: underline; }
+.workflow-bnet-game-row[data-linked] { cursor: pointer; border-radius: 4px; }
+.workflow-bnet-game-row[data-linked]:hover { background: rgba(255, 255, 255, 0.04); }
+.workflow-bnet-game-row[data-linked]:focus-visible { outline: 1px solid var(--e-accent); outline-offset: -1px; }
+.workflow-bnet-game-row .wbg-server { color: var(--e-quiet); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Players list: the identity rides in its own column so every badge starts at
    the same x, instead of ragging along the end of names of every length.
@@ -7836,9 +7843,6 @@ h2 .featured-badge { font-size: 0.42em; vertical-align: middle; margin-left: 10p
 @media (prefers-reduced-motion: reduce) { .engine-notice--running::before, .engine-notice--ready { animation: none; } }
 
 .build-order-section { scroll-margin-top: 12px; }
-.build-order-section--focused { border-color: rgba(100, 150, 255, 0.55); box-shadow: 0 0 0 1px rgba(100, 150, 255, 0.35); }
-.build-order-permalink { color: inherit; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; }
-.build-order-permalink:hover { text-decoration: underline; text-decoration-color: rgba(255, 255, 255, 0.35); text-underline-offset: 3px; }
 .workflow-pill-link { color: inherit; text-decoration: none; cursor: pointer; }
 .workflow-pill-link:hover { filter: brightness(1.15); }
 
@@ -8816,3 +8820,34 @@ button.skill-compare-marker:hover { color: #fff; }
   border-color: var(--e-mark-line);
   color: var(--e-mark-ink);
 }
+
+.bo-tabs-row { display: flex; align-items: center; gap: 12px; }
+.bo-tabs-row .bo-ref-switch { margin-left: auto; flex-shrink: 0; }
+.bo-header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin: 10px 0 6px; }
+.bo-title { margin: 0; font-size: 20px; font-weight: 700; color: #f2f5f8; }
+.bo-ref-switch button[aria-disabled='true'] { opacity: 0.45; cursor: not-allowed; }
+.bo-variant { font-size: 13px; color: rgba(255,255,255,0.6); text-decoration: none; border-bottom: 1px dashed rgba(255,255,255,0.3); }
+.bo-variant:hover { color: #fff; border-bottom-color: rgba(255,255,255,0.7); }
+.bo-ref-switch { position: relative; display: inline-grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 999px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); }
+.bo-ref-switch::before { content: ''; position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px); border-radius: 999px; transition: transform 0.2s ease, background 0.2s ease; }
+.bo-ref-switch.is-pro::before { background: rgba(251, 191, 36, 0.9); }
+.bo-ref-switch.is-player::before { background: rgba(56, 189, 248, 0.9); transform: translateX(100%); }
+.bo-ref-switch button { position: relative; z-index: 1; background: none; border: 0; padding: 5px 14px; font-size: 12px; font-weight: 600; color: rgba(255,255,255,0.7); cursor: pointer; white-space: nowrap; }
+.bo-ref-switch button.is-on { color: #10141a; }
+.bo-time { font-size: 10px; font-weight: 700; stroke: #0b0d12; stroke-width: 3px; stroke-linejoin: round; paint-order: stroke; }
+.bo-columns { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+.bo-columns-chart { position: relative; flex: 0 0 auto; max-width: 100%; }
+.bo-columns-svg { display: block; max-width: 100%; }
+.bo-col-bg { fill: transparent; }
+.bo-col.is-active .bo-col-bg { fill: rgba(255, 255, 255, 0.06); }
+.bo-col-toggle { cursor: pointer; }
+.bo-col-toggle:hover .bo-col-bg { fill: rgba(255, 255, 255, 0.06); }
+.bo-col-toggle-label { fill: rgba(255, 255, 255, 0.7); font-size: 13px; font-weight: 700; }
+.bo-col-toggle:hover .bo-col-toggle-label { fill: #fff; }
+.bo-columns-map { flex: 1 1 320px; min-width: 0; display: flex; justify-content: flex-start; }
+.bo-map { border-radius: 6px; overflow: hidden; margin: 0; }
+.bo-map-footprint { fill: none; stroke-width: 2.5; }
+.bo-map-badge { fill: #181e25; stroke-width: 2.5; }
+.bo-map-building text { fill: #e8edf2; font-weight: 700; }
+.bo-map-building.is-active .bo-map-footprint { stroke-width: 4; fill: rgba(255, 255, 255, 0.14); }
+.bo-map-building.is-active .bo-map-badge { fill: #3a4452; }

@@ -340,8 +340,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Gate Forge Cannon before expa",
-        "value": "{\"expert_actuals\":[{\"second\":72,\"found\":true},{\"second\":247,\"found\":true},{\"second\":297,\"found\":true}]}"
+        "pattern_name": "Build Order: 2 Gate",
+        "value": "{\"expert_actuals\":[{\"second\":47,\"found\":true},{\"second\":72,\"found\":true},{\"second\":100,\"found\":true},{\"second\":152,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -5489,8 +5489,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Forge Cannon (no expa)",
-        "value": "{\"expert_actuals\":[{\"second\":110,\"found\":true},{\"second\":153,\"found\":true}]}"
+        "pattern_name": "Build Order: Gate Forge Cannon before expa",
+        "value": "{\"expert_actuals\":[{\"second\":101,\"found\":true},{\"second\":110,\"found\":true},{\"second\":153,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
