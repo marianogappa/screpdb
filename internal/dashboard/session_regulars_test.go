@@ -135,9 +135,9 @@ func TestRegularFreshness(t *testing.T) {
 			{"just finished a game", 5 * time.Minute, regularFreshnessNow},
 			{"at the hour boundary", regularsPlayingNow, regularFreshnessNow},
 			{"just past the hour", regularsPlayingNow + time.Minute, regularFreshnessLately},
-			{"yesterday", 24 * time.Hour, regularFreshnessLately},
+			{"a few hours ago", 3 * time.Hour, regularFreshnessLately},
 			{"at the lately boundary", regularsPlayedLately, regularFreshnessLately},
-			{"a week ago is not worth mentioning", 7 * 24 * time.Hour, ""},
+			{"yesterday is not worth mentioning", 24 * time.Hour, ""},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				if got := regularFreshness(now.Add(-tc.age), fresh, now); got != tc.want {
@@ -149,7 +149,7 @@ func TestRegularFreshness(t *testing.T) {
 
 	// A claim about *this moment* needs a look at this moment. With a stale
 	// observation the person is demoted rather than dropped: a game within the
-	// hour is still a game within three days, and that much is still true.
+	// hour is still a game within six hours, and that much is still true.
 	t.Run("a stale observation cannot support the live tier", func(t *testing.T) {
 		// The game must be as old as the look, or the game would itself be the
 		// fresher look — see the subtest below.

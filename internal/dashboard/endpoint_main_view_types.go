@@ -194,7 +194,6 @@ var workflowFeaturingFilters = []struct {
 	{Key: "eraser", Label: "Eraser", Group: "marker", IconKey: "sciencevessel", IconLabel: "Eraser"},
 	{Key: "defilers_irradiated", Label: "Irradiated Defilers", Group: "marker", IconKey: "defiler", IconLabel: "Irradiated"},
 	{Key: "nydus_denied", Label: "Nydus denied", Group: "marker", IconKey: "nyduscanal", IconLabel: "Denied"},
-	{Key: "undefended_air_harass", Label: "No anti-air", Group: "marker", IconKey: "mutalisk", IconLabel: "No anti-air"},
 	{Key: "lurker_contain", Label: "Lurker contain", Group: "marker", IconKey: "lurker", IconLabel: "Contain"},
 	{Key: "mech_transition", Label: "Mech transition", Group: "marker", IconKey: "factory", IconLabel: "Mech"},
 	// Keys and labels are kept in sync with internal/markers. Suppressed in render
@@ -541,6 +540,45 @@ type workflowCarrierArmy struct {
 	Carriers int64 `json:"carriers"`
 }
 
+// workflowHydraTimings is a Hydra bust's builds and face-offs; a build's done_second is -1 when it never finished.
+type workflowHydraTimings struct {
+	ArrivalSecond int64                `json:"arrival_second"`
+	EndSecond     int64                `json:"end_second"`
+	Builds        []workflowMutaBuild  `json:"builds"`
+	Upgrades      []workflowMutaBuild  `json:"upgrades"`
+	AtDen         workflowHydraArmy    `json:"at_den"`
+	PeakSecond    int64                `json:"peak_second"`
+	AtPeak        workflowHydraArmy    `json:"at_peak"`
+	Committed     workflowHydraArmy    `json:"committed"`
+	Killed        []workflowUnitCount  `json:"killed"`
+	Lost          []workflowUnitCount  `json:"lost"`
+	DarkTemplar   *workflowDarkTemplar `json:"dark_templar,omitempty"`
+	Attacks       []int64              `json:"attacks"`
+	ForgeKills    []workflowForgeKill  `json:"forge_kills"`
+}
+
+// workflowForgeKill is a Forge upgrade a Hydra bust stopped by killing the Forge researching it.
+type workflowForgeKill struct {
+	Upgrade     string `json:"upgrade"`
+	Level       int64  `json:"level"`
+	StartSecond int64  `json:"start_second"`
+	Second      int64  `json:"second"`
+	CostLost    bool   `json:"cost_lost"`
+}
+
+// workflowDarkTemplar is when Dark Templar the Zerg could not see broke a Hydra bust up.
+type workflowDarkTemplar struct {
+	Second    int64  `json:"second"`
+	Kills     int64  `json:"kills"`
+	Detection string `json:"detection"`
+}
+
+// workflowHydraArmy is every unit standing at the Protoss front, per side, costliest first.
+type workflowHydraArmy struct {
+	Zerg    []workflowUnitCount `json:"zerg"`
+	Protoss []workflowUnitCount `json:"protoss"`
+}
+
 type workflowGameEvent struct {
 	Type             string                   `json:"type"`
 	Second           int64                    `json:"second"`
@@ -590,6 +628,8 @@ type workflowGameEvent struct {
 	CarrierReaction *workflowCarrierReaction `json:"carrier_reaction,omitempty"`
 	// MutaArrival is what met the first Mutalisks, on muta_arrival.
 	MutaArrival *workflowMutaArrival `json:"muta_arrival,omitempty"`
+	// HydraTimings is how a Hydra bust was built and what it met, on hydra_bust.
+	HydraTimings *workflowHydraTimings `json:"hydra_timings,omitempty"`
 	// DurationSeconds is how long a span event (a long supply block) lasted.
 	DurationSeconds int64 `json:"duration_seconds,omitempty"`
 	// Result is how an engine nuke or recall ended (moments.Nuke*, moments.Recall*).
@@ -881,8 +921,10 @@ type workflowPlayerOverview struct {
 	CountryCode         string                        `json:"country_code,omitempty"`
 	BnetProfile         *bnetProfileDetail            `json:"bnet_profile,omitempty"`
 	BnetRefreshing      bool                          `json:"bnet_refreshing,omitempty"`
-	// SBProfile is set for ShieldBattery players, who never have a Battle.net section.
-	SBProfile *sbProfileDetail `json:"sb_profile,omitempty"`
+	// SBProfile is set for ShieldBattery players, who never have a Battle.net
+	// section, and for built-in pros with a known ShieldBattery account.
+	SBProfile    *sbProfileDetail `json:"sb_profile,omitempty"`
+	SBRefreshing bool             `json:"sb_refreshing,omitempty"`
 	// YouProfiles lists the user's other profiles, set only on the user's own pages.
 	YouProfiles []workflowYouProfile `json:"you_profiles,omitempty"`
 	// The summary tab shows its Battle.net section only when this is non-zero.

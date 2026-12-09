@@ -37,6 +37,7 @@ import OneRowPills from './components/OneRowPills';
 import YouAlsoPlayAs from './components/YouAlsoPlayAs';
 import PlayerInsights from './components/PlayerInsights';
 import CarrierTimings from './components/charts/CarrierTimings';
+import HydraBustTimings from './components/charts/HydraBustTimings';
 import { useChartFocus, chartMarkSecond } from './lib/chartFocus';
 import AllianceTimeline from './components/charts/AllianceTimeline';
 import { getUnitIcon, getWorkerIconForRace, normalizeUnitName } from './lib/gameAssets';
@@ -111,6 +112,7 @@ import {
   formatRelativeReplayDate,
   formatDaysAgoCompact,
   formatPercent,
+  formatDaysAgoCompactWith,
 } from './lib/formatters';
 import {
   parseMainRouteSearch,
@@ -261,6 +263,18 @@ const playerGameSummarySignalParts = (player, gameEvents) => {
     }
   }
 
+  if (playerIsActorForGameEventTypes(events, pid, ['forge_snipe'])) {
+    const snipe = pillEvent(events, pid, ['forge_snipe']);
+    positive.push({
+      event: snipe,
+      key: 'forge_snipe',
+      domKey: `ge-forge-snipe-${pid}`,
+      icon: getUnitIcon('forge'),
+      label: t('events.delaysUpgrade', { level: Number(snipe?.unit_count || 1) }),
+      className: 'workflow-pattern-pill',
+    });
+  }
+
   // Drop pills — one per variant the player was the actor for. Filter UI
   // dictates the icon layout: generic Drop and Cliff drop keep the
   // single transport icon. The post-process elideGenericDropPill drops the
@@ -404,26 +418,32 @@ const isStrongPill = (pill) => String(pill?.className || '').includes('workflow-
 const TIMING_VIEW_LABELS = {
   all: 'timings.category.all',
   carrier: 'timings.category.carrier',
+  hydra: 'timings.category.hydra',
   mutalisk: 'game.tabs.mutaTiming',
   supply: 'game.tabs.supply',
 };
 
 // eventChartView is the Timings view that charts a game event, if any.
 const eventChartView = (event, hasMutaliskChart) => {
-  if ((event?.type === 'carrier_switch' || event?.type === 'carrier_spotted') && event?.carrier_reaction) return 'carrier';
+  if ((event?.type === 'carrier_switch' || event?.type === 'carrier_spotted' || event?.type === 'carrier_counter') && event?.carrier_reaction) return 'carrier';
   if (event?.type === 'muta_arrival' && hasMutaliskChart) return 'mutalisk';
+  if (event?.type === 'hydra_bust' && event?.hydra_timings) return 'hydra';
   return '';
 };
 
-// opensCarrierChart says a Carrier switch is shown on its own Timings chart rather than in Game Events.
-const opensCarrierChart = (event) => event?.type === 'carrier_switch' && Boolean(event?.carrier_reaction);
+// chartOfEvent is the Timings chart a pill for this event opens instead of Game Events, if any.
+const chartOfEvent = (event) => {
+  if (event?.type === 'carrier_switch' && event?.carrier_reaction) return 'carrier';
+  if (event?.type === 'hydra_bust' && event?.hydra_timings) return 'hydra';
+  return '';
+};
 
 // A pill drawn from a game event carries the event's time on its top border and opens it in Game Events.
 const renderGameSummarySignalPill = (pill, openEvent) => {
   // Backwards-compat: older entries use { icon }, drop pills use { icons: [] }.
   const icons = Array.isArray(pill.icons) ? pill.icons : (pill.icon ? [pill.icon] : []);
   // A pill opens its event only when the events list shows it; a minor event (key false) is not listed.
-  const event = openEvent && pill.event && (pill.event.key !== false || opensCarrierChart(pill.event)) ? pill.event : null;
+  const event = openEvent && pill.event && (pill.event.key !== false || chartOfEvent(pill.event)) ? pill.event : null;
   const timed = pill.event || null;
   const content = (
     <>
@@ -443,7 +463,7 @@ const renderGameSummarySignalPill = (pill, openEvent) => {
       key={pill.domKey || pill.key}
       className={`${pill.className} workflow-pill-legended workflow-pill-link`}
       title={pill.title}
-      data-opens-tab={opensCarrierChart(event) ? 'timings' : 'events'}
+      data-opens-tab={chartOfEvent(event) ? 'timings' : 'events'}
       onClick={() => openEvent(event)}
     >
       {content}
@@ -548,6 +568,18 @@ const INSIGHT_TYPES = new Set([
 const insightUnitName = (event) => {
   const raw = String(event?.attack_unit_types?.[0] || '').trim();
   return raw ? t.server(`server.name.${slugKey(raw)}`, raw) : '';
+};
+
+const forgeKillSuffix = (event) => {
+  const kill = (event?.hydra_timings?.forge_kills || [])[0];
+  return kill ? t('insight.sentence.hydraBust.forgeKill', { level: kill.level, time: formatDuration(kill.second) }) : '';
+};
+
+const darkTemplarSuffix = (event, actor) => {
+  const dt = event?.hydra_timings?.dark_templar;
+  if (!dt || !actor) return '';
+  const how = dt.detection === 'elsewhere' ? 'elsewhere' : 'none';
+  return t(`insight.sentence.hydraBust.darkTemplar.${how}`, { actor, time: formatDuration(dt.second) });
 };
 
 const insightSentence = (event, eventType, hasActor, location) => {
@@ -911,6 +943,12 @@ const carrierSentence = (eventType, event) => {
   return out;
 };
 
+const carrierCounterKey = (event) => (event?.carrier_reaction?.seen_carrier ? 'events.sentence.carrierCounter' : 'events.sentence.carrierCounterBeacon');
+const carrierCounterAfter = (event) => {
+  const r = event?.carrier_reaction;
+  return spokenDuration(r ? r.charge_second - r.seen_second : 0);
+};
+
 const gameEventLeadDescription = (event, registry) => {
   const eventType = normalizeEventType(event?.type);
   const actor = String(event?.actor?.name || '').trim();
@@ -964,7 +1002,7 @@ const gameEventLeadDescription = (event, registry) => {
   const fight = fightSentence(event, eventType, Boolean(actor), Boolean(target), location);
   if (fight) return fight.key ? t(fight.key, { actor, target, ...fight.params }) : t(fight.fallback);
   const insight = insightSentence(event, eventType, Boolean(actor), location);
-  if (insight) return insight.key ? t(insight.key, { actor, target, ...insight.params }) : t(insight.fallback);
+  if (insight) return (insight.key ? t(insight.key, { actor, target, ...insight.params }) : t(insight.fallback)) + forgeKillSuffix(event) + darkTemplarSuffix(event, actor);
   if (eventType === 'scout') return actor && target && location ? t('events.sentence.scouts', { actor, target, location }) : t('events.scout');
   if (DROP_TEXT[eventType]) {
     const fallback = t(DROP_TEXT[eventType].label);
@@ -1038,6 +1076,8 @@ const gameEventLeadDescription = (event, registry) => {
     return mutaArrivalSentence(t, event).map(([key, params]) => t(key, { actor, target, ...params })).join('');
   }
   if (eventType === 'maxed_out') return actor ? t('events.sentence.maxedOut', { actor }) : t('events.maxedOut');
+  if (eventType === 'carrier_counter') return actor && target ? t(carrierCounterKey(event), { actor, target, duration: carrierCounterAfter(event) }) : t('events.carrierCounter');
+  if (eventType === 'forge_snipe') return actor && target ? t('events.sentence.forgeSnipe', { actor, target, level: Number(event?.unit_count || 1) }) : t('events.forgeSnipe');
   return fallbackEventName(event);
 };
 
@@ -1120,18 +1160,23 @@ const isShieldBatteryKey = (key) => String(key || '').startsWith('sb:');
 
 const SB_LADDER_LABELS = { '1v1': '1v1', '2v2': '2v2', '2v2bgh': '2v2 BGH' };
 
-function ShieldBatterySection({ profile, onOpenPlayer }) {
+function ShieldBatterySection({ profile, refreshing }) {
   const t = useT();
-  const recent = Array.isArray(profile?.recent_games) ? profile.recent_games : [];
   const ladder = Array.isArray(profile?.ladder) ? profile.ladder : [];
   const main = ladder[0];
   return (
     <div className="wps-section">
-      <div className="workflow-card-title wps-section-title">
+      <div className="workflow-card-title wps-section-title wps-section-title--with-notice">
         <span>{t('player.sb.title')}</span>
+        {(profile?.accounts || []).map((a) => (
+          <a key={a.url} className="wps-section-link" href={a.url} target="_blank" rel="noopener noreferrer">{a.name} ↗</a>
+        ))}
+        {refreshing ? (
+          <span className="engine-notice engine-notice--running" role="status">{t('player.sb.refreshing')}</span>
+        ) : null}
       </div>
       {!profile ? (
-        <div className="chart-empty">{t('player.sb.unavailable')}</div>
+        <div className="chart-empty">{refreshing ? t('player.sb.fetchingProfile') : t('player.sb.unavailable')}</div>
       ) : (<>
         <div className="wps-stats">
           <div className="wps-stat">
@@ -1154,60 +1199,65 @@ function ShieldBatterySection({ profile, onOpenPlayer }) {
             <span className="wps-stat-value">{profile.last_played_at ? formatRelativeReplayDate(profile.last_played_at) : <NoValue />}</span>
           </div>
         </div>
-        <div className="workflow-card-title wps-section-title"><span>{t('player.bnet.recentGames')}</span></div>
-        {recent.length === 0 ? (
-          <div className="chart-empty">{t('player.sb.noRecentGames')}</div>
-        ) : (
-          <div className="workflow-bnet-games">
-            <div className="workflow-bnet-game-row wbg-head">
-              <span className="wbg-race" />
-              <span className="wbg-when">{t('player.bnet.table.when')}</span>
-              <span className="wbg-map">{t('common.map')}</span>
-              <span className="wbg-type">{t('player.lastGames.type')}</span>
-              <span className="wbg-length">{t('common.time')}</span>
-              <span className="wbg-result">{t('common.winLoss')}</span>
-              <span className="wbg-apm" />
-              <span className="wbg-opp">{t('player.bnet.table.opponent')}</span>
-            </div>
-            {recent.map((g) => {
-              const raceIcon = getWorkerIconForRace(g.race);
-              const result = String(g.result || '');
-              const resultEmoji = result === 'win' ? '✅' : result === 'loss' ? '❌' : '❓';
-              const resultTitle = result === 'win' ? t('player.result.win')
-                : result === 'loss' ? t('player.result.loss')
-                : t('player.result.undetermined');
-              return (
-                <div key={g.id} className="workflow-bnet-game-row">
-                  <span className="wbg-race">{raceIcon ? <img src={raceIcon} alt={raceLabel(g.race)} title={raceLabel(g.race)} /> : null}</span>
-                  <span className="wbg-when" title={g.played_at}>{formatRelativeReplayDate(g.played_at)}</span>
-                  <span className="wbg-map" title={g.map_name}>
-                    {g.map_name || <NoValue />}
-                    {g.ranked ? <span className="wbg-ladder">{t('player.bnet.ladder')}</span> : null}
-                  </span>
-                  <span className="wbg-type">{SB_LADDER_LABELS[g.matchmaking_type] || g.matchmaking_type || ''}</span>
-                  <span className="wbg-length">{g.duration_seconds ? formatDuration(g.duration_seconds) : ''}</span>
-                  <span className="wbg-result" title={resultTitle}>{resultEmoji}</span>
-                  <span className="wbg-apm" />
-                  <span className="wbg-opp">
-                    {(g.opponents || []).map((o, i) => (
-                      <span key={o.player_key}>
-                        {i > 0 ? ', ' : ''}
-                        {o.local ? (
-                          <button type="button" className="wps-alias wps-alias-known" onClick={() => onOpenPlayer(o.player_key)}>{o.name}</button>
-                        ) : o.name}
-                        {o.race ? ` (${o.race.slice(0, 1)})` : ''}
-                      </span>
-                    ))}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        )}
       </>)}
     </div>
   );
 }
+
+// A ShieldBattery game opens its results page on shieldbattery.net from
+// anywhere on the row except the opponent links, which open the local player.
+const externalGameRowProps = (url) => {
+  if (!url) return {};
+  const open = () => window.open(url, '_blank', 'noopener,noreferrer');
+  return {
+    role: 'link',
+    tabIndex: 0,
+    'data-href': url,
+    'data-linked': 'true',
+    onClick: (e) => { if (!e.target.closest('button, a')) open(); },
+    onKeyDown: (e) => { if (e.key === 'Enter') open(); },
+  };
+};
+
+// A built-in pro may play on both servers. Their games read as one history,
+// newest first, with a server column only when both servers show up in it.
+const sbMatchup = (g) => {
+  const opponents = g.opponents || [];
+  if (g.race && opponents.length === 1 && opponents[0].race) {
+    return `${g.race.slice(0, 1)}v${opponents[0].race.slice(0, 1)}`;
+  }
+  return SB_LADDER_LABELS[g.matchmaking_type] || g.matchmaking_type || '';
+};
+
+const mergeServerRecentGames = (bnetGames, sbGames) => [
+  ...(bnetGames || []).map((g) => ({
+    key: `bnet:${g.match_guid || g.game_id || g.played_at}`,
+    server: 'bnet',
+    race: g.race,
+    playedAt: g.played_at,
+    mapName: g.map_name,
+    ladder: !!g.ladder,
+    type: g.matchup,
+    playerCount: g.player_count,
+    durationSeconds: g.duration_seconds,
+    result: g.result,
+    apm: g.apm,
+    opponents: (g.opponents || []).map((o) => ({ name: o.toon, race: o.race })),
+  })),
+  ...(sbGames || []).map((g) => ({
+    key: `sb:${g.id}`,
+    server: 'sb',
+    url: g.url,
+    race: g.race,
+    playedAt: g.played_at,
+    mapName: g.map_name,
+    ladder: !!g.ranked,
+    type: sbMatchup(g),
+    durationSeconds: g.duration_seconds,
+    result: g.result,
+    opponents: (g.opponents || []).map((o) => ({ name: o.name, race: o.race, playerKey: o.player_key, local: o.local })),
+  })),
+].sort((a, b) => String(b.playedAt || '').localeCompare(String(a.playedAt || '')));
 
 function useCountryFlagBackfill(missingKeys, enabled) {
   const [overrides, setOverrides] = useState({});
@@ -1640,7 +1690,9 @@ const renderGameEventLeadDescription = (event, registry, playerRaceByID) => {
     const iconURL = insight.iconUnit ? getUnitIcon(insight.iconUnit.sprite) : null;
     const iconName = insight.iconUnit ? t.server(`server.name.${insight.iconUnit.name}`, insight.iconUnit.fallback) : '';
     const icon = iconURL ? <img src={iconURL} alt={iconName} title={iconName} className="workflow-event-row-recall-arbiter" /> : '';
-    return fill(insight.key, { actor: actorSpan, target: targetSpan, ...insight.params, icon });
+    const sentence = fill(insight.key, { actor: actorSpan, target: targetSpan, ...insight.params, icon });
+    const suffix = forgeKillSuffix(event) + darkTemplarSuffix(event, actorName);
+    return suffix ? <>{sentence}{suffix}</> : sentence;
   }
   if (eventType === 'scout') {
     return actorName && targetName && location
@@ -1739,6 +1791,8 @@ const renderGameEventLeadDescription = (event, registry, playerRaceByID) => {
     return mutaArrivalSentence(t, event).map(([key, params]) => <React.Fragment key={key}>{fill(key, { actor: actorSpan, target: targetSpan, ...params })}</React.Fragment>);
   }
   if (eventType === 'maxed_out') return actorName ? fill('events.sentence.maxedOut', { actor: actorSpan }) : t('events.maxedOut');
+  if (eventType === 'carrier_counter') return actorName && targetName ? fill(carrierCounterKey(event), { actor: actorSpan, target: targetSpan, duration: carrierCounterAfter(event) }) : t('events.carrierCounter');
+  if (eventType === 'forge_snipe') return actorName && targetName ? fill('events.sentence.forgeSnipe', { actor: actorSpan, target: targetSpan, level: Number(event?.unit_count || 1) }) : t('events.forgeSnipe');
   return fallbackEventName(event);
 };
 
@@ -3023,9 +3077,9 @@ function App() {
         nextTab = 'summary';
       }
       const hasMutaliskTiming = Array.isArray(data?.mutalisk_timing_chart) && data.mutalisk_timing_chart.length > 0;
-      const carrierChart = opensCarrierChart(options.initialEvent);
-      if (options.initialEvent) nextTab = carrierChart ? 'timings' : 'events';
-      pendingGameEventRef.current = carrierChart ? null : options.initialEvent || null;
+      const eventChart = chartOfEvent(options.initialEvent);
+      if (options.initialEvent) nextTab = eventChart ? 'timings' : 'events';
+      pendingGameEventRef.current = eventChart ? null : options.initialEvent || null;
       setMainGameTab(nextTab);
       setMainGameBuildOrder(nextTab === 'build-orders' ? (options.initialBuildOrder || '') : '');
       setMainEventsPlayerEnabledById(
@@ -3038,9 +3092,9 @@ function App() {
       setProductionNameFilter('');
       const wantTiming = options.initialTiming || 'all';
       const timingAvailable = wantTiming === 'mutalisk' ? hasMutaliskTiming
-        : wantTiming === 'carrier' ? (data?.game_events || []).some(opensCarrierChart)
+        : wantTiming === 'carrier' || wantTiming === 'hydra' ? (data?.game_events || []).some((e) => chartOfEvent(e) === wantTiming)
           : true;
-      setMainTimingCategory(carrierChart ? 'carrier' : timingAvailable ? wantTiming : 'all');
+      setMainTimingCategory(eventChart || (timingAvailable ? wantTiming : 'all'));
       navigateMainView('game');
     } catch (err) {
       setError(err.message);
@@ -3334,9 +3388,17 @@ function App() {
   useEffect(() => {
     if (bnetLive) refreshFeaturedPlayerBnetRef.current?.();
   }, [bnetLive]);
-  const sbStatus = bnetStatus?.shieldbattery || null;
-  // A user who only plays on ShieldBattery never sees the Battle.net pill.
-  const showBnetPill = !sbStatus || Number(bnetStatus?.bnet_games ?? 1) > 0;
+  const sbPresent = bnetStatus?.shieldbattery || null;
+  // The top bar shows one SC:R pill, for the server played on last: ShieldBattery while a game there is fresh,
+  // Battle.net while it is connected, otherwise whichever has the latest game. A user who only plays on
+  // ShieldBattery never sees the Battle.net pill.
+  const sbIsLatest = Boolean(sbPresent) && (
+    Number(bnetStatus?.bnet_games ?? 1) === 0
+    || sbPresent.recent
+    || (!bnetLive && Date.parse(sbPresent.last_game_at || 0) >= Date.parse(bnetStatus?.bnet_last_game_at || 0))
+  );
+  const sbStatus = sbIsLatest ? sbPresent : null;
+  const showBnetPill = !sbIsLatest;
   const bnetRequestsToday = bnetStatus?.requests_today ?? 0;
   const bnetCooldownUntil = bnetStatus?.cooldown_until ? new Date(bnetStatus.cooldown_until) : null;
   const bnetCoolingDown = Boolean(bnetCooldownUntil) && bnetCooldownUntil > new Date();
@@ -3956,6 +4018,8 @@ function App() {
           bnet_profile: data.bnet_profile,
           bnet_games: data.bnet_games,
           bnet_refreshing: data.bnet_refreshing,
+          sb_profile: data.sb_profile,
+          sb_refreshing: data.sb_refreshing,
           country_code: data.country_code || prev.country_code,
         }
         : prev));
@@ -4615,15 +4679,24 @@ function App() {
     const left = Number(you?.left_second || 0);
     return left > 0 ? t('insight.youLeftAt', { time: formatDuration(left) }) : null;
   }, [mainGame]);
-  const openMainGameEvent = (event) => {
-    if (opensCarrierChart(event)) {
-      setMainTimingCategory('carrier');
-      setMainGameTab('timings');
-      return;
-    }
+  const showInGameEvents = (event) => {
     setMainGameTab('events');
     const idx = topicFilteredGameEvents.indexOf(event);
     if (idx >= 0) setMainSelectedGameEventKey(gameEventTopicKey(idx));
+  };
+  const openMainGameEvent = (event) => {
+    const chart = chartOfEvent(event);
+    if (chart) {
+      setMainTimingCategory(chart);
+      setMainGameTab('timings');
+      return;
+    }
+    showInGameEvents(event);
+  };
+  // gameEventLink opens the listed game event of a type in Game Events, or is null when the list does not show one.
+  const gameEventLink = (type) => {
+    const event = topicFilteredGameEvents.find((e) => e?.type === type);
+    return event ? () => showInGameEvents(event) : null;
   };
   // A turning point card: what it is, the sentence that opens the event, and the button that stages the
   // recording it happened in. With no turning point the card is just its button.
@@ -4649,7 +4722,7 @@ function App() {
         {event ? (
           <>
             <span className="insight-why-label">{t(labelKey)} · {formatDuration(event.second)}</span>
-            <button type="button" className="insight-why-watch-text" data-opens-tab="events" onClick={() => openMainGameEvent(event)}>
+            <button type="button" className="insight-why-watch-text" data-opens-tab="events" onClick={() => showInGameEvents(event)}>
               {renderTurningPoint(event)}
             </button>
           </>
@@ -4685,6 +4758,8 @@ function App() {
     }
     const event = findPatternEvent(topicFilteredGameEvents, player, pattern);
     if (!event || !mainGame?.replay_id) return undefined;
+    const chart = chartOfEvent(event);
+    if (chart) return { href: `?view=game&replay=${mainGame.replay_id}&gameTab=timings&timing=${chart}`, tab: 'timings', onOpen: () => openMainGameEvent(event) };
     return { href: `?view=game&replay=${mainGame.replay_id}&gameTab=events`, tab: 'events', onOpen: () => openMainGameEvent(event) };
   };
   const selectedMainGameEventKeyResolved = useMemo(() => {
@@ -5645,10 +5720,15 @@ function App() {
     () => (Array.isArray(mainGame?.game_events) ? mainGame.game_events : []).find((e) => e?.type === 'carrier_switch' && e?.carrier_reaction) || null,
     [mainGame?.game_events],
   );
+  const mainHydraEvent = useMemo(
+    () => (Array.isArray(mainGame?.game_events) ? mainGame.game_events : []).find((e) => e?.type === 'hydra_bust' && e?.hydra_timings) || null,
+    [mainGame?.game_events],
+  );
   const mainHasMutaliskTiming = Array.isArray(mainGame?.mutalisk_timing_chart) && mainGame.mutalisk_timing_chart.length > 0;
   const mainTimingViews = [
     'all',
     ...(mainCarrierEvent ? ['carrier'] : []),
+    ...(mainHydraEvent ? ['hydra'] : []),
     ...(mainHasMutaliskTiming ? ['mutalisk'] : []),
     ...(mainSupplyFromEngine ? [] : ['supply']),
   ];
@@ -7109,10 +7189,13 @@ function App() {
                       </div>
                     ) : null}
                     {mainTimingView === 'carrier' ? (
-                      <CarrierTimings event={mainCarrierEvent} playerColor={playerColorToCss} />
+                      <CarrierTimings event={mainCarrierEvent} playerColor={playerColorToCss} eventLink={gameEventLink} />
+                    ) : mainTimingView === 'hydra' ? (
+                      <HydraBustTimings event={mainHydraEvent} eventLink={gameEventLink} />
                     ) : mainTimingView === 'mutalisk' && mainGame.mutalisk_timing_summary?.engine?.builds?.length ? (
                       <MutaliskWave
                         wave={mainGame.mutalisk_timing_summary.engine}
+                        eventLink={gameEventLink}
                         zergName={mainGame.mutalisk_timing_chart.find((s) => (s.feature_key || '').includes('mutalisk'))?.name}
                         terranName={mainGame.mutalisk_timing_chart.find((s) => (s.feature_key || '').includes('turret'))?.name}
                       />
@@ -7365,7 +7448,9 @@ function App() {
                       <div className="workflow-card">
                         <div className="wps-top-row">
                         {skillCard}
-                        {isSBPlayer ? <ShieldBatterySection profile={mainPlayer?.sb_profile} onOpenPlayer={openMainPlayer} /> : null}
+                        {isSBPlayer || (isFeaturedPlayer && (mainPlayer?.sb_profile || mainPlayer?.sb_refreshing)) ? (
+                          <ShieldBatterySection profile={mainPlayer?.sb_profile} refreshing={!!mainPlayer?.sb_refreshing} />
+                        ) : null}
                         {showBnet ? (
                           <div className="wps-section">
                             <div className="workflow-card-title wps-section-title wps-section-title--with-notice">
@@ -7449,6 +7534,11 @@ function App() {
                                     ? <NoValue />
                                     : t('player.bnet.gamesLastWeek', { count: bnet.games_last_week })}
                                 </span>
+                                {bnet.fetched_at ? (
+                                  <span className="wps-stat-sub" title={bnet.fetched_at}>
+                                    {t('player.bnet.checked', { when: formatDaysAgoCompactWith(t, Math.floor((Date.now() - Date.parse(bnet.fetched_at)) / 86400000)).toLowerCase() })}
+                                  </span>
+                                ) : null}
                               </div>
                               )}
                             </div>
@@ -7456,26 +7546,31 @@ function App() {
                           </div>
                         ) : null}
                         </div>
-                        {isFeaturedPlayer ? (
+                        {isFeaturedPlayer ? (() => {
+                          const sbRecent = Array.isArray(mainPlayer?.sb_profile?.recent_games) ? mainPlayer.sb_profile.recent_games : [];
+                          const recentGames = mergeServerRecentGames(bnetHasAnswer ? bnetRecent : [], sbRecent);
+                          const showServer = new Set(recentGames.map((g) => g.server)).size > 1;
+                          const showApm = recentGames.some((g) => g.apm);
+                          const rowClass = `workflow-bnet-game-row${showServer ? ' wbg-with-server' : ''}`;
+                          return (
                           <div className="wps-section">
                             <div className="workflow-card-title wps-section-title"><span>{t('player.bnet.recentGames')}</span></div>
-                            {!bnetHasAnswer ? (
-                              <div className="chart-empty">{bnetAbsenceMessage}</div>
-                            ) : bnetRecent.length === 0 ? (
-                              <div className="chart-empty">{t('player.bnet.noRecentGames')}</div>
+                            {recentGames.length === 0 ? (
+                              <div className="chart-empty">{!bnetHasAnswer && !mainPlayer?.sb_profile ? bnetAbsenceMessage : t('player.bnet.noRecentGames')}</div>
                             ) : (
                               <div className="workflow-bnet-games">
-                                <div className="workflow-bnet-game-row wbg-head">
+                                <div className={`${rowClass} wbg-head`}>
                                   <span className="wbg-race" />
                                   <span className="wbg-when">{t('player.bnet.table.when')}</span>
+                                  {showServer ? <span className="wbg-server">{t('player.bnet.table.server')}</span> : null}
                                   <span className="wbg-map">{t('common.map')}</span>
                                   <span className="wbg-type">{t('player.lastGames.type')}</span>
                                   <span className="wbg-length">{t('common.time')}</span>
                                   <span className="wbg-result">{t('common.winLoss')}</span>
-                                  <span className="wbg-apm">APM</span>
+                                  <span className="wbg-apm">{showApm ? 'APM' : ''}</span>
                                   <span className="wbg-opp">{t('player.bnet.table.opponent')}</span>
                                 </div>
-                                {bnetRecent.map((g) => {
+                                {recentGames.map((g) => {
                                   const raceIcon = getWorkerIconForRace(g.race);
                                   const result = String(g.result || '');
                                   // ❓ for an unknown result, matching the session record. A middle dot
@@ -7485,29 +7580,40 @@ function App() {
                                   const resultTitle = result === 'win' ? t('player.result.win')
                                     : result === 'loss' ? t('player.result.loss')
                                     : t('player.result.undetermined');
-                                  const opponents = Array.isArray(g.opponents) ? g.opponents : [];
                                   return (
-                                    <div key={`${g.match_guid || g.played_at}`} className="workflow-bnet-game-row">
+                                    <div key={g.key} className={rowClass} {...externalGameRowProps(g.url)}>
                                       <span className="wbg-race">{raceIcon ? <img src={raceIcon} alt={raceLabel(g.race)} title={raceLabel(g.race)} /> : null}</span>
-                                      <span className="wbg-when" title={g.played_at}>{formatRelativeReplayDate(g.played_at)}</span>
-                                      <span className="wbg-map" title={g.map_name}>
-                                        {g.map_name || <NoValue />}
+                                      <span className="wbg-when" title={g.playedAt}>{formatRelativeReplayDate(g.playedAt)}</span>
+                                      {showServer ? <span className="wbg-server">{t(g.server === 'sb' ? 'player.sb.title' : 'player.bnet.title')}</span> : null}
+                                      <span className="wbg-map" title={g.mapName}>
+                                        {g.mapName || <NoValue />}
                                         {g.ladder ? <span className="wbg-ladder">{t('player.bnet.ladder')}</span> : null}
                                       </span>
                                       <span className="wbg-type">
-                                        {g.matchup || (g.player_count ? t('player.bnet.playersCount', { count: g.player_count }) : '')}
+                                        {g.type || (g.playerCount ? t('player.bnet.playersCount', { count: g.playerCount }) : '')}
                                       </span>
-                                      <span className="wbg-length">{g.duration_seconds ? formatDuration(g.duration_seconds) : ''}</span>
+                                      <span className="wbg-length">{g.durationSeconds ? formatDuration(g.durationSeconds) : ''}</span>
                                       <span className="wbg-result" title={resultTitle}>{resultEmoji}</span>
                                       <span className="wbg-apm">{g.apm || ''}</span>
-                                      <span className="wbg-opp">{opponents.map((o) => `${o.toon}${o.race ? ` (${o.race.slice(0, 1)})` : ''}`).join(', ')}</span>
+                                      <span className="wbg-opp">
+                                        {g.opponents.map((o, i) => (
+                                          <span key={`${o.playerKey || o.name}-${i}`}>
+                                            {i > 0 ? ', ' : ''}
+                                            {o.local ? (
+                                              <button type="button" className="wps-alias wps-alias-known" onClick={() => openMainPlayer(o.playerKey)}>{o.name}</button>
+                                            ) : o.name}
+                                            {o.race ? ` (${o.race.slice(0, 1)})` : ''}
+                                          </span>
+                                        ))}
+                                      </span>
                                     </div>
                                   );
                                 })}
                               </div>
                             )}
                           </div>
-                        ) : null}
+                          );
+                        })() : null}
                         {!isFeaturedPlayer ? (
                         <div className="wps-section">
                           <div className="workflow-card-title wps-section-title wps-section-title--with-meta">
@@ -7588,7 +7694,9 @@ function App() {
                                         }
                                         const event = findPatternEvent(detail.game_events, detailPlayer, pattern);
                                         if (!event) return undefined;
-                                        return { href: `?view=game&replay=${g.replay_id}&gameTab=events`, tab: 'events', onOpen: () => openMainGame(g.replay_id, { initialEvent: event }) };
+                                        const chart = chartOfEvent(event);
+                                        const href = chart ? `?view=game&replay=${g.replay_id}&gameTab=timings&timing=${chart}` : `?view=game&replay=${g.replay_id}&gameTab=events`;
+                                        return { href, tab: chart ? 'timings' : 'events', onOpen: () => openMainGame(g.replay_id, { initialEvent: event }) };
                                       },
                                     }) : (
                                       <OneRowPills className="workflow-pattern-pills">

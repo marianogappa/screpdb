@@ -16,7 +16,7 @@ export const MAIN_GAME_TABS = [
 ];
 
 // MAIN_TIMING_VIEWS are the Timings tab's special views; 'all' is the one every game has.
-export const MAIN_TIMING_VIEWS = ['all', 'carrier', 'mutalisk', 'supply'];
+export const MAIN_TIMING_VIEWS = ['all', 'carrier', 'hydra', 'mutalisk', 'supply'];
 
 export const MAIN_PLAYERS_TABS = [
   'summary',

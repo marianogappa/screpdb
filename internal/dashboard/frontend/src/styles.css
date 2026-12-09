@@ -5330,6 +5330,20 @@ html.events-snap .workflow-nav-app {
   position: relative;
 }
 
+.timeline-link {
+  cursor: pointer;
+}
+
+.timeline-link {
+  outline: none;
+}
+
+.timeline-link:hover .timeline-badge,
+.timeline-link:focus-visible .timeline-badge {
+  stroke: rgba(255, 255, 255, 0.6);
+  fill: #1a1a1f;
+}
+
 .workflow-timing-scatter {
   width: 100%;
   height: auto;
@@ -7306,7 +7320,7 @@ span[data-tip],
 .wps-section + .wps-section { margin-top: 22px; }
 .wps-top-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 22px 32px; }
 .wps-top-row:empty { display: none; }
-.wps-top-row > .wps-section { flex: 1 1 420px; min-width: 0; }
+.wps-top-row > .wps-section { flex: 1 1 420px; min-width: 0; margin-top: 0; }
 .wps-top-row + .wps-section { margin-top: 22px; }
 .skill-card { position: relative; flex: none; max-width: 100%; }
 .skill-card > svg { display: block; max-width: 100%; height: auto; }
@@ -7464,6 +7478,13 @@ h2 .featured-badge { font-size: 0.42em; vertical-align: middle; margin-left: 10p
 .workflow-featured-expand { justify-self: start; align-self: center; font-size: 11.5px; padding: 5px 8px; }
 .workflow-panel--player .workflow-title-row.workflow-player-title-featured { justify-content: flex-start; }
 .workflow-bnet-game-row { grid-template-columns: 26px 118px 1fr 64px 48px 36px 56px minmax(120px, 1.2fr); }
+.workflow-bnet-game-row.wbg-with-server { grid-template-columns: 26px 118px 120px 1fr 64px 48px 36px 56px minmax(120px, 1.2fr); }
+.wps-section-link { font-size: 12.5px; font-weight: 500; color: var(--e-accent); text-decoration: none; }
+.wps-section-link:hover { text-decoration: underline; }
+.workflow-bnet-game-row[data-linked] { cursor: pointer; border-radius: 4px; }
+.workflow-bnet-game-row[data-linked]:hover { background: rgba(255, 255, 255, 0.04); }
+.workflow-bnet-game-row[data-linked]:focus-visible { outline: 1px solid var(--e-accent); outline-offset: -1px; }
+.workflow-bnet-game-row .wbg-server { color: var(--e-quiet); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Players list: the identity rides in its own column so every badge starts at
    the same x, instead of ragging along the end of names of every length.
@@ -7498,7 +7519,7 @@ h2 .featured-badge { font-size: 0.42em; vertical-align: middle; margin-left: 10p
 .session-pulse {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 8px 12px;
   padding: 9px 14px;
   border-radius: 10px;
@@ -7535,10 +7556,37 @@ h2 .featured-badge { font-size: 0.42em; vertical-align: middle; margin-left: 10p
   flex: none;
 }
 
+.session-pulse-row {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
 .session-pulse-names {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 6px;
+  overflow: hidden;
+}
+
+.session-pulse-measure {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.session-pulse-name {
+  flex: none;
+  white-space: nowrap;
+}
+
+.session-pulse-more {
+  flex: none;
+  align-self: center;
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.6);
+  white-space: nowrap;
 }
 
 .session-pulse-name {

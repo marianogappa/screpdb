@@ -30,7 +30,7 @@ const (
 //	                     blank.
 const (
 	regularsPlayingNow   = time.Hour
-	regularsPlayedLately = 3 * 24 * time.Hour
+	regularsPlayedLately = 6 * time.Hour
 )
 
 // Both tiers are claims about the world made from an observation, and an
@@ -46,7 +46,7 @@ const (
 //	                           this moment and nothing else, so it needs a fresh
 //	                           look; without one the person is demoted to the
 //	                           lately tier rather than dropped, because a game
-//	                           within the hour is still a game within three days.
+//	                           within the hour is still a game within six hours.
 //	regularsObservationMaxAge  how long the whole picture survives. Past this
 //	                           the row is dropped rather than narrated.
 //
@@ -57,7 +57,7 @@ const (
 // The max age is short — a couple of sweeps, not a couple of days — and it is
 // short for a reason that is easy to get wrong. It is tempting to argue that
 // the lately tier survives a stale observation, because "played in the last
-// three days" stays true however long ago we looked. That confuses truth with
+// six hours" stays true however long ago we looked. That confuses truth with
 // completeness. An old observation does not merely age what we know: it omits
 // everyone who started playing since, so the list stops being a slightly stale
 // answer to "who is around" and becomes a biased one, quietly favouring whoever

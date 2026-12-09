@@ -35,12 +35,15 @@ const regionAspect = 4.0 / 3.0
 // it, and coarse enough that the terrain image is never stretched into a blur.
 const minRegionWidth = 64 * 32
 
+// chartLinkedEvents are always key because a Timings chart links to each of them.
+var chartLinkedEvents = map[string]bool{"carrier_switch": true, "carrier_spotted": true, "carrier_counter": true}
+
 // curateGameEvents runs last, once every event (the openers included) is on the list.
 func curateGameEvents(detail *workflowGameDetail) {
 	humans := len(detail.Players)
 	cands := make([]gameevents.Candidate, len(detail.GameEvents))
 	for i, e := range detail.GameEvents {
-		c := gameevents.Candidate{Type: strings.ToLower(e.Type), Second: int(e.Second), Pinned: e.Why}
+		c := gameevents.Candidate{Type: strings.ToLower(e.Type), Second: int(e.Second), Pinned: e.Why || chartLinkedEvents[strings.ToLower(e.Type)]}
 		for _, p := range e.Parts {
 			c.Folded = append(c.Folded, strings.ToLower(p.Type))
 		}

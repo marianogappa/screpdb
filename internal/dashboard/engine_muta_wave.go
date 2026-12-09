@@ -29,21 +29,22 @@ func (d *Dashboard) applyEngineMutaWave(detail *workflowGameDetail) {
 
 func mutaWavePayload(w *moments.MutaWave) *workflowMutaWave {
 	out := &workflowMutaWave{
-		FirstHatchSecond:     frameSecond(w.FirstHatch),
-		Arrived:              w.Arrival != engine.NoFrame,
-		MutasAtArrival:       w.MutasAtArrival,
-		TurretsUp:            w.TurretsUp,
-		TurretsBuilding:      w.TurretsBuilding,
-		TurretReadySeconds:   []int64{},
-		GoliathsAtArrival:    w.GoliathsAtArrival,
-		ValkyriesAtArrival:   w.ValkyriesAtArrival,
-		Builds:               []workflowMutaBuild{},
-		Wave:                 mutaLedgerPayload(w.Wave),
-		Game:                 mutaLedgerPayload(w.Game),
-		Kills:                []workflowMutaKill{},
-		ProTravelSeconds:     proMutaTravelSeconds,
-		ProTurretsAtArrival:  [3]int{proTurretsAtArrivalP25, proTurretsAtArrival, proTurretsAtArrivalP75},
-		ProTurretLeadSeconds: [3]int{proTurretLeadP25, proTurretLeadSeconds, proTurretLeadP75},
+		FirstHatchSecond:       frameSecond(w.FirstHatch),
+		Arrived:                w.Arrival != engine.NoFrame,
+		MutasAtArrival:         w.MutasAtArrival,
+		TurretsUp:              w.TurretsUp,
+		TurretsBuilding:        w.TurretsBuilding,
+		TurretReadySeconds:     []int64{},
+		GoliathsAtArrival:      w.GoliathsAtArrival,
+		ValkyriesAtArrival:     w.ValkyriesAtArrival,
+		Builds:                 []workflowMutaBuild{},
+		Wave:                   mutaLedgerPayload(w.Wave),
+		Game:                   mutaLedgerPayload(w.Game),
+		Kills:                  []workflowMutaKill{},
+		ProTravelSeconds:       proMutaTravelSeconds,
+		ProTurretsAtArrival:    [3]int{proTurretsAtArrivalP25, proTurretsAtArrival, proTurretsAtArrivalP75},
+		ProAntiAirWithGoliaths: [3]int{proAntiAirP25, proAntiAir, proAntiAirP75},
+		ProTurretLeadSeconds:   [3]int{proTurretLeadP25, proTurretLeadSeconds, proTurretLeadP75},
 	}
 	if out.Arrived {
 		out.ArrivalSecond = frameSecond(w.Arrival)
