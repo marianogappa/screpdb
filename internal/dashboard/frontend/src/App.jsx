@@ -3331,9 +3331,17 @@ function App() {
   useEffect(() => {
     if (bnetLive) refreshFeaturedPlayerBnetRef.current?.();
   }, [bnetLive]);
-  const sbStatus = bnetStatus?.shieldbattery || null;
-  // A user who only plays on ShieldBattery never sees the Battle.net pill.
-  const showBnetPill = !sbStatus || Number(bnetStatus?.bnet_games ?? 1) > 0;
+  const sbPresent = bnetStatus?.shieldbattery || null;
+  // The top bar shows one SC:R pill, for the server played on last: ShieldBattery while a game there is fresh,
+  // Battle.net while it is connected, otherwise whichever has the latest game. A user who only plays on
+  // ShieldBattery never sees the Battle.net pill.
+  const sbIsLatest = Boolean(sbPresent) && (
+    Number(bnetStatus?.bnet_games ?? 1) === 0
+    || sbPresent.recent
+    || (!bnetLive && Date.parse(sbPresent.last_game_at || 0) >= Date.parse(bnetStatus?.bnet_last_game_at || 0))
+  );
+  const sbStatus = sbIsLatest ? sbPresent : null;
+  const showBnetPill = !sbIsLatest;
   const bnetRequestsToday = bnetStatus?.requests_today ?? 0;
   const bnetCooldownUntil = bnetStatus?.cooldown_until ? new Date(bnetStatus.cooldown_until) : null;
   const bnetCoolingDown = Boolean(bnetCooldownUntil) && bnetCooldownUntil > new Date();
