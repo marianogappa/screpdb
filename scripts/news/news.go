@@ -71,12 +71,12 @@ func validate(entries []Entry) []string {
 			if len(e.Items) == 0 {
 				add(i, "release has no items")
 			}
-		case "video", "article":
+		case "video", "article", "blog":
 			if !strings.HasPrefix(e.URL, "https://") {
 				add(i, "%s needs an https url", e.Kind)
 			}
 		default:
-			add(i, "kind %q is not release, video or article", e.Kind)
+			add(i, "kind %q is not release, video, article or blog", e.Kind)
 		}
 		for _, text := range texts(e) {
 			if dashRe.MatchString(text) {

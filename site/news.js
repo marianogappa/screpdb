@@ -46,7 +46,7 @@
         return;
       }
       var group = entry.kind === "video" ? { kind: "video", date: entry.date, videos: [entry] } : entry;
-      var id = group.kind === "release" ? "v" + group.version : (group.kind === "video" ? "videos-" : "article-") + group.date;
+      var id = group.kind === "release" ? "v" + group.version : (group.kind === "video" ? "videos-" : group.kind + "-") + group.date;
       var n = (used[id] || 0) + 1;
       used[id] = n;
       group.id = n > 1 ? id + "-" + n : id;
