@@ -151,6 +151,9 @@ func (d *Dashboard) applyEngineEvents(detail *workflowGameDetail, layout *models
 		if a := m.Muta; a != nil {
 			e.MutaArrival = &workflowMutaArrival{Mutas: int64(a.Mutas), TurretsUp: int64(a.TurretsUp), TurretsBuilding: int64(a.TurretsBuilding)}
 		}
+		if h := m.Hydra; h != nil {
+			e.HydraTimings = hydraTimingsOf(h)
+		}
 		for _, p := range m.Parts {
 			if part, ok := toEvent(p); ok {
 				part.Base, part.Engine = nil, nil
@@ -587,4 +590,65 @@ func carrierReactionOf(r *moments.CarrierReaction) *workflowCarrierReaction {
 		w.CarriersAtSeen = int64(len(r.Carriers))
 	}
 	return w
+}
+
+func hydraTimingsOf(h *moments.HydraTimings) *workflowHydraTimings {
+	out := &workflowHydraTimings{ArrivalSecond: int64(h.Arrival), EndSecond: int64(h.End), Builds: []workflowMutaBuild{}, Upgrades: []workflowMutaBuild{},
+		AtDen: hydraArmyOf(h.AtDen), PeakSecond: int64(h.Peak), AtPeak: hydraArmyOf(h.AtPeak), Committed: hydraArmyOf(h.Committed)}
+	for _, typ := range moments.HydraTimingTypes {
+		u := repcmd.UnitByID(typ)
+		if u == nil {
+			continue
+		}
+		for _, b := range h.Builds[typ] {
+			out.Builds = append(out.Builds, workflowMutaBuild{Unit: u.Name, StartSecond: int64(b.Start), DoneSecond: int64(b.Done)})
+		}
+	}
+	for _, id := range moments.HydraTimingUpgrades {
+		u := repcmd.UpgradeByID(id)
+		if u == nil {
+			continue
+		}
+		for _, b := range h.Upgrades[id] {
+			out.Upgrades = append(out.Upgrades, workflowMutaBuild{Unit: u.Name, StartSecond: int64(b.Start), DoneSecond: int64(b.Done)})
+		}
+	}
+	out.Killed, out.Lost = unitCounts(h.Killed), unitCounts(h.Lost)
+	out.Attacks = []int64{}
+	for _, a := range h.Attacks {
+		out.Attacks = append(out.Attacks, int64(a))
+	}
+	out.ForgeKills = []workflowForgeKill{}
+	for _, k := range h.ForgeKills {
+		if u := repcmd.UpgradeByID(k.Upgrade); u != nil {
+			out.ForgeKills = append(out.ForgeKills, workflowForgeKill{Upgrade: u.Name, Level: int64(k.Level), StartSecond: int64(k.Start), Second: int64(k.Second), CostLost: k.CostLost})
+		}
+	}
+	if dt := h.DarkTemplar; dt != nil {
+		out.DarkTemplar = &workflowDarkTemplar{Second: int64(dt.Second), Kills: int64(dt.Kills), Detection: dt.Detection}
+	}
+	return out
+}
+
+// unitCounts lists the types costliest first, so what hurt most leads.
+func unitCounts(byType map[uint16]int) []workflowUnitCount {
+	types := make([]uint16, 0, len(byType))
+	for t := range byType {
+		types = append(types, t)
+	}
+	sort.Slice(types, func(i, j int) bool {
+		vi, vj := moments.CostOf(types[i]).Value(), moments.CostOf(types[j]).Value()
+		return vi > vj || vi == vj && types[i] < types[j]
+	})
+	out := []workflowUnitCount{}
+	for _, t := range types {
+		if u := repcmd.UnitByID(t); u != nil {
+			out = append(out, workflowUnitCount{UnitType: u.Name, Count: int64(byType[t])})
+		}
+	}
+	return out
+}
+
+func hydraArmyOf(a moments.HydraArmy) workflowHydraArmy {
+	return workflowHydraArmy{Zerg: unitCounts(a.Zerg), Protoss: unitCounts(a.Protoss)}
 }

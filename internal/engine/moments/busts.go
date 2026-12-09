@@ -1,6 +1,8 @@
 package moments
 
 import (
+	"slices"
+
 	"github.com/marianogappa/openbw-go"
 	"github.com/marianogappa/openbw-go/bwgame"
 	"github.com/marianogappa/screpdb/internal/engine"
@@ -25,10 +27,21 @@ const (
 	bustNaturalReach      = 12 * tile
 	bustChokeReach        = 7 * tile
 	bustFightReach        = 18 * tile
+	bustCampReach         = 20 * tile
+	bustArrivalLookBack   = 90
+	bustMutaGame          = 5
+	bustSnapshotGap       = 30
+	bustSnapshotStep      = 10
+	bustSustained         = 3
+	bustStayGap           = 90
 	bustFightBefore       = 20
 	bustFightAfter        = 90
-	bustCannonsBroken     = 2
 	bustMinTrade          = 300
+	// bustWorkersBroken is how many workers the Hydralisks must kill to have broken in.
+	bustWorkersBroken = 8
+	// bustTradedWell is how much more the Zerg must kill than lose to trade well: an even trade into static
+	// defence is not one.
+	bustTradedWell        = 1.25
 	runbyEpisodeGap       = 30
 	runbyLookBack         = 40
 	runbyBreakLookBack    = 60
@@ -81,11 +94,50 @@ func (g *game) naturalOfMain(main int) int {
 	return best
 }
 
-func (g *game) deathsAround(a, b int8, x, y, reach int32, from, to int) []engine.Death {
+// bustFront is where a Hydra bust on a Protoss stands: in the main or the natural, or by a way out of them that
+// does not lead from one to the other. The natural is usually that way out; on maps whose main sits in front
+// of a hidden natural, the main's own choke is.
+func (g *game) bustFront(main, nat int) func(x, y int32) bool {
+	nb, mb := g.bases[nat], g.bases[main]
+	var chokes []Choke
+	for _, c := range nb.Chokes {
+		if c.To != main {
+			chokes = append(chokes, c)
+		}
+	}
+	for _, c := range mb.Chokes {
+		if c.To != nat {
+			chokes = append(chokes, c)
+		}
+	}
+	return func(x, y int32) bool {
+		if inPolygon(nb.Polygon, x, y) || inPolygon(mb.Polygon, x, y) || within(x, y, nb.X, nb.Y, bustNaturalReach) {
+			return true
+		}
+		for _, c := range chokes {
+			if within(x, y, c.X, c.Y, bustChokeReach) {
+				return true
+			}
+		}
+		return false
+	}
+}
+
+// tookBase says the owner started a town hall at the base before a second.
+func (g *game) tookBase(owner int8, base, before int) bool {
+	for _, pr := range g.d.Productions {
+		if pr.Owner == owner && IsTownHall(pr.Type) && pr.Cancel == engine.NoFrame && second(pr.Start) < before && g.baseOf(pr.X, pr.Y) == base {
+			return true
+		}
+	}
+	return false
+}
+
+func (g *game) deathsWhere(a, b int8, at func(x, y int32) bool, from, to int) []engine.Death {
 	var out []engine.Death
 	for _, d := range g.deaths {
 		s := second(d.Frame)
-		if s < from || s > to || !within(d.X, d.Y, x, y, reach) {
+		if s < from || s > to || !at(d.X, d.Y) {
 			continue
 		}
 		if d.Owner == a && d.KillerOwner == b || d.Owner == b && d.KillerOwner == a {
@@ -95,13 +147,34 @@ func (g *game) deathsAround(a, b int8, x, y, reach int32, from, to int) []engine
 	return out
 }
 
-func (g *game) builtNear(owner int8, t uint16, x, y, reach int32, before int) bool {
+// made is how many units of a type an owner had finished by a second.
+func (g *game) made(owner int8, t uint16, by int) int {
+	n := 0
 	for _, pr := range g.d.Productions {
-		if pr.Owner == owner && pr.Type == t && pr.Cancel == engine.NoFrame && second(pr.Start) < before && within(pr.X, pr.Y, x, y, reach) {
-			return true
+		if pr.Owner == owner && pr.Type == t && pr.Complete != engine.NoFrame && second(pr.Complete) <= by {
+			n++
 		}
 	}
-	return false
+	return n
+}
+
+// darkTemplarEnding is the first Dark Templar kill of the bust's Zerg, while its Hydralisks stayed at the
+// Protoss front, where the Zerg had no detection; and every Dark Templar kill there from then on.
+func (g *game) darkTemplarEnding(zerg, prot int8, at func(x, y int32) bool, from, to int) *DarkTemplarEnding {
+	var end *DarkTemplarEnding
+	for _, d := range g.deathsWhere(zerg, prot, at, from, to) {
+		if d.Owner != zerg || d.KillerType != darkTemplar {
+			continue
+		}
+		if end != nil {
+			end.Kills++
+			continue
+		}
+		if status := g.detection(zerg, second(d.Frame), d.X, d.Y); status != "" {
+			end = &DarkTemplarEnding{Second: second(d.Frame), Kills: 1, Detection: status}
+		}
+	}
+	return end
 }
 
 func countOf(ds []engine.Death, owner int8, t uint16) int {
@@ -137,32 +210,16 @@ func (g *game) hydraBusts() []Event {
 	if nat == NoBase {
 		return nil
 	}
-	nb := g.bases[nat]
-	if !g.builtNear(prot.Slot, ut(bwgame.UnitTypesProtossNexus), nb.X, nb.Y, 6*tile, bustUntil) {
+	nb, mb := g.bases[nat], g.bases[main]
+	if !g.tookBase(prot.Slot, nat, bustUntil) {
 		return nil
 	}
-	var chokes []Choke
-	for _, c := range nb.Chokes {
-		if c.To != main {
-			chokes = append(chokes, c)
-		}
-	}
-	for _, snap := range g.d.Army {
-		sec := second(snap.Frame)
-		if sec < bustFrom || sec > bustUntil {
-			continue
-		}
-		hydras, fighters := 0, 0
+	front := g.bustFront(main, nat)
+	there := func(x, y int32) bool { return front(x, y) || within(x, y, nb.X, nb.Y, bustCampReach) }
+	inFight := func(x, y int32) bool { return there(x, y) || inPolygon(mb.Polygon, x, y) }
+	hydrasAt := func(snap engine.ArmySnapshot) (hydras, fighters int) {
 		for _, u := range snap.Units {
-			if u.Owner != zerg.Slot || !fighting(u.Type) {
-				continue
-			}
-			x, y := armyCell(u)
-			there := inPolygon(nb.Polygon, x, y) || within(x, y, nb.X, nb.Y, bustNaturalReach)
-			for _, c := range chokes {
-				there = there || within(x, y, c.X, c.Y, bustChokeReach)
-			}
-			if !there {
+			if u.Owner != zerg.Slot || !fighting(u.Type) || !there(armyCell(u)) {
 				continue
 			}
 			fighters++
@@ -170,33 +227,115 @@ func (g *game) hydraBusts() []Event {
 				hydras++
 			}
 		}
+		return hydras, fighters
+	}
+	for i, snap := range g.d.Army {
+		sec := second(snap.Frame)
+		if sec < bustFrom || sec > bustUntil {
+			continue
+		}
+		hydras, fighters := hydrasAt(snap)
 		if hydras < bustMinHydras || float64(hydras) < bustHydraShare*float64(fighters) {
 			continue
 		}
-		deaths := g.deathsAround(zerg.Slot, prot.Slot, nb.X, nb.Y, bustFightReach, sec-bustFightBefore, sec+bustFightAfter)
-		o := g.outcome(zerg.Slot, deaths)
-		if o.Killed+o.Lost < bustMinTrade {
+		if g.made(zerg.Slot, mutalisk, sec) >= bustMutaGame {
 			return nil
 		}
+		arrival := g.bustArrival(i, hydrasAt)
+		contain, contained := g.containOf(zerg.Slot, prot.Slot, arrival)
+		if contained && contain <= sec+bustFightAfter {
+			return nil
+		}
+		stay := sec
+		for _, later := range g.d.Army[i+1:] {
+			s := second(later.Frame)
+			if s-stay > bustStayGap || contained && s >= contain {
+				break
+			}
+			if h, _ := hydrasAt(later); h > 0 {
+				stay = s
+			}
+		}
+		end := max(sec+bustFightAfter, stay+bustFightBefore)
+		if contained {
+			end = min(end, contain)
+		}
+		deaths := slices.DeleteFunc(g.deathsWhere(zerg.Slot, prot.Slot, inFight, arrival-bustFightBefore, end), func(d engine.Death) bool {
+			return d.Owner == zerg.Slot && d.Type == lurker
+		})
+		if len(deaths) == 0 {
+			continue
+		}
+		o := g.outcome(zerg.Slot, deaths)
+		for _, k := range g.forgeKills(zerg.Slot, prot.Slot, arrival-bustFightBefore, second(deaths[len(deaths)-1].Frame)+bustFightBefore) {
+			if k.CostLost {
+				o.Killed += k.value()
+			}
+		}
+		if o.Killed+o.Lost < bustMinTrade {
+			continue
+		}
 		result := HydraBustTradedPoorly
-		if o.Killed >= o.Lost {
+		if float64(o.Killed) >= bustTradedWell*float64(o.Lost) {
 			result = HydraBustTradedWell
 		}
 		switch {
-		case countOf(deaths, prot.Slot, ut(bwgame.UnitTypesProtossNexus)) > 0 || countOf(deaths, prot.Slot, photonCannon) >= bustCannonsBroken && o.Killed > o.Lost:
+		case countOf(deaths, prot.Slot, ut(bwgame.UnitTypesProtossNexus)) > 0 || o.Workers >= bustWorkersBroken:
 			result = HydraBustBusted
 		case o.Lost >= 2*o.Killed:
 			result = HydraBustHeld
 		}
-		e := g.event(InsightHydraBust, sec, zerg.Slot, prot.Slot, nat, nb.X, nb.Y, []uint16{hydralisk}).shownAt(peakOf(deaths))
+		e := g.event(InsightHydraBust, arrival, zerg.Slot, prot.Slot, nat, nb.X, nb.Y, []uint16{hydralisk}).shownAt(peakOf(deaths))
 		e.Outcome = o
 		e.Result = result
 		e.Count = hydras
-		e.Seconds = second(deaths[len(deaths)-1].Frame) - sec
+		e.Seconds = max(0, second(deaths[len(deaths)-1].Frame)-arrival)
 		e.Region = fightRegion(deaths, g.regionOfBase(nat, nb.X, nb.Y), nb.X, nb.Y)
+		e.Hydra = g.hydraTimings(zerg.Slot, prot.Slot, there, arrival, e.SnapshotSecond, arrival+e.Seconds, deaths)
+		e.Hydra.DarkTemplar = g.darkTemplarEnding(zerg.Slot, prot.Slot, inFight, arrival, stay)
 		return []Event{e}
 	}
 	return nil
+}
+
+// containOf is when the Zerg's Lurker contain on the Protoss that started after a bust's arrival began, if any:
+// with Lurkers at the choke the bust has become a contain.
+func (g *game) containOf(zerg, prot int8, arrival int) (int, bool) {
+	for _, c := range g.lurkerContains() {
+		if c.Actor == zerg && c.Target == prot && c.Second+c.Seconds >= arrival {
+			return c.Second, true
+		}
+	}
+	return 0, false
+}
+
+// bustArrival dates a bust back to when its Hydralisks first gathered at the front: over earlier snapshots
+// with half the bust's Hydralisks, across a short gap only to a group that stayed there (bustSustained
+// snapshots), so Hydralisks passing by before the push do not start it.
+func (g *game) bustArrival(at int, hydrasAt func(engine.ArmySnapshot) (int, int)) int {
+	sec := second(g.d.Army[at].Frame)
+	arrival, run, runStart, last := sec, 0, sec, sec
+	for j := at - 1; j >= 0; j-- {
+		s := second(g.d.Army[j].Frame)
+		if s < sec-bustArrivalLookBack {
+			break
+		}
+		if h, _ := hydrasAt(g.d.Army[j]); 2*h < bustMinHydras {
+			continue
+		}
+		switch gap := last - s; {
+		case gap > bustSnapshotGap:
+			return arrival
+		case gap > bustSnapshotStep:
+			run, runStart = 0, s
+		}
+		run++
+		runStart, last = s, s
+		if runStart < arrival && (arrival-runStart <= bustSnapshotStep || run >= bustSustained) {
+			arrival = runStart
+		}
+	}
+	return arrival
 }
 
 // runbys are Vultures or Zerglings, and nothing else, slipping past what guards a main (static defence or an

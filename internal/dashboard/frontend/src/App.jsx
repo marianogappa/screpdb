@@ -37,6 +37,7 @@ import OneRowPills from './components/OneRowPills';
 import YouAlsoPlayAs from './components/YouAlsoPlayAs';
 import PlayerInsights from './components/PlayerInsights';
 import CarrierTimings from './components/charts/CarrierTimings';
+import HydraBustTimings from './components/charts/HydraBustTimings';
 import { useChartFocus, chartMarkSecond } from './lib/chartFocus';
 import AllianceTimeline from './components/charts/AllianceTimeline';
 import { getUnitIcon, getWorkerIconForRace, normalizeUnitName } from './lib/gameAssets';
@@ -259,6 +260,18 @@ const playerGameSummarySignalParts = (player, gameEvents) => {
     }
   }
 
+  if (playerIsActorForGameEventTypes(events, pid, ['forge_snipe'])) {
+    const snipe = pillEvent(events, pid, ['forge_snipe']);
+    positive.push({
+      event: snipe,
+      key: 'forge_snipe',
+      domKey: `ge-forge-snipe-${pid}`,
+      icon: getUnitIcon('forge'),
+      label: t('events.delaysUpgrade', { level: Number(snipe?.unit_count || 1) }),
+      className: 'workflow-pattern-pill',
+    });
+  }
+
   // Drop pills — one per variant the player was the actor for. Filter UI
   // dictates the icon layout: generic Drop and Cliff drop keep the
   // single transport icon. The post-process elideGenericDropPill drops the
@@ -402,26 +415,32 @@ const isStrongPill = (pill) => String(pill?.className || '').includes('workflow-
 const TIMING_VIEW_LABELS = {
   all: 'timings.category.all',
   carrier: 'timings.category.carrier',
+  hydra: 'timings.category.hydra',
   mutalisk: 'game.tabs.mutaTiming',
   supply: 'game.tabs.supply',
 };
 
 // eventChartView is the Timings view that charts a game event, if any.
 const eventChartView = (event, hasMutaliskChart) => {
-  if ((event?.type === 'carrier_switch' || event?.type === 'carrier_spotted') && event?.carrier_reaction) return 'carrier';
+  if ((event?.type === 'carrier_switch' || event?.type === 'carrier_spotted' || event?.type === 'carrier_counter') && event?.carrier_reaction) return 'carrier';
   if (event?.type === 'muta_arrival' && hasMutaliskChart) return 'mutalisk';
+  if (event?.type === 'hydra_bust' && event?.hydra_timings) return 'hydra';
   return '';
 };
 
-// opensCarrierChart says a Carrier switch is shown on its own Timings chart rather than in Game Events.
-const opensCarrierChart = (event) => event?.type === 'carrier_switch' && Boolean(event?.carrier_reaction);
+// chartOfEvent is the Timings chart a pill for this event opens instead of Game Events, if any.
+const chartOfEvent = (event) => {
+  if (event?.type === 'carrier_switch' && event?.carrier_reaction) return 'carrier';
+  if (event?.type === 'hydra_bust' && event?.hydra_timings) return 'hydra';
+  return '';
+};
 
 // A pill drawn from a game event carries the event's time on its top border and opens it in Game Events.
 const renderGameSummarySignalPill = (pill, openEvent) => {
   // Backwards-compat: older entries use { icon }, drop pills use { icons: [] }.
   const icons = Array.isArray(pill.icons) ? pill.icons : (pill.icon ? [pill.icon] : []);
   // A pill opens its event only when the events list shows it; a minor event (key false) is not listed.
-  const event = openEvent && pill.event && (pill.event.key !== false || opensCarrierChart(pill.event)) ? pill.event : null;
+  const event = openEvent && pill.event && (pill.event.key !== false || chartOfEvent(pill.event)) ? pill.event : null;
   const timed = pill.event || null;
   const content = (
     <>
@@ -441,7 +460,7 @@ const renderGameSummarySignalPill = (pill, openEvent) => {
       key={pill.domKey || pill.key}
       className={`${pill.className} workflow-pill-legended workflow-pill-link`}
       title={pill.title}
-      data-opens-tab={opensCarrierChart(event) ? 'timings' : 'events'}
+      data-opens-tab={chartOfEvent(event) ? 'timings' : 'events'}
       onClick={() => openEvent(event)}
     >
       {content}
@@ -546,6 +565,18 @@ const INSIGHT_TYPES = new Set([
 const insightUnitName = (event) => {
   const raw = String(event?.attack_unit_types?.[0] || '').trim();
   return raw ? t.server(`server.name.${slugKey(raw)}`, raw) : '';
+};
+
+const forgeKillSuffix = (event) => {
+  const kill = (event?.hydra_timings?.forge_kills || [])[0];
+  return kill ? t('insight.sentence.hydraBust.forgeKill', { level: kill.level, time: formatDuration(kill.second) }) : '';
+};
+
+const darkTemplarSuffix = (event, actor) => {
+  const dt = event?.hydra_timings?.dark_templar;
+  if (!dt || !actor) return '';
+  const how = dt.detection === 'elsewhere' ? 'elsewhere' : 'none';
+  return t(`insight.sentence.hydraBust.darkTemplar.${how}`, { actor, time: formatDuration(dt.second) });
 };
 
 const insightSentence = (event, eventType, hasActor, location) => {
@@ -909,6 +940,12 @@ const carrierSentence = (eventType, event) => {
   return out;
 };
 
+const carrierCounterKey = (event) => (event?.carrier_reaction?.seen_carrier ? 'events.sentence.carrierCounter' : 'events.sentence.carrierCounterBeacon');
+const carrierCounterAfter = (event) => {
+  const r = event?.carrier_reaction;
+  return spokenDuration(r ? r.charge_second - r.seen_second : 0);
+};
+
 const gameEventLeadDescription = (event, registry) => {
   const eventType = normalizeEventType(event?.type);
   const actor = String(event?.actor?.name || '').trim();
@@ -962,7 +999,7 @@ const gameEventLeadDescription = (event, registry) => {
   const fight = fightSentence(event, eventType, Boolean(actor), Boolean(target), location);
   if (fight) return fight.key ? t(fight.key, { actor, target, ...fight.params }) : t(fight.fallback);
   const insight = insightSentence(event, eventType, Boolean(actor), location);
-  if (insight) return insight.key ? t(insight.key, { actor, target, ...insight.params }) : t(insight.fallback);
+  if (insight) return (insight.key ? t(insight.key, { actor, target, ...insight.params }) : t(insight.fallback)) + forgeKillSuffix(event) + darkTemplarSuffix(event, actor);
   if (eventType === 'scout') return actor && target && location ? t('events.sentence.scouts', { actor, target, location }) : t('events.scout');
   if (DROP_TEXT[eventType]) {
     const fallback = t(DROP_TEXT[eventType].label);
@@ -1036,6 +1073,8 @@ const gameEventLeadDescription = (event, registry) => {
     return mutaArrivalSentence(t, event).map(([key, params]) => t(key, { actor, target, ...params })).join('');
   }
   if (eventType === 'maxed_out') return actor ? t('events.sentence.maxedOut', { actor }) : t('events.maxedOut');
+  if (eventType === 'carrier_counter') return actor && target ? t(carrierCounterKey(event), { actor, target, duration: carrierCounterAfter(event) }) : t('events.carrierCounter');
+  if (eventType === 'forge_snipe') return actor && target ? t('events.sentence.forgeSnipe', { actor, target, level: Number(event?.unit_count || 1) }) : t('events.forgeSnipe');
   return fallbackEventName(event);
 };
 
@@ -1648,7 +1687,9 @@ const renderGameEventLeadDescription = (event, registry, playerRaceByID) => {
     const iconURL = insight.iconUnit ? getUnitIcon(insight.iconUnit.sprite) : null;
     const iconName = insight.iconUnit ? t.server(`server.name.${insight.iconUnit.name}`, insight.iconUnit.fallback) : '';
     const icon = iconURL ? <img src={iconURL} alt={iconName} title={iconName} className="workflow-event-row-recall-arbiter" /> : '';
-    return fill(insight.key, { actor: actorSpan, target: targetSpan, ...insight.params, icon });
+    const sentence = fill(insight.key, { actor: actorSpan, target: targetSpan, ...insight.params, icon });
+    const suffix = forgeKillSuffix(event) + darkTemplarSuffix(event, actorName);
+    return suffix ? <>{sentence}{suffix}</> : sentence;
   }
   if (eventType === 'scout') {
     return actorName && targetName && location
@@ -1747,6 +1788,8 @@ const renderGameEventLeadDescription = (event, registry, playerRaceByID) => {
     return mutaArrivalSentence(t, event).map(([key, params]) => <React.Fragment key={key}>{fill(key, { actor: actorSpan, target: targetSpan, ...params })}</React.Fragment>);
   }
   if (eventType === 'maxed_out') return actorName ? fill('events.sentence.maxedOut', { actor: actorSpan }) : t('events.maxedOut');
+  if (eventType === 'carrier_counter') return actorName && targetName ? fill(carrierCounterKey(event), { actor: actorSpan, target: targetSpan, duration: carrierCounterAfter(event) }) : t('events.carrierCounter');
+  if (eventType === 'forge_snipe') return actorName && targetName ? fill('events.sentence.forgeSnipe', { actor: actorSpan, target: targetSpan, level: Number(event?.unit_count || 1) }) : t('events.forgeSnipe');
   return fallbackEventName(event);
 };
 
@@ -3031,9 +3074,9 @@ function App() {
         nextTab = 'summary';
       }
       const hasMutaliskTiming = Array.isArray(data?.mutalisk_timing_chart) && data.mutalisk_timing_chart.length > 0;
-      const carrierChart = opensCarrierChart(options.initialEvent);
-      if (options.initialEvent) nextTab = carrierChart ? 'timings' : 'events';
-      pendingGameEventRef.current = carrierChart ? null : options.initialEvent || null;
+      const eventChart = chartOfEvent(options.initialEvent);
+      if (options.initialEvent) nextTab = eventChart ? 'timings' : 'events';
+      pendingGameEventRef.current = eventChart ? null : options.initialEvent || null;
       setMainGameTab(nextTab);
       setMainGameBuildOrder(nextTab === 'build-orders' ? (options.initialBuildOrder || '') : '');
       setMainEventsPlayerEnabledById(
@@ -3046,9 +3089,9 @@ function App() {
       setProductionNameFilter('');
       const wantTiming = options.initialTiming || 'all';
       const timingAvailable = wantTiming === 'mutalisk' ? hasMutaliskTiming
-        : wantTiming === 'carrier' ? (data?.game_events || []).some(opensCarrierChart)
+        : wantTiming === 'carrier' || wantTiming === 'hydra' ? (data?.game_events || []).some((e) => chartOfEvent(e) === wantTiming)
           : true;
-      setMainTimingCategory(carrierChart ? 'carrier' : timingAvailable ? wantTiming : 'all');
+      setMainTimingCategory(eventChart || (timingAvailable ? wantTiming : 'all'));
       navigateMainView('game');
     } catch (err) {
       setError(err.message);
@@ -4598,15 +4641,24 @@ function App() {
     const left = Number(you?.left_second || 0);
     return left > 0 ? t('insight.youLeftAt', { time: formatDuration(left) }) : null;
   }, [mainGame]);
-  const openMainGameEvent = (event) => {
-    if (opensCarrierChart(event)) {
-      setMainTimingCategory('carrier');
-      setMainGameTab('timings');
-      return;
-    }
+  const showInGameEvents = (event) => {
     setMainGameTab('events');
     const idx = topicFilteredGameEvents.indexOf(event);
     if (idx >= 0) setMainSelectedGameEventKey(gameEventTopicKey(idx));
+  };
+  const openMainGameEvent = (event) => {
+    const chart = chartOfEvent(event);
+    if (chart) {
+      setMainTimingCategory(chart);
+      setMainGameTab('timings');
+      return;
+    }
+    showInGameEvents(event);
+  };
+  // gameEventLink opens the listed game event of a type in Game Events, or is null when the list does not show one.
+  const gameEventLink = (type) => {
+    const event = topicFilteredGameEvents.find((e) => e?.type === type);
+    return event ? () => showInGameEvents(event) : null;
   };
   // A turning point card: what it is, the sentence that opens the event, and the button that stages the
   // recording it happened in. With no turning point the card is just its button.
@@ -4632,7 +4684,7 @@ function App() {
         {event ? (
           <>
             <span className="insight-why-label">{t(labelKey)} · {formatDuration(event.second)}</span>
-            <button type="button" className="insight-why-watch-text" data-opens-tab="events" onClick={() => openMainGameEvent(event)}>
+            <button type="button" className="insight-why-watch-text" data-opens-tab="events" onClick={() => showInGameEvents(event)}>
               {renderTurningPoint(event)}
             </button>
           </>
@@ -4668,6 +4720,8 @@ function App() {
     }
     const event = findPatternEvent(topicFilteredGameEvents, player, pattern);
     if (!event || !mainGame?.replay_id) return undefined;
+    const chart = chartOfEvent(event);
+    if (chart) return { href: `?view=game&replay=${mainGame.replay_id}&gameTab=timings&timing=${chart}`, tab: 'timings', onOpen: () => openMainGameEvent(event) };
     return { href: `?view=game&replay=${mainGame.replay_id}&gameTab=events`, tab: 'events', onOpen: () => openMainGameEvent(event) };
   };
   const selectedMainGameEventKeyResolved = useMemo(() => {
@@ -5628,10 +5682,15 @@ function App() {
     () => (Array.isArray(mainGame?.game_events) ? mainGame.game_events : []).find((e) => e?.type === 'carrier_switch' && e?.carrier_reaction) || null,
     [mainGame?.game_events],
   );
+  const mainHydraEvent = useMemo(
+    () => (Array.isArray(mainGame?.game_events) ? mainGame.game_events : []).find((e) => e?.type === 'hydra_bust' && e?.hydra_timings) || null,
+    [mainGame?.game_events],
+  );
   const mainHasMutaliskTiming = Array.isArray(mainGame?.mutalisk_timing_chart) && mainGame.mutalisk_timing_chart.length > 0;
   const mainTimingViews = [
     'all',
     ...(mainCarrierEvent ? ['carrier'] : []),
+    ...(mainHydraEvent ? ['hydra'] : []),
     ...(mainHasMutaliskTiming ? ['mutalisk'] : []),
     ...(mainSupplyFromEngine ? [] : ['supply']),
   ];
@@ -7092,10 +7151,13 @@ function App() {
                       </div>
                     ) : null}
                     {mainTimingView === 'carrier' ? (
-                      <CarrierTimings event={mainCarrierEvent} playerColor={playerColorToCss} />
+                      <CarrierTimings event={mainCarrierEvent} playerColor={playerColorToCss} eventLink={gameEventLink} />
+                    ) : mainTimingView === 'hydra' ? (
+                      <HydraBustTimings event={mainHydraEvent} eventLink={gameEventLink} />
                     ) : mainTimingView === 'mutalisk' && mainGame.mutalisk_timing_summary?.engine?.builds?.length ? (
                       <MutaliskWave
                         wave={mainGame.mutalisk_timing_summary.engine}
+                        eventLink={gameEventLink}
                         zergName={mainGame.mutalisk_timing_chart.find((s) => (s.feature_key || '').includes('mutalisk'))?.name}
                         terranName={mainGame.mutalisk_timing_chart.find((s) => (s.feature_key || '').includes('turret'))?.name}
                       />
@@ -7543,7 +7605,9 @@ function App() {
                                         }
                                         const event = findPatternEvent(detail.game_events, detailPlayer, pattern);
                                         if (!event) return undefined;
-                                        return { href: `?view=game&replay=${g.replay_id}&gameTab=events`, tab: 'events', onOpen: () => openMainGame(g.replay_id, { initialEvent: event }) };
+                                        const chart = chartOfEvent(event);
+                                        const href = chart ? `?view=game&replay=${g.replay_id}&gameTab=timings&timing=${chart}` : `?view=game&replay=${g.replay_id}&gameTab=events`;
+                                        return { href, tab: chart ? 'timings' : 'events', onOpen: () => openMainGame(g.replay_id, { initialEvent: event }) };
                                       },
                                     }) : (
                                       <OneRowPills className="workflow-pattern-pills">
