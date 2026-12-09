@@ -194,7 +194,6 @@ var workflowFeaturingFilters = []struct {
 	{Key: "eraser", Label: "Eraser", Group: "marker", IconKey: "sciencevessel", IconLabel: "Eraser"},
 	{Key: "defilers_irradiated", Label: "Irradiated Defilers", Group: "marker", IconKey: "defiler", IconLabel: "Irradiated"},
 	{Key: "nydus_denied", Label: "Nydus denied", Group: "marker", IconKey: "nyduscanal", IconLabel: "Denied"},
-	{Key: "undefended_air_harass", Label: "No anti-air", Group: "marker", IconKey: "mutalisk", IconLabel: "No anti-air"},
 	{Key: "lurker_contain", Label: "Lurker contain", Group: "marker", IconKey: "lurker", IconLabel: "Contain"},
 	{Key: "mech_transition", Label: "Mech transition", Group: "marker", IconKey: "factory", IconLabel: "Mech"},
 	// Keys and labels are kept in sync with internal/markers. Suppressed in render

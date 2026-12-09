@@ -38,8 +38,10 @@ type bnetStatus struct {
 	Gateway        int                    `json:"gateway,omitempty"`
 	GatewayName    string                 `json:"gateway_name,omitempty"`
 	// BnetGames lets a user who only plays on ShieldBattery never see the Battle.net pill.
-	BnetGames     int       `json:"bnet_games"`
-	ShieldBattery *sbStatus `json:"shieldbattery,omitempty"`
+	BnetGames int `json:"bnet_games"`
+	// BnetLastGameAt and ShieldBattery.LastGameAt let the top bar show only the server played on last.
+	BnetLastGameAt string    `json:"bnet_last_game_at,omitempty"`
+	ShieldBattery  *sbStatus `json:"shieldbattery,omitempty"`
 }
 
 // bnetMonitor holds the monitor loop's own state. Only the loop goroutine
@@ -187,7 +189,11 @@ func (d *Dashboard) getBnetStatus() bnetStatus {
 		s.Gateway = gw
 		s.GatewayName = bnetfacade.GatewayNames[gw]
 	}
-	s.BnetGames = d.serverPresence().bnetGames
+	presence := d.serverPresence()
+	s.BnetGames = presence.bnetGames
+	if !presence.bnetLastGameEnd.IsZero() {
+		s.BnetLastGameAt = presence.bnetLastGameEnd.UTC().Format(time.RFC3339)
+	}
 	s.ShieldBattery = d.sbStatus(time.Now())
 	return s
 }

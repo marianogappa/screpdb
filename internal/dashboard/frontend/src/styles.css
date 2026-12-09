@@ -7505,7 +7505,7 @@ h2 .featured-badge { font-size: 0.42em; vertical-align: middle; margin-left: 10p
 .session-pulse {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 8px 12px;
   padding: 9px 14px;
   border-radius: 10px;
@@ -7542,10 +7542,37 @@ h2 .featured-badge { font-size: 0.42em; vertical-align: middle; margin-left: 10p
   flex: none;
 }
 
+.session-pulse-row {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
 .session-pulse-names {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 6px;
+  overflow: hidden;
+}
+
+.session-pulse-measure {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.session-pulse-name {
+  flex: none;
+  white-space: nowrap;
+}
+
+.session-pulse-more {
+  flex: none;
+  align-self: center;
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.6);
+  white-space: nowrap;
 }
 
 .session-pulse-name {
