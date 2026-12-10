@@ -112,6 +112,10 @@
       el.innerHTML = locale === "ko" ? window.SCREPDB_KO[key] || english[key] : window.SCREPDB_EN[key] || english[key];
     });
     translateAttr("content", "data-i18n-content");
+    document.querySelectorAll("[data-href-ko]").forEach(function (el) {
+      if (!el.hasAttribute("data-href-en")) el.setAttribute("data-href-en", el.getAttribute("href"));
+      el.setAttribute("href", locale === "ko" ? el.getAttribute("data-href-ko") : el.getAttribute("data-href-en"));
+    });
     translateAttr("alt", "data-i18n-alt");
     translateAttr("aria-label", "data-i18n-aria");
 
