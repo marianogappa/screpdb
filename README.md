@@ -293,18 +293,18 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 
 <!-- IO-AUDIT:START -->
 ```
-2026-12-08  OK. The Build Orders tab draws where each opening building went: a new read-only endpoint re-reads the selected replay through the existing ingest parser and screp (the same reads ingest and the map layout already do, from the replay path the library recorded) and compares against the player's other games already in memory; for a game the engine already analysed it reads placements from the cached engine digest instead and never starts an engine run; no writes, no new roots, no network.
+2026-12-10  OK. Korean visitors to the site see a KakaoTalk Open Chat link in place of Discord and TL.net; static links and copy only, no new I/O.
 ```
 
 <details>
 <summary>Older I/O safety audit entries (click to expand, five most recent)</summary>
 
 ```
+2026-12-08  OK. The Build Orders tab draws where each opening building went: a new read-only endpoint re-reads the selected replay through the existing ingest parser and screp (the same reads ingest and the map layout already do, from the replay path the library recorded) and compares against the player's other games already in memory; for a game the engine already analysed it reads placements from the cached engine digest instead and never starts an engine run; no writes, no new roots, no network.
 2026-12-08  OK. Built-in pro pages also ask ShieldBattery for the pros' known accounts (the same public profile endpoint and request pacer ShieldBattery player pages already use), in the background and alongside Battle.net; every game a fetched ShieldBattery profile lists is kept in shieldbattery/archive.json under the app-data root through iofacade (atomic temp file and rename). No new hosts or allowlists.
 2026-12-08  OK. Hydra bust is judged over the whole time the Hydras stay at the front, dated back across short gaps, busted only when a Nexus or 8+ workers die, a Lurker contain takes priority, and Forge kills that stop an upgrade show on the chart, as a forge_snipe event and a Delays pill, with each failed attack marked; a new carrier_counter event marks the Terran push after spotting Carriers, and the Carrier chart links its unseen, spotted and attack labels to their always shown events; the Mutalisk chart judges Goliath players on total anti-air from re-mined progamer ranges; dev-only golden test with committed review replays. No new paths, network calls or allowlists.
 2026-12-07  OK. Hydra bust Timings chart: the engine's hydra_bust event now carries the Den, Hydralisk, Forge, natural Cannon, gateway army and upgrade timings read from the cached digest; no new paths, network calls or allowlists.
 2026-12-07  OK. Top bar shows one SC:R pill (the server played on last, from the library's latest Battle.net and ShieldBattery games), Around lately is one row capped at 6 hours, the No anti-air games-list chip is gone. No new file, network or process access.
-2026-12-06  OK. Starred games with an optional note, kept in stars.json under the app-data root through iofacade (atomic temp file and rename, same as settings.json); the loader also reads starred files past the newest-replays cap, from paths it already scanned. A --anonymise flag (or SCREPDB_ANONYMISE=1) rewrites player names in API responses in memory; no new paths, network calls or allowlists.
 ```
 
 </details>
