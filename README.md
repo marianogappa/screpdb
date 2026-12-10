@@ -9,11 +9,11 @@ screpdb is an advanced Starcraft replay reporting tool. A quiet companion to you
 [![Release](https://img.shields.io/github/v/release/marianogappa/screpdb)](https://github.com/marianogappa/screpdb/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Go Version](https://img.shields.io/github/go-mod/go-version/marianogappa/screpdb)](go.mod)
-[![Coverage](https://img.shields.io/badge/coverage-82%25-brightgreen)](scripts/coverage.sh)
-[![Replay load throughput](https://img.shields.io/badge/replay%20load-28.1%20replays%2Fsec-brightgreen)](.github/workflows/bench-load.yml)
+[![Coverage](https://img.shields.io/badge/coverage-81%25-brightgreen)](scripts/coverage.sh)
+[![Replay load throughput](https://img.shields.io/badge/replay%20load-35.2%20replays%2Fsec-brightgreen)](.github/workflows/bench-load.yml)
 
 <!-- load-bench-start -->
-<sub>35.54 ms/replay · corpus: 166 replays · GitHub-hosted 2-core runner · updated automatically on merge to main</sub>
+<sub>28.44 ms/replay · corpus: 166 replays · GitHub-hosted 2-core runner · updated automatically on merge to main</sub>
 <!-- load-bench-end -->
 
 ## Features
