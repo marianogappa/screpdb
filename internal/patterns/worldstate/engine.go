@@ -387,7 +387,7 @@ func (e *Engine) Finalize() {
 			durationSec = e.replay.DurationSeconds
 		}
 
-		ownership = BuildOwnership(e.stream, e.polygonGeoms, starts, e.productionSignals, durationSec)
+		ownership = BuildOwnership(e.stream, e.polygonGeoms, starts, e.productionSignals, e.teams, durationSec)
 		candidates = BuildAttacks(e.stream, e.polygonGeoms, ownership, e.teams)
 
 		// Feed drop candidates back into the shared list so cross-event inference
