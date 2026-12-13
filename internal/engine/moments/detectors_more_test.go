@@ -36,6 +36,31 @@ func regionHolds(r Region, x, y int32) bool {
 	return x >= r.X && x <= r.X+r.W && y >= r.Y && y <= r.Y+r.H
 }
 
+func TestATeamFieldBattleIsWonAgainstAnEnemyNotTheWinnersAlly(t *testing.T) {
+	d, players := fourPlayers()
+	addDeath(d, 700, 3, bwgame.UnitTypesZergHydralisk, 2000, 2000, 0, bwgame.UnitTypesProtossDragoon)
+	for range 4 {
+		addDeath(d, 702, 3, bwgame.UnitTypesZergHydralisk, 2000, 2000, 0, bwgame.UnitTypesProtossDragoon)
+	}
+	for range 12 {
+		addDeath(d, 710, 0, bwgame.UnitTypesProtossDragoon, 2010, 1990, 2, bwgame.UnitTypesTerranSiegeTankSiegeMode)
+	}
+	for range 3 {
+		addDeath(d, 712, 1, bwgame.UnitTypesProtossDragoon, 1990, 2010, 2, bwgame.UnitTypesTerranSiegeTankSiegeMode)
+	}
+	got := Detect(d, testBases, players)
+	if len(got) != 1 {
+		t.Fatalf("want one field battle: %+v", got)
+	}
+	e := got[0]
+	if e.Actor != 2 || e.Target != 0 {
+		t.Fatalf("the winner beats the enemy that lost the most, never its own ally whose unit died first: %+v", e)
+	}
+	if e.Outcome.Killed != 15*175 || e.Outcome.Lost != 5*100 {
+		t.Fatalf("the ally's losses are the winning side's losses, not its kills: %+v", e.Outcome)
+	}
+}
+
 func TestFieldBattleIsADecisiveFightAwayFromBases(t *testing.T) {
 	d := digest()
 	addDeath(d, 700, 1, bwgame.UnitTypesProtossDragoon, 2000, 2000, 0, bwgame.UnitTypesZergHydralisk)
