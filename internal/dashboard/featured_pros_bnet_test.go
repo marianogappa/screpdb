@@ -15,42 +15,43 @@ import (
 	"github.com/marianogappa/screpdb/internal/propack"
 )
 
-func TestFeaturedProRefreshTargetsAskOncePerAccount(t *testing.T) {
+func TestFeaturedProRefreshTargetsAskEveryToonOfEveryAccount(t *testing.T) {
 	now := time.Now()
 	stale := now.Add(-2 * time.Hour)
 	toons := []propack.Toon{
 		{Toon: "kimsabuho", Gateway: 30},
 		{Toon: "DemonHunterho", Gateway: 30},
-		{Toon: "VOOVIDVOODAW", Gateway: 45},
 		{Toon: "NeverSeen", Gateway: 20},
 		{Toon: "FreshMiss", Gateway: 10},
 		{Toon: "OldMiss", Gateway: 11},
 		{Toon: "Fresh", Gateway: 30},
 	}
-	accountToons := []persist.BnetToon{{Toon: "kimsabuho", Gateway: 30}, {Toon: "DemonHunterho", Gateway: 30}, {Toon: "VOOVIDVOODAW", Gateway: 45, GamesLastWeek: 3}}
+	accountToons := []persist.BnetToon{{Toon: "kimsabuho", Gateway: 30}, {Toon: "DemonHunterho", Gateway: 30}, {Toon: "VOOVIDVOODAW", Gateway: 45}, {Toon: "AltMiss", Gateway: 20}, {Toon: "Bogus", Gateway: 99}}
 	profiles := []persist.BnetProfile{
-		{Toon: "kimsabuho", Gateway: 30, Found: true, AuroraID: 1, FetchedAt: stale.Add(-time.Hour), Toons: accountToons},
+		{Toon: "kimsabuho", Gateway: 30, Found: true, AuroraID: 1, FetchedAt: now.Add(-time.Minute), Toons: accountToons},
 		{Toon: "DemonHunterho", Gateway: 30, Found: true, AuroraID: 1, FetchedAt: stale, Toons: accountToons},
+		{Toon: "AltMiss", Gateway: 20, FetchedAt: now.Add(-time.Hour)},
 		{Toon: "FreshMiss", Gateway: 10, FetchedAt: now.Add(-time.Hour)},
 		{Toon: "OldMiss", Gateway: 11, FetchedAt: now.Add(-25 * time.Hour)},
-		{Toon: "Fresh", Gateway: 30, Found: true, AuroraID: 2, FetchedAt: now.Add(-time.Minute)},
+		{Toon: "Fresh", Gateway: 30, Found: true, AuroraID: 2, FetchedAt: now.Add(-time.Minute), Toons: []persist.BnetToon{{Toon: "Fresh", Gateway: 30}, {Toon: "FreshAlt", Gateway: 30}}},
 	}
 	got := featuredProRefreshTargets(toons, profiles, now, featuredProVisitMaxAge)
-	want := map[bnetToonGateway]bool{
-		{"NeverSeen", 20}:     true,
-		{"OldMiss", 11}:       true,
-		{"DemonHunterho", 30}: true,
-	}
-	if len(got) != len(want) {
+	want := "[{DemonHunterho 30} {NeverSeen 20} {OldMiss 11} {VOOVIDVOODAW 45} {FreshAlt 30}]"
+	if fmt.Sprint(got) != want {
 		t.Fatalf("targets %v, want %v", got, want)
 	}
-	for _, target := range got {
-		if !want[target.bnetToonGateway] {
-			t.Errorf("unexpected target %v", target)
-		}
-		if target.toon == "DemonHunterho" && fmt.Sprint(target.alternates) != "[{VOOVIDVOODAW 45} {kimsabuho 30}]" {
-			t.Errorf("alternates %v, want the account's other toons, most played first", target.alternates)
-		}
+}
+
+func TestFeaturedProRefreshTargetsAskTheActiveToonWhenAQuietOneIsFresh(t *testing.T) {
+	now := time.Now()
+	toons := []propack.Toon{{Toon: "lIlIIIIIIllIIll", Gateway: 30}}
+	profiles := []persist.BnetProfile{
+		{Toon: "lIlIIIIIIllIIll", Gateway: 30, Found: true, AuroraID: 14447359, FetchedAt: now.Add(-time.Minute),
+			Toons: []persist.BnetToon{{Toon: "SpeedTube`", Gateway: 30}, {Toon: "lIlIIIIIIllIIll", Gateway: 30}}},
+	}
+	got := featuredProRefreshTargets(toons, profiles, now, featuredProVisitMaxAge)
+	if fmt.Sprint(got) != "[{SpeedTube` 30}]" {
+		t.Fatalf("targets %v, want SpeedTube`: Battle.net lists only the asked toon's games", got)
 	}
 }
 
@@ -60,14 +61,11 @@ func TestFeaturedProRefreshTargetsSurviveARenamedToon(t *testing.T) {
 	profiles := []persist.BnetProfile{
 		{Toon: "llalllllIIIlllI", Gateway: 30, FetchedAt: now.Add(-time.Minute)},
 		{Toon: "llallllliiillli", Gateway: 30, Found: true, AuroraID: 7, FetchedAt: now.Add(-48 * time.Hour),
-			Toons: []persist.BnetToon{{Toon: "llalllllIIIlllI", Gateway: 30}, {Toon: "RoyaL1123", Gateway: 30}}},
+			Toons: []persist.BnetToon{{Toon: "llalllllIIIlllI", Gateway: 30}, {Toon: "RoyaL1123", Gateway: 30}, {Toon: "llallllliiillli", Gateway: 30}}},
 	}
 	got := featuredProRefreshTargets(toons, profiles, now, featuredProVisitMaxAge)
-	if len(got) != 1 || got[0].bnetToonGateway != (bnetToonGateway{"llallllliiillli", 30}) {
-		t.Fatalf("targets %v, want the account's found row, not the lowercase twin of the miss", got)
-	}
-	if fmt.Sprint(got[0].alternates) != "[{RoyaL1123 30}]" {
-		t.Fatalf("alternates %v, want the account's toon that has not just missed", got[0].alternates)
+	if fmt.Sprint(got) != "[{RoyaL1123 30} {llallllliiillli 30}]" {
+		t.Fatalf("targets %v, want the account's other toons, not the lowercase twin of the fresh miss", got)
 	}
 }
 
@@ -163,8 +161,8 @@ func TestRefreshFeaturedProBnetArchivesNewGamesOncePerWindow(t *testing.T) {
 	mu.Lock()
 	requests := len(paths)
 	mu.Unlock()
-	if requests != 1 {
-		t.Fatalf("bridge requests %d, want one for the single account", requests)
+	if requests != 2 {
+		t.Fatalf("bridge requests %d, want one per toon", requests)
 	}
 	games, err := d.dbStore.ListBnetGamesByAccount(ctx, 5)
 	if err != nil || len(games) != 1 || games[0].GameID != "fresh-game" {
@@ -251,5 +249,74 @@ func TestMergeFeaturedBnetDetailKeepsOnlyTheLatestAnswersGames(t *testing.T) {
 	detail = mergeFeaturedBnetDetail(profiles, games, base.Add(72*time.Hour))
 	if len(detail.RecentGames) != 0 || detail.LastPlayedAt != base.Format(time.RFC3339) {
 		t.Fatalf("an answer listing nothing: %d games, last played %q", len(detail.RecentGames), detail.LastPlayedAt)
+	}
+}
+
+func TestBnetFetchGateLetsAnOpenPageAheadOfTheSweep(t *testing.T) {
+	var g bnetFetchGate
+	g.acquire(bnetfacade.PriorityUser)
+	order := make(chan string, 2)
+	go func() {
+		g.acquire(bnetfacade.PriorityBackground)
+		order <- "background"
+		g.release()
+	}()
+	go func() {
+		g.acquire(bnetfacade.PriorityUser)
+		order <- "user"
+		g.release()
+	}()
+	waitFor(t, func() bool {
+		g.mu.Lock()
+		defer g.mu.Unlock()
+		return g.userWaiting == 1
+	})
+	g.release()
+	if first := <-order; first != "user" {
+		t.Fatalf("%s went first, want the open page's request", first)
+	}
+	<-order
+}
+
+func TestRefreshFeaturedProBnetAsksToonsItsAnswersReveal(t *testing.T) {
+	d := newTestDashboard(t)
+	ctx := context.Background()
+	var mu sync.Mutex
+	var asked []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		asked = append(asked, r.URL.Path)
+		mu.Unlock()
+		fmt.Fprint(w, `{"aurora_id": 3, "toons": [{"toon": "Main", "gateway_id": 30}, {"toon": "Hidden", "gateway_id": 30}]}`)
+	}))
+	defer srv.Close()
+	d.bnetAddr.Store(srv.Listener.Addr().String())
+
+	pro := &propack.Pro{ID: "reveals", Toons: []propack.Toon{{Toon: "Main", Gateway: 30}}}
+	if !d.refreshFeaturedProBnet(pro, d.featuredProBnetProfiles(ctx, pro), bnetfacade.PriorityUser, featuredProVisitMaxAge) {
+		t.Fatal("unknown pro was not refreshed")
+	}
+	waitFor(t, func() bool {
+		d.featuredRefresh.mu.Lock()
+		defer d.featuredRefresh.mu.Unlock()
+		return !d.featuredRefresh.inflight[pro.ID]
+	})
+	mu.Lock()
+	defer mu.Unlock()
+	if len(asked) != 2 || !strings.Contains(asked[1], "/Hidden/") {
+		t.Fatalf("asked %v, want Main then the Hidden toon its answer named, in one refresh", asked)
+	}
+}
+
+func TestMergeFeaturedBnetDetailIsCheckedWhenItsLeastRecentToonWas(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	profiles := []persist.BnetProfile{
+		{Toon: "Active", Gateway: 30, Found: true, AuroraID: 1, FetchedAt: now},
+		{Toon: "Quiet", Gateway: 30, Found: true, AuroraID: 1, FetchedAt: now.Add(-5 * time.Hour)},
+		{Toon: "Missing", Gateway: 30, FetchedAt: now.Add(-20 * time.Hour)},
+	}
+	detail := mergeFeaturedBnetDetail(profiles, nil, now)
+	if want := now.Add(-5 * time.Hour).Format(time.RFC3339); detail == nil || detail.FetchedAt != want {
+		t.Fatalf("checked %v, want %s", detail, want)
 	}
 }
