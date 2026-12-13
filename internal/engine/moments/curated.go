@@ -1448,10 +1448,15 @@ func (g *game) fieldBattles() []Event {
 				winner = p
 			}
 		}
+		lostBy := map[int8]int32{}
 		for _, x := range b.deaths {
-			if x.Owner != winner {
-				loser = x.Owner
-				break
+			if g.enemies(winner, x.Owner) {
+				lostBy[x.Owner] += CostOf(x.Type).Value()
+			}
+		}
+		for p, v := range lostBy {
+			if loser == NoPlayer || v > lostBy[loser] || v == lostBy[loser] && p < loser {
+				loser = p
 			}
 		}
 		n := int64(len(b.deaths))
@@ -1485,7 +1490,7 @@ func (g *game) outcome(actor int8, deaths []engine.Death) Outcome {
 	var o Outcome
 	for _, x := range deaths {
 		v := max(CostOf(x.Type).Value(), 1)
-		if x.Owner == actor {
+		if x.Owner == actor || g.teamOf(x.Owner) == g.teamOf(actor) {
 			o.Lost += v
 			continue
 		}
