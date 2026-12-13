@@ -614,7 +614,7 @@
   "insights.trait.basedOn.one": "Based on 1 game over {span}",
   "insights.trait.basedOn.other": "Based on {count} games over {span}",
   "insights.learn.battlenet": "Battle.net docs",
-  "insights.span.weeks.one": "week",
+  "insights.span.weeks.one": "1 week",
   "insights.span.weeks.other": "{count} weeks",
   "events.recall.razedWorkers": ", destroying {count} buildings and {workers} workers",
   "events.htDrop": "HT drop",
