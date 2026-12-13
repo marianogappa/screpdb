@@ -85,3 +85,14 @@ test('translator.server returns the server text unless the locale overrides it',
   const en = createTranslator(catalogs, 'en');
   assert.equal(en.server('marker.bo_9_pool.name', '9 Pool'), '9 Pool');
 });
+
+test('proName shows a pro under their Korean name only in the Korean locale', () => {
+  const proNames = { ko: { flash: '이영호' } };
+  const ko = createTranslator({ en: {}, ko: {} }, 'ko', proNames);
+  const en = createTranslator({ en: {}, ko: {} }, 'en', proNames);
+  assert.equal(ko.proName('FlaSh'), '이영호');
+  assert.equal(ko.proName('pro:flash'), '이영호');
+  assert.equal(ko.proName('Artosis'), 'Artosis');
+  assert.equal(en.proName('FlaSh'), 'FlaSh');
+  assert.equal(createTranslator({}, 'ko').proName('FlaSh'), 'FlaSh');
+});

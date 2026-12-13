@@ -8,11 +8,14 @@ import {
   mergeCatalogModules,
   normalizeLocale,
 } from './i18n';
+import proNamesKo from './proNamesKo.json';
 
 const catalogs = {
   en: mergeCatalogModules(import.meta.glob('../locales/en/*.json', { eager: true, import: 'default' })),
   ko: mergeCatalogModules(import.meta.glob('../locales/ko/*.json', { eager: true, import: 'default' })),
 };
+
+const proNames = { ko: proNamesKo };
 
 const readStoredLocale = () => {
   try {
@@ -36,7 +39,7 @@ const initialLocale = () => detectLocale({
 });
 
 let currentLocale = initialLocale();
-let currentTranslator = createTranslator(catalogs, currentLocale);
+let currentTranslator = createTranslator(catalogs, currentLocale, proNames);
 const listeners = new Set();
 
 export const getLocale = () => currentLocale;
@@ -49,7 +52,7 @@ export const setLocale = (value) => {
   const next = normalizeLocale(value) || DEFAULT_LOCALE;
   if (next === currentLocale) return;
   currentLocale = next;
-  currentTranslator = createTranslator(catalogs, next);
+  currentTranslator = createTranslator(catalogs, next, proNames);
   writeStoredLocale(next);
   listeners.forEach((listener) => listener(next));
 };
@@ -60,6 +63,7 @@ t.serverExact = (key, serverText, params) => currentTranslator.serverExact(key, 
 t.buildLabel = (label) => currentTranslator.buildLabel(label);
 t.plural = (key, count, params) => currentTranslator.plural(key, count, params);
 t.has = (key) => currentTranslator.has(key);
+t.proName = (label) => currentTranslator.proName(label);
 
 const LocaleContext = createContext({ locale: currentLocale, setLocale, t: currentTranslator });
 
