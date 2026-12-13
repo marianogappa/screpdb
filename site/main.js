@@ -115,6 +115,15 @@
     document.querySelectorAll("[data-href-ko]").forEach(function (el) {
       if (!el.hasAttribute("data-href-en")) el.setAttribute("data-href-en", el.getAttribute("href"));
       el.setAttribute("href", locale === "ko" ? el.getAttribute("data-href-ko") : el.getAttribute("data-href-en"));
+      var external = /^http/.test(el.getAttribute("href"));
+      el.classList.toggle("ext", external);
+      if (external) {
+        el.target = "_blank";
+        el.rel = "noopener";
+      } else {
+        el.removeAttribute("target");
+        el.removeAttribute("rel");
+      }
     });
     translateAttr("alt", "data-i18n-alt");
     translateAttr("aria-label", "data-i18n-aria");
