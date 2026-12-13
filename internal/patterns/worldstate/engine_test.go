@@ -437,6 +437,30 @@ func TestProcessCommand_ThreeBuildsOnEnemyMainTakeOverWhenDefenderIdle(t *testin
 	}
 }
 
+func TestProcessCommand_BuildsOnAllyMainAreNotATakeover(t *testing.T) {
+	replay := &models.Replay{DurationSeconds: 400, MapWidth: 128, MapHeight: 128}
+	p1 := &models.Player{PlayerID: 1, SlotID: 1, Name: "P1", Race: "Protoss", Team: 1, Type: models.PlayerTypeHuman}
+	p2 := &models.Player{PlayerID: 2, SlotID: 2, Name: "P2", Race: "Protoss", Team: 1, Type: models.PlayerTypeHuman}
+	engine := NewEngine(replay, []*models.Player{p1, p2}, rushProxyTestMapContext())
+
+	for _, sec := range []int{100, 101, 102} {
+		engine.ProcessCommand(&models.Command{
+			Player:               p1,
+			ActionType:           models.ActionTypeBuild,
+			UnitType:             stringPtr(models.GeneralUnitPylon),
+			X:                    intPtr(40),
+			Y:                    intPtr(40),
+			SecondsFromGameStart: sec,
+		})
+	}
+
+	for _, ev := range engine.ReplayEvents() {
+		if ev.EventType == "takeover" {
+			t.Fatalf("did not expect a takeover between allies, got one at %d", ev.Second)
+		}
+	}
+}
+
 func TestProcessCommand_ProxyGateRequiresTwoHumanAndMidPlacement(t *testing.T) {
 	replay := &models.Replay{DurationSeconds: 300, MapWidth: 128, MapHeight: 128}
 	p1 := &models.Player{PlayerID: 1, SlotID: 1, Name: "P1", Race: "Protoss", Team: 1, Type: models.PlayerTypeHuman}

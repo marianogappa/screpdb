@@ -95,7 +95,7 @@ func IsResourceBuilding(name string) bool {
 // O(n_polys) point-in-polygon with a bbox prefilter plus an O(1) state update.
 // All time comparisons are in seconds; Frame is incidental and only orders
 // things inside EnrichFromCommands.
-func BuildOwnership(stream []cmdenrich.EnrichedCommand, polys []PolygonGeom, players []PlayerStart, prodSignals []ProductionSignal, durationSec int) []PolyOwnership {
+func BuildOwnership(stream []cmdenrich.EnrichedCommand, polys []PolygonGeom, players []PlayerStart, prodSignals []ProductionSignal, teams map[byte]byte, durationSec int) []PolyOwnership {
 	timelines := make([][]OwnEvent, len(polys))
 	for i := range timelines {
 		timelines[i] = []OwnEvent{{Sec: 0, Owner: neutralPID, Reason: "init"}}
@@ -291,13 +291,23 @@ func BuildOwnership(stream []cmdenrich.EnrichedCommand, polys []PolygonGeom, pla
 			if playerExpanded[p] == nil {
 				playerExpanded[p] = map[int]bool{}
 			}
+			reason := "takeover"
+			// An ally inheriting a teammate's base is a hand-off, not a conquest: the
+			// owner still moves (so inactivity tracks whoever is active there), but
+			// nobody is named as the loser.
+			if sameTeamByMap(teams, p, cur) {
+				reason = "claim"
+				if isResource && pi != startPolyByPlayer[p] && !playerExpanded[p][pi] {
+					reason = "expansion"
+				}
+			}
 			// A takeover already conveys "this player now controls the polygon", so mark it
 			// expanded and a later town-hall plant by them won't double-emit.
 			playerExpanded[p][pi] = true
 			if isResource {
 				markBuiltResource(pi, p)
 			}
-			timelines[pi] = append(timelines[pi], OwnEvent{Sec: takeoverSec, Owner: p, Reason: "takeover"})
+			timelines[pi] = append(timelines[pi], OwnEvent{Sec: takeoverSec, Owner: p, Reason: reason})
 		}
 	}
 
