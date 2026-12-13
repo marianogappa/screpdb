@@ -51,7 +51,9 @@ export const mergeCatalogModules = (modules) => {
   return merged;
 };
 
-export const createTranslator = (catalogs, locale) => {
+export const proNameKey = (label) => String(label || '').trim().toLowerCase().replace(/^pro:/, '');
+
+export const createTranslator = (catalogs, locale, proNames = {}) => {
   const primary = catalogs[locale] || {};
   const fallback = catalogs[DEFAULT_LOCALE] || {};
   const translate = (key, params) => {
@@ -70,6 +72,7 @@ export const createTranslator = (catalogs, locale) => {
     if (fallback[key] !== undefined && fallback[key] !== serverText) return interpolate(serverText, params);
     return translate.server(key, serverText, params);
   };
+  translate.proName = (label) => proNames[locale]?.[proNameKey(label)] ?? label;
   translate.buildLabel = (label) => {
     const resolved = buildLabelKey(label);
     return resolved ? translate.server(resolved.key, label, resolved.params) : label;
