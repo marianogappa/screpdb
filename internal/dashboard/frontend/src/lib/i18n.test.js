@@ -101,3 +101,20 @@ test('proNameShort gives the Korean name alone, for sitting beside an account na
   assert.equal(ko.proNameShort('Artosis', ''), 'Artosis');
   assert.equal(en.proNameShort('FlaSh', '이영호'), 'FlaSh');
 });
+
+test('the insight card footer names the week count in every locale', async () => {
+  const { readFileSync, readdirSync } = await import('node:fs');
+  const dir = new URL('../locales/', import.meta.url);
+  const catalogs = {};
+  for (const locale of ['en', 'ko']) {
+    const files = readdirSync(new URL(`${locale}/`, dir)).filter((f) => f.endsWith('.json'));
+    catalogs[locale] = Object.assign({}, ...files.map((f) => JSON.parse(readFileSync(new URL(`${locale}/${f}`, dir), 'utf8'))));
+  }
+  for (const locale of ['en', 'ko']) {
+    const t = createTranslator(catalogs, locale);
+    for (const weeks of [1, 3]) {
+      const footer = t.plural('insights.trait.basedOn', 12, { span: t.plural('insights.span.weeks', weeks) });
+      assert.match(footer, new RegExp(`\\b${weeks}\\s?(week|주)`), `${locale}, ${weeks} weeks: ${footer}`);
+    }
+  }
+});

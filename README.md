@@ -293,18 +293,18 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 
 <!-- IO-AUDIT:START -->
 ```
-2026-12-13  OK. Built-in pro pages refresh every toon of every account the pro is known by, an open page's requests ahead of the background sweep's, since Battle.net lists only the asked toon's games; same bridge client, rate limiter and cache, only which toons are asked and in what order changes.
+2026-12-13  OK. Insight card footers say "1 week" instead of a bare "week" in English; catalog copy only, no new I/O.
 ```
 
 <details>
 <summary>Older I/O safety audit entries (click to expand, five most recent)</summary>
 
 ```
+2026-12-13  OK. Built-in pro pages refresh every toon of every account the pro is known by, an open page's requests ahead of the background sweep's, since Battle.net lists only the asked toon's games; same bridge client, rate limiter and cache, only which toons are asked and in what order changes.
 2026-12-13  OK. Korean names of progamers move into the embedded pro pack: the players search matches them and pro payloads carry name_ko; pro-pack reads them from the Liquipedia infobox it already fetches, so no new requests and no new runtime I/O. New tests write only to their own temp dirs.
 2026-12-13  OK. Timings tab draws the start circle and dotted lead for every unit, not only slow builds; chart rendering only, no new I/O.
 2026-12-13  OK. The Korean dashboard shows built-in and recognised progamers under their Korean names from a checked-in list; frontend display only, no new I/O.
 2026-12-13  OK. Command-based base ownership is alliance-aware: an ally inheriting a teammate's base is a silent hand-off (or an expansion for a town hall) instead of a takeover naming the teammate as loser; pure in-memory engine logic, no new reads, writes, network calls or file paths.
-2026-12-13  OK. In team games an open field fight names an enemy of the winner as the loser and counts allies' losses as the winner's side; pure computation on the cached engine digest, no new I/O.
 ```
 
 </details>
