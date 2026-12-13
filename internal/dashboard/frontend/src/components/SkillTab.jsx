@@ -702,7 +702,7 @@ export function PlayersSkillTab({ data, loading, error, emptyNotice, showFeature
   const featured = data?.featured_players || [];
   const pros = showFeatured ? featured : [];
   const starsFor = (key) => pros
-    .map((p) => ({ key: p.player_key, name: p.player_name, placement: key === 'combined' ? p.combined : p.metrics?.[key] }))
+    .map((p) => ({ key: p.player_key, name: t.proName(p.player_name), placement: key === 'combined' ? p.combined : p.metrics?.[key] }))
     .filter((s) => s.placement);
   const library = [...(data?.library_players || [])].sort((a, b) => b.games - a.games).slice(0, LIBRARY_PLAYERS_SHOWN);
   const playersFor = (key) => library
