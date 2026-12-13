@@ -2,6 +2,7 @@ package dashboard
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -23,31 +24,21 @@ type featuredProRefreshState struct {
 	mu        sync.Mutex
 	inflight  map[string]bool
 	attempted map[bnetToonGateway]time.Time
-	// learned holds, per pro, the toons that answered for an account after a
-	// pack toon stopped doing so. A renamed toon drops out of its account's
+	// learned holds, per pro, the toons outside the pack that answered for
+	// one of its accounts. A renamed pack toon drops out of its account's
 	// list, so nothing cached links the pro to the account any more; this
 	// does until the pack is rebaked with the new name.
 	learned map[string][]string
-	// fetching runs the refreshes one request at a time: the bridge answers
+	// gate runs the refreshes one request at a time: the bridge answers
 	// serially, so pros refreshing side by side queue past its timeout and
 	// every one of them fails.
-	fetching sync.Mutex
+	gate bnetFetchGate
 }
 
 type bnetToonGateway struct {
 	toon    string
 	gateway int64
 }
-
-// bnetRefreshTarget is one request plus the toons to try when it answers
-// "not found": a toon can be renamed while its account lives on, and asking an
-// alternate is how the account's games keep arriving.
-type bnetRefreshTarget struct {
-	bnetToonGateway
-	alternates []bnetToonGateway
-}
-
-const featuredProMaxAlternates = 3
 
 // featuredProBnetProfiles returns the cached rows that speak for the pro: the
 // rows of the pack's toons, misses included, plus every found profile that
@@ -93,22 +84,19 @@ func (d *Dashboard) featuredProBnetProfiles(ctx context.Context, pro *propack.Pr
 }
 
 // featuredProRefreshTargets picks the requests that would bring the pro's
-// picture up to maxAge. Battle.net reports games per account, so one request
-// per account is enough however many toons it holds; a pack toon that no cached
-// account owns is asked on its own, since it may be an account we have never
-// seen. A toon Battle.net does not have keeps that answer for the usual 24h.
-// Toons are compared exactly: Battle.net tells I from l, so lowercasing would
-// let a miss for one spelling stand in for a found row of another.
-func featuredProRefreshTargets(toons []propack.Toon, profiles []persist.BnetProfile, now time.Time, maxAge time.Duration) []bnetRefreshTarget {
+// picture up to maxAge. Battle.net lists a profile's recent games for the toon
+// asked about, not for its whole account, so every toon is asked on its own:
+// the pack's, and every other toon their accounts list, since a pro can play
+// on any of them and an unasked toon's games never show. A toon Battle.net does
+// not have keeps that answer for the usual 24h. Toons are compared exactly:
+// Battle.net tells I from l, so lowercasing would let a miss for one spelling
+// stand in for a found row of another.
+func featuredProRefreshTargets(toons []propack.Toon, profiles []persist.BnetProfile, now time.Time, maxAge time.Duration) []bnetToonGateway {
 	type account struct {
 		freshest time.Time
-		row      bnetToonGateway
 		toons    []persist.BnetToon
-		pack     bnetToonGateway
-		packAt   time.Time
 	}
 	accounts := map[int64]*account{}
-	owned := map[bnetToonGateway]bool{}
 	rows := map[bnetToonGateway]persist.BnetProfile{}
 	for _, p := range profiles {
 		rows[bnetToonGateway{strings.TrimSpace(p.Toon), p.Gateway}] = p
@@ -120,36 +108,14 @@ func featuredProRefreshTargets(toons []propack.Toon, profiles []persist.BnetProf
 			a = &account{}
 			accounts[p.AuroraID] = a
 		}
-		if a.row.toon == "" || p.FetchedAt.After(a.freshest) {
+		if a.toons == nil || p.FetchedAt.After(a.freshest) {
 			a.freshest = p.FetchedAt
-			a.row = bnetToonGateway{strings.TrimSpace(p.Toon), p.Gateway}
 			a.toons = p.Toons
 		}
-		for _, t := range p.Toons {
-			owned[bnetToonGateway{strings.TrimSpace(t.Toon), int64(t.Gateway)}] = true
-		}
 	}
-	var targets []bnetRefreshTarget
+	candidates := make([]bnetToonGateway, 0, len(toons))
 	for _, toon := range toons {
-		if _, ok := bnetfacade.GatewayNames[toon.Gateway]; !ok || strings.TrimSpace(toon.Toon) == "" {
-			continue
-		}
-		key := bnetToonGateway{strings.TrimSpace(toon.Toon), int64(toon.Gateway)}
-		row, cached := rows[key]
-		if cached && row.Found && row.AuroraID != 0 {
-			a := accounts[row.AuroraID]
-			if a.pack.toon == "" || row.FetchedAt.After(a.packAt) {
-				a.pack, a.packAt = key, row.FetchedAt
-			}
-			continue
-		}
-		if owned[key] {
-			continue
-		}
-		if cached && now.Sub(row.FetchedAt) < bnetProfileTTL {
-			continue
-		}
-		targets = append(targets, bnetRefreshTarget{bnetToonGateway: key})
+		candidates = append(candidates, bnetToonGateway{strings.TrimSpace(toon.Toon), int64(toon.Gateway)})
 	}
 	ids := make([]int64, 0, len(accounts))
 	for id := range accounts {
@@ -157,40 +123,42 @@ func featuredProRefreshTargets(toons []propack.Toon, profiles []persist.BnetProf
 	}
 	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
 	for _, id := range ids {
-		a := accounts[id]
-		if now.Sub(a.freshest) < maxAge {
+		for _, t := range accounts[id].toons {
+			candidates = append(candidates, bnetToonGateway{strings.TrimSpace(t.Toon), int64(t.Gateway)})
+		}
+	}
+	var targets []bnetToonGateway
+	seen := map[bnetToonGateway]bool{}
+	for _, key := range candidates {
+		if _, ok := bnetfacade.GatewayNames[int(key.gateway)]; !ok || key.toon == "" || seen[key] {
 			continue
 		}
-		target := bnetRefreshTarget{bnetToonGateway: a.pack}
-		if target.toon == "" {
-			target.bnetToonGateway = a.row
+		seen[key] = true
+		row, cached := rows[key]
+		if !cached {
+			targets = append(targets, key)
+			continue
 		}
-		alternates := append([]persist.BnetToon(nil), a.toons...)
-		sort.SliceStable(alternates, func(i, j int) bool { return alternates[i].GamesLastWeek > alternates[j].GamesLastWeek })
-		for _, t := range alternates {
-			alt := bnetToonGateway{strings.TrimSpace(t.Toon), int64(t.Gateway)}
-			if _, ok := bnetfacade.GatewayNames[t.Gateway]; !ok || alt.toon == "" || alt == target.bnetToonGateway {
-				continue
-			}
-			if row, cached := rows[alt]; cached && !row.Found && now.Sub(row.FetchedAt) < bnetProfileTTL {
-				continue
-			}
-			if len(target.alternates) == featuredProMaxAlternates {
-				break
-			}
-			target.alternates = append(target.alternates, alt)
+		freshFor := bnetProfileTTL
+		if row.Found {
+			freshFor = maxAge
 		}
-		targets = append(targets, target)
+		if now.Sub(row.FetchedAt) >= freshFor {
+			targets = append(targets, key)
+		}
 	}
 	return targets
 }
 
 // refreshFeaturedProBnet starts, in the background, the requests that bring a
-// pro's accounts up to maxAge, and reports whether a refresh for this pro is in
-// flight. Each request is tried at most once per maxAge whatever its outcome,
-// so a page that reloads itself when the refresh ends cannot turn a refused or
-// failing request into a loop. The end is announced as an observation either
-// way, which is what tells an open page to stop showing the refresh.
+// pro's toons up to maxAge, and reports whether a refresh for this pro is in
+// flight. The refresh plans again after each round, since the answers name
+// toons nothing cached knew of, and stays in flight until no toon is left, so
+// the page's notice covers every toon. Each request is tried at most once per
+// maxAge whatever its outcome, so a page that reloads itself when the refresh
+// ends cannot turn a refused or failing request into a loop. The end is
+// announced as an observation either way, which is what tells an open page to
+// stop showing the refresh.
 func (d *Dashboard) refreshFeaturedProBnet(pro *propack.Pro, profiles []persist.BnetProfile, prio bnetfacade.Priority, maxAge time.Duration) bool {
 	if d.bnetDisabled.Load() {
 		return false
@@ -198,40 +166,24 @@ func (d *Dashboard) refreshFeaturedProBnet(pro *propack.Pro, profiles []persist.
 	if addr, _ := d.bnetAddr.Load().(string); addr == "" {
 		return false
 	}
-	now := time.Now()
 	s := &d.featuredRefresh
 	s.mu.Lock()
 	if s.inflight[pro.ID] {
 		s.mu.Unlock()
 		return true
 	}
-	var pending []bnetRefreshTarget
-	for _, target := range featuredProRefreshTargets(pro.Toons, profiles, now, maxAge) {
-		if at, ok := s.attempted[target.bnetToonGateway]; ok && now.Sub(at) < maxAge {
-			continue
-		}
-		pending = append(pending, target)
-	}
+	pending := s.claimLocked(pro, profiles, time.Now(), maxAge)
 	if len(pending) == 0 {
 		s.mu.Unlock()
 		return false
 	}
-	if s.inflight == nil {
-		s.inflight = map[string]bool{}
-		s.attempted = map[bnetToonGateway]time.Time{}
-		s.learned = map[string][]string{}
-	}
-	for key, at := range s.attempted {
-		if now.Sub(at) >= bnetProfileTTL {
-			delete(s.attempted, key)
-		}
-	}
-	for _, target := range pending {
-		s.attempted[target.bnetToonGateway] = now
-	}
 	s.inflight[pro.ID] = true
 	s.mu.Unlock()
 
+	pack := map[string]bool{}
+	for _, toon := range pro.Toons {
+		pack[strings.TrimSpace(toon.Toon)] = true
+	}
 	d.bnetBackfillActive.Add(1)
 	go func() {
 		defer crashreport.GuardNonFatal(nil)
@@ -244,23 +196,90 @@ func (d *Dashboard) refreshFeaturedProBnet(pro *propack.Pro, profiles []persist.
 				d.libraryHub.publishObservation()
 			}
 		}()
-		for _, target := range pending {
-			for i, ask := range append([]bnetToonGateway{target.bnetToonGateway}, target.alternates...) {
-				s.fetching.Lock()
+		for len(pending) > 0 {
+			for _, ask := range pending {
+				s.gate.acquire(prio)
 				res, err := d.getOrFetchBnetProfile(d.ctx, ask.toon, ask.gateway, prio, maxAge)
-				s.fetching.Unlock()
-				if err == nil && res.Found && i > 0 {
+				s.gate.release()
+				if err == nil && res.Found && !pack[ask.toon] {
 					s.mu.Lock()
-					s.learned[pro.ID] = append(s.learned[pro.ID], ask.toon)
+					if !slices.Contains(s.learned[pro.ID], ask.toon) {
+						s.learned[pro.ID] = append(s.learned[pro.ID], ask.toon)
+					}
 					s.mu.Unlock()
 				}
-				if err != nil || res.Found || res.Stale {
-					break
-				}
 			}
+			if d.ctx.Err() != nil {
+				return
+			}
+			profiles := d.featuredProBnetProfiles(d.ctx, pro)
+			s.mu.Lock()
+			pending = s.claimLocked(pro, profiles, time.Now(), maxAge)
+			s.mu.Unlock()
 		}
 	}()
 	return true
+}
+
+// claimLocked returns the pro's toons due a request and marks them attempted.
+func (s *featuredProRefreshState) claimLocked(pro *propack.Pro, profiles []persist.BnetProfile, now time.Time, maxAge time.Duration) []bnetToonGateway {
+	if s.inflight == nil {
+		s.inflight = map[string]bool{}
+		s.attempted = map[bnetToonGateway]time.Time{}
+		s.learned = map[string][]string{}
+	}
+	for key, at := range s.attempted {
+		if now.Sub(at) >= bnetProfileTTL {
+			delete(s.attempted, key)
+		}
+	}
+	var pending []bnetToonGateway
+	for _, target := range featuredProRefreshTargets(pro.Toons, profiles, now, maxAge) {
+		if at, ok := s.attempted[target]; ok && now.Sub(at) < maxAge {
+			continue
+		}
+		s.attempted[target] = now
+		pending = append(pending, target)
+	}
+	return pending
+}
+
+// bnetFetchGate runs the pro refreshes one request at a time, the requests of
+// a page someone has open ahead of the background sweep's: the sweep may be
+// halfway through a pro with a dozen toons when another pro's page opens.
+type bnetFetchGate struct {
+	mu          sync.Mutex
+	cond        *sync.Cond
+	busy        bool
+	userWaiting int
+}
+
+func (g *bnetFetchGate) acquire(prio bnetfacade.Priority) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.cond == nil {
+		g.cond = sync.NewCond(&g.mu)
+	}
+	background := prio == bnetfacade.PriorityBackground
+	if !background {
+		g.userWaiting++
+	}
+	for g.busy || (background && g.userWaiting > 0) {
+		g.cond.Wait()
+	}
+	if !background {
+		g.userWaiting--
+	}
+	g.busy = true
+}
+
+func (g *bnetFetchGate) release() {
+	g.mu.Lock()
+	g.busy = false
+	if g.cond != nil {
+		g.cond.Broadcast()
+	}
+	g.mu.Unlock()
 }
 
 // bnetRecentGamesWindow is how far back the page lists games: a profile answer
@@ -336,6 +355,9 @@ func mergeFeaturedBnetDetail(profiles []persist.BnetProfile, gamesByAccount map[
 	sort.SliceStable(archived, func(i, j int) bool { return archived[i].CreateTime.After(archived[j].CreateTime) })
 	games := latestListedGames(lead, archived, now)
 	detail := bnetProfileDetailFromRecord(lead, games)
+	if checked := leastRecentlyChecked(profiles); !checked.IsZero() {
+		detail.FetchedAt = checked.UTC().Format(time.RFC3339)
+	}
 	if len(archived) > 0 {
 		detail.LastPlayedAt = archived[0].CreateTime.UTC().Format(time.RFC3339)
 	}
@@ -345,6 +367,19 @@ func mergeFeaturedBnetDetail(profiles []persist.BnetProfile, gamesByAccount map[
 	}
 	sortBnetToonsByRecency(detail.Toons, allGames)
 	return detail
+}
+
+// leastRecentlyChecked is when the pro's least recently asked toon answered:
+// each toon lists only its own games, so the page has seen everything up to
+// then and no later.
+func leastRecentlyChecked(profiles []persist.BnetProfile) time.Time {
+	var oldest time.Time
+	for _, p := range profiles {
+		if p.Found && p.AuroraID != 0 && (oldest.IsZero() || p.FetchedAt.Before(oldest)) {
+			oldest = p.FetchedAt
+		}
+	}
+	return oldest
 }
 
 // featuredProSweepEvery paces the background refresh of the pros nobody has
