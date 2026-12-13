@@ -300,11 +300,11 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 <summary>Older I/O safety audit entries (click to expand, five most recent)</summary>
 
 ```
+2026-12-13  OK. Timings tab draws the start circle and dotted lead for every unit, not only slow builds; chart rendering only, no new I/O.
 2026-12-13  OK. The Korean dashboard shows built-in and recognised progamers under their Korean names from a checked-in list; frontend display only, no new I/O.
 2026-12-13  OK. Command-based base ownership is alliance-aware: an ally inheriting a teammate's base is a silent hand-off (or an expansion for a town hall) instead of a takeover naming the teammate as loser; pure in-memory engine logic, no new reads, writes, network calls or file paths.
 2026-12-13  OK. In team games an open field fight names an enemy of the winner as the loser and counts allies' losses as the winner's side; pure computation on the cached engine digest, no new I/O.
 2026-12-13  OK. Site contact: Korean visitors see the Kakao ID screpdb instead of the Open Chat link, English visitors a Discord call to action with a profile card; static copy, links and an image only, no new I/O.
-2026-12-10  OK. Korean visitors to the site see a KakaoTalk Open Chat link in place of Discord and TL.net; static links and copy only, no new I/O.
 ```
 
 </details>

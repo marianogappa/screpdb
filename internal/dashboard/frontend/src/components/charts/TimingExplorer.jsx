@@ -14,6 +14,7 @@ const CAPTION = 22;
 const LANE = 26;
 const BLOCK_GAP = 10;
 const ICON = 20;
+const MIN_LEAD = 9;
 const MAX_LANES = 10;
 const FIRST_ROW = 14;
 const MAX_FIRST_ITEMS = 4;
@@ -146,6 +147,8 @@ export default function TimingExplorer({ game, players, playerColor, focus, mark
   const end = Math.max(180, Math.min(duration || Infinity, last * 1.06 + 30));
   const plotW = W - LEFT - RIGHT;
   const xAt = (sec) => LEFT + (Math.min(end, Math.max(0, sec)) / end) * plotW;
+  // Short builds would hide their start under the icon, so the lead keeps a minimum length to read as started.
+  const startX = (p) => (p.done > p.second ? Math.min(xAt(p.second), xAt(p.done) - ICON / 2 - MIN_LEAD) : null);
 
   const firstItems = tokens.filter((tk) => tk.startsWith('i:')).slice(0, MAX_FIRST_ITEMS);
   const firsts = stackLabels(firstItems.flatMap((tk) => order.map((pid) => {
@@ -158,7 +161,7 @@ export default function TimingExplorer({ game, players, playerColor, focus, mark
   let y = top;
   const blocks = order.map((pid) => {
     const pts = picked.filter((p) => p.playerId === pid).sort((a, b) => a.done - b.done);
-    const laneOf = packLanes(pts.map((p) => [xAt(p.second) - (p.done > p.second ? 4 : ICON / 2), xAt(p.done) + ICON / 2]));
+    const laneOf = packLanes(pts.map((p) => [p.done > p.second ? startX(p) - 4 : xAt(p.done) - ICON / 2, xAt(p.done) + ICON / 2]));
     const rows = Math.max(1, ...laneOf.map((l) => l + 1));
     const top = y;
     y += CAPTION + rows * LANE + BLOCK_GAP;
@@ -289,14 +292,14 @@ export default function TimingExplorer({ game, players, playerColor, focus, mark
                   <text x={LEFT + 14} y={b.top + CAPTION + LANE / 2 + 4} fill="rgba(255,255,255,0.35)" fontSize="11">{t('timings.filter.noneForPlayer')}</text>
                 ) : null}
                 {b.pts.map((p, i) => {
-                  const sx = xAt(p.second);
+                  const sx = startX(p);
                   const cx = xAt(p.done);
                   const cy = b.top + CAPTION + b.laneOf[i] * LANE + LANE / 2;
                   const icon = pictureOf(p.kind, p.name, raceOf(b.pid));
                   const hovered = hover?.p === p;
                   return (
                     <g key={`${p.key}-${i}`} className="timing-point" onMouseEnter={() => setHover({ p, cx, cy })} onMouseLeave={() => setHover(null)}>
-                      {cx - sx > ICON / 2 + 4 ? (
+                      {sx != null ? (
                         <g>
                           <rect x={sx - 4} y={cy - ICON / 2} width={cx - sx + 4} height={ICON} fill="transparent" />
                           <circle cx={sx} cy={cy} r="3" fill="none" stroke={hovered ? colorOf(b.pid) : 'rgba(255,255,255,0.55)'} strokeWidth="1" />
