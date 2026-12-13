@@ -864,6 +864,7 @@ type workflowFingerprintCoverage struct {
 
 type workflowFingerprintMatch struct {
 	Label             string                   `json:"label"`
+	NameKo            string                   `json:"name_ko,omitempty"`
 	Liquipedia        string                   `json:"liquipedia,omitempty"`
 	Z                 float64                  `json:"z"`
 	EvidenceN         int                      `json:"evidence_n"`
@@ -887,6 +888,7 @@ type IdentityBadge struct {
 	Kind         string   `json:"kind"`
 	Tier         string   `json:"tier"`
 	Label        string   `json:"label"`
+	NameKo       string   `json:"name_ko,omitempty"`
 	Liquipedia   string   `json:"liquipedia,omitempty"`
 	EvidenceKey  string   `json:"evidence_key"`
 	EvidenceArgs []string `json:"evidence_args,omitempty"`

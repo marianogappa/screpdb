@@ -33,6 +33,7 @@ const featuredExclusionTTL = time.Minute
 type featuredProfile struct {
 	ID           string         `json:"id"`
 	Label        string         `json:"label"`
+	NameKo       string         `json:"name_ko,omitempty"`
 	Liquipedia   string         `json:"liquipedia,omitempty"`
 	PhotoURL     string         `json:"photo_url,omitempty"`
 	PhotoCredit  string         `json:"photo_credit,omitempty"`
@@ -51,6 +52,7 @@ type featuredProfile struct {
 type workflowFeaturedPlayerItem struct {
 	PlayerKey    string  `json:"player_key"`
 	PlayerName   string  `json:"player_name"`
+	NameKo       string  `json:"name_ko,omitempty"`
 	Race         string  `json:"race"`
 	AverageAPM   float64 `json:"average_apm"`
 	CountryCode  string  `json:"country_code,omitempty"`
@@ -216,16 +218,23 @@ func (d *Dashboard) excludedProIDs(pack *propack.Pack) map[string]bool {
 	return excluded
 }
 
+func proMatchesName(pro *propack.Pro, needle string) bool {
+	return strings.Contains(strings.ToLower(pro.Label), needle) ||
+		strings.Contains(pro.ID, needle) ||
+		(pro.KoreanName != "" && strings.Contains(pro.KoreanName, needle))
+}
+
 func (d *Dashboard) featuredPlayersList(nameFilter string) []workflowFeaturedPlayerItem {
 	needle := normalizePlayerKey(nameFilter)
 	items := []workflowFeaturedPlayerItem{}
 	for _, pro := range d.builtInPros(needle == "") {
-		if needle != "" && !strings.Contains(strings.ToLower(pro.Label), needle) && !strings.Contains(pro.ID, needle) {
+		if needle != "" && !proMatchesName(pro, needle) {
 			continue
 		}
 		item := workflowFeaturedPlayerItem{
 			PlayerKey:    pro.Key(),
 			PlayerName:   pro.Label,
+			NameKo:       pro.KoreanName,
 			Race:         pro.MainRace,
 			CountryCode:  pro.Country,
 			GamesSampled: pro.GamesSampled,
@@ -244,6 +253,7 @@ func featuredProfileOf(pack *propack.Pack, pro *propack.Pro) *featuredProfile {
 	profile := &featuredProfile{
 		ID:           pro.ID,
 		Label:        pro.Label,
+		NameKo:       pro.KoreanName,
 		Liquipedia:   pro.Liquipedia,
 		PhotoURL:     proPhotoURL(pro),
 		Country:      pro.Country,

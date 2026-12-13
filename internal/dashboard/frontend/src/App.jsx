@@ -1416,9 +1416,10 @@ const gameWithShownNames = (game) => applyShownNames(game, shownNamesOf(game?.pl
 const identityDisplay = (playerName, badge) => {
   if (!badge || !badge.label) return { name: playerName, showProName: false, originalName: '' };
   if (isUninformativeName(playerName)) {
-    return { name: t.proName(badge.label), showProName: false, originalName: playerName };
+    return { name: t.proNameShort(badge.label, badge.name_ko), showProName: false, originalName: playerName };
   }
-  if (proNameEchoesPlayerName(playerName, badge.label)) {
+  const shownProName = t.proNameShort(badge.label, badge.name_ko);
+  if (shownProName === badge.label && proNameEchoesPlayerName(playerName, badge.label)) {
     return { name: playerName, showProName: false, originalName: '' };
   }
   return { name: playerName, showProName: true, originalName: '' };
@@ -1427,7 +1428,7 @@ const identityDisplay = (playerName, badge) => {
 const badgeTierLabel = (t, badge) => {
   if (!badge) return '';
   const key = `identity.${badge.kind}.${badge.tier}`;
-  return t(key, { name: t.proName(badge.label) });
+  return t(key, { name: t.proName(badge.label, badge.name_ko) });
 };
 
 const buildBadgeTooltip = (t, badge, secondaryBadge, originalName) => {
@@ -1484,9 +1485,10 @@ const IdentityBadge = ({ badge, secondaryBadge, compact, variant, showAll, paren
     ? IDENTITY_ICONS[`${secondaryBadge.kind}-${secondaryBadge.tier}`]
     : null;
   const tooltip = buildBadgeTooltip(t, badge, secondaryBadge, originalName);
+  const proName = parens ? t.proNameShort(badge.label, badge.name_ko) : t.proName(badge.label, badge.name_ko);
   const nameEl = badge.liquipedia
-    ? <a href={badge.liquipedia} target="_blank" rel="noopener noreferrer">{t.proName(badge.label)}</a>
-    : t.proName(badge.label);
+    ? <a href={badge.liquipedia} target="_blank" rel="noopener noreferrer">{proName}</a>
+    : proName;
   const variantClass = variant ? ` identity-badge--${variant}` : '';
   // data-tier drives the qualifier disc's colour, per icon: on the player page
   // two icons of different tiers sit side by side.
@@ -1540,7 +1542,7 @@ const FingerprintBadge = ({ match, compact, badge }) => {
   if (badge) return <IdentityBadge badge={badge} compact={compact} />;
   if (!match) return null;
   const t = useT();
-  const proName = t.proName(match.label);
+  const proName = t.proName(match.label, match.name_ko);
   const tierLabel = match.tier === 'confirmed' ? t('identity.fingerprint.confirmed', { name: proName })
     : match.tier === 'high' ? t('identity.fingerprint.high', { name: proName })
     : match.confidence === 'high' ? t('fingerprint.likely')
@@ -6115,7 +6117,7 @@ function App() {
                     label: t('players.builtInMatches'),
                     items: mainPlayersFeatured.map((pro) => ({
                       id: pro.player_key,
-                      label: t.proName(pro.player_name),
+                      label: t.proName(pro.player_name, pro.name_ko),
                       iconUrl: pro.photo_url,
                       onPick: () => openMainPlayer(pro.player_key),
                     })),
@@ -6145,9 +6147,10 @@ function App() {
                               onClick={() => openMainPlayer(pro.player_key)}
                               onKeyDown={(e) => { if (e.key === 'Enter') openMainPlayer(pro.player_key); }}
                             >
-                              <ProPhoto url={pro.photo_url} name={t.proName(pro.player_name)} />
+                              <ProPhoto url={pro.photo_url} name={t.proName(pro.player_name, pro.name_ko)} />
                               <span className="workflow-featured-name">
-                                <span><CountryFlag code={pro.country_code} />{t.proName(pro.player_name)}</span>
+                                <span><CountryFlag code={pro.country_code} />{t.locale === 'ko' && pro.name_ko ? pro.name_ko : pro.player_name}</span>
+                                {t.locale === 'ko' && pro.name_ko ? <span className="workflow-featured-handle">{pro.player_name}</span> : null}
                                 {filtering ? <span><FeaturedBadge /></span> : null}
                               </span>
                             </div>
@@ -7336,12 +7339,12 @@ function App() {
             {selectedPlayerKey ? (
               <>
                 <div className={`workflow-title-row ${isFeaturedPlayer ? 'workflow-player-title-featured' : ''}`}>
-                  {isFeaturedPlayer ? <ProPhoto url={featured?.photo_url} name={t.proName(featured?.label)} credit={featured?.photo_credit} large /> : null}
+                  {isFeaturedPlayer ? <ProPhoto url={featured?.photo_url} name={t.proName(featured?.label, featured?.name_ko)} credit={featured?.photo_credit} large /> : null}
                   <div className="workflow-player-title-wrap">
                     <h2>
                       <span className="workflow-name-with-flag">
                         <CountryFlag code={mainPlayer?.country_code} playerKey={isFeaturedPlayer ? '' : (mainPlayer?.player_key || selectedPlayerKey)} />
-                        <PlayerDisplayName name={isFeaturedPlayer ? t.proName(mainPlayer?.player_name || '') : (mainPlayer?.player_name || selectedPlayerKey)} />
+                        <PlayerDisplayName name={isFeaturedPlayer ? t.proName(mainPlayer?.player_name || '', featured?.name_ko) : (mainPlayer?.player_name || selectedPlayerKey)} />
                       </span>
                       {isFeaturedPlayer ? <FeaturedBadge /> : <BotBadge games={mainPlayer?.bot_games} />}
                       {!isFeaturedPlayer && mainPlayer?.primary_badge ? (

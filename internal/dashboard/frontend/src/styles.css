@@ -7425,6 +7425,7 @@ span[data-tip],
 .workflow-featured-name > span:first-child {
   display: inline-flex; align-items: center; gap: 5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+.workflow-featured-handle { font-size: 11px; color: var(--e-quiet); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .pro-photo {
   width: 34px; height: 34px; border-radius: 50%; object-fit: cover; display: block;

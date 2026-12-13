@@ -40,6 +40,7 @@ type workflowSkillMedian struct {
 type workflowFeaturedSkill struct {
 	PlayerKey   string                     `json:"player_key"`
 	PlayerName  string                     `json:"player_name"`
+	NameKo      string                     `json:"name_ko,omitempty"`
 	Race        string                     `json:"race,omitempty"`
 	CountryCode string                     `json:"country_code,omitempty"`
 	PhotoURL    string                     `json:"photo_url,omitempty"`
@@ -68,7 +69,7 @@ func (d *Dashboard) playersSkill() workflowPlayersSkill {
 	}
 	for _, pro := range d.featuredOverlayPros(func(p *propack.Pro) bool { return p.Skill != nil }) {
 		out.Featured = append(out.Featured, workflowFeaturedSkill{
-			PlayerKey: pro.Key(), PlayerName: pro.Label, Race: pro.MainRace, CountryCode: pro.Country, PhotoURL: proPhotoURL(pro),
+			PlayerKey: pro.Key(), PlayerName: pro.Label, NameKo: pro.KoreanName, Race: pro.MainRace, CountryCode: pro.Country, PhotoURL: proPhotoURL(pro),
 			Games: pro.Skill.Games, Combined: proHeadline(model, pro), Metrics: proStrips(model, pro),
 		})
 	}

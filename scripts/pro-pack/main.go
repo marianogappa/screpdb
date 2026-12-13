@@ -216,6 +216,7 @@ func main() {
 	}
 	sort.Strings(names)
 	referencedPhotos := map[string]bool{}
+	koreanNames := map[string]string{}
 	for _, name := range names {
 		r := rosterByName[name]
 		m, ok := metrics[propack.Key(r.id)]
@@ -243,6 +244,9 @@ func main() {
 				log.Printf("liquipedia %s: %v", r.id, err)
 			} else {
 				pro.Country = info.country
+				if info.koreanName != "" {
+					koreanNames[r.id] = info.koreanName
+				}
 				if info.imageURL != "" {
 					fileName, err := lp.downloadPhoto(info.imageURL, photosDir, r.id)
 					if err != nil {
@@ -259,6 +263,9 @@ func main() {
 	}
 	if *photos {
 		pruneUnreferencedPhotos(photosDir, referencedPhotos)
+		if err := mergeKoreanNames(*outDir, koreanNames); err != nil {
+			log.Fatalf("korean names: %v", err)
+		}
 	}
 	carryOver(filepath.Join(*outDir, "pros.json"), pack.Pros, !*photos)
 	sort.Slice(pack.Pros, func(i, j int) bool { return pack.Pros[i].ID < pack.Pros[j].ID })
@@ -455,7 +462,8 @@ type liquipediaInfo struct {
 	// license is the image's LicenseShortName from extmetadata when Liquipedia
 	// exposes one; most player photos carry none, which is exactly the
 	// per-image rights question issue #324 raises.
-	license string
+	license    string
+	koreanName string
 }
 
 func newLiquipediaClient() *liquipediaClient {
@@ -544,6 +552,7 @@ func (c *liquipediaClient) playerInfo(pageURL string) (liquipediaInfo, error) {
 	if m := infoboxCountryRe.FindStringSubmatch(text); m != nil {
 		info.country = countryAlpha2(strings.TrimSpace(m[1]))
 	}
+	info.koreanName = koreanInfoboxName(text, info.country)
 	if m := infoboxImageRe.FindStringSubmatch(text); m != nil && strings.TrimSpace(m[1]) != "" {
 		imageURL, license, err := c.thumbURL(strings.TrimSpace(m[1]))
 		if err != nil {

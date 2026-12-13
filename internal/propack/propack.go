@@ -93,6 +93,9 @@ type Pro struct {
 	// ShieldBattery is attached from data/shieldbattery.json at load time,
 	// kept out of pros.json because scripts/sb-pros maintains it separately.
 	ShieldBattery []SBAccount `json:"-"`
+	// KoreanName comes from data/korean_names.json: the name Korean fans know
+	// the pro by, empty when the pro has none.
+	KoreanName string `json:"-"`
 }
 
 // SBAccount is one confirmed ShieldBattery account of a pro.
@@ -117,9 +120,10 @@ type Pack struct {
 	Source          string `json:"source,omitempty"`
 	Pros            []Pro  `json:"pros"`
 
-	byID     map[string]*Pro
-	byLabel  map[string]*Pro
-	bySBUser map[uint32]*Pro
+	byID        map[string]*Pro
+	byLabel     map[string]*Pro
+	bySBUser    map[uint32]*Pro
+	koreanNames map[string]string
 }
 
 var (
@@ -168,6 +172,9 @@ func parse() (*Pack, error) {
 	if err := pack.attachShieldBattery(); err != nil {
 		return nil, err
 	}
+	if err := pack.attachKoreanNames(); err != nil {
+		return nil, err
+	}
 	return &pack, nil
 }
 
@@ -194,6 +201,46 @@ func (p *Pack) attachShieldBattery() error {
 		}
 	}
 	return nil
+}
+
+// KoreanNamesFile is data/korean_names.json. Names are keyed by pro ID or,
+// for recognised pros outside the pack, by the lowercased label scfingerprint
+// reports for them.
+type KoreanNamesFile struct {
+	Source string            `json:"source"`
+	Names  map[string]string `json:"names"`
+}
+
+func (p *Pack) attachKoreanNames() error {
+	raw, err := dataFS.ReadFile("data/korean_names.json")
+	if err != nil {
+		return fmt.Errorf("propack: reading embedded Korean names: %w", err)
+	}
+	var file KoreanNamesFile
+	if err := json.Unmarshal(raw, &file); err != nil {
+		return fmt.Errorf("propack: parsing embedded Korean names: %w", err)
+	}
+	p.koreanNames = make(map[string]string, len(file.Names))
+	for key, name := range file.Names {
+		p.koreanNames[strings.ToLower(strings.TrimSpace(key))] = name
+	}
+	for i := range p.Pros {
+		p.Pros[i].KoreanName = p.koreanNames[p.Pros[i].ID]
+	}
+	return nil
+}
+
+// KoreanName returns the Korean name of the pro a label or ID names, or "".
+// It also knows recognised pros that have no built-in profile.
+func (p *Pack) KoreanName(label string) string {
+	if p == nil {
+		return ""
+	}
+	key := strings.ToLower(strings.TrimSpace(label))
+	if pro := p.byLabel[key]; pro != nil && pro.KoreanName != "" {
+		return pro.KoreanName
+	}
+	return p.koreanNames[key]
 }
 
 // ByID returns the pro with this ID, or nil.

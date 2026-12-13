@@ -282,3 +282,20 @@ func TestFeaturedOverlayIsCappedAndRaceBalanced(t *testing.T) {
 		}
 	}
 }
+
+func TestFeaturedPlayersListFindsProsByKoreanName(t *testing.T) {
+	d := newTestDashboard(t)
+	bisu := d.featuredPro(propack.Key("bisu"))
+	if bisu == nil {
+		t.Skip("bisu is not featured")
+	}
+	for _, needle := range []string{"김택용", "택용", "bisu"} {
+		items := d.featuredPlayersList(needle)
+		if len(items) != 1 || items[0].PlayerKey != bisu.Key() {
+			t.Fatalf("searching %q listed %+v, want only %s", needle, items, bisu.Key())
+		}
+		if items[0].NameKo != "김택용" {
+			t.Fatalf("searching %q: name_ko = %q", needle, items[0].NameKo)
+		}
+	}
+}
