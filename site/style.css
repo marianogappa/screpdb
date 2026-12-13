@@ -244,6 +244,10 @@ details[open] summary { margin-bottom: 12px; }
 .closer { margin-top: 112px; border-top: 1px solid var(--line); background: radial-gradient(ellipse 60% 120% at 50% 100%, rgba(42, 178, 163, .12), transparent 70%), var(--bg-2); }
 .closer-row { display: flex; align-items: center; justify-content: space-between; gap: 32px; padding-top: 72px; padding-bottom: 72px; }
 .closer .cta-row { margin-top: 0; }
+.discord-find { display: flex; align-items: center; gap: 20px; padding-bottom: 64px; color: var(--muted); }
+.discord-find img { flex: none; border-radius: 8px; }
+.discord-find b { color: var(--ink); }
+:lang(ko) .discord-find { display: none; }
 .footer { border-top: 1px solid var(--line); }
 .footer-row { display: flex; align-items: center; flex-wrap: wrap; gap: 16px 32px; padding-top: 32px; padding-bottom: 40px; }
 .footer nav { display: flex; flex-wrap: wrap; gap: 8px 24px; }
@@ -259,6 +263,7 @@ details[open] summary { margin-bottom: 12px; }
   .path-step { grid-template-columns: 1fr; gap: 24px; padding-bottom: 80px; }
   .path-copy { position: static; }
   .closer-row { flex-direction: column; text-align: center; }
+  .discord-find { flex-direction: column; text-align: center; }
 }
 
 @media (max-width: 640px) {

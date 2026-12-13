@@ -294,6 +294,7 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 <!-- IO-AUDIT:START -->
 ```
 2026-12-10  OK. Korean visitors to the site see a KakaoTalk Open Chat link in place of Discord and TL.net; static links and copy only, no new I/O.
+2026-12-13  OK. Site contact: Korean visitors see the Kakao ID screpdb instead of the Open Chat link, English visitors a Discord call to action with a profile card; static copy, links and an image only, no new I/O.
 ```
 
 <details>
