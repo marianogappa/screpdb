@@ -1250,6 +1250,7 @@ func (d *Dashboard) computeFingerprintMatch(playerKey string, featureVersion int
 
 	match := &workflowFingerprintMatch{
 		Label:             top.Label,
+		NameKo:            d.loadProPack().KoreanName(top.Label),
 		Liquipedia:        top.Liquipedia,
 		Z:                 top.Z,
 		EvidenceN:         top.EvidenceN,

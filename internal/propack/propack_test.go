@@ -2,6 +2,8 @@ package propack
 
 import (
 	"encoding/json"
+	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/marianogappa/screpdb/internal/patterns/core"
@@ -150,5 +152,37 @@ func TestHotkeyOdditiesShareOnePoolPerRace(t *testing.T) {
 		if len(byPopulation) > 1 {
 			t.Errorf("%s habit lines count different players: %v", race, byPopulation)
 		}
+	}
+}
+
+func TestKoreanNames(t *testing.T) {
+	pack, err := Load()
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	hangul := regexp.MustCompile(`^[\x{AC00}-\x{D7A3}]{2,5}$`)
+	for key, name := range pack.koreanNames {
+		if key != strings.ToLower(key) {
+			t.Errorf("korean_names.json key %q must be lowercase", key)
+		}
+		if !hangul.MatchString(name) {
+			t.Errorf("%s: %q is not a plain Hangul name", key, name)
+		}
+	}
+	// Liquipedia's Sky page gives only 하늘, which is the handle translated, not a name.
+	noKoreanName := map[string]bool{"sky": true}
+	for _, pro := range pack.Pros {
+		if pro.Country == "KR" && pro.Liquipedia != "" && !noKoreanName[pro.ID] && pro.KoreanName == "" {
+			t.Errorf("%s: Korean pro with a Liquipedia page has no Korean name", pro.ID)
+		}
+	}
+	if got := pack.KoreanName("Bisu"); got != "김택용" {
+		t.Errorf("KoreanName(Bisu) = %q", got)
+	}
+	if got := pack.KoreanName("FlaSh"); got != "이영호" {
+		t.Errorf("KoreanName(FlaSh) = %q, want the name of a recognised pro outside the pack", got)
+	}
+	if got := pack.KoreanName("Artosis"); got != "" {
+		t.Errorf("KoreanName(Artosis) = %q, want none", got)
 	}
 }
