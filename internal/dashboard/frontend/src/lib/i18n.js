@@ -70,7 +70,12 @@ export const createTranslator = (catalogs, locale) => {
     if (fallback[key] !== undefined && fallback[key] !== serverText) return interpolate(serverText, params);
     return translate.server(key, serverText, params);
   };
-  translate.proName = (label, nameKo) => (locale === 'ko' && nameKo && nameKo !== label ? `${nameKo} (${label})` : label);
+  const koreanName = (label, nameKo) => (locale === 'ko' && nameKo && nameKo !== label ? nameKo : '');
+  translate.proName = (label, nameKo) => {
+    const ko = koreanName(label, nameKo);
+    return ko ? `${ko} (${label})` : label;
+  };
+  translate.proNameShort = (label, nameKo) => koreanName(label, nameKo) || label;
   translate.buildLabel = (label) => {
     const resolved = buildLabelKey(label);
     return resolved ? translate.server(resolved.key, label, resolved.params) : label;

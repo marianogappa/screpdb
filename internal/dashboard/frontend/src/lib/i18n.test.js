@@ -93,3 +93,11 @@ test('proName shows a pro under both names only in the Korean locale', () => {
   assert.equal(ko.proName('Artosis', undefined), 'Artosis');
   assert.equal(en.proName('FlaSh', '이영호'), 'FlaSh');
 });
+
+test('proNameShort gives the Korean name alone, for sitting beside an account name', () => {
+  const ko = createTranslator({ en: {}, ko: {} }, 'ko');
+  const en = createTranslator({ en: {}, ko: {} }, 'en');
+  assert.equal(ko.proNameShort('FlaSh', '이영호'), '이영호');
+  assert.equal(ko.proNameShort('Artosis', ''), 'Artosis');
+  assert.equal(en.proNameShort('FlaSh', '이영호'), 'FlaSh');
+});

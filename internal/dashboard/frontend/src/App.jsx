@@ -1416,9 +1416,10 @@ const gameWithShownNames = (game) => applyShownNames(game, shownNamesOf(game?.pl
 const identityDisplay = (playerName, badge) => {
   if (!badge || !badge.label) return { name: playerName, showProName: false, originalName: '' };
   if (isUninformativeName(playerName)) {
-    return { name: t.proName(badge.label, badge.name_ko), showProName: false, originalName: playerName };
+    return { name: t.proNameShort(badge.label, badge.name_ko), showProName: false, originalName: playerName };
   }
-  if (proNameEchoesPlayerName(playerName, badge.label)) {
+  const shownProName = t.proNameShort(badge.label, badge.name_ko);
+  if (shownProName === badge.label && proNameEchoesPlayerName(playerName, badge.label)) {
     return { name: playerName, showProName: false, originalName: '' };
   }
   return { name: playerName, showProName: true, originalName: '' };
@@ -1484,9 +1485,10 @@ const IdentityBadge = ({ badge, secondaryBadge, compact, variant, showAll, paren
     ? IDENTITY_ICONS[`${secondaryBadge.kind}-${secondaryBadge.tier}`]
     : null;
   const tooltip = buildBadgeTooltip(t, badge, secondaryBadge, originalName);
+  const proName = parens ? t.proNameShort(badge.label, badge.name_ko) : t.proName(badge.label, badge.name_ko);
   const nameEl = badge.liquipedia
-    ? <a href={badge.liquipedia} target="_blank" rel="noopener noreferrer">{t.proName(badge.label, badge.name_ko)}</a>
-    : t.proName(badge.label, badge.name_ko);
+    ? <a href={badge.liquipedia} target="_blank" rel="noopener noreferrer">{proName}</a>
+    : proName;
   const variantClass = variant ? ` identity-badge--${variant}` : '';
   // data-tier drives the qualifier disc's colour, per icon: on the player page
   // two icons of different tiers sit side by side.

@@ -293,7 +293,7 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 
 <!-- IO-AUDIT:START -->
 ```
-2026-12-13  OK. Korean names of progamers move into the embedded pro pack: the players search matches them and pro payloads carry name_ko; pro-pack reads them from the Liquipedia infobox it already fetches, so no new requests and no new runtime I/O.
+2026-12-13  OK. Korean names of progamers move into the embedded pro pack: the players search matches them and pro payloads carry name_ko; pro-pack reads them from the Liquipedia infobox it already fetches, so no new requests and no new runtime I/O. New tests write only to their own temp dirs.
 ```
 
 <details>

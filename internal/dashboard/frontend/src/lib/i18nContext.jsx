@@ -61,6 +61,7 @@ t.buildLabel = (label) => currentTranslator.buildLabel(label);
 t.plural = (key, count, params) => currentTranslator.plural(key, count, params);
 t.has = (key) => currentTranslator.has(key);
 t.proName = (label, nameKo) => currentTranslator.proName(label, nameKo);
+t.proNameShort = (label, nameKo) => currentTranslator.proNameShort(label, nameKo);
 
 const LocaleContext = createContext({ locale: currentLocale, setLocale, t: currentTranslator });
 
