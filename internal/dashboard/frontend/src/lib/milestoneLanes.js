@@ -1,4 +1,4 @@
-import { slugKey } from './i18n';
+import { slugKey } from './i18n.js';
 
 export const milestoneVerdict = (second, range) => {
   if (!range) return 'unjudged';
