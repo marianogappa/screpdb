@@ -1080,12 +1080,6 @@ const (
 
 	fingerprintMatchMinVectors = 3
 
-	// scfingerprint's verdict.MarginLead: a top match that does not pull this
-	// far ahead of the runner up resembles a crowded style, not one person.
-	// When no runner up survives MatchMany's default minZ, that floor stands in.
-	fingerprintMinLeadZ         = 1.5
-	fingerprintMatchDefaultMinZ = 2.0
-
 	// Why a player carries no fingerprint match. These are different answers
 	// and read differently: "we could not try" is not "we tried and it is not
 	// you". Empty means a match was found.
@@ -1093,43 +1087,26 @@ const (
 	fingerprintNoMatchNoCandidate    = "no_candidate"
 	fingerprintNoMatchBelowBar       = "below_bar"
 
-	fingerprintOperatingPointStrict   = "fpr_1e4"
-	fingerprintOperatingPointModerate = "fpr_1e3"
+	// scfingerprint's verdict.FPRClaim and verdict.MinGamesStrong: measured on
+	// ladder players outside the catalog, so it reads as how often a badge
+	// would name a stranger.
+	fingerprintMaxSearchFPR   = 0.003
+	fingerprintMinGamesStrong = 3
 )
 
 // fingerprintTier reports the claim a match earns, or "" for no claim at all.
 //
-// There are only two claims. A hit that clears just fpr_1e2 is, family-wise
-// across a catalog this size, roughly a coin flip, and a hit that misses its
-// own identity bar says the probe looks like a crowded corner of style space
-// rather than like that person. Neither is worth a name: attaching one to a
-// player tells them they play like a progamer they have never been compared
-// to, and the whole feature is only worth having if a badge can be trusted.
-func fingerprintTier(results []scfingerprint.MatchResult) string {
-	if len(results) == 0 {
+// A loose hit is not worth a name: attaching one tells a player they play like
+// a progamer they have never been compared to, and the whole feature is only
+// worth having if a badge can be trusted.
+func fingerprintTier(m scfingerprint.MatchResult) string {
+	if m.ModelIsSynthetic || m.SearchFPR > fingerprintMaxSearchFPR {
 		return ""
 	}
-	m := results[0]
-	if m.ModelIsSynthetic || !m.ClearsIdentityBar {
-		return ""
-	}
-	runnerUpZ := fingerprintMatchDefaultMinZ
-	if len(results) > 1 {
-		runnerUpZ = results[1].Z
-	}
-	if m.Z-runnerUpZ < fingerprintMinLeadZ {
-		return ""
-	}
-	clearsStrict := m.OperatingPoints[fingerprintOperatingPointStrict]
-	clearsModerate := m.OperatingPoints[fingerprintOperatingPointModerate]
-
-	switch {
-	case clearsStrict && m.EvidenceN >= 3:
+	if m.EvidenceN >= fingerprintMinGamesStrong {
 		return fingerprintTierConfirmed
-	case clearsStrict || clearsModerate:
-		return fingerprintTierHigh
 	}
-	return ""
+	return fingerprintTierHigh
 }
 
 func (d *Dashboard) fingerprintDataset() (*scfingerprint.Dataset, error) {
@@ -1235,6 +1212,9 @@ func (d *Dashboard) computeFingerprintMatch(playerKey string, featureVersion int
 	}
 
 	results, err := scfingerprint.MatchMany(games, dataset, opts...)
+	if errors.Is(err, scfingerprint.ErrBotPlayer) {
+		return fingerprintOutcome{reason: fingerprintNoMatchNoCandidate}, nil
+	}
 	if err != nil {
 		return fingerprintOutcome{}, fmt.Errorf("matching fingerprint: %w", err)
 	}
@@ -1243,22 +1223,20 @@ func (d *Dashboard) computeFingerprintMatch(playerKey string, featureVersion int
 	}
 
 	top := results[0]
-	tier := fingerprintTier(results)
+	tier := fingerprintTier(top)
 	if tier == "" {
 		return fingerprintOutcome{reason: fingerprintNoMatchBelowBar}, nil
 	}
 
 	match := &workflowFingerprintMatch{
-		Label:             top.Label,
-		NameKo:            d.loadProPack().KoreanName(top.Label),
-		Liquipedia:        top.Liquipedia,
-		Z:                 top.Z,
-		EvidenceN:         top.EvidenceN,
-		SearchFPR:         top.SearchFPR,
-		Tier:              tier,
-		IdentityBar:       top.IdentityBar,
-		ClearsIdentityBar: top.ClearsIdentityBar,
-		ModelSynthetic:    top.ModelIsSynthetic,
+		Label:          top.Label,
+		NameKo:         d.loadProPack().KoreanName(top.Label),
+		Liquipedia:     top.Liquipedia,
+		Z:              top.Z,
+		EvidenceN:      top.EvidenceN,
+		SearchFPR:      top.SearchFPR,
+		Tier:           tier,
+		ModelSynthetic: top.ModelIsSynthetic,
 	}
 	if top.Registry != nil {
 		match.Registry = &workflowRegistryOpinion{

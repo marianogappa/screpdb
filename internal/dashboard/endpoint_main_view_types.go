@@ -864,18 +864,16 @@ type workflowFingerprintCoverage struct {
 }
 
 type workflowFingerprintMatch struct {
-	Label             string                   `json:"label"`
-	NameKo            string                   `json:"name_ko,omitempty"`
-	Liquipedia        string                   `json:"liquipedia,omitempty"`
-	Z                 float64                  `json:"z"`
-	EvidenceN         int                      `json:"evidence_n"`
-	SearchFPR         float64                  `json:"search_fpr"`
-	Tier              string                   `json:"tier"`
-	IdentityBar       float64                  `json:"identity_bar,omitempty"`
-	ClearsIdentityBar bool                     `json:"clears_identity_bar"`
-	Registry          *workflowRegistryOpinion `json:"registry,omitempty"`
-	Confidence        string                   `json:"confidence"`
-	ModelSynthetic    bool                     `json:"model_is_synthetic"`
+	Label          string                   `json:"label"`
+	NameKo         string                   `json:"name_ko,omitempty"`
+	Liquipedia     string                   `json:"liquipedia,omitempty"`
+	Z              float64                  `json:"z"`
+	EvidenceN      int                      `json:"evidence_n"`
+	SearchFPR      float64                  `json:"search_fpr"`
+	Tier           string                   `json:"tier"`
+	Registry       *workflowRegistryOpinion `json:"registry,omitempty"`
+	Confidence     string                   `json:"confidence"`
+	ModelSynthetic bool                     `json:"model_is_synthetic"`
 }
 
 type workflowRegistryOpinion struct {
