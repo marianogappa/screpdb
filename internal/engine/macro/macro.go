@@ -319,11 +319,10 @@ var (
 type interval struct{ from, to int }
 
 type building struct {
-	unit     uint32
-	army     bool
-	alive    interval
-	busy     []interval
-	idleSecs []bool
+	unit  uint32
+	army  bool
+	alive interval
+	busy  []interval
 }
 
 func second(frame int32) int { return int(frame) / framesPerSecond }

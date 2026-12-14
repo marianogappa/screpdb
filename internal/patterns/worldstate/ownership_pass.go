@@ -93,8 +93,7 @@ func IsResourceBuilding(name string) bool {
 
 // BuildOwnership is linear over (commands, polygons): each command does an
 // O(n_polys) point-in-polygon with a bbox prefilter plus an O(1) state update.
-// All time comparisons are in seconds; Frame is incidental and only orders
-// things inside EnrichFromCommands.
+// All time comparisons are in seconds; Frame is incidental.
 func BuildOwnership(stream []cmdenrich.EnrichedCommand, polys []PolygonGeom, players []PlayerStart, prodSignals []ProductionSignal, teams map[byte]byte, durationSec int) []PolyOwnership {
 	timelines := make([][]OwnEvent, len(polys))
 	for i := range timelines {

@@ -168,21 +168,6 @@ func (a *openAPIStrictAdapter) Healthcheck(ctx context.Context, request apigen.H
 	return responseFromPayload(ctx, request, a.service.Healthcheck, func(value any) apigen.HealthcheckResponseObject { return HealthcheckJSONResponse{Payload: value} })
 }
 
-type PlayerColorsJSONResponse struct {
-	Payload any
-}
-
-func (response PlayerColorsJSONResponse) VisitPlayerColorsResponse(w http.ResponseWriter) error {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-
-	return json.NewEncoder(w).Encode(response.Payload)
-}
-
-func (a *openAPIStrictAdapter) PlayerColors(ctx context.Context, request apigen.PlayerColorsRequestObject) (apigen.PlayerColorsResponseObject, error) {
-	return responseFromPayload(ctx, request, a.service.PlayerColors, func(value any) apigen.PlayerColorsResponseObject { return PlayerColorsJSONResponse{Payload: value} })
-}
-
 type PlayersListJSONResponse struct {
 	Payload any
 }

@@ -129,19 +129,6 @@ func (sh libFeatureShape) matches(f replayFeatures) bool {
 	return false
 }
 
-// replayHasFeature is the whole of workflowFeaturingExistsSQL as one Go
-// predicate: does this replay carry the thing the UI key names.
-func replayHasFeature(r *library.Replay, key string) bool {
-	if r == nil {
-		return false
-	}
-	shape, ok := libFeatureShapeFor(key)
-	if !ok {
-		return false
-	}
-	return shape.matches(featuresOf(r))
-}
-
 // featureIndex is featuresOf for the whole filtered corpus, built once per
 // (snapshot, filter) so counting 120 filter chips stays one pass.
 func (s *LibStore) featureIndex() map[int64]replayFeatures {

@@ -299,21 +299,3 @@ func (s *LibStore) ListHotkeyGamesRateByPlayer(ctx context.Context) (map[string]
 	}
 	return out, nil
 }
-
-func (s *LibStore) ListTopPlayerColorRows(ctx context.Context) ([]PlayerColorRow, error) {
-	aggregates := s.playerAggregates(libPlayerScopeNonObserver)
-	result := make([]PlayerColorRow, 0, len(aggregates))
-	for i := range aggregates {
-		result = append(result, PlayerColorRow{PlayerKey: aggregates[i].Key, Games: aggregates[i].Games})
-	}
-	sort.SliceStable(result, func(i, j int) bool {
-		if result[i].Games != result[j].Games {
-			return result[i].Games > result[j].Games
-		}
-		return result[i].PlayerKey < result[j].PlayerKey
-	})
-	if len(result) > 15 {
-		result = result[:15]
-	}
-	return result, nil
-}

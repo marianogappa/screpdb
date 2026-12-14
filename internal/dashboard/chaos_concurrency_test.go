@@ -26,7 +26,6 @@ var chaosReadPaths = []string{
 	"/api/games?limit=10&offset=0&durations=short&durations=long",
 	"/api/games/{replayID}",
 	"/api/games/{replayID}/hotkeys",
-	"/api/custom/debug/map-layout/{replayID}",
 	"/api/players?limit=50",
 	"/api/players?limit=50&sort=average_apm&dir=desc&only_five_plus=true",
 	"/api/players?limit=50&last_played=1m",
@@ -41,7 +40,6 @@ var chaosReadPaths = []string{
 	"/api/players/insights/apm-histogram",
 	"/api/players/insights/unit-production-cadence",
 	"/api/players/insights/viewport-multitasking",
-	"/api/player-colors",
 	"/api/screp-colors",
 	"/api/custom/global-replay-filter",
 	"/api/custom/library/settings",
@@ -67,7 +65,6 @@ var chaosHostilePaths = []string{
 	"/api/games/99999999999999999999",
 	"/api/games/9223372036854775807",
 	"/api/games/9223372036854775807/hotkeys",
-	"/api/custom/debug/map-layout/-5",
 	"/api/players?limit=0",
 	"/api/players?limit=-3&offset=-3",
 	"/api/players?limit=100000&offset=100000",
@@ -192,7 +189,6 @@ func TestChaosDashboardUnderConcurrentCorpusChurn(t *testing.T) {
 			"/api/games/" + itoa64(int64(rng.Intn(1<<20))),
 			"/api/games/11",
 			"/api/games/11/hotkeys",
-			"/api/custom/debug/map-layout/11",
 		} {
 			rec := httptest.NewRecorder()
 			router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))

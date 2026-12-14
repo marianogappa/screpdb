@@ -305,9 +305,6 @@ the premise:
 | `bo_z_fuzzy_lllji` | `12 Hatch` (watched: 12-13 Hatch) |
 | `bo_z_fuzzy_foreigner70` | `13 Hatch` |
 
-The missing-drone replay (`lIlIlllIIlIlll`, true 9 Hatch) is logged in
-`CURATION_ZERG_ROUND8.md`.
-
 The `N Hatch <tech>` family (Hydra/Muta/Lurker) is a set of TvZ/PvZ composition
 markers (`nhatch_hydra` / `nhatch_muta` / `nhatch_lurker`), not build-order
 openers — the supply opener underneath keeps naming the opening and the marker
@@ -479,8 +476,8 @@ used cheated Drones). The 4-8 Hatch rungs remain blocked on #272. (The Terran
 flavor buckets listed here before were folded into the sequence openers plus
 composition markers.)
 
-This round also fixed the Zerg extractor / gas-trick supply undercount
-(AlgorithmVersion 60): the early-game economy sim now reverses a cancelled Build,
+This round also fixed the Zerg extractor / gas-trick supply undercount:
+the early-game economy sim now reverses a cancelled Build,
 so real early Drones are no longer dropped, and 10 Hatch no longer requires an
 Overlord before the Hatchery (the gas trick reaches 10 supply with none). The
 same-player Hydra fixtures `bo_3hatch_hydra_pvz_2jd` and `_pingcojerry` therefore

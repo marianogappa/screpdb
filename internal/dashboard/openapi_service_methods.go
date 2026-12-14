@@ -281,21 +281,6 @@ func (d *Dashboard) Healthcheck(ctx context.Context, _ apigen.HealthcheckRequest
 	}, nil
 }
 
-func (d *Dashboard) PlayerColors(ctx context.Context, _ apigen.PlayerColorsRequestObject) (any, error) {
-	rows, err := d.dbStore.ListTopPlayerColorRows(ctx)
-	if err != nil {
-		return nil, dashboardservice.WithStatus(http.StatusInternalServerError, err)
-	}
-	playerColors := map[string]string{}
-	for i, row := range rows {
-		if i >= len(topPlayerPalette) {
-			break
-		}
-		playerColors[row.PlayerKey] = topPlayerPalette[i]
-	}
-	return map[string]any{"player_colors": playerColors, "palette": topPlayerPalette}, nil
-}
-
 // ScrepColors returns the canonical screp player-color palette: a map from
 // normalized name (lowercased, spaces stripped — matches the frontend's lookup
 // key) to the engine RGB as a #rrggbb string. Sourced from repcore.Colors so
@@ -396,7 +381,7 @@ func (d *Dashboard) PlayerDetail(_ context.Context, request apigen.PlayerDetailR
 		coverage := d.playerEngineCoverage(playerKey)
 		player.Engine = &coverage
 		player.Skill = d.playerSkill(playerKey)
-		player.Insights, player.InsightsImproved, player.InsightsStrengths = d.playerInsights(playerKey, player.Skill)
+		player.Insights = d.playerInsights(playerKey, player.Skill)
 	}
 	if err != nil {
 		if errors.Is(err, dashboarddb.ErrNotFound) {
@@ -449,18 +434,4 @@ func (d *Dashboard) PlayerLastGames(_ context.Context, request apigen.PlayerLast
 		"last_games":      games,
 		"summary_version": workflowSummaryVersion,
 	}, nil
-}
-
-func nullableIntValue(value *int) int {
-	if value == nil {
-		return 0
-	}
-	return *value
-}
-
-func nullableBoolValue(value *bool) bool {
-	if value == nil {
-		return false
-	}
-	return *value
 }

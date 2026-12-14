@@ -26,7 +26,6 @@ func TestSetupRouter_JSONEndpoints(t *testing.T) {
 		{"health", http.MethodGet, "/api/health", nil},
 		{"games list", http.MethodGet, "/api/games", nil},
 		{"players list", http.MethodGet, "/api/players", nil},
-		{"player colors", http.MethodGet, "/api/player-colors", nil},
 		{"screp colors", http.MethodGet, "/api/screp-colors", nil},
 		{"players skill", http.MethodGet, "/api/custom/players/skill", nil},
 		{"global replay filter get", http.MethodGet, "/api/custom/global-replay-filter", nil},

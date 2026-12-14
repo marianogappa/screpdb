@@ -308,7 +308,6 @@ func (d *Dashboard) buildWorkflowPlayerOverview(playerKey string) (workflowPlaye
 		return result, fmt.Errorf("failed to populate advanced player overview: %w", err)
 	}
 
-	result.NarrativeHints = buildPlayerNarrativeHints(result)
 	return result, nil
 }
 

@@ -3749,8 +3749,6 @@ function App() {
     if (timingFocus) setMainTimingCategory(timingFocus.target);
   }, [timingFocus?.target, selectedReplayId, mainGame?.replay_id]);
   const mainPlayerInsights = Array.isArray(mainPlayer?.insights) ? mainPlayer.insights : [];
-  const mainPlayerInsightsImproved = Array.isArray(mainPlayer?.insights_improved) ? mainPlayer.insights_improved : [];
-  const mainPlayerInsightsStrengths = Array.isArray(mainPlayer?.insights_strengths) ? mainPlayer.insights_strengths : [];
   const mainPlayerHasInsights = mainPlayerInsights.length > 0;
   useEffect(() => {
     if (mainPlayerTab === 'hotkeys' && mainPlayerHotkeySig && !mainPlayerHasHotkeys) setMainPlayerTab('summary');
@@ -7786,7 +7784,7 @@ function App() {
                   })()}
 
                   {mainPlayerTab === 'insights' && mainPlayerHasInsights ? (
-                    <PlayerInsights insights={mainPlayerInsights} improved={mainPlayerInsightsImproved} strengths={mainPlayerInsightsStrengths} registry={markerRegistry} onOpenGame={(replayId, tab) => openMainGame(replayId, tab ? { initialGameTab: tab } : {})} />
+                    <PlayerInsights insights={mainPlayerInsights} />
                   ) : null}
 
                   {mainPlayerTab === 'hotkeys' && (

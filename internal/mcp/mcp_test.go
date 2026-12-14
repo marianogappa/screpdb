@@ -113,7 +113,6 @@ func TestResolveRejectsEverythingElse(t *testing.T) {
 		{"/api/custom/update/apply", "not an exposed endpoint"},
 		{"/api/custom/bnet/profile", "not an exposed endpoint"},
 		{"/api/custom/sample-set/load", "not an exposed endpoint"},
-		{"/api/player-colors", "not an exposed endpoint"},
 		{"/api/custom/pros/1/photo", "not an exposed endpoint"},
 		{"/api/games?sql=DROP", "does not accept sql"},
 		{"/api/health?verbose=1", "takes no query parameters"},
@@ -181,7 +180,6 @@ func TestExposedSurfaceMatchesTheSpec(t *testing.T) {
 		"/api/custom/pros/{proID}/photo",
 		"/api/custom/global-replay-filter",
 		"/api/custom/library/settings",
-		"/api/custom/debug/map-layout/{replayID}",
 	} {
 		if _, ok := inSpec[mustNotBeExposed]; !ok {
 			t.Errorf("the spec no longer has %s; this guard is checking nothing", mustNotBeExposed)

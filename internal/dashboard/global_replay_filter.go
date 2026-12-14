@@ -17,7 +17,6 @@ const (
 	globalReplayFilterGameTypeUMS         = "use_map_settings"
 	globalReplayFilterMapKindRegular      = "regular"
 	globalReplayFilterMapKindMoney        = "money"
-	globalReplayFilterShortGameSeconds    = 120
 )
 
 type globalReplayFilterConfig struct {
@@ -112,10 +111,6 @@ func unmarshalStringSlice(value string) ([]string, error) {
 		return []string{}, nil
 	}
 	return values, nil
-}
-
-func ptrToString(value string) *string {
-	return &value
 }
 
 func nullableStringValue(value *string) string {

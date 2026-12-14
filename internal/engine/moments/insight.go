@@ -587,18 +587,6 @@ func (g *game) enemyUnloads(gap int) []*unloadRun {
 	return runs
 }
 
-func combatCargo(us []engine.Unload) []uint16 {
-	var out []uint16
-	for _, u := range us {
-		for _, t := range u.Cargo {
-			if !isWorker(t) {
-				out = append(out, t)
-			}
-		}
-	}
-	return out
-}
-
 // elevators is two or more hops over a base's wall to the same spot, one after another: cargo loaded just
 // outside the base's edge and unloaded just inside, a short flight away. Transports flying together are one hop.
 func (g *game) elevators() []Event {

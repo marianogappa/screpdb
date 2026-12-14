@@ -149,10 +149,8 @@ func Compute(stream []cmdenrich.EnrichedCommand) (earlyEnd, midEnd int) {
 	return earlyEnd, midEnd
 }
 
-// unitAliases mirrors dashboard.unitNameAliases — normalizes to lowercase
-// alphanumeric and emits both the full name and the race-prefix-stripped
-// form so callers can match either "siegetanktankmode" or
-// "siegetanksiegemode" → "siegetank" alias variants.
+// unitAliases emits both the normalized name and the race-prefix-stripped form
+// so callers can match either "terransiegetank" or "siegetank".
 func unitAliases(name string) []string {
 	base := normalize(name)
 	if base == "" {

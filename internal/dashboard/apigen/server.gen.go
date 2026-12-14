@@ -585,9 +585,6 @@ type ServerInterface interface {
 	// (GET /api/health)
 	Healthcheck(w http.ResponseWriter, r *http.Request)
 
-	// (GET /api/player-colors)
-	PlayerColors(w http.ResponseWriter, r *http.Request)
-
 	// (GET /api/players)
 	PlayersList(w http.ResponseWriter, r *http.Request, params PlayersListParams)
 
@@ -935,20 +932,6 @@ func (siw *ServerInterfaceWrapper) Healthcheck(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.Healthcheck(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// PlayerColors operation middleware
-func (siw *ServerInterfaceWrapper) PlayerColors(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.PlayerColors(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1359,8 +1342,6 @@ func HandlerWithOptions(si ServerInterface, options GorillaServerOptions) http.H
 
 	r.HandleFunc(options.BaseURL+"/api/health", wrapper.Healthcheck).Methods(http.MethodGet)
 
-	r.HandleFunc(options.BaseURL+"/api/player-colors", wrapper.PlayerColors).Methods(http.MethodGet)
-
 	r.HandleFunc(options.BaseURL+"/api/players", wrapper.PlayersList).Methods(http.MethodGet)
 
 	r.HandleFunc(options.BaseURL+"/api/players/{playerKey}", wrapper.PlayerDetail).Methods(http.MethodGet)
@@ -1673,35 +1654,6 @@ func (response Healthcheck200JSONResponse) VisitHealthcheckResponse(w http.Respo
 	return err
 }
 
-type PlayerColorsRequestObject struct {
-}
-
-type PlayerColorsResponseObject interface {
-	VisitPlayerColorsResponse(w http.ResponseWriter) error
-}
-
-type PlayerColors200JSONResponse GenericValue
-
-func (t PlayerColors200JSONResponse) MarshalJSON() ([]byte, error) {
-	return GenericValue(t).MarshalJSON()
-}
-
-func (t *PlayerColors200JSONResponse) UnmarshalJSON(b []byte) error {
-	return (*GenericValue)(t).UnmarshalJSON(b)
-}
-
-func (response PlayerColors200JSONResponse) VisitPlayerColorsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
 type PlayersListRequestObject struct {
 	Params PlayersListParams
 }
@@ -1913,9 +1865,6 @@ type StrictServerInterface interface {
 
 	// (GET /api/health)
 	Healthcheck(ctx context.Context, request HealthcheckRequestObject) (HealthcheckResponseObject, error)
-
-	// (GET /api/player-colors)
-	PlayerColors(ctx context.Context, request PlayerColorsRequestObject) (PlayerColorsResponseObject, error)
 
 	// (GET /api/players)
 	PlayersList(ctx context.Context, request PlayersListRequestObject) (PlayersListResponseObject, error)
@@ -2231,30 +2180,6 @@ func (sh *strictHandler) Healthcheck(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// PlayerColors operation middleware
-func (sh *strictHandler) PlayerColors(w http.ResponseWriter, r *http.Request) {
-	var request PlayerColorsRequestObject
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.PlayerColors(ctx, request.(PlayerColorsRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "PlayerColors")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(PlayerColorsResponseObject); ok {
-		if err := validResponse.VisitPlayerColorsResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
 // PlayersList operation middleware
 func (sh *strictHandler) PlayersList(w http.ResponseWriter, r *http.Request, params PlayersListParams) {
 	var request PlayersListRequestObject
@@ -2414,28 +2339,27 @@ func (sh *strictHandler) ScrepColors(w http.ResponseWriter, r *http.Request) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"3Flfb9s2EP8qAjegGyBH2brtwW9bg6VBW7So0b2kgXCWTjYbimR5x3SCoe8+kLId/5HtNPMwNy9RxDse",
-	"7373l/JMFKa2RqNmEsOZsOCgRkbXvSlo0L3CJrxILYbCAk9FKjTUKIYr9FQ4/Oylw1IM2XlMBRVTrCFs",
-	"5MYGZmIn9US0beANO68udohdkvdJrYyrgcVQSM2//SLSxTFSM07QibZtF+zRlkvU6GTxdvwJCw4LUJaS",
-	"pdGg3jlj0bFEWhwzl2U65jZd7P4LlMew2Wh8W4nh9Ux877ASQ/Fddg9kNj82Wz+zTWdCMtb0bwRsgHm/",
-	"on09Rre6skTifmlsjELQor1pl0aCc9AcW/YHWwLjpTJjUO+jO/+UitG9MLqSk/f42SPt8UIFijAVdmVp",
-	"JvDvQvkS84CTX4To5uHpko2mxnE+gRp3MAZSHpYjfekZ1L4Ww2vBxuZ3lI8Ns6lFKmpUiCINnsuNzo0O",
-	"L5VDzCvjclBKpMIT5jXYnJBZ6gmJm3QL1U3cRdhwK3UZTy+RCidtgEQMxRuwSdQwYZNIHQ07Sz68GSVd",
-	"jlACDhNQX8K/c8PLZBJhV81H/QN4NoNSUgEuUIATqSdI/GOakEme+ZqeJZISbTiB5A6ULMNfj8kUHZ59",
-	"1CLdBsbhxCtwARKjsXmAje1qIl+vAt/vrrTH16s43fRkaBdxr+XYgWtGc/wfF2gdtnkpXX/52jg7LEld",
-	"mcgsWUXuwqEtx8kF0HRswJXJ7++uRCru0FHn2p/Ozs/Og+LGogYrxVA8Pzs/ey7SWA2jIhlYmRWe2NTZ",
-	"WCNn1plKhgNmbbpNJQb2tIPIZjLp21ni2E+yGuxAQWM8Z7NF+W23mYN7BkCETNnYS1UGSPZy1WAPMgwK",
-	"Zw5weS25hyMG+qBTeFDFChNwm2BgDsg6CD6/KsVQXCLvqkex0ZA1mroA+Pn8PDwKoxl1Fz3WKllEYdkn",
-	"Cg6crfSiB5TwrnPEWFlP8bevulXre3TeX0bn/RGJ/zBlczSNH1a72/WsDn2z/d9h3IiPqeFbbLoYK4Fh",
-	"O4JUVy8yvJtPQDvoDqkAvZu+LPh7om+jNp140PVp+1/F2o6q3c5j7JRCqgZ3i46yEiupY0PpiZpuLqaM",
-	"bqVSO0PiXcc1ikynZqd1hrKZdebqos3s1LDZNpOgtgoHhJwpA+U2g4/ezYLqzU7qVtdajmz9iRSoryWx",
-	"SNduK9fzq8Rnj665v0soWcvA+jUXh7RflKkqwiPJ6iJkTdZyzjo4TPWLDJ32mPJK36F+VKEVAvu45ZhS",
-	"icGFLnRcOLmYentsF8UJ9qhC42PfffvmZGpLzOz1AXN3kl8gg1Qn0SXXy0yfyHuWbGFddxHutXsxmOy1",
-	"/+Wc50kCQIibn5u+SnAqrKEdwI3iNf0BveEOnAS9XtEXl1zzRYs0fhxTyNhzxz2htJoiKJ7uDKaXkVxM",
-	"sbg9nTGja4CDwijj6MCI9KJjOjHdD2n97Q8pBzvLLh20avJfc6s8PWY7hQ9B46Y3LecqOSjCY/G1CGwt",
-	"UqGAOI++Kfvydd9ppXS9xwEVoouFr5C4qscxG30wmo4qscPtePIW/niExJtTy+5stvx1oz2Q6d/qpLI0",
-	"cKVT91ifFVPgAfm6BtccKtVT4NGc88ni0U1vA5ITHW4zeACTbpAbLbmfLC6h8A323947RF4D8eW8VjwB",
-	"LOLH/kOjzCgwncwk07b/DAA=",
+	"3Fjfb9u2E/9XBH6/QDdAjrJ124PftgZLg7ZoUaN7SQPhLJ0sNhTJ8k7pBEP/+0BKdvxDttPMQ928xBH5",
+	"4ZH3ueP94FxkprJGo2YS47mw4KBCRtd9KWjQvcLGf0gtxsIClyIWGioU45X5WDj8XEuHuRizqzEWlJVY",
+	"gV/IjfVgYif1TLStx/qVVxc7xC6n90ktjKuAxVhIzb/9IuLFNlIzztCJtm0X8KDLJWp0Mns7/YQZ+wHI",
+	"c8nSaFDvnLHoWCIttullmQ7cxovVf4Gq0S82Gt8WYnw9F/93WIix+F9yT2TSb5us79nGcyEZK/o3AjbI",
+	"vB/RdTVFtzqyZOJ+aGqMQtCivWmXSoJz0Bxb9gebA+OlMlNQ74M5/5SK0b0wupCz9/i5RtpjhQIUYSzs",
+	"ytBc4N+ZqnNMPU/1wkU3N4+XMCqN43QGFe4A+qnUD4f5pWVQ15UYXws2Nr2jdGqYTSViUaFCFLG3XGp0",
+	"arT/KBxiWhiXglIiFjVhWoFNCZmlnpG4ibdY3eRd+AW3Uudh9xwpc9J6SsRYvAEbhRNGbCKpg2Jn0Yc3",
+	"k6i7IxSBwwjUF/9vr3gezQLtqvmof4CazSiXlIHzM8CR1DMk/jGOyETP6oqeRZIibTiC6A6UzP3fGqMS",
+	"HZ591CLeJsbhrFbgPCVGY/MAHdvVi3y9SvywueIBW6/ydDNwQzuPey2nDlwz6fl/nKN13Ka5dMPha2Nv",
+	"PyR1YQJYsgrozKHNp9EFUDk14PLo93dXIhZ36Kgz7U9n52fn/uDGogYrxVg8Pzs/ey7iEA3DQRKwMslq",
+	"YlMlU42cWGcK6TeYt/H2LDFwTTsm2cxmQys94yMgQqZkWkuVey33oiqwBwGjzJkDqFpLHkAE3x11JhgV",
+	"IWh4KmbowZ4sB96MV7kYi0vkXSEm5A6yRlNn05/Pz/1PZjSj7hzCWiWzICz5RN4m85X08oCo3CWDYP71",
+	"W/v2VTdq64Ez74+MfcpD4j9M3hztxA8Lx+36RfWpsP3mNG74R2n4FpvOx3Jg2PYg1YWABO/6ombHvEPK",
+	"QO+eX8bwPd63EW5O3OmGTvtf+dqOQNz2PnZKLlWBu0VHSY6F1CFHDHhNV+pSQrdSqZ0u8a5DTQLo1PS0",
+	"zlAyt85cXbSJLQ2bbTUJKqtwRMiJMpBvA+pg3cQfvdk5u5WIllXY8EXys68lsYjXGpDrvjv4XKNr7tsD",
+	"JSvpoV/TC8TDokxREB5JVucha7KWpdPB+mhYpM+0x5SX1x3rRxVaIHAdlhxTKjE4n4WOSydnZW2PbaJQ",
+	"lB5VaPjZ10LfnExsCTc7mS9a9nbvJb9ABqlOIkuuh5khkfeQZKFd19sO6r0oTPbq/7LHPEkCCHHzBemr",
+	"BMfCGtpB3CR03g/IDXfgJOj1iL7oW80XLeLw3qWQcaBtPaFrVSIoLnc608swnZWY3Z5OmdGXSIeKo+8+",
+	"0R+MzrvOoFWT/ppaVdNjlpN/H5k2g67dH8lB5n8WjyhgKxELBcRpsE0+5PP7dvMvIEPbAWWi84WvkLh6",
+	"jmMmS680HVVix9vx5C3s8QiJN6d2u5P58tG/PXDTv9dsv1RwJdsNaJ9kJfCI6qoC1xyg4kUJPOmRT5aP",
+	"rgIakZxp3xHgAU66YmiyRD9ZXnzgG+3vgDtGXgPxZR8rngAX4Q18lBll9hQFEw960WG+faxr238GAA==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

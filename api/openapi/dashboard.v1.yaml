@@ -166,24 +166,6 @@ paths:
               schema:
                 type: string
                 format: binary
-  /api/custom/debug/map-layout/{replayID}:
-    get:
-      operationId: debugMapLayout
-      tags: [operational]
-      summary: Debug map-layout dump for a replay. Served by a hand-written handler (not generated).
-      parameters:
-        - name: replayID
-          in: path
-          required: true
-          schema:
-            type: string
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/GenericValue"
   /api/custom/markers/definitions:
     get:
       operationId: markersDefinitions
@@ -585,16 +567,6 @@ paths:
       - $ref: "#/components/parameters/playerKey"
     get:
       operationId: playerHotkeySignature
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/GenericValue"
-  /api/player-colors:
-    get:
-      operationId: playerColors
       responses:
         "200":
           description: OK

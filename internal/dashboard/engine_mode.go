@@ -61,13 +61,6 @@ func coverageOf(replays []*library.Replay) engineCoverage {
 	return c
 }
 
-func (d *Dashboard) engineCoverage() engineCoverage {
-	if d.library == nil {
-		return engineCoverage{}
-	}
-	return coverageOf(d.library.lib.View().Replays())
-}
-
 func (d *Dashboard) playerEngineCoverage(playerKey string) engineCoverage {
 	if d.library == nil {
 		return engineCoverage{}

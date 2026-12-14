@@ -138,16 +138,6 @@ func playersLabel(r *library.Replay) string {
 	return strings.Join(names, ", ")
 }
 
-func replayWinnerKnown(r *library.Replay) bool {
-	for i := range r.Players {
-		p := &r.Players[i]
-		if humanNonObserver(p) && p.TeamOutcome() == models.OutcomeWon {
-			return true
-		}
-	}
-	return false
-}
-
 func winnersLabel(r *library.Replay) string {
 	names := make([]string, 0, len(r.Players))
 	for i := range r.Players {

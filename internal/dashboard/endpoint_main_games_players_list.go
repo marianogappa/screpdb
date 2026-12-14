@@ -1,9 +1,7 @@
 package dashboard
 
 import (
-	"net/http"
 	"slices"
-	"strconv"
 	"strings"
 
 	dashboarddb "github.com/marianogappa/screpdb/internal/dashboard/db"
@@ -89,39 +87,6 @@ func buildPlayersQuery(filters workflowPlayersListFilters, sortSpec workflowPlay
 	}
 }
 
-func parseWorkflowPlayersListFilters(r *http.Request) workflowPlayersListFilters {
-	filters := workflowPlayersListFilters{
-		NameContains:      strings.TrimSpace(r.URL.Query().Get("name")),
-		LastPlayedBuckets: parseCSVQueryValues(r.URL.Query()["last_played"], true),
-		Races:             parseCSVQueryValues(r.URL.Query()["races"], true),
-		ApmBuckets:        parseCSVQueryValues(r.URL.Query()["apm"], true),
-		GamesBuckets:      parseCSVQueryValues(r.URL.Query()["games"], true),
-	}
-	onlyFivePlus := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("only_5_plus")))
-	if onlyFivePlus == "1" || onlyFivePlus == "true" || onlyFivePlus == "on" || onlyFivePlus == "yes" {
-		filters.OnlyFivePlus = true
-	}
-	return filters
-}
-
-func parseWorkflowPlayersListSort(r *http.Request) workflowPlayersListSort {
-	sortBy := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("sort_by")))
-	sortDir := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("sort_dir")))
-	columnBySortBy := map[string]string{
-		"name":        "player_name",
-		"race":        "race",
-		"games":       "games_played",
-		"apm":         "average_apm",
-		"last_played": "last_played_days_ago",
-	}
-	column, ok := columnBySortBy[sortBy]
-	if !ok {
-		column = "games_played"
-	}
-	desc := sortDir != "asc"
-	return workflowPlayersListSort{Column: column, Desc: desc}
-}
-
 func (d *Dashboard) workflowPlayersListFilterOptions(query dashboarddb.PlayersQuery) (workflowPlayersListFilterOptions, error) {
 	result := workflowPlayersListFilterOptions{
 		Races: []workflowPlayersListFilterOption{},
@@ -202,56 +167,6 @@ func playersGamesLabel(key string) string {
 	return key
 }
 
-func parseOptionalInt64Query(r *http.Request, key string) (int64, bool) {
-	value := strings.TrimSpace(r.URL.Query().Get(key))
-	if value == "" {
-		return 0, false
-	}
-	parsed, err := strconv.ParseInt(value, 10, 64)
-	if err != nil {
-		return 0, false
-	}
-	return parsed, true
-}
-
-func parseOptionalFloatQuery(r *http.Request, key string) (float64, bool) {
-	value := strings.TrimSpace(r.URL.Query().Get(key))
-	if value == "" {
-		return 0, false
-	}
-	parsed, err := strconv.ParseFloat(value, 64)
-	if err != nil {
-		return 0, false
-	}
-	return parsed, true
-}
-
-func prettyWorkflowRaceLabel(value string) string {
-	switch strings.ToLower(strings.TrimSpace(value)) {
-	case "protoss":
-		return "Protoss"
-	case "terran":
-		return "Terran"
-	case "zerg":
-		return "Zerg"
-	default:
-		return "Random"
-	}
-}
-
-func parseWorkflowGamesListFilters(r *http.Request) workflowGamesListFilters {
-	return workflowGamesListFilters{
-		PlayerKeys:      parseCSVQueryValues(r.URL.Query()["player"], true),
-		MapNames:        parseCSVQueryValues(r.URL.Query()["map"], false),
-		DurationBuckets: parseCSVQueryValues(r.URL.Query()["duration"], true),
-		FeaturingKeys:   parseCSVQueryValues(r.URL.Query()["featuring"], true),
-		MatchupKeys:     parseCSVQueryValues(r.URL.Query()["matchup"], true),
-		MapKindKeys:     parseCSVQueryValues(r.URL.Query()["map_kind"], true),
-		NameContains:    strings.TrimSpace(r.URL.Query().Get("name")),
-		OnlyStarred:     len(parseCSVQueryValues(r.URL.Query()["starred"], true)) > 0,
-	}
-}
-
 func parseCSVQueryValues(values []string, forceLower bool) []string {
 	dedup := map[string]struct{}{}
 	out := []string{}
@@ -289,17 +204,6 @@ func (d *Dashboard) buildGamesQuery(filters workflowGamesListFilters) dashboardd
 		MapKindKeys:     filters.MapKindKeys,
 		NameContains:    filters.NameContains,
 	}
-}
-
-func buildInClausePlaceholders(size int) string {
-	if size <= 0 {
-		return ""
-	}
-	parts := make([]string, 0, size)
-	for i := 0; i < size; i++ {
-		parts = append(parts, "?")
-	}
-	return strings.Join(parts, ", ")
 }
 
 func (d *Dashboard) populateWorkflowGameListPlayers(items []workflowGameListItem) error {

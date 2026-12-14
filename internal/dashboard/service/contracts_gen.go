@@ -18,7 +18,6 @@ type DashboardService interface {
 	GameHotkeys(ctx context.Context, request apigen.GameHotkeysRequestObject) (HandlerResult, error)
 	GameSee(ctx context.Context, request apigen.GameSeeRequestObject) (HandlerResult, error)
 	Healthcheck(ctx context.Context, request apigen.HealthcheckRequestObject) (HandlerResult, error)
-	PlayerColors(ctx context.Context, request apigen.PlayerColorsRequestObject) (HandlerResult, error)
 	PlayersList(ctx context.Context, request apigen.PlayersListRequestObject) (HandlerResult, error)
 	PlayerDetail(ctx context.Context, request apigen.PlayerDetailRequestObject) (HandlerResult, error)
 	PlayerChatSummary(ctx context.Context, request apigen.PlayerChatSummaryRequestObject) (HandlerResult, error)

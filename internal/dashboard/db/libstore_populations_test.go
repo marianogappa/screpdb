@@ -279,44 +279,6 @@ func TestLibStorePlayerPopulationsSkipObserversAndNonHumans(t *testing.T) {
 	if len(rows) != 1 || rows[0].PlayerKey != "flash" {
 		t.Fatalf("rows = %+v, want only the human non-observer", rows)
 	}
-	colors, err := s.ListTopPlayerColorRows(ctx)
-	if err != nil {
-		t.Fatalf("ListTopPlayerColorRows: %v", err)
-	}
-	// The colour rows count every non-observer slot, non-human ones included.
-	if len(colors) != 2 {
-		t.Fatalf("colour rows = %+v, want the two non-observer slots", colors)
-	}
-	for _, row := range colors {
-		if row.PlayerKey == "artosis" {
-			t.Fatalf("an observer reached the colour rows: %+v", colors)
-		}
-	}
-}
-
-func TestLibStoreListTopPlayerColorRowsRanksAndCaps(t *testing.T) {
-	replays := []*library.Replay{
-		librarytest.Replay(librarytest.WithPlayer("Flash")),
-		librarytest.Replay(librarytest.WithPlayer("Flash")),
-	}
-	for i := 0; i < 20; i++ {
-		replays = append(replays, librarytest.Replay(librarytest.WithPlayer(string(rune('a'+i))+"player")))
-	}
-	s := newTestLibStore(t, replays...)
-
-	rows, err := s.ListTopPlayerColorRows(context.Background())
-	if err != nil {
-		t.Fatalf("ListTopPlayerColorRows: %v", err)
-	}
-	if len(rows) != 15 {
-		t.Fatalf("rows = %d, want the 15-row cap", len(rows))
-	}
-	if rows[0].PlayerKey != "flash" || rows[0].Games != 2 {
-		t.Fatalf("top row = %+v, want flash with 2 games", rows[0])
-	}
-	if rows[1].PlayerKey != "aplayer" {
-		t.Fatalf("second row = %+v, want the key tie-break", rows[1])
-	}
 }
 
 func TestLibStoreListPlayerApmAggregates(t *testing.T) {

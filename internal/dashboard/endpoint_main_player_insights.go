@@ -2,14 +2,10 @@ package dashboard
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
-	"net/http"
 	"regexp"
 	"sort"
-	"strconv"
 	"strings"
-	"unicode"
 
 	db "github.com/marianogappa/screpdb/internal/dashboard/db"
 )
@@ -45,26 +41,6 @@ func parseCommandUnitNames(unitType *string, unitTypes *string) []string {
 		}
 	}
 	return names
-}
-
-func unitNameAliases(name string) []string {
-	base := normalizeUnitName(name)
-	if base == "" {
-		return nil
-	}
-	aliases := map[string]struct{}{
-		base: {},
-	}
-	for _, prefix := range []string{"terran", "zerg", "protoss"} {
-		if strings.HasPrefix(base, prefix) && len(base) > len(prefix) {
-			aliases[strings.TrimPrefix(base, prefix)] = struct{}{}
-		}
-	}
-	out := make([]string, 0, len(aliases))
-	for key := range aliases {
-		out = append(out, key)
-	}
-	return out
 }
 
 func normalizeUnitName(value string) string {
@@ -308,45 +284,6 @@ func matchupConfidenceForGames(games int64) string {
 	}
 }
 
-func workflowSkipGenericTargetedOrder(name string) bool {
-	switch workflowCanonicalOutlierName(name) {
-	case "attackmove", "attack1", "move", "patrol", "stop", "holdposition":
-		return true
-	default:
-		return false
-	}
-}
-
-func workflowCanonicalOutlierName(name string) string {
-	normalized := strings.ToLower(strings.TrimSpace(name))
-	if normalized == "" {
-		return ""
-	}
-	var b strings.Builder
-	b.Grow(len(normalized))
-	for _, r := range normalized {
-		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
-			b.WriteRune(r)
-		}
-	}
-	return b.String()
-}
-
-func primaryRaceFromBreakdown(breakdown []workflowPlayerRaceBreakdown) string {
-	if len(breakdown) == 0 {
-		return ""
-	}
-	bestRace := strings.TrimSpace(breakdown[0].Race)
-	bestGames := breakdown[0].GameCount
-	for _, race := range breakdown[1:] {
-		if race.GameCount > bestGames {
-			bestRace = strings.TrimSpace(race.Race)
-			bestGames = race.GameCount
-		}
-	}
-	return bestRace
-}
-
 func (d *Dashboard) playerNameForKey(playerKey string) (string, error) {
 	playerName, err := d.dbStore.GetPlayerNameByKey(d.ctx, playerKey)
 	if err != nil {
@@ -519,7 +456,6 @@ func splitSequence(seq string) []string {
 	return strings.Split(trimmed, " -> ")
 }
 
-var uppercaseSplitter = regexp.MustCompile(`([a-z0-9])([A-Z])`)
 var workflowChatWordSplitter = regexp.MustCompile(`[a-z][a-z0-9']+`)
 
 var workflowChatStopWords = map[string]struct{}{
@@ -530,30 +466,6 @@ var workflowChatStopWords = map[string]struct{}{
 	"them": {}, "they": {}, "this": {}, "to": {}, "too": {}, "us": {}, "was": {}, "we": {}, "were": {}, "what": {}, "when": {},
 	"where": {}, "who": {}, "why": {}, "with": {}, "you": {}, "your": {}, "yours": {},
 	"gl": {}, "hf": {}, "wp": {}, "pls": {}, "plz": {}, "ok": {}, "yes": {}, "no": {}, "nah": {}, "lol": {},
-}
-
-func prettySplitUppercase(value string) string {
-	trimmed := strings.TrimSpace(value)
-	if trimmed == "" {
-		return ""
-	}
-	withSpaces := uppercaseSplitter.ReplaceAllString(trimmed, `$1 $2`)
-	var out []rune
-	prevSpace := false
-	for _, r := range withSpaces {
-		isSpace := unicode.IsSpace(r)
-		if isSpace {
-			if prevSpace {
-				continue
-			}
-			prevSpace = true
-			out = append(out, ' ')
-			continue
-		}
-		prevSpace = false
-		out = append(out, r)
-	}
-	return strings.TrimSpace(string(out))
 }
 
 func (d *Dashboard) buildPlayerChatSummary(playerKey string) (workflowPlayerChatSummary, error) {
@@ -660,64 +572,6 @@ func summarizeChatExamples(messages []string, maxItems int) []string {
 	return result
 }
 
-func buildPlayerNarrativeHints(player workflowPlayerOverview) []string {
-	hints := []string{
-		fmt.Sprintf("%s appears in %d games with a %.1f%% win rate.", player.PlayerName, player.GamesPlayed, player.WinRate*100),
-	}
-	if player.HotkeyUsageRate > 0 {
-		hints = append(hints, fmt.Sprintf("Hotkeys appear in %.1f%% of this player's games.", player.HotkeyUsageRate*100))
-	}
-	if player.CarrierCommandCount > 0 {
-		hints = append(hints, fmt.Sprintf("Carrier-related commands detected: %d.", player.CarrierCommandCount))
-	}
-	return hints
-}
-
-func parseReplayID(value string) (int64, error) {
-	if strings.TrimSpace(value) == "" {
-		return 0, errors.New("replay ID missing")
-	}
-	replayID, err := strconv.ParseInt(value, 10, 64)
-	if err != nil {
-		return 0, errors.New("replay ID should be numeric")
-	}
-	return replayID, nil
-}
-
-func parsePagination(r *http.Request, defaultLimit, maxLimit int) (int, int) {
-	limit := defaultLimit
-	offset := 0
-	if v := strings.TrimSpace(r.URL.Query().Get("limit")); v != "" {
-		if parsed, err := strconv.Atoi(v); err == nil && parsed > 0 {
-			if parsed > maxLimit {
-				parsed = maxLimit
-			}
-			limit = parsed
-		}
-	}
-	if v := strings.TrimSpace(r.URL.Query().Get("offset")); v != "" {
-		if parsed, err := strconv.Atoi(v); err == nil && parsed >= 0 {
-			offset = parsed
-		}
-	}
-	return limit, offset
-}
-
 func normalizePlayerKey(name string) string {
 	return strings.ToLower(strings.TrimSpace(name))
-}
-
-func decodeAskQuestion(r *http.Request) (string, error) {
-	type askRequest struct {
-		Question string `json:"question"`
-	}
-	var req askRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		return "", errors.New("invalid request body")
-	}
-	question := strings.TrimSpace(req.Question)
-	if question == "" {
-		return "", errors.New("question is required")
-	}
-	return question, nil
 }
