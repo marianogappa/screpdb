@@ -150,6 +150,7 @@ type Reader interface {
 	// Build orders: where a player's opening buildings went.
 	GetReplayPlayerPlacement(ctx context.Context, replayID, playerID int64) (*ReplayPlayerPlacement, error)
 	ListPlayerBuildOrderPayloads(ctx context.Context, playerKey, featureKey string) ([]PlayerBuildOrderPayload, error)
+	ListGameMilestones(ctx context.Context, replayID int64, bases map[int64][]int) ([]PlayerMilestones, error)
 
 	// Bnet: the distilled Battle.net profile store and the game archive.
 	GetBnetProfile(ctx context.Context, toon string, gateway int64) (*persist.BnetProfile, error)

@@ -4,6 +4,7 @@ import { useT, t, getLocale } from './lib/i18nContext';
 import { youTemplate } from './lib/youTemplate';
 import { slugKey } from './lib/i18n';
 import { turningPointSentence } from './lib/turningPoint';
+import { milestoneName } from './lib/milestoneLanes';
 import { localizeBaseName, localizeOpenField, localizePlace } from './lib/baseNames';
 import { countryCodeToFlag, countryCodeToName } from './lib/countries';
 import GlobalReplayFilterModal from './components/GlobalReplayFilterModal';
@@ -24,6 +25,7 @@ import NoValue from './components/NoValue';
 import { StarButton, StarNoteInput } from './components/GameStar';
 import LanguageSwitcher from './components/LanguageSwitcher';
 import TimingExplorer from './components/charts/TimingExplorer';
+import MilestoneLanes from './components/charts/MilestoneLanes';
 import BuildOrderColumns, { BuildOrderReferenceSwitch, MIN_PLAYER_GAMES, buildOrderLabel, hasPlayerReference } from './components/charts/BuildOrderColumns';
 import MutaliskTimingChart from './components/charts/MutaliskTimingChart';
 import MutaliskWave from './components/charts/MutaliskWave';
@@ -675,21 +677,43 @@ const rebuiltClause = (event) => {
   return fell > 0 ? [{ key: 'events.fragment.rebuilt', params: { time: formatDuration(fell) } }] : [];
 };
 
+// consequenceClause says whether a rush or gas steal arguably slowed either player's timings, with no
+// seconds: they are measured against progamers, which overstates how precise that is for anyone else.
+const consequenceClause = (event) => {
+  const c = event?.consequence;
+  if (!c) return null;
+  const named = (m) => (m ? milestoneName(t, m.key, m.kind, m.subject) : '');
+  const milestone = named(c.victim_slowed);
+  const actorMilestone = named(c.actor_slowed);
+  let kind = '';
+  if (milestone && actorMilestone) kind = 'bothSlowed';
+  else if (milestone) kind = 'victimSlowed';
+  else if (c.victim_on_schedule && actorMilestone) kind = 'onScheduleActorSlowed';
+  else if (c.victim_on_schedule) kind = 'victimOnSchedule';
+  else if (actorMilestone) kind = 'actorSlowed';
+  return kind ? { key: `events.consequence.${kind}`, victim: c.victim, params: { milestone, actorMilestone } } : null;
+};
+
 const gameEventDescription = (event, registry) => {
   const lead = gameEventLeadDescription(event, registry);
   const target = String(event?.target?.name || '').trim();
-  return [...rebuiltClause(event), ...combinedClauses(event)].reduce((text, c) => text + t(c.key, { target, ...c.params }), String(lead));
+  const text = [...rebuiltClause(event), ...combinedClauses(event)].reduce((out, c) => out + t(c.key, { target, ...c.params }), String(lead));
+  const consequence = consequenceClause(event);
+  if (!consequence) return text;
+  return text + t(consequence.key, { victim: String(consequence.victim?.name || '').trim(), actor: String(event?.actor?.name || '').trim(), ...consequence.params });
 };
 
 const renderGameEventDescription = (event, registry, playerRaceByID) => {
   const lead = renderGameEventLeadDescription(event, registry, playerRaceByID);
   const clauses = [...rebuiltClause(event), ...combinedClauses(event)];
-  if (clauses.length === 0) return lead;
+  const consequence = consequenceClause(event);
+  if (clauses.length === 0 && !consequence) return lead;
   const targetSpan = gamePlayerNameSpan(event?.target, 'ct');
   return (
     <>
       {lead}
       {clauses.map((c, i) => <React.Fragment key={`clause-${i}`}>{youFill(c.key, { target: targetSpan, ...c.params }, { target: event?.target })}</React.Fragment>)}
+      {consequence ? youFill(consequence.key, { victim: gamePlayerNameSpan(consequence.victim, 'cv'), actor: gamePlayerNameSpan(event?.actor, 'ca'), ...consequence.params }, { victim: consequence.victim, actor: event?.actor }) : null}
     </>
   );
 };
@@ -993,6 +1017,10 @@ const gameEventLeadDescription = (event, registry) => {
     return actor ? t('events.sentence.formsAlliance', { actor }) : t('events.alliance');
   }
   if (eventType === 'team_stacking_detected') return t('events.teamStackingDetected');
+  if (eventType === 'gas_steal') {
+    if (actor && target) return t('events.sentence.gasStealAt', { actor, target });
+    return actor ? t('events.sentence.gasSteal', { actor }) : t('events.gasSteal');
+  }
   if (eventType === 'manner_pylon') {
     if (actor && target) return t('events.sentence.mannerPylonAt', { actor, target });
     return actor ? t('events.sentence.mannerPylon', { actor }) : t('events.mannerPylon');
@@ -1679,6 +1707,10 @@ const renderGameEventLeadDescription = (event, registry, playerRaceByID) => {
     return actorName ? fill('events.sentence.formsAlliance', { actor: actorSpan }) : t('events.alliance');
   }
   if (eventType === 'team_stacking_detected') return t('events.teamStackingDetected');
+  if (eventType === 'gas_steal') {
+    if (actorName && targetName) return fill('events.sentence.gasStealAt', { actor: actorSpan, target: targetSpan });
+    return actorName ? fill('events.sentence.gasSteal', { actor: actorSpan }) : t('events.gasSteal');
+  }
   if (eventType === 'manner_pylon') {
     if (actorName && targetName) return fill('events.sentence.mannerPylonAt', { actor: actorSpan, target: targetSpan });
     return actorName ? fill('events.sentence.mannerPylon', { actor: actorSpan }) : t('events.mannerPylon');
@@ -4661,8 +4693,18 @@ function App() {
   }, [mainGame, mainGameBuildOrder]);
   const [mainBuildOrderReference, chooseBuildOrderReference] = useStoredSetting(getStoredBuildOrderReference, saveBuildOrderReference);
   const mainBuildOrderIsYou = isYouPlayer(mainGame?.players?.find((p) => p.player_id === mainBuildOrderView?.group?.player_id));
-  const mainBuildOrderHasPlayerReference = Boolean(mainBuildOrderView?.group && hasPlayerReference(mainBuildOrderView.group));
+  const mainMilestones = (mainGame?.milestones || []).find((m) => m.player_id === mainBuildOrderView?.group?.player_id) || null;
+  const mainBuildOrderHasPlayerReference = Boolean(mainBuildOrderView?.group && hasPlayerReference(mainBuildOrderView.group))
+    || Boolean(mainMilestones?.rows?.some((row) => row.usual));
   const mainBuildOrderShownReference = mainBuildOrderHasPlayerReference ? mainBuildOrderReference : 'pro';
+  const mainBuildOrderSwitch = mainBuildOrderView ? (
+    <BuildOrderReferenceSwitch
+      reference={mainBuildOrderShownReference}
+      onChange={chooseBuildOrderReference}
+      playerLabel={mainBuildOrderIsYou ? t('chart.bo.ref.yours') : t('chart.bo.ref.player', { name: mainBuildOrderView.group.name })}
+      playerUnavailable={mainBuildOrderHasPlayerReference ? null : t('chart.bo.ref.playerUnavailable', { games: MIN_PLAYER_GAMES })}
+    />
+  ) : null;
   const mainGameIsEngine = mainGame?.mode === 'engine';
   const mainGameHasSkill = mainGame?.skill_status === 'ok';
   const mainGameSkillUnratedReason = { too_short: 'skill.status.tooShort', custom_rules: 'skill.status.customRules' }[mainGame?.skill_status];
@@ -7254,12 +7296,7 @@ function App() {
                               </button>
                             ))}
                           </div>
-                          <BuildOrderReferenceSwitch
-                            reference={mainBuildOrderShownReference}
-                            onChange={chooseBuildOrderReference}
-                            playerLabel={mainBuildOrderIsYou ? t('chart.bo.ref.yours') : t('chart.bo.ref.player', { name: mainBuildOrderView.group.name })}
-                            playerUnavailable={mainBuildOrderHasPlayerReference ? null : t('chart.bo.ref.playerUnavailable', { games: MIN_PLAYER_GAMES })}
-                          />
+                          {mainBuildOrderSwitch}
                         </div>
                         <div className="bo-header">
                           <h3 className="bo-title">
@@ -7302,6 +7339,22 @@ function App() {
                           nameByPlayerId={new Map(mainGamePlayers.map((p) => [p.player_id, p.name]))}
                           mapAlt={t('events.mapAlt', { map: mainGame?.map_name })}
                         />
+                        {(() => {
+                          const playerId = mainBuildOrderView.group.player_id;
+                          const own = mainMilestones;
+                          const opponent = mainGamePlayers.find((p) => p.player_id !== playerId && (mainGame?.milestones || []).some((m) => m.player_id === p.player_id));
+                          return own ? (
+                            <MilestoneLanes
+                              rows={own.rows}
+                              reference={mainBuildOrderShownReference}
+                              color={playerColorToCss(mainGamePlayers.find((p) => p.player_id === playerId)?.color)}
+                              opponentColor={playerColorToCss(opponent?.color)}
+                              opponentName={opponent?.name || ''}
+                              drift={own.drift}
+                              switcher={mainBuildOrderSwitch}
+                            />
+                          ) : null;
+                        })()}
                       </div>
                     ) : (
                       <div className="workflow-card">

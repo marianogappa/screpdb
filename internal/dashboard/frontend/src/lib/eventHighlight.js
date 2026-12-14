@@ -2,7 +2,7 @@ import { normalizeUnitName } from './gameAssets.js';
 
 const TILE = 32;
 const REACH = 4 * TILE;
-const SINGLE_NEAR_POINT = new Set(['expansion', 'proxy_gate', 'manner_pylon']);
+const SINGLE_NEAR_POINT = new Set(['expansion', 'proxy_gate', 'manner_pylon', 'gas_steal']);
 const NOT_HIGHLIGHTED = new Set(['player_start', 'leave_game', 'player_dropped', 'player_stopped_playing', 'long_supply_block', 'became_terran', 'nuke']);
 
 // The engine and the replay name a Siege Tank three ways; the highlight only cares that it is one.

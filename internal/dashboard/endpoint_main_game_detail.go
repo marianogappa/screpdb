@@ -121,7 +121,11 @@ func (d *Dashboard) buildWorkflowGameDetail(replayID int64) (workflowGameDetail,
 		return detail, err
 	}
 	d.applyEngineResearch(&detail)
+	d.applyEngineGas(&detail)
 	if err := d.populateMarkersForGameDetail(&detail); err != nil {
+		return detail, err
+	}
+	if err := d.populateMilestonesForGameDetail(&detail); err != nil {
 		return detail, err
 	}
 	if err := d.populateMutaliskTimingForGameDetail(&detail); err != nil {
@@ -593,6 +597,8 @@ func buildUnitsBySlice(detail *workflowGameDetail, rows []unitProductionRow) {
 	}
 }
 
+const maxGasTimings = 4
+
 func (d *Dashboard) populateTimingsForGameDetail(detail *workflowGameDetail) error {
 	timings := workflowReplayTimings{}
 	gasRows, err := d.dbStore.ListGasTimingRows(d.ctx, detail.ReplayID)
@@ -604,8 +610,8 @@ func (d *Dashboard) populateTimingsForGameDetail(detail *workflowGameDetail) err
 		return err
 	}
 	for i := range gas {
-		if len(gas[i].Points) > 4 {
-			gas[i].Points = gas[i].Points[:4]
+		if len(gas[i].Points) > maxGasTimings {
+			gas[i].Points = gas[i].Points[:maxGasTimings]
 		}
 	}
 	timings.Gas = gas

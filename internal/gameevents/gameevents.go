@@ -56,7 +56,7 @@ var baseWeight = map[string]float64{
 	"nuke": 0.85, "recall": 0.85, "nydus_attack": 0.85,
 	"became_terran": 0.8, "became_zerg": 0.8,
 	"reaver_drop": 0.75, "dt_drop": 0.75, "ht_drop": 0.75, "lurker_drop": 0.75, "cliff_drop": 0.7, "drop": 0.55,
-	"manner_pylon": 0.6,
+	"manner_pylon": 0.6, "gas_steal": 0.55,
 	"attack":       0.45,
 	"worker_kills": 0.45,
 	"expansion":    0.3,
