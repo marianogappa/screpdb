@@ -226,3 +226,6 @@ export function mainRouteSnapshotEqual(searchA, searchB) {
 
 /** A build order section's key in the `bo` parameter: one player's one build order. */
 export const buildOrderKey = (bo) => `${bo?.player_id}:${bo?.feature_key}`;
+
+/** The Game Events tab keeps a tab state after the game page closes, so its page-wide effects need both. */
+export const gameEventsOpen = (activeView, gameTab) => activeView === 'game' && gameTab === 'events';
