@@ -64,7 +64,7 @@ func Snapshots(ctx context.Context, replay []byte, data *Data, seconds []int) (m
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		frame := int32(sec * EconomyEveryFrames)
+		frame := FrameAt(sec)
 		if frame > e.EndFrame() {
 			break
 		}

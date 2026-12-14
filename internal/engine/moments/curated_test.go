@@ -9,7 +9,7 @@ import (
 	"github.com/marianogappa/screpdb/internal/engine"
 )
 
-func f(sec int) int32 { return int32(sec * framesPerSecond) }
+func f(sec int) int32 { return engine.FrameAt(sec) }
 
 // A two-player map: mains at the top-left and bottom-right, a natural beside each, one open expansion.
 var testBases = []Base{

@@ -70,7 +70,7 @@ func (g *game) forgeKills(zerg, prot int8, from, to int) []ForgeKill {
 				continue
 			}
 			if sec := second(d.Frame); sec >= from && sec <= to {
-				out = append(out, ForgeKill{Upgrade: r.ID, Level: int(max(r.Level, 1)), Start: second(r.Start), Second: sec, CostLost: d.Frame-r.Cancel <= framesPerSecond, X: d.X, Y: d.Y})
+				out = append(out, ForgeKill{Upgrade: r.ID, Level: int(max(r.Level, 1)), Start: second(r.Start), Second: sec, CostLost: d.Frame-r.Cancel <= engine.FrameAt(1), X: d.X, Y: d.Y})
 			}
 			break
 		}

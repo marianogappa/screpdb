@@ -32,7 +32,7 @@ func TestSnapshotBasesNamesWhoHoldsWhat(t *testing.T) {
 	nexus := uint16(bwgame.UnitTypesProtossNexus)
 	dg := &engine.Digest{
 		Initial:     []engine.InitialUnit{{Unit: 1, Type: hatch, Owner: 0, X: 300, Y: 300}, {Unit: 2, Type: nexus, Owner: 1, X: 3700, Y: 3700}},
-		Productions: []engine.Production{{Owner: 1, Type: nexus, Unit: 3, X: 900, Y: 400, Start: 200 * engine.EconomyEveryFrames, Complete: engine.NoFrame, Cancel: engine.NoFrame}},
+		Productions: []engine.Production{{Owner: 1, Type: nexus, Unit: 3, X: 900, Y: 400, Start: engine.FrameAt(200), Complete: engine.NoFrame, Cancel: engine.NoFrame}},
 	}
 	halls := []moments.Hall{
 		{Type: hatch, Owner: 0, X: 300, Y: 300, Complete: true},
@@ -68,7 +68,7 @@ func TestLeaverBaseIsWhereTheyLastHeldGround(t *testing.T) {
 	}
 	hatch := uint16(bwgame.UnitTypesZergHatchery)
 	nexus := uint16(bwgame.UnitTypesProtossNexus)
-	sec := func(s int32) int32 { return s * engine.EconomyEveryFrames }
+	sec := func(s int) int32 { return engine.FrameAt(s) }
 	dg := &engine.Digest{
 		Initial: []engine.InitialUnit{{Unit: 1, Type: hatch, Owner: 0, X: 300, Y: 300}, {Unit: 2, Type: nexus, Owner: 1, X: 3700, Y: 3700}},
 		Productions: []engine.Production{

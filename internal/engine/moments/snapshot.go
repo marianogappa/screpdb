@@ -81,7 +81,7 @@ func SnapshotAt(d *engine.Digest, sec int) Snapshot {
 		default:
 			b := &Building{Type: pr.Type, Owner: pr.Owner, X: pr.X, Y: pr.Y}
 			if pr.Complete != engine.NoFrame && pr.Complete > pr.Start {
-				b.Progress = float64(int32(sec*framesPerSecond)-pr.Start) / float64(pr.Complete-pr.Start)
+				b.Progress = float64(engine.FrameAt(sec)-pr.Start) / float64(pr.Complete-pr.Start)
 			}
 			track(pr.Unit, b)
 		}

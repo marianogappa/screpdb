@@ -1,6 +1,7 @@
 package moments
 
 import (
+	"math"
 	"slices"
 	"testing"
 
@@ -523,7 +524,7 @@ func TestSnapshotAt(t *testing.T) {
 	}
 
 	s = SnapshotAt(d, 109)
-	if b := find(s, pylon); b == nil || b.Progress != 0.5 {
+	if b := find(s, pylon); b == nil || math.Abs(b.Progress-0.5) > 0.01 {
 		t.Fatalf("a Pylon half way: %+v", b)
 	}
 	if find(s, gate) != nil {

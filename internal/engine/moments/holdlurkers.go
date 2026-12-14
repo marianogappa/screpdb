@@ -13,11 +13,11 @@ const (
 	HoldLurkersFailed    = "failed"
 
 	// Lurkers that open fire within 3 s of each other and 10 tiles apart are one surprise attack.
-	holdLurkersGroupGap   = 3 * framesPerSecond
-	holdLurkersGroupReach = 10 * tile
+	holdLurkersGroupGapSeconds = 3
+	holdLurkersGroupReach      = 10 * tile
 	// A surprise attack's kills are its Lurkers' kills in the 20 s after the first of them opened fire.
-	holdLurkersFollowUp = 20 * framesPerSecond
-	holdLurkersView     = 8 * tile
+	holdLurkersFollowUpSeconds = 20
+	holdLurkersView            = 8 * tile
 	// A surprise that kills 1000 resources of army for less wipes out the army of its time: it can end a game.
 	holdLurkersDecisive = 1000
 )
@@ -46,7 +46,7 @@ func (g *game) holdLurkers() []Event {
 		}
 		group := []engine.LurkerHold{first}
 		used[i] = true
-		for j := i + 1; j < len(released) && released[j].End <= first.End+holdLurkersGroupGap; j++ {
+		for j := i + 1; j < len(released) && released[j].End <= first.End+engine.FrameAt(holdLurkersGroupGapSeconds); j++ {
 			h := released[j]
 			if !used[j] && h.Owner == first.Owner && near(h.X, h.Y, first.X, first.Y, holdLurkersGroupReach) {
 				group = append(group, h)
@@ -71,7 +71,7 @@ func (g *game) surpriseAttack(group []engine.LurkerHold) (Event, bool) {
 	var ds []engine.Death
 	victims := map[int8]int32{}
 	for _, d := range g.deaths {
-		if d.Frame < first.End || d.Frame > first.End+holdLurkersFollowUp {
+		if d.Frame < first.End || d.Frame > first.End+engine.FrameAt(holdLurkersFollowUpSeconds) {
 			continue
 		}
 		if members[d.Killer] && g.enemies(first.Owner, d.Owner) && !notAVictim[d.Type] {

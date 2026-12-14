@@ -75,7 +75,7 @@ func (d *Dashboard) engineDigest(replayID int64) (*engine.Digest, *library.Repla
 	return dg, rec
 }
 
-func frameSecond(frame int32) int64 { return int64(frame) * 42 / 1000 }
+func frameSecond(frame int32) int64 { return int64(engine.Second(frame)) }
 
 // applyEngineToGameDetail swaps the build order, the production timeline and the per-slice unit counts
 // for what the game engine says was made: no phantom builds, real completion times and cancels.
@@ -229,16 +229,17 @@ func populateEconomyCurves(detail *workflowGameDetail, dg *engine.Digest, player
 				Workers:         s.Workers,
 				Bank:            s.Minerals + s.Gas,
 				IncomePerMinute: int32(int64(gathered(s)-gathered(back)) * 60 / span),
-				ProductionIdle:  windowShare(idleAt, int(second), productionIdleWindowSeconds),
+				ProductionIdle:  windowShare(idleAt, j, productionIdleWindowSamples),
 			})
 		}
 		detail.Players[i].EconomyCurve = curve
 	}
 }
 
-const productionIdleWindowSeconds = 30
+// macro's idle series has one value per economy sample, not per second, so it is indexed by sample.
+const productionIdleWindowSamples = 30
 
-// windowShare is the mean of the last window seconds of series as a percentage, or -1 when none are known.
+// windowShare is the mean of the window values of series before end as a percentage, or -1 when none are known.
 func windowShare(series []float64, end, window int) int32 {
 	var sum float64
 	n := 0

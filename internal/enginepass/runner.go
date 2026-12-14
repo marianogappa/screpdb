@@ -848,6 +848,6 @@ func setMutaArrival(ep *library.EnginePlayer, w *moments.MutaWave) {
 	ep.WorkersLostToMutas = uint16(min(w.Game.Workers, math.MaxUint16))
 	ep.TurretLeadOnMutas = library.NoTurretLead
 	if len(w.TurretsReady) > 0 {
-		ep.TurretLeadOnMutas = int16((w.Arrival - slices.Min(w.TurretsReady)) * 42 / 1000)
+		ep.TurretLeadOnMutas = int16(engine.Second(w.Arrival - slices.Min(w.TurretsReady)))
 	}
 }

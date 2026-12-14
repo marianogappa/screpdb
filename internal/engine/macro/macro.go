@@ -11,6 +11,8 @@ import (
 )
 
 const (
+	// A macro "second" is one 24-frame economy sample (1.008 s), the unit the skill norms were fitted on;
+	// convert with engine.Second before showing one as game time.
 	framesPerSecond = engine.EconomyEveryFrames
 	// Openings are scripted and income is tiny before 2:00; including them would score build orders.
 	steadyFromSecond = 120
