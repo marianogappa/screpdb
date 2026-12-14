@@ -120,6 +120,7 @@ import {
   mainRouteHref,
   mainRouteSnapshotEqual,
   buildOrderKey,
+  gameEventsOpen,
   MAIN_GAME_TABS,
   MAIN_PLAYER_TABS,
 } from './lib/mainRoute';
@@ -2739,6 +2740,7 @@ function App() {
   const [selectedPlayerKey, setSelectedPlayerKey] = useState(() => initialMainRoute.playerKey || '');
   const [mainGame, setMainGame] = useState(null);
   const [mainGameTab, setMainGameTab] = useState(() => initialMainRoute.gameTab);
+  const eventsTabOpen = gameEventsOpen(activeView, mainGameTab);
   const [mainGameBuildOrder, setMainGameBuildOrder] = useState(() => initialMainRoute.buildOrder);
   // Which player's name the pointer is on, so the map can pick out their start
   // location. The name column alone carries this: it is the player, so hovering
@@ -4825,7 +4827,7 @@ function App() {
   // Up/Down arrows step through the visible event rows so the map animation can
   // be followed without clicking. Ignored while typing in a text field.
   useEffect(() => {
-    if (mainGameTab !== 'events') return undefined;
+    if (!eventsTabOpen) return undefined;
     const handler = (e) => {
       if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
       const target = e.target;
@@ -4850,16 +4852,16 @@ function App() {
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [mainGameTab, mainEventRows, selectedMainGameEventKeyResolved]);
+  }, [eventsTabOpen, mainEventRows, selectedMainGameEventKeyResolved]);
 
   // Keep the selected row visible in the scrolling events list as arrows move it.
   useEffect(() => {
-    if (mainGameTab !== 'events') return;
+    if (!eventsTabOpen) return;
     const selected = document.querySelector('.workflow-events .workflow-event-row-selected, .workflow-events .workflow-events-section-header--selected');
     if (selected && typeof selected.scrollIntoView === 'function') {
       selected.scrollIntoView({ block: 'nearest' });
     }
-  }, [selectedMainGameEventKeyResolved, mainGameTab]);
+  }, [selectedMainGameEventKeyResolved, eventsTabOpen]);
   const mainGameTeamByPlayerID = useMemo(() => {
     const m = new Map();
     (Array.isArray(mainGamePlayers) ? mainGamePlayers : []).forEach((p) => {
@@ -5361,7 +5363,7 @@ function App() {
   // which the map's height fits the viewport — and hand any leftover width to
   // the events list (rather than leaving slack in a fixed 70% column).
   useLayoutEffect(() => {
-    if (mainGameTab !== 'events') return undefined;
+    if (!eventsTabOpen) return undefined;
     const el = mainEventsLayoutEl;
     if (!el) return undefined;
     const compute = () => {
@@ -5377,21 +5379,21 @@ function App() {
     ro.observe(el);
     window.addEventListener('resize', compute);
     return () => { ro.disconnect(); window.removeEventListener('resize', compute); };
-  }, [mainGameTab, mainEventsLayoutEl, mainEventMapAspect, mainEngineEventSeconds.length]);
+  }, [eventsTabOpen, mainEventsLayoutEl, mainEventMapAspect, mainEngineEventSeconds.length]);
   // The events tab snaps the map and its title to the viewport once scrolled near, and holds there while the
   // reader browses events. It is set before paint, so no other tab ever renders with it and snaps.
   useLayoutEffect(() => {
-    if (mainGameTab !== 'events') return undefined;
+    if (!eventsTabOpen) return undefined;
     document.documentElement.classList.add('events-snap');
     return () => document.documentElement.classList.remove('events-snap');
-  }, [mainGameTab]);
+  }, [eventsTabOpen]);
   // Slide the moving overlays (army icons, drop vessel, narration caption) from
   // the event's source point to its target point. Done via the Web Animations
   // API rather than CSS keyframes because @keyframes can't read the per-event
   // endpoint values; left/top are % of the frame, so this stays correct at any
   // map size. Re-runs on each selection (the elements remount with a fresh key).
   useLayoutEffect(() => {
-    if (mainGameTab !== 'events') return;
+    if (!eventsTabOpen) return;
     const focus = selectedEventFocus;
     if (!focus || !focus.travel) return;
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -5435,12 +5437,12 @@ function App() {
       // Attack / rush / nuke: the army marches to the target.
       run('.workflow-event-map-unit-overlay--travel', [fromXY, toXY], slide);
     }
-  }, [mainGameTab, selectedEventFocus, selectedEventAnimCategory, selectedMainGameEventKeyResolved]);
+  }, [eventsTabOpen, selectedEventFocus, selectedEventAnimCategory, selectedMainGameEventKeyResolved]);
   // The located caption is centred on its focal point; near a map edge a wide
   // line would spill past the frame (which clips). Cap its width to what fits on
   // the tighter side of the point so it wraps to more lines instead of clipping.
   useLayoutEffect(() => {
-    if (mainGameTab !== 'events') return;
+    if (!eventsTabOpen) return;
     const focus = selectedEventFocus;
     const frame = document.querySelector('.workflow-event-map-panel .workflow-event-map-frame');
     const cap = frame && frame.querySelector('.workflow-event-map-narration--located');
@@ -5450,7 +5452,7 @@ function App() {
     const centerX = (focus.to.x / 100) * frameW;
     const avail = 2 * Math.min(centerX, frameW - centerX) - 16;
     cap.style.maxWidth = `${Math.round(Math.max(96, Math.min(240, avail)))}px`;
-  }, [mainGameTab, selectedEventFocus, selectedMainGameEventKeyResolved, mainEventsMapColPx]);
+  }, [eventsTabOpen, selectedEventFocus, selectedMainGameEventKeyResolved, mainEventsMapColPx]);
   // Trained-units overlay (issue #122): a chip with each player's army
   // composition on their largest owned polygon at the selected event's moment.
   // Workers and Overlord are filtered out by the backend.
