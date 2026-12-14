@@ -597,9 +597,10 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
                 ) : (
                   <path
                     key={`kill-${i}`}
-                    d={`M${p.x - 7 * uiScale},${p.y - 7 * uiScale}L${p.x + 7 * uiScale},${p.y + 7 * uiScale}M${p.x + 7 * uiScale},${p.y - 7 * uiScale}L${p.x - 7 * uiScale},${p.y + 7 * uiScale}`}
+                    d={`M${p.x - 5 * uiScale},${p.y - 5 * uiScale}L${p.x + 5 * uiScale},${p.y + 5 * uiScale}M${p.x + 5 * uiScale},${p.y - 5 * uiScale}L${p.x - 5 * uiScale},${p.y + 5 * uiScale}`}
                     stroke="#ff3b3b"
-                    strokeWidth={3 * uiScale}
+                    strokeOpacity={0.55}
+                    strokeWidth={2 * uiScale}
                     strokeLinecap="round"
                   />
                 )))}

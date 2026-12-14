@@ -293,18 +293,18 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 
 <!-- IO-AUDIT:START -->
 ```
-2026-12-14  OK. The Game Events snap and arrow keys apply only while a game page shows Game Events, not after going back to the games list; frontend effects only, no new I/O.
+2026-12-14  OK. Hold Lurkers: the engine pass records burrowed Lurkers holding fire in the digest (EngineVersion 17, background re-pass) and a detector turns their surprise attacks into a game event, pill and turning point; in-memory engine logic writing only to the existing digest cache, no new reads, writes, network calls or file paths.
 ```
 
 <details>
 <summary>Older I/O safety audit entries (click to expand, five most recent)</summary>
 
 ```
+2026-12-14  OK. The Game Events snap and arrow keys apply only while a game page shows Game Events, not after going back to the games list; frontend effects only, no new I/O.
 2026-12-13  OK. Insight card footers say "1 week" instead of a bare "week" in English; catalog copy only, no new I/O.
 2026-12-13  OK. Built-in pro pages refresh every toon of every account the pro is known by, an open page's requests ahead of the background sweep's, since Battle.net lists only the asked toon's games; same bridge client, rate limiter and cache, only which toons are asked and in what order changes.
 2026-12-13  OK. Korean names of progamers move into the embedded pro pack: the players search matches them and pro payloads carry name_ko; pro-pack reads them from the Liquipedia infobox it already fetches, so no new requests and no new runtime I/O. New tests write only to their own temp dirs.
 2026-12-13  OK. Timings tab draws the start circle and dotted lead for every unit, not only slow builds; chart rendering only, no new I/O.
-2026-12-13  OK. The Korean dashboard shows built-in and recognised progamers under their Korean names from a checked-in list; frontend display only, no new I/O.
 ```
 
 </details>

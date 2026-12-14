@@ -235,6 +235,7 @@ const HEADLINE_EVENT_PILLS = [
   { type: 'hydra_bust', icon: 'hydralisk', label: 'insight.hydra_bust' },
   { type: 'vulture_runby', icon: 'vulture', label: 'events.runby' },
   { type: 'zergling_runby', icon: 'zergling', label: 'events.runby' },
+  { type: 'hold_lurkers', icon: 'lurker', label: 'insight.hold_lurkers' },
   { type: 'maelstrom', icon: 'darkarchon', label: 'insight.maelstromMutas', replaces: ['made_maelstrom'] },
   { type: 'carrier_switch', icon: 'carrier', label: 'events.carrierSwitch', replaces: ['carriers'] },
   { type: 'recall', icon: 'arbiter', label: 'events.recall', replaces: ['made_recalls'] },
@@ -563,7 +564,7 @@ const fightSentence = (event, eventType, hasActor, hasTarget, location) => {
 const INSIGHT_TYPES = new Set([
   'elevator', 'eraser', 'defilers_irradiated', 'nydus_denied', 'maelstrom',
   'undetected_cloak', 'undefended_air_harass', 'overlord_hunt', 'lurker_contain', 'overrun',
-  'hydra_bust', 'vulture_runby', 'zergling_runby',
+  'hydra_bust', 'vulture_runby', 'zergling_runby', 'hold_lurkers',
 ]);
 
 const insightUnitName = (event) => {
@@ -629,6 +630,10 @@ const insightSentence = (event, eventType, hasActor, location) => {
         ? { key: 'insight.sentence.maelstrom', params: { count, killed } }
         : { key: 'insight.sentence.maelstromNoKills', params: { count } };
     }
+    case 'hold_lurkers':
+      return event?.result === 'failed'
+        ? { key: 'insight.sentence.holdLurkers.failed', params: {} }
+        : { key: 'insight.sentence.holdLurkers.succeeded', params: { killed: Number(o.killed_units || 0) } };
     case 'vulture_runby':
       return { key: 'insight.sentence.vultureRunby', params: { workers: Number(o.workers || 0) } };
     case 'zergling_runby':

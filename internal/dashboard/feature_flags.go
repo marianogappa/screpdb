@@ -32,6 +32,7 @@ var insightFeatures = map[string]bool{
 	"elevator": true, "eraser": true, "defilers_irradiated": true, "nydus_denied": true,
 	"lurker_contain": true,
 	"hydra_bust":     true, "vulture_runby": true, "zergling_runby": true, "maelstrom": true,
+	"hold_lurkers": true,
 }
 
 // knownFeatureFlags is the allowlist. Writes to anything outside it are

@@ -40,6 +40,10 @@ func fullDigest() *Digest {
 		{Frame: 9000, Viewer: 0, Unit: 8191, Type: 72},
 		{Frame: 15000, Viewer: 7, Unit: 12, Type: 169},
 	}
+	d.LurkerHolds = []LurkerHold{
+		{Lurker: 70000, Owner: 1, X: 1500, Y: 700, Start: 9000, End: 9480, Method: HoldByHoldPosition, Exposed: 12, Released: true},
+		{Lurker: 70001, Owner: 1, X: 1530, Y: 720, Start: 9010, End: 9200, Method: HoldByAttackOrder, Exposed: 1},
+	}
 	d.Drift = Drift{EngineError: "", ErrorFrame: NoFrame, Selects: 4000, MissingSelects: 0, FirstMissing: NoFrame, DesyncFrame: 12000, UnlinkedCommands: 0, LinkedCommands: 5000}
 	return d
 }

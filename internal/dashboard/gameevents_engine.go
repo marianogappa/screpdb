@@ -219,6 +219,7 @@ var plainEventsTold = map[string]map[string]bool{
 	moments.InsightHydraBust:       {"worker_kills": true, "attack": true},
 	moments.InsightVultureRunby:    {"worker_kills": true, "attack": true},
 	moments.InsightZerglingRunby:   {"worker_kills": true, "attack": true},
+	moments.InsightHoldLurkers:     {"worker_kills": true, "attack": true},
 }
 
 // keep is a type never removed: a combined event's own, which a part folded into it may otherwise tell.
