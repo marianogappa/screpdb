@@ -141,6 +141,7 @@
   "server.game_event.bunker_rush.label": "Bunker rush",
   "server.game_event.cannon_rush.label": "Cannon rush",
   "server.game_event.drop.label": "Drop",
+  "server.game_event.gas_steal.label": "Gas steal",
   "server.game_event.mind_control.label": "Mind control",
   "server.game_event.proxy_factory.label": "Proxy factory",
   "server.game_event.proxy_gate.label": "Proxy gateway",

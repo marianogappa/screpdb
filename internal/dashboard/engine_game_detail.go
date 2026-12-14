@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"math"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -151,6 +152,40 @@ func (d *Dashboard) applyEngineResearch(detail *workflowGameDetail) {
 	}
 	detail.Timings.Upgrades = orderedTimingSeries(upgrades, upgradeOrder)
 	detail.Timings.Tech = orderedTimingSeries(tech, techOrder)
+}
+
+var gasBuildings = map[string]bool{"Assimilator": true, "Extractor": true, "Refinery": true}
+
+// applyEngineGas swaps the command-read gas timings for the gas buildings the engine saw started and not
+// cancelled: an extractor trick or repeated build clicks otherwise read as several gas buildings at once.
+func (d *Dashboard) applyEngineGas(detail *workflowGameDetail) {
+	dg, rec := d.engineDigest(detail.ReplayID)
+	if dg == nil {
+		return
+	}
+	playerBySlot := map[int8]int64{}
+	for ordinal, p := range rec.Players {
+		playerBySlot[int8(p.Slot)] = library.PlayerID(rec.ID, uint8(ordinal))
+	}
+	gas, order := initPlayerTimingSeries(detail.Players)
+	for _, pr := range dg.Productions {
+		playerID, ok := playerBySlot[pr.Owner]
+		unit := repcmd.UnitByID(pr.Type)
+		if !ok || pr.Cancel != engine.NoFrame || unit == nil || !gasBuildings[unit.Name] {
+			continue
+		}
+		if s, ok := gas[playerID]; ok {
+			s.Points = append(s.Points, workflowTimingPoint{Second: frameSecond(pr.Start)})
+		}
+	}
+	for _, s := range gas {
+		sort.SliceStable(s.Points, func(i, j int) bool { return s.Points[i].Second < s.Points[j].Second })
+		s.Points = s.Points[:min(len(s.Points), maxGasTimings)]
+		for i := range s.Points {
+			s.Points[i].Order = int64(i + 1)
+		}
+	}
+	detail.Timings.Gas = orderedTimingSeries(gas, order)
 }
 
 const (

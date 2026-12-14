@@ -229,5 +229,19 @@
   "chart.hotkey.typical.versusOne": "vs {race}",
   "chart.hotkey.typical.versusTwo": "vs {first} and {second}",
   "chart.hotkey.medianApm": "median APM",
-  "chart.hotkey.medianApmTip": "Median actions per minute over the games behind this card"
+  "chart.hotkey.medianApmTip": "Median actions per minute over the games behind this card",
+  "chart.milestones.title": "After the opening",
+  "chart.milestones.third": "3rd base",
+  "chart.milestones.fourth": "4th base",
+  "chart.milestones.whyLate": "Why late",
+  "chart.milestones.behind": "{milestone} later than progamers",
+  "chart.milestones.reason.spanTip": "{from} to {to}",
+  "chart.milestones.reason.army": "Army slowed build",
+  "chart.milestones.reason.losses": "Losses slowed build",
+  "chart.milestones.reason.supply": "Supply blocked",
+  "chart.milestones.reason.unspent": "Unspent minerals and gas",
+  "chart.milestones.reason.workers": "Fewer workers",
+  "chart.milestones.reason.gas": "Less gas mined",
+  "chart.milestones.reason.gas_late": "Late first gas",
+  "chart.milestones.reason.seriesTip": "{mine} by {time}, progamers {pro}"
 }

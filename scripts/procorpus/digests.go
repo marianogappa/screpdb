@@ -83,4 +83,20 @@ func (d *Digests) Pass(replay []byte) (dg *engine.Digest, cached bool, err error
 	return dg, false, d.cache.Put(k, digestcache.Entry{Digest: b})
 }
 
+// Readable is Pass, except that a digest an older engine version cached is served when the app still reads
+// that version, instead of running the pass again.
+func (d *Digests) Readable(replay []byte) (dg *engine.Digest, cached bool, err error) {
+	k := d.key(replay)
+	if !d.cache.Has(k) {
+		for v := int32(engine.EngineVersion) - 1; engine.Readable(v); v-- {
+			k.EngineVersion = v
+			if e, ok, err := d.cache.Get(k); err == nil && ok && e.Failed == "" {
+				dg, err := engine.Decode(e.Digest)
+				return dg, true, err
+			}
+		}
+	}
+	return d.Pass(replay)
+}
+
 func (d *Digests) Close() error { return d.cache.Close() }

@@ -660,3 +660,22 @@ func TestAbs(t *testing.T) {
 		}
 	}
 }
+
+func TestGasSteal(t *testing.T) {
+	d := digest()
+	d.Productions = []engine.Production{building(1, bwgame.UnitTypesProtossAssimilator, 41, 360, 260, f(100), f(130), engine.NoFrame)}
+	addDeath(d, 160, 1, bwgame.UnitTypesProtossAssimilator, 360, 260, 0, bwgame.UnitTypesTerranMarine)
+	d.Deaths[0].Unit = 41
+	got := Detect(d, testBases, tvp)
+	if len(got) != 1 || got[0].Type != EventGasSteal || got[0].Actor != 1 || got[0].Target != 0 || got[0].Base != 0 || got[0].Seconds != 60 {
+		t.Fatalf("an Assimilator on the Terran main's geyser, killed a minute later: %+v", got)
+	}
+	d.Productions[0].X, d.Productions[0].Y = 3650, 3650
+	if got := Detect(d, testBases, tvp); len(got) != 0 {
+		t.Fatalf("an Assimilator in its own main: %+v", got)
+	}
+	d.Productions[0].X, d.Productions[0].Y, d.Productions[0].Start = 360, 260, f(gasStealBy+1)
+	if got := Detect(d, testBases, tvp); len(got) != 0 {
+		t.Fatalf("a late gas building in the enemy main: %+v", got)
+	}
+}

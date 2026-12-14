@@ -218,6 +218,7 @@ func Detect(d *engine.Digest, bases []Base, players []Player) []Event {
 	out = append(out, g.buildingRushes()...)
 	out = append(out, g.proxies()...)
 	out = append(out, g.mannerPylons()...)
+	out = append(out, g.gasSteals()...)
 	out = append(out, g.firstTech()...)
 	out = append(out, g.becameRace()...)
 	out = append(out, g.drops()...)
@@ -361,6 +362,22 @@ func (g *game) enemyHomeBase(actor int8, x, y int32, sec int) (int, int8) {
 	return b, owner
 }
 
+// enemyUntakenNatural is the empty natural beside an enemy main: a Bunker or Cannon there before the
+// expansion is a rush on that main.
+func (g *game) enemyUntakenNatural(actor int8, x, y int32, sec int) (int, int8) {
+	b := g.baseOf(x, y)
+	if b == NoBase || g.bases[b].Kind != BaseNatural || g.holder(b, sec) != NoPlayer {
+		return NoBase, NoPlayer
+	}
+	main := g.naturalOf(b)
+	for slot, m := range g.mains {
+		if m == main && g.enemies(actor, slot) {
+			return b, slot
+		}
+	}
+	return NoBase, NoPlayer
+}
+
 func (g *game) regionOfBase(b int, x, y int32) Region {
 	if b != NoBase && len(g.bases[b].Polygon) >= 3 {
 		minX, minY, maxX, maxY := int32(math.MaxInt32), int32(math.MaxInt32), int32(math.MinInt32), int32(math.MinInt32)
@@ -410,6 +427,15 @@ func (g *game) event(kind string, sec int, actor, target int8, base int, x, y in
 }
 
 func ut(t bwgame.UnitTypes) uint16 { return uint16(t) }
+
+// Expansions is when each player started each town hall at a base they did not hold, in order, by slot.
+func Expansions(d *engine.Digest, bases []Base, players []Player) map[int8][]int {
+	out := map[int8][]int{}
+	for _, e := range newGame(d, bases, players).expansions() {
+		out[e.Actor] = append(out[e.Actor], e.Second)
+	}
+	return out
+}
 
 func (g *game) expansions() []Event {
 	var out []Event
@@ -517,6 +543,9 @@ func (g *game) buildingRushes() []Event {
 		b, target := g.enemyHomeBase(pr.Owner, pr.X, pr.Y, sec)
 		if b == NoBase {
 			b, target = g.nearEnemyHome(pr.Owner, pr.X, pr.Y, sec)
+		}
+		if b == NoBase {
+			b, target = g.enemyUntakenNatural(pr.Owner, pr.X, pr.Y, sec)
 		}
 		if b == NoBase {
 			continue

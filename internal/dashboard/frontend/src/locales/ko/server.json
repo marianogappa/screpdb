@@ -141,6 +141,7 @@
   "server.game_event.bunker_rush.label": "벙커링",
   "server.game_event.cannon_rush.label": "캐논 러시",
   "server.game_event.drop.label": "드랍",
+  "server.game_event.gas_steal.label": "가스 훔치기",
   "server.game_event.mind_control.label": "마인드 컨트롤",
   "server.game_event.proxy_factory.label": "전진 팩토리",
   "server.game_event.proxy_gate.label": "전진 게이트",

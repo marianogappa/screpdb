@@ -2,6 +2,7 @@ package dashboard
 
 import (
 	"encoding/json"
+	"github.com/marianogappa/screpdb/internal/milestones"
 
 	"github.com/marianogappa/screpdb/internal/skill"
 )
@@ -391,6 +392,7 @@ type workflowGameDetail struct {
 	ProductionTimeline               []workflowProductionTimelinePlayer `json:"production_timeline"`
 	Timings                          workflowReplayTimings              `json:"timings"`
 	Markers                          []workflowMarkerPlayer             `json:"build_orders"`
+	Milestones                       []workflowPlayerMilestones         `json:"milestones,omitempty"`
 	MutaliskTiming                   []workflowMarkerPlayer             `json:"mutalisk_timing_chart,omitempty"`
 	MutaliskTimingSummary            *workflowMutaliskTimingSummary     `json:"mutalisk_timing_summary,omitempty"`
 	AllianceTimeline                 []workflowAllianceSnapshot         `json:"alliance_timeline,omitempty"`
@@ -621,6 +623,8 @@ type workflowGameEvent struct {
 	Engine *workflowEngineEvent `json:"engine,omitempty"`
 	// Outcome is what an engine attack, drop or harass did.
 	Outcome *workflowGameEventOutcome `json:"outcome,omitempty"`
+	// Consequence is whether a rush or gas steal arguably slowed either player's milestones, judged against progamers.
+	Consequence *workflowEventConsequence `json:"consequence,omitempty"`
 	// Parts are the events folded into this one (moments.Combine): the kills a drop's Lurkers made undetected.
 	Parts []workflowGameEvent `json:"parts,omitempty"`
 	// RebuiltAfterSecond is when the base an attack or drop hit last fell before the target rebuilt it.
@@ -1067,4 +1071,73 @@ type workflowMutaArrival struct {
 	Mutas           int64 `json:"mutas"`
 	TurretsUp       int64 `json:"turrets_up"`
 	TurretsBuilding int64 `json:"turrets_building"`
+}
+
+type workflowEventConsequence struct {
+	Victim           workflowGameEventPlayer `json:"victim"`
+	VictimSlowed     *workflowMilestoneRef   `json:"victim_slowed,omitempty"`
+	VictimOnSchedule bool                    `json:"victim_on_schedule,omitempty"`
+	ActorSlowed      *workflowMilestoneRef   `json:"actor_slowed,omitempty"`
+}
+
+type workflowMilestoneRef struct {
+	Key     string `json:"key"`
+	Kind    string `json:"kind"`
+	Subject string `json:"subject"`
+}
+
+type workflowPlayerMilestones struct {
+	PlayerID int64                   `json:"player_id"`
+	Matchup  string                  `json:"matchup"`
+	Rows     []workflowMilestoneRow  `json:"rows"`
+	Drift    *workflowMilestoneDrift `json:"drift,omitempty"`
+}
+
+// workflowMilestoneDrift explains the first late milestone, at Second and Behind seconds past the progamer
+// middle: each reason is what the player did past what progamers on the line rarely do, in seconds.
+type workflowMilestoneDrift struct {
+	Key     string                    `json:"key"`
+	Second  int64                     `json:"second"`
+	Behind  int64                     `json:"behind"`
+	Reasons []workflowMilestoneReason `json:"reasons"`
+}
+
+type workflowMilestoneReason struct {
+	Kind    string             `json:"kind"`
+	Rush    string             `json:"rush,omitempty"`
+	Seconds int                `json:"seconds"`
+	Events  []milestones.Event `json:"events,omitempty"`
+	Spans   [][2]int           `json:"spans,omitempty"`
+	Series  [][3]float64       `json:"series,omitempty"`
+}
+
+type workflowMilestoneRow struct {
+	Key          string                     `json:"key"`
+	Kind         string                     `json:"kind"`
+	Subject      string                     `json:"subject"`
+	Reached      bool                       `json:"reached"`
+	Second       int64                      `json:"second"`
+	BuildSeconds int                        `json:"build_seconds,omitempty"`
+	Pro          *workflowMilestoneRange    `json:"pro,omitempty"`
+	Usual        *workflowMilestoneRange    `json:"usual,omitempty"`
+	Opponent     *workflowMilestoneOpponent `json:"opponent,omitempty"`
+}
+
+// workflowMilestoneRange is a spread of seconds; the progamer range also carries its outer 10th and 90th percentiles.
+type workflowMilestoneRange struct {
+	Low   int64   `json:"low"`
+	Mid   int64   `json:"mid"`
+	High  int64   `json:"high"`
+	Floor int64   `json:"floor,omitempty"`
+	Ceil  int64   `json:"ceil,omitempty"`
+	Games int     `json:"games"`
+	Reach float64 `json:"reach,omitempty"`
+}
+
+type workflowMilestoneOpponent struct {
+	Subject      string `json:"subject"`
+	Kind         string `json:"kind"`
+	Reached      bool   `json:"reached"`
+	Second       int64  `json:"second"`
+	BuildSeconds int    `json:"build_seconds,omitempty"`
 }

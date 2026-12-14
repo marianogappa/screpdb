@@ -229,5 +229,19 @@
   "chart.hotkey.typical.versusOne": "{race}전",
   "chart.hotkey.typical.versusTwo": "{first}·{second}전",
   "chart.hotkey.medianApm": "APM 중앙값",
-  "chart.hotkey.medianApmTip": "이 카드에 쓰인 게임들의 분당 행동 수 중앙값"
+  "chart.hotkey.medianApmTip": "이 카드에 쓰인 게임들의 분당 행동 수 중앙값",
+  "chart.milestones.title": "오프닝 이후",
+  "chart.milestones.third": "세 번째 멀티",
+  "chart.milestones.fourth": "네 번째 멀티",
+  "chart.milestones.whyLate": "늦어진 이유",
+  "chart.milestones.behind": "{milestone} 프로게이머보다 늦음",
+  "chart.milestones.reason.spanTip": "{from}부터 {to}까지",
+  "chart.milestones.reason.army": "병력 생산으로 빌드 지연",
+  "chart.milestones.reason.losses": "손실로 빌드 지연",
+  "chart.milestones.reason.supply": "인구수 막힘",
+  "chart.milestones.reason.unspent": "쓰지 않은 미네랄과 가스",
+  "chart.milestones.reason.workers": "일꾼 부족",
+  "chart.milestones.reason.gas": "가스 채취 부족",
+  "chart.milestones.reason.gas_late": "첫 가스 늦음",
+  "chart.milestones.reason.seriesTip": "{time}까지 {mine}, 프로게이머 {pro}"
 }

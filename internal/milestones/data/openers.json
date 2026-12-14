@@ -1,0 +1,87 @@
+{
+ "PvP": {
+  "bo_1_gate_robo": [{"key": "Observer", "opp": "Dark Templar"}, {"key": "Reaver", "opp": "Reaver"}, {"key": "base:2"}, {"key": "Shuttle"}, {"key": "Gravitic Drive (Shuttle Speed)"}],
+  "bo_gate_core_expand": [{"key": "Robotics Facility"}, {"key": "Reaver", "opp": "Reaver"}, {"key": "Shuttle"}, {"key": "Forge"}, {"key": "base:3"}],
+  "bo_gate_core_gate": [{"key": "Robotics Facility"}, {"key": "base:2"}, {"key": "Observer", "opp": "Dark Templar"}, {"key": "Reaver", "opp": "Reaver"}],
+  "bo_gate_expand": [{"key": "Assimilator"}, {"key": "Dragoon", "opp": "Dragoon"}, {"key": "Singularity Charge (Dragoon Range)"}, {"key": "Templar Archives", "opp": "Observer"}, {"key": "base:3"}],
+  "bo_nexus_first": [{"key": "Forge"}, {"key": "Dragoon", "opp": "Dragoon"}, {"key": "Singularity Charge (Dragoon Range)"}, {"key": "Robotics Facility"}, {"key": "Protoss Ground Weapons"}]
+ },
+ "PvT": {
+  "bo_gate_core_expand": [{"key": "Observer", "opp": "Spider Mines"}, {"key": "base:3"}, {"key": "Reaver"}, {"key": "Gravitic Drive (Shuttle Speed)"}, {"key": "Protoss Ground Weapons"}, {"key": "Leg Enhancement (Zealot Speed)"}],
+  "bo_nexus_first": [{"key": "Cybernetics Core"}, {"key": "Dragoon"}, {"key": "Singularity Charge (Dragoon Range)"}, {"key": "Robotics Facility"}, {"key": "Observer", "opp": "Spider Mines"}, {"key": "base:3"}],
+  "bo_p_1gate_reaver": [{"key": "Observer", "opp": "Spider Mines"}, {"key": "base:3"}, {"key": "Gravitic Drive (Shuttle Speed)"}, {"key": "Protoss Ground Weapons"}, {"key": "Leg Enhancement (Zealot Speed)"}, {"key": "base:4"}]
+ },
+ "PvZ": {
+  "bo_2_gate": [{"key": "base:2", "opp": "base:3"}, {"key": "Forge"}, {"key": "Cybernetics Core"}, {"key": "Dragoon", "opp": "Hydralisk"}, {"key": "Protoss Ground Weapons"}],
+  "bo_forge_cannon_nexus": [{"key": "Corsair", "opp": "Scourge"}, {"key": "Leg Enhancement (Zealot Speed)"}, {"key": "High Templar", "opp": "Hydralisk"}, {"key": "Protoss Ground Armor"}, {"key": "Singularity Charge (Dragoon Range)"}, {"key": "base:3"}],
+  "bo_forge_nexus_cannon": [{"key": "Protoss Ground Weapons"}, {"key": "Corsair", "opp": "Scourge"}, {"key": "High Templar", "opp": "Hydralisk"}, {"key": "Protoss Ground Armor"}, {"key": "Dragoon"}, {"key": "base:3"}],
+  "bo_gate_expand": [{"key": "Protoss Ground Weapons"}, {"key": "Corsair", "opp": "Scourge"}, {"key": "Leg Enhancement (Zealot Speed)"}, {"key": "High Templar", "opp": "Hydralisk"}, {"key": "Protoss Ground Armor"}, {"key": "Singularity Charge (Dragoon Range)"}],
+  "bo_nexus_forge": [{"key": "Protoss Ground Weapons"}, {"key": "Corsair", "opp": "Scourge"}, {"key": "Leg Enhancement (Zealot Speed)"}, {"key": "Protoss Ground Armor"}, {"key": "Singularity Charge (Dragoon Range)"}, {"key": "base:3"}],
+  "bo_nexus_forge@Citadel of Adun": [{"key": "Citadel of Adun"}, {"key": "Leg Enhancement (Zealot Speed)"}, {"key": "Templar Archives"}, {"key": "Dark Templar", "opp": "Spore Colony"}, {"key": "Psionic Storm", "opp": "Hydralisk"}, {"key": "base:3"}],
+  "bo_nexus_forge@Stargate": [{"key": "Stargate"}, {"key": "Corsair", "opp": "Scourge"}, {"key": "Citadel of Adun"}, {"key": "Leg Enhancement (Zealot Speed)"}, {"key": "Templar Archives"}, {"key": "Psionic Storm", "opp": "Hydralisk"}]
+ },
+ "TvP": {
+  "bo_t_fact_expand_1": [{"key": "Spider Mines", "opp": "Observer"}, {"key": "Siege Tank (Tank Mode)"}, {"key": "Engineering Bay"}, {"key": "Tank Siege Mode"}, {"key": "Terran Vehicle Weapons"}, {"key": "ComSat"}],
+  "bo_t_fact_expand_2": [],
+  "bo_t_rax_cc_fact": [{"key": "Siege Tank (Tank Mode)"}, {"key": "Vulture"}, {"key": "Missile Turret"}, {"key": "Tank Siege Mode"}, {"key": "Terran Vehicle Weapons"}, {"key": "Terran Vehicle Plating"}]
+ },
+ "TvT": {
+  "bo_cc_first": [{"key": "Factory"}, {"key": "Siege Tank (Tank Mode)", "opp": "Siege Tank (Tank Mode)"}, {"key": "Tank Siege Mode"}, {"key": "Terran Vehicle Weapons"}, {"key": "base:3", "opp": "base:3"}],
+  "bo_t_2starport_wraith": [{"key": "Siege Tank (Tank Mode)", "opp": "Siege Tank (Tank Mode)"}, {"key": "Cloaking Field", "opp": "ComSat"}, {"key": "Terran Vehicle Weapons"}, {"key": "base:3"}, {"key": "Science Facility"}],
+  "bo_t_fact_expand_1": [{"key": "Machine Shop"}, {"key": "Tank Siege Mode", "opp": "Tank Siege Mode"}, {"key": "ComSat"}, {"key": "Terran Vehicle Weapons"}, {"key": "base:3", "opp": "base:3"}],
+  "bo_t_fact_expand_1@Armory": [{"key": "Machine Shop"}, {"key": "Armory"}, {"key": "Goliath"}, {"key": "Tank Siege Mode", "opp": "Tank Siege Mode"}, {"key": "Terran Vehicle Weapons"}, {"key": "base:3", "opp": "base:3"}],
+  "bo_t_fact_expand_1@Starport": [{"key": "Starport"}, {"key": "Siege Tank (Tank Mode)", "opp": "Siege Tank (Tank Mode)"}, {"key": "Wraith"}, {"key": "Cloaking Field", "opp": "ComSat"}, {"key": "Tank Siege Mode"}, {"key": "base:3"}],
+  "bo_t_rax_cc_fact": [{"key": "Siege Tank (Tank Mode)", "opp": "Siege Tank (Tank Mode)"}, {"key": "Spider Mines", "opp": "Spider Mines"}, {"key": "base:3"}, {"key": "Terran Vehicle Weapons"}, {"key": "Science Facility"}],
+  "bo_t_rax_cc_fact@Armory": [{"key": "Armory"}, {"key": "Siege Tank (Tank Mode)", "opp": "Siege Tank (Tank Mode)"}, {"key": "Spider Mines", "opp": "Spider Mines"}, {"key": "Goliath"}, {"key": "base:3"}, {"key": "Terran Vehicle Weapons"}],
+  "bo_t_rax_cc_fact@Starport": [{"key": "Starport"}, {"key": "Siege Tank (Tank Mode)", "opp": "Siege Tank (Tank Mode)"}, {"key": "Wraith"}, {"key": "Tank Siege Mode"}, {"key": "Control Tower"}, {"key": "base:3"}]
+ },
+ "TvZ": {
+  "bo_t_111": [{"key": "Wraith"}, {"key": "Control Tower"}, {"key": "Engineering Bay", "opp": "Spire"}, {"key": "Missile Turret", "opp": "Mutalisk"}, {"key": "Medic"}],
+  "bo_t_2starport_wraith": [{"key": "Control Tower"}, {"key": "Cloaking Field"}, {"key": "ComSat"}, {"key": "Science Facility"}],
+  "bo_t_fact_expand_1": [{"key": "Ion Thrusters (Vulture Speed)"}, {"key": "Armory"}, {"key": "Control Tower"}, {"key": "Engineering Bay", "opp": "Spire"}, {"key": "Spider Mines"}, {"key": "Missile Turret", "opp": "Mutalisk"}],
+  "bo_t_fact_expand_1@Armory": [{"key": "Armory"}, {"key": "Goliath", "opp": "Mutalisk"}, {"key": "Charon Boosters (Goliath Range)"}, {"key": "Terran Vehicle Weapons"}, {"key": "Engineering Bay", "opp": "Spire"}, {"key": "Terran Vehicle Plating"}],
+  "bo_t_fact_expand_1@Starport": [{"key": "Starport"}, {"key": "Control Tower"}, {"key": "Engineering Bay", "opp": "Spire"}, {"key": "Valkyrie"}, {"key": "Missile Turret", "opp": "Mutalisk"}, {"key": "Science Facility"}],
+  "bo_t_rax_cc_academy": [{"key": "Terran Infantry Weapons"}, {"key": "Medic"}, {"key": "U-238 Shells (Marine Range)"}, {"key": "Terran Infantry Armor"}, {"key": "Science Vessel", "opp": "Lurker"}, {"key": "Irradiate"}],
+  "bo_t_rax_cc_fact": [{"key": "Starport"}, {"key": "Vulture"}, {"key": "Ion Thrusters (Vulture Speed)"}, {"key": "Missile Turret", "opp": "Mutalisk"}, {"key": "Valkyrie"}, {"key": "base:3"}],
+  "bo_t_rax_cc_rax": [{"key": "Medic"}, {"key": "Engineering Bay", "opp": "Spire"}, {"key": "U-238 Shells (Marine Range)"}, {"key": "Terran Infantry Weapons"}, {"key": "Terran Infantry Armor"}, {"key": "Science Vessel", "opp": "Lurker"}]
+ },
+ "ZvP": {
+  "bo_11_hatch": [{"key": "Extractor"}, {"key": "base:3"}, {"key": "Metabolic Boost (Zergling Speed)"}, {"key": "Scourge", "opp": "Corsair"}, {"key": "Zerg Missile Attacks"}, {"key": "base:4"}],
+  "bo_11_hatch@Hydralisk Den": [{"key": "base:3"}, {"key": "Hydralisk Den", "opp": "Psionic Storm"}, {"key": "Muscular Augments (Hydralisk Speed)"}, {"key": "Grooved Spines (Hydralisk Range)"}, {"key": "Lair"}, {"key": "Lurker Aspect", "opp": "Observer"}],
+  "bo_11_hatch@Spire": [{"key": "base:3"}, {"key": "Lair"}, {"key": "Spire"}, {"key": "Scourge", "opp": "Corsair"}, {"key": "Hydralisk Den"}, {"key": "base:4"}],
+  "bo_12_hatch": [{"key": "Extractor"}, {"key": "base:3"}, {"key": "Lair"}, {"key": "Metabolic Boost (Zergling Speed)"}, {"key": "Evolution Chamber"}, {"key": "Zerg Missile Attacks"}],
+  "bo_12_hatch@Hydralisk Den": [{"key": "base:3"}, {"key": "Hydralisk Den", "opp": "Psionic Storm"}, {"key": "Muscular Augments (Hydralisk Speed)"}, {"key": "Grooved Spines (Hydralisk Range)"}, {"key": "Lair"}, {"key": "Lurker Aspect", "opp": "Observer"}],
+  "bo_12_hatch@Spire": [{"key": "base:3"}, {"key": "Lair"}, {"key": "Spire", "opp": "Corsair"}, {"key": "Scourge"}, {"key": "Hydralisk Den"}, {"key": "base:4"}],
+  "bo_9_hatch": [{"key": "base:3"}, {"key": "Evolution Chamber"}, {"key": "Zerg Missile Attacks"}, {"key": "base:4"}],
+  "bo_9_hatch@Hydralisk Den": [{"key": "base:3"}, {"key": "Hydralisk Den", "opp": "Psionic Storm"}, {"key": "Muscular Augments (Hydralisk Speed)"}, {"key": "Grooved Spines (Hydralisk Range)"}, {"key": "Lair"}, {"key": "Lurker Aspect", "opp": "Observer"}],
+  "bo_9_hatch@Spire": [{"key": "base:3"}, {"key": "Lair"}, {"key": "Spire"}, {"key": "Scourge", "opp": "Corsair"}, {"key": "Hydralisk Den"}, {"key": "base:4"}],
+  "bo_9_overpool": [{"key": "Extractor"}, {"key": "base:3"}, {"key": "Metabolic Boost (Zergling Speed)"}, {"key": "Spire", "opp": "Corsair"}, {"key": "Evolution Chamber"}],
+  "bo_9_overpool@Hydralisk Den": [{"key": "base:3"}, {"key": "Hydralisk Den", "opp": "Psionic Storm"}, {"key": "Muscular Augments (Hydralisk Speed)"}, {"key": "Grooved Spines (Hydralisk Range)"}, {"key": "Lair"}, {"key": "Lurker Aspect", "opp": "Observer"}],
+  "bo_9_overpool@Spire": [{"key": "base:3"}, {"key": "Lair"}, {"key": "Spire", "opp": "Corsair"}, {"key": "Scourge"}, {"key": "Hydralisk Den"}, {"key": "base:4"}],
+  "bo_9_pool": [{"key": "base:3"}, {"key": "Metabolic Boost (Zergling Speed)"}, {"key": "Scourge", "opp": "Corsair"}, {"key": "Evolution Chamber"}, {"key": "Zerg Missile Attacks"}, {"key": "base:4"}],
+  "bo_9_pool@Hydralisk Den": [{"key": "base:3"}, {"key": "Hydralisk Den", "opp": "Psionic Storm"}, {"key": "Muscular Augments (Hydralisk Speed)"}, {"key": "Grooved Spines (Hydralisk Range)"}, {"key": "Lair"}, {"key": "Lurker Aspect", "opp": "Observer"}],
+  "bo_9_pool@Spire": [{"key": "base:3"}, {"key": "Lair"}, {"key": "Spire"}, {"key": "Scourge", "opp": "Corsair"}, {"key": "Hydralisk Den"}, {"key": "base:4"}]
+ },
+ "ZvT": {
+  "bo_11_hatch": [{"key": "Lair"}, {"key": "Mutalisk", "opp": "Missile Turret"}, {"key": "base:3"}, {"key": "Hydralisk Den"}, {"key": "Queens Nest"}, {"key": "Lurker Aspect", "opp": "Science Vessel"}],
+  "bo_11_hatch@Hydralisk Den": [{"key": "Lair"}, {"key": "Hydralisk Den"}, {"key": "Hydralisk"}, {"key": "Lurker Aspect", "opp": "Science Vessel"}, {"key": "Lurker", "opp": "ComSat"}, {"key": "base:3"}],
+  "bo_11_pool": [{"key": "Spire", "opp": "Engineering Bay"}, {"key": "Creep Colony"}, {"key": "Mutalisk", "opp": "Missile Turret"}],
+  "bo_12_hatch": [{"key": "Lair"}, {"key": "Spire", "opp": "Engineering Bay"}, {"key": "Mutalisk", "opp": "Missile Turret"}, {"key": "base:3"}, {"key": "Hydralisk Den"}],
+  "bo_12_hatch@Hydralisk Den": [{"key": "Lair"}, {"key": "Hydralisk Den"}, {"key": "Hydralisk"}, {"key": "Lurker Aspect", "opp": "Science Vessel"}, {"key": "Lurker", "opp": "ComSat"}, {"key": "base:3"}],
+  "bo_9_hatch": [{"key": "base:3"}, {"key": "Mutalisk", "opp": "Missile Turret"}, {"key": "Evolution Chamber"}, {"key": "Queens Nest"}, {"key": "Hive"}, {"key": "base:4"}],
+  "bo_9_overpool": [{"key": "Lair"}, {"key": "Spire", "opp": "Engineering Bay"}, {"key": "Mutalisk", "opp": "Missile Turret"}, {"key": "base:3"}, {"key": "Evolution Chamber"}],
+  "bo_9_overpool@Hydralisk Den": [{"key": "Lair"}, {"key": "Hydralisk Den"}, {"key": "Hydralisk"}, {"key": "Lurker Aspect", "opp": "Science Vessel"}, {"key": "Lurker", "opp": "ComSat"}, {"key": "base:3"}],
+  "bo_9_pool": [{"key": "Lair"}, {"key": "Creep Colony"}, {"key": "Mutalisk", "opp": "Missile Turret"}],
+  "bo_9_pool@Hydralisk Den": [{"key": "Lair"}, {"key": "Hydralisk Den"}, {"key": "Hydralisk"}, {"key": "Lurker Aspect", "opp": "Science Vessel"}, {"key": "Lurker", "opp": "ComSat"}, {"key": "base:3"}]
+ },
+ "ZvZ": {
+  "bo_11_hatch": [{"key": "Lair"}, {"key": "Metabolic Boost (Zergling Speed)", "opp": "Metabolic Boost (Zergling Speed)"}, {"key": "Mutalisk", "opp": "Mutalisk"}, {"key": "Scourge"}],
+  "bo_11_pool": [{"key": "Metabolic Boost (Zergling Speed)", "opp": "Metabolic Boost (Zergling Speed)"}, {"key": "Lair"}, {"key": "Mutalisk", "opp": "Mutalisk"}, {"key": "Scourge"}],
+  "bo_12_hatch": [{"key": "Metabolic Boost (Zergling Speed)", "opp": "Metabolic Boost (Zergling Speed)"}, {"key": "Spire"}, {"key": "Mutalisk", "opp": "Mutalisk"}, {"key": "Scourge"}],
+  "bo_12_pool": [{"key": "Metabolic Boost (Zergling Speed)", "opp": "Metabolic Boost (Zergling Speed)"}, {"key": "Lair"}, {"key": "Mutalisk", "opp": "Mutalisk"}, {"key": "Scourge"}],
+  "bo_9_gas_9_pool": [{"key": "Metabolic Boost (Zergling Speed)", "opp": "Metabolic Boost (Zergling Speed)"}, {"key": "Spire"}, {"key": "Mutalisk", "opp": "Mutalisk"}, {"key": "Scourge"}],
+  "bo_9_hatch": [{"key": "Metabolic Boost (Zergling Speed)", "opp": "Metabolic Boost (Zergling Speed)"}, {"key": "Sunken Colony"}, {"key": "Mutalisk", "opp": "Mutalisk"}, {"key": "Zerg Flyer Carapace"}],
+  "bo_9_overpool": [{"key": "Metabolic Boost (Zergling Speed)", "opp": "Metabolic Boost (Zergling Speed)"}, {"key": "Spire"}, {"key": "Mutalisk", "opp": "Mutalisk"}],
+  "bo_9_pool": [{"key": "Metabolic Boost (Zergling Speed)", "opp": "Metabolic Boost (Zergling Speed)"}, {"key": "Lair"}, {"key": "Spire"}, {"key": "Mutalisk", "opp": "Mutalisk"}, {"key": "Scourge"}]
+ }
+}
