@@ -149,6 +149,9 @@ func DetectInsights(d *engine.Digest, bases []Base, players []Player) Insights {
 	out = append(out, g.hydraBusts()...)
 	out = append(out, g.runbys()...)
 	out = append(out, g.maelstroms()...)
+	if d.LurkerHoldsKnown() {
+		out = append(out, g.holdLurkers()...)
+	}
 	kept := out[:0]
 	for _, e := range out {
 		if e.Second < g.trusted {
@@ -985,6 +988,8 @@ func decisive(e Event) bool {
 		return o.Workers >= 6
 	case InsightDefilersIrradiate:
 		return o.Killed >= 1500 && o.Killed >= 2*o.Lost
+	case InsightHoldLurkers:
+		return e.Result == HoldLurkersSucceeded && o.Killed >= holdLurkersDecisive
 	}
 	return false
 }

@@ -148,6 +148,9 @@ func Encode(d *Digest) ([]byte, error) {
 			w.uint(uint64(s.Type))
 		}
 	}
+	if d.EngineVersion >= 17 {
+		writeLurkerHolds(&w, d.LurkerHolds)
+	}
 	w.str(d.Drift.EngineError)
 	w.int(int64(d.Drift.ErrorFrame))
 	w.int(int64(d.Drift.Selects))
@@ -324,6 +327,41 @@ func readSpellHits(r *reader) []SpellHit {
 		}
 	}
 	return hits
+}
+
+func writeLurkerHolds(w *writer, holds []LurkerHold) {
+	w.uint(uint64(len(holds)))
+	prev := int32(0)
+	for _, h := range holds {
+		w.int(int64(h.Start - prev))
+		prev = h.Start
+		w.int(int64(h.End - h.Start))
+		w.uint(uint64(h.Lurker))
+		w.int(int64(h.Owner))
+		w.int(int64(h.X))
+		w.int(int64(h.Y))
+		w.uint(uint64(h.Method))
+		w.int(int64(h.Exposed))
+		w.bool(h.Released)
+	}
+}
+
+func readLurkerHolds(r *reader) []LurkerHold {
+	holds := makeN[[]LurkerHold](r.count())
+	prev := int32(0)
+	for i := range holds {
+		h := &holds[i]
+		h.Start = prev + int32(r.int())
+		prev = h.Start
+		h.End = h.Start + int32(r.int())
+		h.Lurker = uint32(r.uint())
+		h.Owner = int8(r.int())
+		h.X, h.Y = int32(r.int()), int32(r.int())
+		h.Method = uint8(r.uint())
+		h.Exposed = int32(r.int())
+		h.Released = r.bool()
+	}
+	return holds
 }
 
 func writeTeleports(w *writer, teleports []Teleport) {
@@ -503,6 +541,9 @@ func Decode(b []byte) (*Digest, error) {
 			s.Unit = uint32(r.uint())
 			s.Type = uint16(r.uint())
 		}
+	}
+	if d.EngineVersion >= 17 {
+		d.LurkerHolds = readLurkerHolds(&r)
 	}
 	d.Drift.EngineError = r.str()
 	d.Drift.ErrorFrame = int32(r.int())

@@ -57,4 +57,5 @@ test('a run-by or a Hydra bust that turns the game is told as what it was', () =
   assert.equal(told({ type: 'vulture_runby', actor: enemy, target: you, outcome: { workers: 27 }, why_you: you, why_force: lings }), 'fdfdfdfd kills 27 of your workers with a Vulture run-by');
   assert.equal(told({ type: 'hydra_bust', result: 'busted', actor: you, target: enemy, outcome: {}, why_you: you }), "You break fdfdfdfd's natural with a Hydra bust");
   assert.equal(told({ type: 'hydra_bust', result: 'held', actor: enemy, target: you, outcome: {}, why_you: you }), 'fdfdfdfd loses a Hydra bust against you');
+  assert.equal(told({ type: 'hold_lurkers', result: 'succeeded', actor: enemy, target: you, outcome: { killed: 1200 }, why_you: you }), 'fdfdfdfd catches your army with hold Lurkers');
 });

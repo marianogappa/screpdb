@@ -74,6 +74,7 @@ type passState struct {
 	archonEnergy map[openbw.UnitID]int32
 	castsHit     map[int]bool
 	vision       visionState
+	holds        lurkerHolds
 }
 
 type boarding struct {
@@ -278,7 +279,7 @@ func (p *passState) tick(frame int32) {
 	snapshot := p.ticks%(ArmyEveryFrames/EconomyEveryFrames) == 0
 	p.ticks++
 	var army []ArmyUnit
-	var maelstroms []openbw.Unit
+	var maelstroms, lurkers, targets []openbw.Unit
 	carried, seen := p.carriedNext, p.seenNext
 	clear(carried)
 	clear(seen)
@@ -299,6 +300,11 @@ func (p *passState) tick(frame int32) {
 		if info.Worker && u.Completed {
 			workers[u.Owner]++
 		}
+		if u.Type == lurkerType && !u.Hallucination && !u.Loaded {
+			lurkers = append(lurkers, u)
+		} else if lurkerTarget(u, info) {
+			targets = append(targets, u)
+		}
 		if u.Loaded && u.Container != 0 {
 			carried[u.ID] = u.Container
 			continue
@@ -312,6 +318,7 @@ func (p *passState) tick(frame int32) {
 			army = append(army, ArmyUnit{Owner: u.Owner, Type: uint16(u.Type), X: u.X / ArmyCellPixels, Y: u.Y / ArmyCellPixels, ID: uint32(u.ID), Order: uint8(u.Order), Energy: u.Energy, Commanded: p.lastCommanded(u.ID)})
 		}
 	}
+	p.trackLurkerHolds(frame, lurkers, targets)
 	p.trackUnloads(frame, carried)
 	p.trackTeleports(frame, seen)
 	for _, caster := range maelstroms {
@@ -492,6 +499,7 @@ func onMap(u openbw.Unit, info openbw.UnitTypeInfo) bool {
 }
 
 func (p *passState) finish(err error) {
+	p.finishLurkerHolds()
 	p.d.Drift.DesyncFrame = desyncOnset(p.selects)
 	if err == nil {
 		return

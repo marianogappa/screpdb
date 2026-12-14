@@ -13,9 +13,9 @@ package engine
 // read (aggregates, the games list); leave it when a bump only adds to one game's page, and a game with an
 // older digest is redone when someone opens it.
 const (
-	EngineVersion               = 16
+	EngineVersion               = 17
 	OldestReadableEngineVersion = 7
-	BackgroundUpgradeBelow      = 11
+	BackgroundUpgradeBelow      = 17
 )
 
 // UpgradeInBackground says whether the background pass redoes a digest of this version.
@@ -54,6 +54,7 @@ type Digest struct {
 	Hotkeys       []HotkeyAssign
 	SpellHits     []SpellHit
 	Sightings     []Sighting
+	LurkerHolds   []LurkerHold
 	Drift         Drift
 }
 
@@ -258,6 +259,21 @@ func (d *Digest) CastTargetsKnown() bool { return d.EngineVersion >= 12 }
 
 // SightingsKnown says the digest carries Sightings, which digests before EngineVersion 16 lack.
 func (d *Digest) SightingsKnown() bool { return d.EngineVersion >= 16 }
+
+// LurkerHoldsKnown says the digest carries LurkerHolds, which digests before EngineVersion 17 lack.
+func (d *Digest) LurkerHoldsKnown() bool { return d.EngineVersion >= 17 }
+
+// LurkerHold is a burrowed Lurker holding fire, by Method, while an enemy ground unit stood in its reach for
+// Exposed seconds. Released says it was still burrowed and alive at End, so free to fire from then on.
+type LurkerHold struct {
+	Lurker     uint32
+	Owner      int8
+	X, Y       int32
+	Start, End int32
+	Method     uint8
+	Exposed    int32
+	Released   bool
+}
 
 // Sighting is the first frame Viewer had an enemy Unit of a SightedTypes type in vision.
 type Sighting struct {

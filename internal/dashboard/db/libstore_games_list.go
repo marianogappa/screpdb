@@ -45,7 +45,7 @@ func libFeatureShapeFor(featureKey string) (libFeatureShape, bool) {
 		return libFeatureShape{eventTypes: []string{"drop", "cliff_drop", "reaver_drop", "dt_drop", "ht_drop", "lurker_drop"}}, true
 	case "reaver_drop", "dt_drop", "ht_drop", "lurker_drop",
 		"elevator", "eraser", "defilers_irradiated", "nydus_denied", "undefended_air_harass", "lurker_contain",
-		"mech_transition", "carrier_switch", "hydra_bust", "vulture_runby", "zergling_runby", "maelstrom":
+		"mech_transition", "carrier_switch", "hydra_bust", "vulture_runby", "zergling_runby", "maelstrom", "hold_lurkers":
 		return libFeatureShape{eventTypes: []string{normalized}}, true
 	case "mind_control":
 		return libFeatureShape{markerFeatures: []string{"became_terran", "became_zerg"}}, true
@@ -481,6 +481,7 @@ var libFeaturingEventTypes = map[string]struct{}{
 	"elevator": {}, "eraser": {}, "defilers_irradiated": {}, "nydus_denied": {},
 	"undefended_air_harass": {}, "lurker_contain": {}, "mech_transition": {},
 	"carrier_switch": {}, "hydra_bust": {}, "vulture_runby": {}, "zergling_runby": {}, "maelstrom": {},
+	"hold_lurkers": {},
 }
 
 func (s *LibStore) ListFeaturingReplayEventRows(ctx context.Context, replayIDs []int64) ([]WorkflowReplayEventRow, error) {

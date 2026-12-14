@@ -155,6 +155,7 @@ var workflowFeaturingFilters = []struct {
 	{Key: "vulture_runby", Label: "Vulture run-by", Group: "marker", IconKey: "vulture", IconLabel: "Run-by"},
 	{Key: "zergling_runby", Label: "Zergling run-by", Group: "marker", IconKey: "zergling", IconLabel: "Run-by"},
 	{Key: "maelstrom", Label: "Maelstrom on Mutas", Group: "marker", IconKey: "darkarchon", IconLabel: "On Mutas"},
+	{Key: "hold_lurkers", Label: "Hold Lurkers", Group: "marker", IconKey: "lurker", IconLabel: "Hold"},
 	{Key: "carrier_switch", Label: "Carrier switch", Group: "marker", IconKey: "carrier", IconLabel: "Switch"},
 	{Key: "cannon_rush", Label: "Cannon Rush", Group: "marker", IconKey: "photoncannon", IconLabel: "Rush"},
 	{Key: "bunker_rush", Label: "Bunker Rush", Group: "marker", IconKey: "bunker", IconLabel: "Rush"},

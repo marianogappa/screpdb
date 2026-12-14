@@ -93,6 +93,7 @@ const headlineKey = (event) => {
   const type = String(event?.type || '');
   if (type === 'vulture_runby') return 'turningPoint.vultureRunby';
   if (type === 'zergling_runby') return 'turningPoint.zerglingRunby';
+  if (type === 'hold_lurkers') return 'turningPoint.holdLurkers';
   if (type === 'hydra_bust') return `turningPoint.hydraBust.${HYDRA_BUST_RESULTS.has(event?.result) ? event.result : 'traded_poorly'}`;
   return '';
 };
