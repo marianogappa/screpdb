@@ -102,6 +102,8 @@ func (d *Dashboard) applyEngineToGameDetail(detail *workflowGameDetail) {
 		if pr.Complete != engine.NoFrame {
 			completed := frameSecond(pr.Complete)
 			row.CompletedSecond = &completed
+		} else {
+			row.Unfinished = !row.Cancelled
 		}
 		rows = append(rows, row)
 	}

@@ -425,6 +425,9 @@ type unitProductionRow struct {
 	Count           int64
 	CompletedSecond *int64
 	Cancelled       bool
+	// Unfinished is a production the engine saw start but never complete: killed while building, or the
+	// game ended first.
+	Unfinished bool
 }
 
 func (d *Dashboard) populateUnitsBySliceForGameDetail(detail *workflowGameDetail) error {
@@ -434,16 +437,17 @@ func (d *Dashboard) populateUnitsBySliceForGameDetail(detail *workflowGameDetail
 	}
 	productions := make([]unitProductionRow, 0, len(rows))
 	for _, row := range rows {
-		// One Zergling Unit Morph produces a pair from a single larva, and source rows
-		// carry Count=1 per command, so double the increment.
-		inc := int64(1)
-		if row.UnitType == models.GeneralUnitZergling {
-			inc = 2
-		}
-		productions = append(productions, unitProductionRow{PlayerID: row.PlayerID, Second: row.Second, UnitType: row.UnitType, Count: inc})
+		productions = append(productions, unitProductionRow{PlayerID: row.PlayerID, Second: row.Second, UnitType: row.UnitType, Count: row.Count * unitsPerEgg(row.UnitType)})
 	}
 	buildUnitsBySlice(detail, productions)
 	return nil
+}
+
+func unitsPerEgg(unit string) int64 {
+	if unit == models.GeneralUnitZergling || unit == models.GeneralUnitScourge {
+		return 2
+	}
+	return 1
 }
 
 // doneSecond is when a production finished: the engine's completion when known, else its start plus the
@@ -462,7 +466,8 @@ func doneSecond(row unitProductionRow, start int64) int64 {
 }
 
 // buildUnitsBySlice fills the early build order, the full production timeline and the per-slice unit
-// counts. A cancelled production shows in the early build order only, marked, and counts nowhere.
+// counts. A cancelled production shows in the early build order only, marked, and counts nowhere; an
+// unfinished one shows there unmarked.
 func buildUnitsBySlice(detail *workflowGameDetail, rows []unitProductionRow) {
 	detail.UnitsBySlice = []workflowUnitSlice{}
 	detail.UnitsEarlyEvents = []workflowUnitEarlyEventPlayer{}
@@ -491,7 +496,8 @@ func buildUnitsBySlice(detail *workflowGameDetail, rows []unitProductionRow) {
 		inc := row.Count
 		_, isBuilding := buildingSet[unitType]
 
-		if !row.Cancelled {
+		made := !row.Cancelled && !row.Unfinished
+		if made {
 			timelineByPlayer[playerID] = append(timelineByPlayer[playerID], workflowProductionEvent{
 				Second:     second,
 				UnitType:   unitType,
@@ -507,9 +513,9 @@ func buildUnitsBySlice(detail *workflowGameDetail, rows []unitProductionRow) {
 				if _, ok := workerOrdinalByPlayer[playerID]; !ok {
 					workerOrdinalByPlayer[playerID] = map[string]int64{}
 				}
-				workerOrdinalByPlayer[playerID][unitType]++
 				// Players start with 4 workers, so the first one observed training is the 5th.
-				n := workerOrdinalByPlayer[playerID][unitType] + 4
+				n := workerOrdinalByPlayer[playerID][unitType] + 5
+				workerOrdinalByPlayer[playerID][unitType] += inc
 				label = fmt.Sprintf("%d%s %s", n, ordinalSuffix(int(n)), unitType)
 			}
 			earlyEventsByPlayer[playerID] = append(earlyEventsByPlayer[playerID], workflowUnitEarlyEvent{
@@ -523,7 +529,7 @@ func buildUnitsBySlice(detail *workflowGameDetail, rows []unitProductionRow) {
 			})
 			continue
 		}
-		if row.Cancelled {
+		if !made {
 			continue
 		}
 

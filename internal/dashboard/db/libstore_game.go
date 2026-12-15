@@ -320,6 +320,7 @@ func (s *LibStore) ListUnitSliceCommandRows(ctx context.Context, replayID int64)
 			PlayerID: rowPlayerID(r, ref.ordinal),
 			Second:   int64(ref.sec),
 			UnitType: r.Prod.SubjectName(ref.index),
+			Count:    int64(max(1, r.Prod.Count[ref.index])),
 		})
 	}
 	return out, nil
