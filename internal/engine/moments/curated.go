@@ -15,10 +15,9 @@ import (
 )
 
 const (
-	tile            = 32
-	framesPerSecond = engine.EconomyEveryFrames
-	NoPlayer        = int8(-1)
-	NoBase          = -1
+	tile     = 32
+	NoPlayer = int8(-1)
+	NoBase   = -1
 
 	// A point belongs to the base whose polygon holds it, else to the nearest base centre within 15 tiles.
 	baseRadius = 15 * tile
@@ -178,7 +177,7 @@ type Outcome struct {
 // Region is a rectangle of the map in pixels.
 type Region struct{ X, Y, W, H int32 }
 
-func second(frame int32) int { return int(frame) / framesPerSecond }
+func second(frame int32) int { return engine.Second(frame) }
 
 type game struct {
 	d         *engine.Digest

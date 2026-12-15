@@ -72,3 +72,20 @@ func TestCompleteCopyWithoutEngineDataIsRatedFromTheOwnCopy(t *testing.T) {
 		t.Fatal("Me is not rated at their complete-copy ordinal")
 	}
 }
+
+// Engine scorecards count 24-frame samples, which run 0.8% slower than game seconds: a player who stayed
+// to the end of an 8:01 game has only 477 of them.
+func TestPlayerWhoStayedForEightMinutesIsNotLeftEarly(t *testing.T) {
+	model, err := skill.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := &library.Replay{Duration: 481, MapKind: library.MapKindRegular, EngineData: &library.EngineData{}}
+	for slot := range 2 {
+		rec.Players = append(rec.Players, library.Player{Slot: uint8(slot), Race: library.RaceProtoss, Type: library.PlayerTypeHuman, APM: 150, EAPM: 120})
+		rec.EngineData.Players = append(rec.EngineData.Players, library.EnginePlayer{Slot: uint8(slot), Seconds: 477})
+	}
+	if g := rateGame(model, rec); len(g.leftEarly) != 0 || len(g.players) != 2 {
+		t.Fatalf("leftEarly %v rated %d, want both players rated", g.leftEarly, len(g.players))
+	}
+}

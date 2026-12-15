@@ -1,8 +1,7 @@
 package dashboard
 
 import (
-	"math"
-
+	"github.com/marianogappa/screpdb/internal/engine"
 	"github.com/marianogappa/screpdb/internal/library"
 )
 
@@ -14,8 +13,6 @@ const (
 
 	engineConfidenceHigh = "high"
 	engineConfidenceLow  = "low"
-
-	framesPerSecond = 1000.0 / 42.0
 )
 
 type workflowEngineFields struct {
@@ -34,7 +31,7 @@ func engineFieldsOf(r *library.Replay) workflowEngineFields {
 	}
 	f := workflowEngineFields{Mode: modeEngine, EngineConfidence: &confidence}
 	if r.EngineData.LowConfidence {
-		seconds := int64(math.Floor(float64(r.EngineData.TrustedUntil) / framesPerSecond))
+		seconds := int64(engine.Second(int32(r.EngineData.TrustedUntil)))
 		f.EngineTrustedUntilSeconds = &seconds
 	}
 	return f

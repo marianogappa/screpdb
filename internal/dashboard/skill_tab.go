@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/marianogappa/screpdb/internal/crashreport"
+	"github.com/marianogappa/screpdb/internal/engine"
 	"github.com/marianogappa/screpdb/internal/library"
 	"github.com/marianogappa/screpdb/internal/skill"
 )
@@ -105,9 +106,9 @@ func rateGame(model *skill.Model, rec *library.Replay) ratedGame {
 	if rec.MapKind == library.MapKindMoney {
 		g.caveats = append(g.caveats, skillCaveatMoneyMap)
 	}
-	engine := map[uint8]library.EnginePlayer{}
+	scorecards := map[uint8]library.EnginePlayer{}
 	for _, p := range rec.EngineData.Players {
-		engine[p.Slot] = p
+		scorecards[p.Slot] = p
 	}
 	for _, ordinal := range humans {
 		p := &rec.Players[ordinal]
@@ -120,12 +121,12 @@ func rateGame(model *skill.Model, rec *library.Replay) ratedGame {
 		}
 		// The model was fitted on players who played 8:00 or more; in a team game a player eliminated at 4:00
 		// keeps a few busy Gateways for two minutes and would read Pro.
-		if e, ok := engine[p.Slot]; ok && int(e.Seconds) < skill.MinGameSeconds {
+		if e, ok := scorecards[p.Slot]; ok && playedSeconds(e) < skill.MinGameSeconds {
 			g.leftEarly[ordinal] = true
 			continue
 		}
 		values := skillValues(p)
-		if e, ok := engine[p.Slot]; ok {
+		if e, ok := scorecards[p.Slot]; ok {
 			addFinite(values, skill.UnspentPerIncome, e.UnspentPerIncome)
 			addFinite(values, skill.ProductionIdle, e.ProductionIdleShare)
 			addFinite(values, skill.IdleArmy, e.IdleArmyShare)
@@ -237,4 +238,9 @@ func skillContext(rec *library.Replay, humans int) string {
 		return skill.ContextTeamRegular
 	}
 	return skill.ContextOneVsOne
+}
+
+// playedSeconds converts the scorecard's length, counted in economy samples, into game seconds.
+func playedSeconds(e library.EnginePlayer) int {
+	return engine.Second(int32(e.Seconds) * engine.EconomyEveryFrames)
 }

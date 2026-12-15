@@ -925,7 +925,7 @@ func (g *game) lurkerContains() []Event {
 			}
 		}
 		for k, sp := range open {
-			if !seen[k] && sec-sp.to > engine.ArmyEveryFrames/24 {
+			if !seen[k] && sec-sp.to > engine.Second(engine.ArmyEveryFrames) {
 				closeSpan(k, sp)
 				delete(open, k)
 			}

@@ -13,7 +13,7 @@ const (
 	mutaArrivalRadius  = 10 * tile
 	mutaBuildingRadius = 8 * tile
 	mutaBaseSpan       = 24 * tile
-	mutaWaveFrames     = 60 * framesPerSecond
+	mutaWaveSeconds    = 60
 )
 
 // MutaWave is how a Zerg's Mutalisks met a Terran: when the first ones reached a Terran base, what anti-air
@@ -100,7 +100,7 @@ func DetectMutaWave(d *engine.Digest, bases []Base, zerg, terran int8) *MutaWave
 func (w *MutaWave) builds(d *engine.Digest, zerg, terran int8, trusted int32) {
 	until := trusted
 	if w.Arrival != engine.NoFrame {
-		until = min(trusted, w.Arrival+mutaWaveFrames)
+		until = min(trusted, w.Arrival+engine.FrameAt(mutaWaveSeconds))
 	}
 	w.Builds = map[uint16][]FrameBuild{}
 	for _, p := range d.Productions {
@@ -258,7 +258,7 @@ func (w *MutaWave) countAtArrival(d *engine.Digest, zerg, terran int8, died map[
 				w.ValkyriesAtArrival++
 			}
 		case p.Owner == terran && p.Type == turretType:
-			if p.Complete != engine.NoFrame && p.Complete <= w.Arrival+mutaWaveFrames {
+			if p.Complete != engine.NoFrame && p.Complete <= w.Arrival+engine.FrameAt(mutaWaveSeconds) {
 				w.TurretsReady = append(w.TurretsReady, p.Complete)
 			}
 			if cancelled || p.Start > w.Arrival || gone(p.Unit, w.Arrival) {
@@ -278,7 +278,7 @@ func (w *MutaWave) ledger(d *engine.Digest, zerg, terran int8, trusted int32) {
 		if dt.Frame >= trusted {
 			break
 		}
-		inWave := w.Arrival != engine.NoFrame && dt.Frame >= w.Arrival && dt.Frame < w.Arrival+mutaWaveFrames
+		inWave := w.Arrival != engine.NoFrame && dt.Frame >= w.Arrival && dt.Frame < w.Arrival+engine.FrameAt(mutaWaveSeconds)
 		switch {
 		case dt.Owner == terran && dt.KillerOwner == zerg && dt.KillerType == mutaType:
 			w.Game.addKill(dt.Type)
