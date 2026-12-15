@@ -192,7 +192,11 @@ function FeedbackDialog({ onClose }) {
             {error ? <p className="feedback-error" role="alert">{error}</p> : null}
             <div className="feedback-actions">
               <span className="feedback-alternatives">
-                <a href={DISCORD_PROFILE_URL} target="_blank" rel="noopener noreferrer">{t('feedback.discord')}</a>
+                {getLocale() === 'ko' ? (
+                  <span>{t('feedback.discord')}</span>
+                ) : (
+                  <a href={DISCORD_PROFILE_URL} target="_blank" rel="noopener noreferrer">{t('feedback.discord')}</a>
+                )}
                 <span aria-hidden="true"> · </span>
                 <a href={GITHUB_ISSUE_URL} target="_blank" rel="noopener noreferrer">{t('feedback.github')}</a>
               </span>
