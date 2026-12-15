@@ -9,24 +9,6 @@ import (
 
 const workflowSummaryVersion = "v2"
 
-var topPlayerPalette = []string{
-	"#3B82F6",
-	"#F59E0B",
-	"#10B981",
-	"#EF4444",
-	"#8B5CF6",
-	"#06B6D4",
-	"#84CC16",
-	"#F97316",
-	"#EC4899",
-	"#6366F1",
-	"#14B8A6",
-	"#EAB308",
-	"#22C55E",
-	"#F43F5E",
-	"#A855F7",
-}
-
 type workflowGameListItem struct {
 	ReplayID        int64  `json:"replay_id"`
 	ReplayDate      string `json:"replay_date"`
@@ -903,8 +885,6 @@ type workflowPlayerOverview struct {
 	// Skill averages the player's rated engine games; nil below minSkillGames.
 	Skill               *workflowPlayerSkillSummary   `json:"skill,omitempty"`
 	Insights            []workflowPlayerInsight       `json:"insights,omitempty"`
-	InsightsImproved    []workflowPlayerInsight       `json:"insights_improved,omitempty"`
-	InsightsStrengths   []workflowPlayerInsight       `json:"insights_strengths,omitempty"`
 	SummaryVersion      string                        `json:"summary_version"`
 	PlayerKey           string                        `json:"player_key"`
 	PlayerName          string                        `json:"player_name"`
@@ -936,14 +916,13 @@ type workflowPlayerOverview struct {
 	BnetGames int64 `json:"bnet_games"`
 	// Set only for built-in progamer profiles (internal/propack); carries what the
 	// page needs to explain where the data comes from.
-	Featured       *featuredProfile              `json:"featured,omitempty"`
-	RecentGames    []workflowGameListItem        `json:"recent_games"`
-	ChatSummary    workflowPlayerChatSummary     `json:"chat_summary"`
-	NarrativeHints []string                      `json:"narrative_hints"`
-	Matchups       []workflowPlayerMatchupCell   `json:"matchups"`
-	RaceOrders     []workflowRaceOrderSummary    `json:"race_orders"`
-	MatchupOrders  []workflowMatchupOrderSummary `json:"matchup_orders"`
-	EarlyTimings   []workflowPlayerEarlyTiming   `json:"early_timings"`
+	Featured      *featuredProfile              `json:"featured,omitempty"`
+	RecentGames   []workflowGameListItem        `json:"recent_games"`
+	ChatSummary   workflowPlayerChatSummary     `json:"chat_summary"`
+	Matchups      []workflowPlayerMatchupCell   `json:"matchups"`
+	RaceOrders    []workflowRaceOrderSummary    `json:"race_orders"`
+	MatchupOrders []workflowMatchupOrderSummary `json:"matchup_orders"`
+	EarlyTimings  []workflowPlayerEarlyTiming   `json:"early_timings"`
 }
 
 // Counts are raw: the frontend renders proportional fill across a fixed-size

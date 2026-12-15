@@ -15,9 +15,10 @@ two concrete failures:
    games because the same probe re-routed to two placement spots looks
    like two Gateways being built simultaneously.
 
-This package runs unconditionally during ingestion (see
-[`internal/parser`](../parser)) and produces a cleaner command stream the
-pattern orchestrator and the database both consume.
+This package runs unconditionally whenever a replay is parsed (see
+[`internal/parser`](../parser)), as the app reads replays into its in-memory
+library on launch, and produces a cleaner command stream the pattern
+orchestrator consumes.
 
 ## What the filter does
 
@@ -86,7 +87,7 @@ filteredCommands := result.Commands
 
 `Apply` is pure: it does not mutate the input slice and writes nothing
 to disk except the optional JSON trace. Failures inside the trace path
-never break ingestion.
+never break replay parsing.
 
 ## Debug trace
 

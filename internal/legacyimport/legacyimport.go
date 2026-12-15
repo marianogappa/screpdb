@@ -1,10 +1,8 @@
-//go:build !js
-
 // Package legacyimport reads the dashboard state that older releases kept in
 // screp.db (the settings row and the Battle.net profile cache) so a first
 // launch after the upgrade keeps the user's replay folder, filters and the
 // rate-limited profile cache. It opens the database read-only and never
-// writes to it; screp.db stays owned by the CLI ingest and MCP paths.
+// writes to it; nothing else in the app reads screp.db any more.
 package legacyimport
 
 import (

@@ -54,7 +54,7 @@ declaration order. This is the same resolution path the Build Orders tab
 compares against, so the measured distribution is by construction the
 distribution the band scores.
 
-**The measurement is `AlgorithmVersion`-bound.** Actuals depend on
+**The measurement is detection-bound.** Actuals depend on
 `earlyfilter` / `builddedup` / `cmdenrich`; re-run after any detection change.
 
 ## Statistics
@@ -94,9 +94,10 @@ them with `scripts/expert-mine` before treating them as pro references.
 ## Changing these values
 
 Targets and tolerances are presentation, not detection: `expert_actuals`
-positions are unchanged, so `markers_golden.json` does not move and **no
-`AlgorithmVersion` bump is required** — as long as no milestone is
-added to or removed from a marker's `Expert` list. Adding or removing one shifts
-payload positions and does require a bump.
+positions are unchanged, so `markers_golden.json` does not move — as long as no
+milestone is added to or removed from a marker's `Expert` list. Adding or
+removing one shifts payload positions, so regenerate `markers_golden.json`.
+Neither needs a `core.DetectorVersion` bump: nothing is re-ingested, and the
+version only tracks what `scripts/pro-pack` computes (see AGENTS.md).
 
 Run `go generate ./...` to refresh SPECIFICATION.md.

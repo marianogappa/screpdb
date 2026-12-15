@@ -34,7 +34,6 @@ func TestReadOnlyEndpointSweep(t *testing.T) {
 		id := itoa64(replayID)
 		getJSON(t, "/api/games/"+id)
 		getJSON(t, "/api/games/"+id+"/hotkeys")
-		getJSON(t, "/api/custom/debug/map-layout/"+id)
 	}
 
 	var playersPayload struct {

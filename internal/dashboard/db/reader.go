@@ -134,7 +134,6 @@ type Reader interface {
 	CountPlayerFacets(ctx context.Context, query PlayersQuery) (PlayerFacetCounts, error)
 	ListPlayerApmAggregates(ctx context.Context, minGames int64) ([]PlayerApmAggregateRow, error)
 	ListHotkeyGamesRateByPlayer(ctx context.Context) (map[string]float64, error)
-	ListTopPlayerColorRows(ctx context.Context) ([]PlayerColorRow, error)
 
 	// Session: the gaming-session view.
 	ListRecentAutosaveGamesForPlayers(ctx context.Context, playerKeys []string, limit int) ([]SessionCandidateRow, error)

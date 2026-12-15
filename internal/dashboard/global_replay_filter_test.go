@@ -27,9 +27,6 @@ func TestDefaultFilterMatchesTheLibraryDefault(t *testing.T) {
 		t.Errorf("exclusions = (%v, %v), library default = (%v, %v)",
 			config.ExcludeShortGames, config.ExcludeComputers, want.ExcludeShortGames, want.ExcludeComputers)
 	}
-	if globalReplayFilterShortGameSeconds != library.ShortGameSeconds {
-		t.Errorf("short game cutoff = %d, library = %d", globalReplayFilterShortGameSeconds, library.ShortGameSeconds)
-	}
 }
 
 func TestDashboardAPI_GlobalReplayFilterGetAndUpdate(t *testing.T) {

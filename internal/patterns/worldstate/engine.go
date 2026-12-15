@@ -179,8 +179,7 @@ type Engine struct {
 	// 1v1 games, and emitAttackCandidates then skips its pressure-tracker path.
 	use1v1Attacks bool
 
-	// productionSignals feeds BuildOwnership. Nil when the caller never set them
-	// (e.g. the debug map-layout endpoint), and ownership then behaves as before.
+	// productionSignals feeds BuildOwnership; nil when the caller never set them.
 	productionSignals []ProductionSignal
 
 	mutaHarass []MutaHarassCandidate
@@ -981,21 +980,6 @@ func (e *Engine) workerUnitForPlayer(pid byte) string {
 	default:
 		return ""
 	}
-}
-
-// Zerg Overlords can satisfy the same early-pressure heuristic as workers.
-func (e *Engine) scoutPayloadUnitsFromCommand(pid byte, commandUnitType string) []string {
-	u := strings.TrimSpace(commandUnitType)
-	if u != "" {
-		n := normalize(u)
-		if strings.Contains(n, "overlord") {
-			return []string{models.GeneralUnitOverlord}
-		}
-	}
-	if w := e.workerUnitForPlayer(pid); w != "" {
-		return []string{w}
-	}
-	return nil
 }
 
 func (e *Engine) sameTeam(a byte, b byte) bool {

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
 	"path/filepath"
 	"sort"
 	"testing"
@@ -381,16 +380,6 @@ func TestLibStoreListUnitSliceCommandRows(t *testing.T) {
 	}
 	if rows[2].Second != 100 || rows[2].PlayerID != rowPlayerID(r, 1) {
 		t.Fatalf("third row = %+v", rows[2])
-	}
-}
-
-func assertNullFloat(t *testing.T, label string, got *float64, want float64) {
-	t.Helper()
-	if got == nil {
-		t.Fatalf("%s is NULL, want %v", label, want)
-	}
-	if math.Abs(*got-want) > 1e-9 {
-		t.Fatalf("%s = %v, want %v", label, *got, want)
 	}
 }
 

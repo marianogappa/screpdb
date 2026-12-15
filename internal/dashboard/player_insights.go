@@ -22,15 +22,15 @@ type workflowInsightExample struct {
 
 const insightExamples = 3
 
-func (d *Dashboard) playerInsights(playerKey string, s *workflowPlayerSkillSummary) (shown, improved, strengths []workflowPlayerInsight) {
+func (d *Dashboard) playerInsights(playerKey string, s *workflowPlayerSkillSummary) []workflowPlayerInsight {
 	if d.playerIsBot(playerKey) || d.library == nil || s == nil || s.Combined.Tier >= skill.TierPro {
-		return nil, nil, nil
+		return nil
 	}
 	if !d.isYouKey(playerKey) {
-		return nil, nil, nil
+		return nil
 	}
 	if in := d.traitInsight(playerKey); in != nil {
-		return []workflowPlayerInsight{*in}, nil, nil
+		return []workflowPlayerInsight{*in}
 	}
-	return nil, nil, nil
+	return nil
 }

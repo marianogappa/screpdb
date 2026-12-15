@@ -1,5 +1,3 @@
-//go:build !js
-
 package selfupdate
 
 import (
@@ -15,10 +13,6 @@ import (
 // copy it launched, so the installed copy can delete the download once the
 // original process has exited and released its file lock.
 const movedFromEnv = "SCREPDB_MOVED_FROM"
-
-// installedExeName is the file name the PowerShell installer also uses, so both
-// install routes land on the same binary and Start Menu shortcut.
-const installedExeName = "screpdb.exe"
 
 // shouldSelfInstall reports whether the running binary is a browser download
 // that should move itself into the install dir. Anything outside the Downloads

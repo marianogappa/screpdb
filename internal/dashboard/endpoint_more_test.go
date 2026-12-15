@@ -3,7 +3,6 @@ package dashboard
 import (
 	"encoding/json"
 	"net/http"
-	"strconv"
 	"strings"
 	"testing"
 )
@@ -59,29 +58,6 @@ func TestScrepColorsEndpoint(t *testing.T) {
 		if key != strings.ToLower(key) || strings.Contains(key, " ") {
 			t.Fatalf("color key %q should be lowercased and space-stripped", key)
 		}
-	}
-}
-
-func TestPlayerColorsEndpoint(t *testing.T) {
-	dash := newTestDashboard(t)
-	router := dash.setupRouter()
-
-	rec := performDashboardRequest(router, http.MethodGet, "/api/player-colors", nil)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status %d: %s", rec.Code, rec.Body.String())
-	}
-	var resp struct {
-		PlayerColors map[string]string `json:"player_colors"`
-		Palette      []string          `json:"palette"`
-	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
-		t.Fatalf("unmarshal: %v", err)
-	}
-	if len(resp.Palette) == 0 {
-		t.Fatal("expected a non-empty palette")
-	}
-	if len(resp.PlayerColors) > len(resp.Palette) {
-		t.Fatalf("player_colors (%d) must not exceed palette size (%d)", len(resp.PlayerColors), len(resp.Palette))
 	}
 }
 
@@ -216,37 +192,6 @@ func TestMarkersDefinitionsEndpoint(t *testing.T) {
 	}
 	if len(resp.FeaturingOrder) == 0 {
 		t.Fatal("expected non-empty featuring_order")
-	}
-}
-
-func TestDebugMapLayoutEndpoint(t *testing.T) {
-	dash := newTestDashboard(t)
-	router := dash.setupRouter()
-
-	replayID := firstReplayID(t, dash)
-
-	rec := performDashboardRequest(router, http.MethodGet, "/api/custom/debug/map-layout/"+strconv.FormatInt(replayID, 10), nil)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status %d: %s", rec.Code, rec.Body.String())
-	}
-	var resp struct {
-		ReplayID int64 `json:"replay_id"`
-	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
-		t.Fatalf("unmarshal: %v", err)
-	}
-	if resp.ReplayID != replayID {
-		t.Fatalf("expected replay_id %d, got %d", replayID, resp.ReplayID)
-	}
-
-	rec = performDashboardRequest(router, http.MethodGet, "/api/custom/debug/map-layout/abc", nil)
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("non-numeric replayID expected 400, got %d: %s", rec.Code, rec.Body.String())
-	}
-
-	rec = performDashboardRequest(router, http.MethodGet, "/api/custom/debug/map-layout/999999999", nil)
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("unknown replayID expected 404, got %d: %s", rec.Code, rec.Body.String())
 	}
 }
 

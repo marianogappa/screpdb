@@ -16,6 +16,10 @@ import (
 	"golang.org/x/sys/windows"
 )
 
+// installedExeName is the file name the PowerShell installer also uses, so both
+// install routes land on the same binary and Start Menu shortcut.
+const installedExeName = "screpdb.exe"
+
 // SelfInstall moves a browser-downloaded binary into
 // %LOCALAPPDATA%\Programs\screpdb, adds Start Menu and Desktop shortcuts, and
 // launches the installed copy. It reports whether that copy was launched, in

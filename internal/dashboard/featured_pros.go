@@ -292,7 +292,6 @@ func (d *Dashboard) buildFeaturedPlayerOverview(playerKey string) (workflowPlaye
 		RaceBreakdown:      []workflowPlayerRaceBreakdown{},
 		FingerprintMetrics: []workflowComparativeMetric{},
 		RecentGames:        []workflowGameListItem{},
-		NarrativeHints:     []string{},
 		Matchups:           []workflowPlayerMatchupCell{},
 		RaceOrders:         []workflowRaceOrderSummary{},
 		MatchupOrders:      []workflowMatchupOrderSummary{},

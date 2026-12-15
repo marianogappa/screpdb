@@ -1,9 +1,6 @@
 package dashboard
 
 import (
-	"bytes"
-	"io"
-	"net/http/httptest"
 	"reflect"
 	"testing"
 )
@@ -241,23 +238,6 @@ func TestNormalizeUnitName(t *testing.T) {
 	}
 }
 
-func TestUnitNameAliases(t *testing.T) {
-	got := unitNameAliases("Terran Marine")
-	set := map[string]struct{}{}
-	for _, a := range got {
-		set[a] = struct{}{}
-	}
-	if _, ok := set["terranmarine"]; !ok {
-		t.Fatalf("expected full normalized alias, got %v", got)
-	}
-	if _, ok := set["marine"]; !ok {
-		t.Fatalf("expected race-stripped alias, got %v", got)
-	}
-	if got := unitNameAliases(""); got != nil {
-		t.Fatalf("empty name should yield nil, got %v", got)
-	}
-}
-
 func TestParseCommandUnitNames(t *testing.T) {
 	one := "Marine"
 	list := `["Marine","Firebat"," Marine "]`
@@ -289,22 +269,6 @@ func TestBestSequence(t *testing.T) {
 	}
 	if got := bestSequence(map[string]int64{"z": 5, "a": 1}); got != "z" {
 		t.Fatalf("highest count should win, want z, got %q", got)
-	}
-}
-
-func TestPrettySplitUppercase(t *testing.T) {
-	cases := []struct {
-		in, want string
-	}{
-		{"CyberneticsCore", "Cybernetics Core"},
-		{"", ""},
-		{"  Gateway  ", "Gateway"},
-		{"nineOverPool", "nine Over Pool"},
-	}
-	for _, c := range cases {
-		if got := prettySplitUppercase(c.in); got != c.want {
-			t.Errorf("prettySplitUppercase(%q) = %q, want %q", c.in, got, c.want)
-		}
 	}
 }
 
@@ -347,19 +311,6 @@ func TestSummarizeChatExamples(t *testing.T) {
 	}
 }
 
-func TestBuildPlayerNarrativeHints(t *testing.T) {
-	base := workflowPlayerOverview{PlayerName: "Bisu", GamesPlayed: 10, WinRate: 0.6}
-	hints := buildPlayerNarrativeHints(base)
-	if len(hints) != 1 {
-		t.Fatalf("expected only the base hint, got %v", hints)
-	}
-	full := workflowPlayerOverview{PlayerName: "Bisu", GamesPlayed: 10, WinRate: 0.6, HotkeyUsageRate: 0.9, CarrierCommandCount: 3}
-	hints = buildPlayerNarrativeHints(full)
-	if len(hints) != 3 {
-		t.Fatalf("expected 3 hints when hotkeys+carrier present, got %v", hints)
-	}
-}
-
 func TestFormatWorkflowPlayersLabelFromList(t *testing.T) {
 	if got := formatWorkflowPlayersLabelFromList(nil); got != "" {
 		t.Fatalf("empty players should yield empty label, got %q", got)
@@ -389,20 +340,6 @@ func TestFormatWorkflowPlayersLabelFromList(t *testing.T) {
 	}
 }
 
-func TestPrettyWorkflowRaceLabel(t *testing.T) {
-	cases := []struct {
-		in, want string
-	}{
-		{"protoss", "Protoss"}, {"TERRAN", "Terran"}, {" zerg ", "Zerg"},
-		{"random", "Random"}, {"", "Random"},
-	}
-	for _, c := range cases {
-		if got := prettyWorkflowRaceLabel(c.in); got != c.want {
-			t.Errorf("prettyWorkflowRaceLabel(%q) = %q, want %q", c.in, got, c.want)
-		}
-	}
-}
-
 func TestParseCSVQueryValues(t *testing.T) {
 	got := parseCSVQueryValues([]string{"a,B", "b", " c ,a"}, true)
 	want := []string{"a", "b", "c"}
@@ -419,127 +356,9 @@ func TestParseCSVQueryValues(t *testing.T) {
 	}
 }
 
-func TestBuildInClausePlaceholders(t *testing.T) {
-	if got := buildInClausePlaceholders(0); got != "" {
-		t.Errorf("size 0 = %q, want empty", got)
-	}
-	if got := buildInClausePlaceholders(-1); got != "" {
-		t.Errorf("negative = %q, want empty", got)
-	}
-	if got := buildInClausePlaceholders(1); got != "?" {
-		t.Errorf("size 1 = %q, want ?", got)
-	}
-	if got := buildInClausePlaceholders(3); got != "?, ?, ?" {
-		t.Errorf("size 3 = %q, want \"?, ?, ?\"", got)
-	}
-}
-
-func TestParseWorkflowPlayersListSort(t *testing.T) {
-	cases := []struct {
-		sortBy, sortDir string
-		wantCol         string
-		wantDesc        bool
-	}{
-		{"name", "asc", "player_name", false},
-		{"apm", "desc", "average_apm", true},
-		{"", "", "games_played", true},
-		{"unknown", "asc", "games_played", false},
-		{"last_played", "", "last_played_days_ago", true},
-	}
-	for _, c := range cases {
-		req := httptest.NewRequest("GET", "/?sort_by="+c.sortBy+"&sort_dir="+c.sortDir, nil)
-		got := parseWorkflowPlayersListSort(req)
-		if got.Column != c.wantCol || got.Desc != c.wantDesc {
-			t.Errorf("sort_by=%q sort_dir=%q => %+v, want col=%q desc=%v", c.sortBy, c.sortDir, got, c.wantCol, c.wantDesc)
-		}
-	}
-}
-
-func TestParseWorkflowPlayersListFilters(t *testing.T) {
-	req := httptest.NewRequest("GET", "/?name=+Bisu+&only_5_plus=true&last_played=1m,3m", nil)
-	got := parseWorkflowPlayersListFilters(req)
-	if got.NameContains != "Bisu" {
-		t.Errorf("expected trimmed name, got %q", got.NameContains)
-	}
-	if !got.OnlyFivePlus {
-		t.Error("expected only_5_plus true")
-	}
-	if !reflect.DeepEqual(got.LastPlayedBuckets, []string{"1m", "3m"}) {
-		t.Errorf("last played buckets = %v", got.LastPlayedBuckets)
-	}
-
-	req = httptest.NewRequest("GET", "/?only_5_plus=0", nil)
-	if parseWorkflowPlayersListFilters(req).OnlyFivePlus {
-		t.Error("only_5_plus=0 should be false")
-	}
-}
-
-func TestParseOptionalQueryHelpers(t *testing.T) {
-	req := httptest.NewRequest("GET", "/?n=42&f=3.5&bad=x", nil)
-	if v, ok := parseOptionalInt64Query(req, "n"); !ok || v != 42 {
-		t.Errorf("int64 n = %d ok=%v", v, ok)
-	}
-	if _, ok := parseOptionalInt64Query(req, "bad"); ok {
-		t.Error("non-numeric should be ok=false")
-	}
-	if _, ok := parseOptionalInt64Query(req, "missing"); ok {
-		t.Error("missing key should be ok=false")
-	}
-	if v, ok := parseOptionalFloatQuery(req, "f"); !ok || v != 3.5 {
-		t.Errorf("float f = %v ok=%v", v, ok)
-	}
-	if _, ok := parseOptionalFloatQuery(req, "bad"); ok {
-		t.Error("non-numeric float should be ok=false")
-	}
-}
-
-func TestParseReplayID(t *testing.T) {
-	if _, err := parseReplayID(""); err == nil {
-		t.Error("empty should error")
-	}
-	if _, err := parseReplayID("abc"); err == nil {
-		t.Error("non-numeric should error")
-	}
-	id, err := parseReplayID("123")
-	if err != nil || id != 123 {
-		t.Errorf("parseReplayID(123) = %d err=%v", id, err)
-	}
-}
-
-func TestParsePagination(t *testing.T) {
-	req := httptest.NewRequest("GET", "/?limit=10&offset=5", nil)
-	if l, o := parsePagination(req, 25, 100); l != 10 || o != 5 {
-		t.Errorf("got limit=%d offset=%d, want 10/5", l, o)
-	}
-	req = httptest.NewRequest("GET", "/?limit=500", nil)
-	if l, _ := parsePagination(req, 25, 100); l != 100 {
-		t.Errorf("limit should cap at max, got %d", l)
-	}
-	req = httptest.NewRequest("GET", "/?limit=-1&offset=-1", nil)
-	if l, o := parsePagination(req, 25, 100); l != 25 || o != 0 {
-		t.Errorf("invalid values should fall back to defaults, got limit=%d offset=%d", l, o)
-	}
-}
-
 func TestNormalizePlayerKey(t *testing.T) {
 	if got := normalizePlayerKey("  BiSu  "); got != "bisu" {
 		t.Errorf("normalizePlayerKey = %q, want bisu", got)
-	}
-}
-
-func TestDecodeAskQuestion(t *testing.T) {
-	req := httptest.NewRequest("POST", "/", jsonBody(`{"question":"  what build?  "}`))
-	q, err := decodeAskQuestion(req)
-	if err != nil || q != "what build?" {
-		t.Fatalf("decodeAskQuestion = %q err=%v", q, err)
-	}
-	req = httptest.NewRequest("POST", "/", jsonBody(`{"question":"  "}`))
-	if _, err := decodeAskQuestion(req); err == nil {
-		t.Error("blank question should error")
-	}
-	req = httptest.NewRequest("POST", "/", jsonBody(`not json`))
-	if _, err := decodeAskQuestion(req); err == nil {
-		t.Error("invalid body should error")
 	}
 }
 
@@ -621,8 +440,4 @@ func TestUnmarshalStringSlice(t *testing.T) {
 	if _, err := unmarshalStringSlice("not json"); err == nil {
 		t.Error("invalid json should error")
 	}
-}
-
-func jsonBody(s string) io.Reader {
-	return bytes.NewReader([]byte(s))
 }

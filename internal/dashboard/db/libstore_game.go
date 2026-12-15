@@ -582,35 +582,3 @@ func encodeAttackCastCounts(counts []library.CastCount) (string, bool) {
 	}
 	return string(raw), true
 }
-
-// screpPlayerTypeName is screp's own spelling of a player type. The SQL store
-// persisted that spelling, and the alliance endpoint matches "Computer"
-// against it, so the lowercase library.PlayerType.String() cannot be used.
-func screpPlayerTypeName(t library.PlayerType) string {
-	switch t {
-	case library.PlayerTypeInactive:
-		return "Inactive"
-	case library.PlayerTypeComputer:
-		return "Computer"
-	case library.PlayerTypeHuman:
-		return "Human"
-	case library.PlayerTypeRescuePassive:
-		return "Rescue Passive"
-	case library.PlayerTypeUnused:
-		return "(Unused)"
-	case library.PlayerTypeComputerControlled:
-		return "Computer Controlled"
-	case library.PlayerTypeOpen:
-		return "Open"
-	case library.PlayerTypeNeutral:
-		return "Neutral"
-	case library.PlayerTypeClosed:
-		return "Closed"
-	}
-	return ""
-}
-
-// cadenceUndefinedDeviationFallback is the coefficient-of-variation stand-in
-// the SQL used when the deviation is undefined; it keeps the cadence score
-// finite and near zero instead of NULL.
-const cadenceUndefinedDeviationFallback = 9999.0
