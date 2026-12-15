@@ -149,7 +149,7 @@ func (d *Dashboard) engineRerunStatus() engineRerun {
 		return engineRerun{State: engineStateOff}
 	}
 	s := runner.RerunStatus()
-	return engineRerun{State: enginePassState(runner), Outdated: s.Outdated, Queued: s.Queued, Checking: s.Checking}
+	return engineRerun{State: enginePassState(runner), Outdated: s.Outdated, Queued: s.Queued, Updating: s.Updating, Checking: s.Checking}
 }
 
 func (d *Dashboard) startEngineRerun() {

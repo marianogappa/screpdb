@@ -10,19 +10,25 @@ type RerunStatus struct {
 	Outdated int
 	// Queued is how many of them are waiting for a rerun the user asked for.
 	Queued int
+	// Updating is how many of them are queued or running for any reason, the background pass included.
+	Updating int
 	// Checking means the cached digests are still being read, so Outdated is not final yet.
 	Checking bool
 }
 
 func (r *Runner) RerunStatus() RerunStatus {
 	var s RerunStatus
-	for _, rec := range r.lib.Snapshot().Replays {
-		if outdated(rec) {
-			s.Outdated++
-		}
-	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	for _, rec := range r.lib.Snapshot().Replays {
+		if !outdated(rec) {
+			continue
+		}
+		s.Outdated++
+		if _, queued := r.queue.byChecksum[rec.Checksum]; queued || r.running[rec.Checksum] {
+			s.Updating++
+		}
+	}
 	s.Checking = !r.settled
 	for _, j := range r.queue.byChecksum {
 		if j.rerun {

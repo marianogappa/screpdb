@@ -12,6 +12,7 @@ type engineRerun struct {
 	State    string `json:"state"`
 	Outdated int    `json:"outdated"`
 	Queued   int    `json:"queued"`
+	Updating int    `json:"updating"`
 	Checking bool   `json:"checking"`
 }
 
