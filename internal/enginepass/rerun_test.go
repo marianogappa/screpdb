@@ -36,15 +36,36 @@ func TestRerunQueuesOnlyOutdatedGamesAndStopDropsThem(t *testing.T) {
 	if got := r.Rerun(); got != 1 {
 		t.Fatalf("queued %d, want only the outdated game nothing else had queued", got)
 	}
-	if s := r.RerunStatus(); s.Outdated != 2 || s.Queued != 1 || s.Checking {
+	if s := r.RerunStatus(); s.Outdated != 2 || s.Queued != 1 || s.Updating != 2 || s.Checking {
 		t.Fatalf("status %+v", s)
 	}
 
 	r.StopRerun()
-	if s := r.RerunStatus(); s.Queued != 0 {
+	if s := r.RerunStatus(); s.Queued != 0 || s.Updating != 1 {
 		t.Fatalf("status after stop %+v", s)
 	}
 	if r.queue.len() != 2 {
 		t.Fatalf("stop dropped background work: %d jobs left", r.queue.len())
+	}
+}
+
+func TestRerunStatusCountsBackgroundUpgradesAsUpdating(t *testing.T) {
+	lib := library.New(library.Options{})
+	defer lib.Close()
+	queued := librarytest.Replay(librarytest.WithID(1), librarytest.WithChecksum("queued"))
+	running := librarytest.Replay(librarytest.WithID(2), librarytest.WithChecksum("running"))
+	idle := librarytest.Replay(librarytest.WithID(3), librarytest.WithChecksum("idle"))
+	lib.Add(0, queued, running, idle)
+	for _, rec := range []*library.Replay{queued, running, idle} {
+		lib.SetEngineData(rec.Checksum, &library.EngineData{EngineVersion: engine.OldestReadableEngineVersion})
+	}
+	lib.Flush()
+
+	r := New(Options{Library: lib})
+	r.queue.push(&job{checksum: queued.Checksum, id: queued.ID, upgrade: true})
+	r.markRunningLocked(running.Checksum)
+
+	if s := r.RerunStatus(); s.Outdated != 3 || s.Updating != 2 || s.Queued != 0 {
+		t.Fatalf("status %+v, want the queued and running background upgrades counted as updating", s)
 	}
 }

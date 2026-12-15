@@ -55,6 +55,7 @@ function SpicySettingsPanel({ allCores, flagsSaving, onFeatureFlagToggle }) {
   const engineOn = engine?.state === 'running' || engine?.state === 'starting';
   const outdated = Number(engine?.outdated) || 0;
   const queued = Number(engine?.queued) || 0;
+  const left = Math.max(queued, Number(engine?.updating) || 0);
   const folderReplays = Number(status?.folder_replays) || 0;
   const maxReplays = Number(status?.max_replays) || 0;
   const number = (n) => n.toLocaleString(t.locale);
@@ -84,12 +85,14 @@ function SpicySettingsPanel({ allCores, flagsSaving, onFeatureFlagToggle }) {
       </SpicyRow>
 
       <SpicyRow title={t('spicy.update.title')} body={updateBody} cost={t('spicy.update.cost')}>
-        {queued > 0 ? (
+        {left > 0 ? (
           <div className="spicy-progress">
-            <span className="engine-notice engine-notice--running">{t.plural('spicy.update.left', queued, { count: number(queued) })}</span>
-            <button type="button" className="btn-cancel spicy-stop" disabled={busy} onClick={() => act(() => api.setEngineRerun(false))}>
-              {t('spicy.update.stop')}
-            </button>
+            <span className="engine-notice engine-notice--running">{t.plural('spicy.update.left', left, { count: number(left) })}</span>
+            {queued > 0 ? (
+              <button type="button" className="btn-cancel spicy-stop" disabled={busy} onClick={() => act(() => api.setEngineRerun(false))}>
+                {t('spicy.update.stop')}
+              </button>
+            ) : null}
           </div>
         ) : canUpdate ? (
           <button
