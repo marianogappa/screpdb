@@ -13,10 +13,9 @@ type job struct {
 	// upgrade re-runs a replay whose digest is from an older, still readable engine version: it waits
 	// until every replay without engine data is done.
 	upgrade bool
-	// rerun marks an upgrade the user asked for that the background pass would have left alone, so
-	// stopping the rerun can drop exactly those.
-	rerun bool
-	index int
+	// opened marks the pass for the game someone has open: stopping a bulk update leaves it running.
+	opened bool
+	index  int
 }
 
 // queue orders pending engine passes: the replay the user has open first, then newest first. New replays
@@ -54,6 +53,7 @@ func (q *queue) pop() *job {
 		q.hasFocus = false
 		if j, ok := q.byChecksum[q.focus]; ok {
 			q.remove(j.checksum)
+			j.opened = true
 			return j
 		}
 	}

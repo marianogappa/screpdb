@@ -71,15 +71,17 @@ type Runner struct {
 	opts Options
 	lib  *library.Library
 
-	mu        sync.Mutex
-	queue     *queue
-	running   map[[32]byte]bool
-	status    Status
-	data      *engine.Data
-	dataHash  [32]byte
-	cache     *digestcache.Cache
-	snapCache *digestcache.Cache
-	snapLocks map[[32]byte]*sync.Mutex
+	mu      sync.Mutex
+	queue   *queue
+	running map[[32]byte]bool
+	// bulkCancels stops the running redos of older digests that nobody has open, for StopRerun.
+	bulkCancels map[[32]byte]context.CancelFunc
+	status      Status
+	data        *engine.Data
+	dataHash    [32]byte
+	cache       *digestcache.Cache
+	snapCache   *digestcache.Cache
+	snapLocks   map[[32]byte]*sync.Mutex
 	// snapMem keeps the snapshots of the last few games opened decoded, so stepping through a game's events
 	// does not read and inflate its whole cache entry again for each one.
 	snapMem   map[[32]byte]map[int]engine.Snapshot
@@ -295,13 +297,14 @@ func (r *Runner) Focus(replayID int64) {
 	if !queued && !r.running[rec.Checksum] {
 		switch {
 		case rec.EngineData != nil && rec.EngineData.EngineVersion < engine.EngineVersion:
-			j, queued = &job{checksum: rec.Checksum, id: rec.ID, date: rec.Date, path: rec.Path(), upgrade: true}, true
+			j, queued = &job{checksum: rec.Checksum, id: rec.ID, date: rec.Date, path: rec.Path(), upgrade: true, opened: true}, true
 		case rec.EngineData == nil && rec.Flags.Has(library.FlagSuperseded):
 			// A hidden own copy is opened only when its complete copy could not be run: run it now.
 			j, queued = &job{checksum: rec.Checksum, id: rec.ID, date: rec.Date, path: rec.Path()}, true
 		}
 	}
 	if queued && r.status.State == StateRunning {
+		j.opened = true
 		r.queue.remove(rec.Checksum)
 		r.markRunningLocked(j.checksum)
 		r.mu.Unlock()
@@ -684,8 +687,25 @@ func (r *Runner) passJob(j *job) {
 	if err != nil || sha256.Sum256(b) != j.checksum {
 		return
 	}
-	d, err := r.pass(b)
-	if r.ctx.Err() != nil {
+	ctx := r.ctx
+	if j.upgrade && !j.opened {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithCancel(r.ctx)
+		defer cancel()
+		r.mu.Lock()
+		if r.bulkCancels == nil {
+			r.bulkCancels = map[[32]byte]context.CancelFunc{}
+		}
+		r.bulkCancels[j.checksum] = cancel
+		r.mu.Unlock()
+		defer func() {
+			r.mu.Lock()
+			delete(r.bulkCancels, j.checksum)
+			r.mu.Unlock()
+		}()
+	}
+	d, err := r.pass(ctx, b)
+	if ctx.Err() != nil {
 		return
 	}
 	if err != nil {
@@ -722,14 +742,14 @@ func (r *Runner) summarize(checksum [32]byte, d *engine.Digest) *library.EngineD
 }
 
 // pass turns a panic into a failed pass so one bad replay neither stops the worker nor is retried.
-func (r *Runner) pass(replay []byte) (d *engine.Digest, err error) {
+func (r *Runner) pass(ctx context.Context, replay []byte) (d *engine.Digest, err error) {
 	defer func() {
 		if p := recover(); p != nil {
 			crashreport.ReportPanic(p, debug.Stack())
 			err = fmt.Errorf("panic in the engine pass: %v", p)
 		}
 	}()
-	return engine.Pass(r.ctx, replay, r.data)
+	return engine.Pass(ctx, replay, r.data)
 }
 
 // Summarize runs the digest detectors; it is what each launch does with a cached digest, so detector
