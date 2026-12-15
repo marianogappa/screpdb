@@ -8,14 +8,13 @@ package engine
 // that needs newer data checks for it (UnitOrdersKnown) and is simply missing on older games. Raise
 // OldestReadableEngineVersion only when older digests would mislead the features that read them.
 //
-// Not every bump is worth hours of background passes: BackgroundUpgradeBelow is the oldest version the
-// background pass leaves alone. Raise it to EngineVersion when a bump changes what library-wide figures
-// read (aggregates, the games list); leave it when a bump only adds to one game's page, and a game with an
-// older digest is redone when someone opens it.
+// The background pass never redoes a digest the library can still read: on a large library that is hours
+// of CPU nobody asked for. A game with an older readable digest is redone when someone opens it, or when the
+// user asks for every older game in Settings, where they can stop it.
 const (
 	EngineVersion               = 17
 	OldestReadableEngineVersion = 7
-	BackgroundUpgradeBelow      = 17
+	BackgroundUpgradeBelow      = OldestReadableEngineVersion
 )
 
 // UpgradeInBackground says whether the background pass redoes a digest of this version.

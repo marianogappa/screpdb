@@ -1,6 +1,7 @@
 package enginepass
 
 import (
+	"context"
 	"testing"
 
 	"github.com/marianogappa/screpdb/internal/engine"
@@ -8,7 +9,7 @@ import (
 	"github.com/marianogappa/screpdb/internal/library/librarytest"
 )
 
-func TestRerunQueuesOnlyOutdatedGamesAndStopDropsThem(t *testing.T) {
+func TestRerunQueuesOutdatedGamesAndStopDropsEveryQueuedRedo(t *testing.T) {
 	lib := library.New(library.Options{})
 	defer lib.Close()
 	current := librarytest.Replay(librarytest.WithID(1), librarytest.WithChecksum("current"))
@@ -36,16 +37,16 @@ func TestRerunQueuesOnlyOutdatedGamesAndStopDropsThem(t *testing.T) {
 	if got := r.Rerun(); got != 1 {
 		t.Fatalf("queued %d, want only the outdated game nothing else had queued", got)
 	}
-	if s := r.RerunStatus(); s.Outdated != 2 || s.Queued != 1 || s.Updating != 2 || s.Checking {
+	if s := r.RerunStatus(); s.Outdated != 2 || s.Queued != 2 || s.Updating != 2 || s.Checking {
 		t.Fatalf("status %+v", s)
 	}
 
 	r.StopRerun()
-	if s := r.RerunStatus(); s.Queued != 0 || s.Updating != 1 {
-		t.Fatalf("status after stop %+v", s)
+	if s := r.RerunStatus(); s.Queued != 0 || s.Updating != 0 {
+		t.Fatalf("status after stop %+v, want every queued redo dropped", s)
 	}
-	if r.queue.len() != 2 {
-		t.Fatalf("stop dropped background work: %d jobs left", r.queue.len())
+	if _, ok := r.queue.byChecksum[fresh.Checksum]; !ok || r.queue.len() != 1 {
+		t.Fatalf("stop must keep only the new game's first pass: %d jobs left", r.queue.len())
 	}
 }
 
@@ -65,7 +66,33 @@ func TestRerunStatusCountsBackgroundUpgradesAsUpdating(t *testing.T) {
 	r.queue.push(&job{checksum: queued.Checksum, id: queued.ID, upgrade: true})
 	r.markRunningLocked(running.Checksum)
 
-	if s := r.RerunStatus(); s.Outdated != 3 || s.Updating != 2 || s.Queued != 0 {
+	if s := r.RerunStatus(); s.Outdated != 3 || s.Updating != 2 || s.Queued != 1 {
 		t.Fatalf("status %+v, want the queued and running background upgrades counted as updating", s)
+	}
+}
+
+func TestStopRerunCancelsRunningBulkRedosButKeepsTheOpenGame(t *testing.T) {
+	lib := library.New(library.Options{})
+	defer lib.Close()
+	r := New(Options{Library: lib})
+	opened := [32]byte{1}
+	queued := [32]byte{2}
+	r.queue.push(&job{checksum: opened, upgrade: true})
+	r.queue.setFocus(opened)
+	r.queue.push(&job{checksum: queued, upgrade: true})
+	running, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	r.bulkCancels = map[[32]byte]context.CancelFunc{{3}: cancel}
+
+	r.StopRerun()
+
+	if running.Err() == nil {
+		t.Fatal("a running bulk redo kept going after Stop")
+	}
+	if _, ok := r.queue.byChecksum[opened]; !ok {
+		t.Fatal("Stop dropped the redo of the game someone has open")
+	}
+	if _, ok := r.queue.byChecksum[queued]; ok {
+		t.Fatal("Stop left a queued bulk redo")
 	}
 }

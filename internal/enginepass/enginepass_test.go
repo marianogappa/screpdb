@@ -257,8 +257,8 @@ func TestOnlyDigestsTooOldForTheLibraryAreRedoneInTheBackground(t *testing.T) {
 	if _, queued := r.queue.byChecksum[recent.Checksum]; queued {
 		t.Fatal("a digest the library can still use was queued for a background pass")
 	}
-	if j, queued := r.queue.byChecksum[stale.Checksum]; !queued || !j.upgrade {
-		t.Fatal("a digest too old for the library was not queued for an upgrade")
+	if _, queued := r.queue.byChecksum[stale.Checksum]; !queued {
+		t.Fatal("a digest too old for the library was not queued")
 	}
 	lib.Flush()
 	got, _ := lib.Snapshot().ByChecksum(recent.Checksum)
