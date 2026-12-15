@@ -293,18 +293,18 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 
 <!-- IO-AUDIT:START -->
 ```
-2026-12-14  OK. Dead code removal (WASM stubs and build tags, unused endpoints, test-only helpers, fpvec, vision-spike); only deletes code, no new I/O calls, allowlist and enforcement test untouched.
+2026-12-15  OK. In Korean, the app footer and feedback dialog show the KakaoTalk ID screpdb instead of a Discord link, matching the website; static copy only, no new I/O.
 ```
 
 <details>
 <summary>Older I/O safety audit entries (click to expand, five most recent)</summary>
 
 ```
+2026-12-14  OK. Dead code removal (WASM stubs and build tags, unused endpoints, test-only helpers, fpvec, vision-spike); only deletes code, no new I/O calls, allowlist and enforcement test untouched.
 2026-12-14  OK. Engine events, snapshots and the skill tab convert frames to game seconds with one 42 ms clock instead of 24-frame ticks; arithmetic only, and the EngineVersion bump reuses the existing snapshot cache compaction, so no new I/O.
 2026-12-14  OK. Game pages count every larva of a Zerg morph order and both Zerglings or Scourge from each egg, and leave productions the engine never saw finish out of what was made; dashboard arithmetic only, no new I/O.
 2026-12-14  OK. The Build Orders tab times each 1v1 player's milestones after the opening (natural, 3rd base, a matchup's key tech by branch) from the production stream and expansion events already in memory, beside progamer ranges and openers embedded in the binary and generated offline by scripts/pro-milestones; the first late timing is explained, and gas timings, base timings, Bunker or Cannon rushes on an untaken natural and gas steals are found, from the engine digest already cached for the game; no new paths, file, network or process access.
 2026-12-14  OK. Progamer badges use scfingerprint's open-set rate: a match names a pro only when ladder players outside the catalog score that high at most 0.3% of the time, and bot players get no match; same embedded catalog and in-memory scoring, no new reads, writes, network calls or file paths.
-2026-12-14  OK. Hold Lurkers: the engine pass records burrowed Lurkers holding fire in the digest (EngineVersion 17, background re-pass) and a detector turns their surprise attacks into a game event, pill and turning point; in-memory engine logic writing only to the existing digest cache, no new reads, writes, network calls or file paths.
 ```
 
 </details>
