@@ -1,5 +1,6 @@
 .bst { margin-top: 14px; }
 .bst-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; margin-bottom: 22px; }
+.bst-titles { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
 .bst-title { margin: 0; font-size: 28px; line-height: 1.15; font-weight: 750; color: var(--e-strong); letter-spacing: -0.01em; }
 .bst-sub { margin-top: 6px; display: flex; align-items: center; gap: 12px; font-size: 15px; color: var(--e-base); min-height: 32px; }
 .bst-sub span { display: inline-flex; align-items: center; gap: 3px; }
@@ -11,7 +12,6 @@
 .bst-picker button { border: 0; background: none; color: var(--e-base); font: inherit; font-size: 12px; padding: 4px 10px; border-radius: 5px; cursor: pointer; }
 @media (max-width: 700px) { .bst-picker select { max-width: 180px; } }
 .bst-picker select { max-width: 460px; padding: 3px 6px; border: 0; border-radius: 5px; background: rgba(255,255,255,0.1); color: #fff; font: inherit; font-size: 12px; }
-.bst-picker button.is-on { background: rgba(255,255,255,0.22); color: #fff; }
 
 .bst { --range: 251,191,36; }
 .bst.is-player { --range: 56,189,248; }

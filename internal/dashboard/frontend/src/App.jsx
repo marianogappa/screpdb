@@ -25,9 +25,8 @@ import NoValue from './components/NoValue';
 import { StarButton, StarNoteInput } from './components/GameStar';
 import LanguageSwitcher from './components/LanguageSwitcher';
 import TimingExplorer from './components/charts/TimingExplorer';
-import BuildStory, { BoDesignPicker, useBoDesign } from './components/bo/BuildStory';
-import MilestoneLanes from './components/charts/MilestoneLanes';
-import BuildOrderColumns, { BuildOrderReferenceSwitch, MIN_PLAYER_GAMES, buildOrderLabel, hasPlayerReference } from './components/charts/BuildOrderColumns';
+import BuildStory, { ExampleGames } from './components/bo/BuildStory';
+import { BuildOrderReferenceSwitch, MIN_PLAYER_GAMES, buildOrderLabel, hasPlayerReference } from './components/bo/buildOrderReference';
 import MutaliskTimingChart from './components/charts/MutaliskTimingChart';
 import MutaliskWave from './components/charts/MutaliskWave';
 import SupplyTimeline from './components/charts/SupplyTimeline';
@@ -4691,7 +4690,6 @@ function App() {
     return { players, groups: entry.groups, group, key: buildOrderKey(group) };
   }, [mainGame, mainGameBuildOrder]);
   const [mainBuildOrderReference, chooseBuildOrderReference] = useStoredSetting(getStoredBuildOrderReference, saveBuildOrderReference);
-  const [boDesign, setBoDesign] = useBoDesign();
   const mainBuildOrderIsYou = isYouPlayer(mainGame?.players?.find((p) => p.player_id === mainBuildOrderView?.group?.player_id));
   const mainMilestones = (mainGame?.milestones || []).find((m) => m.player_id === mainBuildOrderView?.group?.player_id) || null;
   const mainBuildOrderHasPlayerReference = Boolean(mainBuildOrderView?.group && hasPlayerReference(mainBuildOrderView.group))
@@ -7296,16 +7294,42 @@ function App() {
                               </button>
                             ))}
                           </div>
-                          {boDesign === 'now' ? mainBuildOrderSwitch : null}
                         </div>
-                        <BoDesignPicker design={boDesign} onChange={setBoDesign} />
-                        {boDesign !== 'now' ? (() => {
+                        <ExampleGames />
+                        {(() => {
                           const me = mainBuildOrderView.group.player_id;
                           const foe = mainGamePlayers.length === 2 ? mainGamePlayers.find((p) => p.player_id !== me) : null;
                           return (
                             <BuildStory
                               key={mainBuildOrderView.key}
-                              title={buildOrderLabel(mainBuildOrderView.group)}
+                              title={(
+                                <>
+                                  {buildOrderLabel(mainBuildOrderView.group)}
+                                  {featureIsBeta(markerRegistry?.[mainBuildOrderView.group.feature_key]) ? (
+                                    <sup className="workflow-beta-tag" data-tip={t('marker.betaTooltip')} aria-label={t('chart.bo.betaAria')}>β</sup>
+                                  ) : null}
+                                </>
+                              )}
+                              variants={mainBuildOrderView.groups.filter((bo) => buildOrderKey(bo) !== mainBuildOrderView.key).map((bo) => {
+                                const key = buildOrderKey(bo);
+                                return (
+                                  <a
+                                    key={key}
+                                    href={buildOrderHref(key)}
+                                    className="bo-variant"
+                                    onClick={(event) => {
+                                      if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+                                      event.preventDefault();
+                                      openBuildOrder(key);
+                                    }}
+                                  >
+                                    {buildOrderLabel(bo)}
+                                    {featureIsBeta(markerRegistry?.[bo.feature_key]) ? (
+                                      <sup className="workflow-beta-tag" data-tip={t('marker.betaTooltip')} aria-label={t('chart.bo.betaAria')}>β</sup>
+                                    ) : null}
+                                  </a>
+                                );
+                              })}
                               group={mainBuildOrderView.group}
                               milestones={mainMilestones}
                               foe={foe}
@@ -7317,67 +7341,7 @@ function App() {
                               map={{ replayId: selectedReplayId, mapUrl: mainMapVisualAvailable ? mainMapVisualURL : null, mapWidth: mainGame?.map_width_pixels, mapHeight: mainGame?.map_height_pixels, mapAlt: t('events.mapAlt', { map: mainGame?.map_name }) }}
                             />
                           );
-                        })() : (
-                        <>
-                        <div className="bo-header">
-                          <h3 className="bo-title">
-                            {buildOrderLabel(mainBuildOrderView.group)}
-                            {featureIsBeta(markerRegistry?.[mainBuildOrderView.group.feature_key]) ? (
-                              <sup className="workflow-beta-tag" data-tip={t('marker.betaTooltip')} aria-label={t('chart.bo.betaAria')}>β</sup>
-                            ) : null}
-                          </h3>
-                          {mainBuildOrderView.groups.filter((bo) => buildOrderKey(bo) !== mainBuildOrderView.key).map((bo) => {
-                            const key = buildOrderKey(bo);
-                            return (
-                              <a
-                                key={key}
-                                href={buildOrderHref(key)}
-                                className="bo-variant"
-                                onClick={(event) => {
-                                  if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
-                                  event.preventDefault();
-                                  openBuildOrder(key);
-                                }}
-                              >
-                                {buildOrderLabel(bo)}
-                                {featureIsBeta(markerRegistry?.[bo.feature_key]) ? (
-                                  <sup className="workflow-beta-tag" data-tip={t('marker.betaTooltip')} aria-label={t('chart.bo.betaAria')}>β</sup>
-                                ) : null}
-                              </a>
-                            );
-                          })}
-                        </div>
-                        <BuildOrderColumns
-                          key={mainBuildOrderView.key}
-                          group={mainBuildOrderView.group}
-                          reference={mainBuildOrderShownReference}
-                          replayId={selectedReplayId}
-                          gameMode={mainGame?.mode}
-                          mapUrl={mainMapVisualAvailable ? mainMapVisualURL : null}
-                          mapWidth={mainGame?.map_width_pixels}
-                          mapHeight={mainGame?.map_height_pixels}
-                          colorByPlayerId={new Map(mainGamePlayers.map((p) => [p.player_id, playerColorToCss(p.color)]))}
-                          nameByPlayerId={new Map(mainGamePlayers.map((p) => [p.player_id, p.name]))}
-                          mapAlt={t('events.mapAlt', { map: mainGame?.map_name })}
-                        />
-                        {(() => {
-                          const playerId = mainBuildOrderView.group.player_id;
-                          const own = mainMilestones;
-                          const opponent = mainGamePlayers.find((p) => p.player_id !== playerId && (mainGame?.milestones || []).some((m) => m.player_id === p.player_id));
-                          return own ? (
-                            <MilestoneLanes
-                              rows={own.rows}
-                              reference={mainBuildOrderShownReference}
-                              color={playerColorToCss(mainGamePlayers.find((p) => p.player_id === playerId)?.color)}
-                              opponentColor={playerColorToCss(opponent?.color)}
-                              opponentName={opponent?.name || ''}
-                              drift={own.drift}
-                              switcher={mainBuildOrderSwitch}
-                            />
-                          ) : null;
                         })()}
-                        </>
-                        )}
                       </div>
                     ) : (
                       <div className="workflow-card">

@@ -269,39 +269,26 @@ function Timeline({ you, foe, minor, name, race, foeName }) {
   );
 }
 
-const DESIGNS = [['new', 'New'], ['now', 'Current']];
-const DESIGN_KEY = 'bo-design-prototype-4';
-const known = (d) => (DESIGNS.some(([key]) => key === d) ? d : null);
+const EXAMPLE_PARAMS = (e) => `?view=game&gameTab=build-orders&replay=${e.replay}&bo=${encodeURIComponent(e.bo)}`;
 
-export function useBoDesign() {
-  const [design, setDesign] = useState(() => known(new URLSearchParams(window.location.search).get('design')) || known(window.localStorage.getItem(DESIGN_KEY)) || 'new');
-  return [design, (d) => { window.localStorage.setItem(DESIGN_KEY, d); setDesign(d); }];
-}
-
-const EXAMPLE_PARAMS = (e) => `?view=game&gameTab=build-orders&design=new&replay=${e.replay}&bo=${encodeURIComponent(e.bo)}`;
-
-export function BoDesignPicker({ design, onChange }) {
+export function ExampleGames() {
+  if (!examples.length) return null;
   const here = new URLSearchParams(window.location.search);
   const at = examples.findIndex((e) => e.replay === here.get('replay') && e.bo === here.get('bo'));
   const go = (i) => window.location.assign(EXAMPLE_PARAMS(examples[(i + examples.length) % examples.length]));
   return (
     <div className="bst-picker">
-      {examples.length ? (
-        <>
-          <button type="button" onClick={() => go(at < 0 ? 0 : at - 1)} aria-label="Previous example">‹</button>
-          <select value={at} onChange={(e) => go(Number(e.target.value))} aria-label="Example games">
-            {at < 0 ? <option value={-1}>Example games</option> : null}
-            {examples.map((e, i) => <option key={e.replay + e.bo} value={i}>{i + 1}. {e.label}</option>)}
-          </select>
-          <button type="button" onClick={() => go(at + 1)} aria-label="Next example">›</button>
-        </>
-      ) : null}
-      {DESIGNS.map(([key, label]) => <button key={key} type="button" aria-pressed={design === key} className={design === key ? 'is-on' : ''} onClick={() => onChange(key)}>{label}</button>)}
+      <button type="button" onClick={() => go(at < 0 ? 0 : at - 1)} aria-label="Previous example">‹</button>
+      <select value={at} onChange={(e) => go(Number(e.target.value))} aria-label="Example games">
+        {at < 0 ? <option value={-1}>Example games</option> : null}
+        {examples.map((e, i) => <option key={e.replay + e.bo} value={i}>{i + 1}. {e.label}</option>)}
+      </select>
+      <button type="button" onClick={() => go(at + 1)} aria-label="Next example">›</button>
     </div>
   );
 }
 
-export default function BuildStory({ title, group, milestones, foe, foeGroup, foeMilestones, reference, switcher, fileName, map }) {
+export default function BuildStory({ title, variants, group, milestones, foe, foeGroup, foeMilestones, reference, switcher, fileName, map }) {
   const t = useT();
   const raw = stories[String(fileName || '').replace(/\.rep$/, '')]?.[group.player_id];
   const { you, summary } = useMemo(() => {
@@ -315,7 +302,7 @@ export default function BuildStory({ title, group, milestones, foe, foeGroup, fo
     <div className={`bst is-${reference}`}>
       <div className="bst-head">
         <div>
-          <h3 className="bst-title">{title}</h3>
+          <div className="bst-titles"><h3 className="bst-title">{title}</h3>{variants}</div>
           <Variation variation={summary} />
         </div>
         {switcher}

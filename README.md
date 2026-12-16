@@ -293,18 +293,18 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 
 <!-- IO-AUDIT:START -->
 ```
-2026-12-16  OK. The Build Orders tab gets a timeline design and the Carrier timing eyes become a shared icon; frontend drawing only, reading the endpoints the tab already used, no new I/O.
+2026-12-16  OK. Removes the old Build Orders layout and the switch between the two designs; only deletes and moves frontend code, no new I/O.
 ```
 
 <details>
 <summary>Older I/O safety audit entries (click to expand, five most recent)</summary>
 
 ```
+2026-12-16  OK. The Build Orders tab gets a timeline design and the Carrier timing eyes become a shared icon; frontend drawing only, reading the endpoints the tab already used, no new I/O.
 2026-12-15  OK. The background pass no longer redoes games whose analysis is still readable, and Stop in Update older games drops every queued redo and cancels the running ones within a second, leaving the open game's pass; in-memory scheduling only, no new I/O.
 2026-12-15  OK. Update older games counts the games the background pass is already updating, so the panel shows how many are left instead of a button that queues nothing; in-memory status only, no new I/O.
 2026-12-15  OK. In Korean, the app footer and feedback dialog show the KakaoTalk ID screpdb instead of a Discord link, matching the website; static copy only, no new I/O.
 2026-12-14  OK. Dead code removal (WASM stubs and build tags, unused endpoints, test-only helpers, fpvec, vision-spike); only deletes code, no new I/O calls, allowlist and enforcement test untouched.
-2026-12-14  OK. Engine events, snapshots and the skill tab convert frames to game seconds with one 42 ms clock instead of 24-frame ticks; arithmetic only, and the EngineVersion bump reuses the existing snapshot cache compaction, so no new I/O.
 ```
 
 </details>
