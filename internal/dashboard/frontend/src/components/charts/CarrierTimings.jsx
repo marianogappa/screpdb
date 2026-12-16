@@ -2,6 +2,7 @@ import React from 'react';
 import { useTickFont } from '../../lib/chartTicks';
 import { getUnitIcon, getWorkerIconForRace } from '../../lib/gameAssets';
 import { useT } from '../../lib/i18nContext';
+import Eyes from './Eyes';
 import {
   W, LEFT, RIGHT, TOP, BOTTOM, CAPTION, STRIP, NEUTRAL, GOOD, BAD, SUBTLE,
   clock, textWidth, lanes, VLine, Build, timeTicks, TickGrid, badges, FaceoffStrip, Tips, Clickable,
@@ -18,18 +19,6 @@ const LANE = 24;
 const GOLIATH_LANE = 20;
 const GOLIATH = 16;
 const CARRIER = 20;
-
-const Eyes = ({ x, y }) => (
-  <g transform={`translate(${x - 11} ${y - 8})`}>
-    {[0, 11].map((dx) => (
-      <g key={dx} transform={`translate(${dx} 0)`}>
-        <ellipse cx="5.5" cy="8" rx="5" ry="7.5" fill="#fafafa" stroke="#3f3f46" strokeWidth="0.8" />
-        <ellipse cx="3.6" cy="8.6" rx="2.6" ry="3.2" fill="#18181b" />
-        <circle cx="2.8" cy="7.4" r="0.8" fill="#fafafa" />
-      </g>
-    ))}
-  </g>
-);
 
 // A Carrier switch on one timeline: the Fleet Beacon and every Carrier from the moment it was ordered to the
 // moment it came out, the Terran's Goliaths the same way, how long the switch went unseen, when the Terran

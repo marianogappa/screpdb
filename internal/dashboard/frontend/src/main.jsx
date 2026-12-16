@@ -4,6 +4,7 @@ import App from './App'
 import { applyFlagFontFallback } from './lib/flagFont'
 import { LocaleProvider } from './lib/i18nContext'
 import './styles.css'
+import './components/bo/buildStory.css'
 
 applyFlagFontFallback()
 

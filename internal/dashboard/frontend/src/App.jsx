@@ -25,6 +25,7 @@ import NoValue from './components/NoValue';
 import { StarButton, StarNoteInput } from './components/GameStar';
 import LanguageSwitcher from './components/LanguageSwitcher';
 import TimingExplorer from './components/charts/TimingExplorer';
+import BuildStory, { BoDesignPicker, useBoDesign } from './components/bo/BuildStory';
 import MilestoneLanes from './components/charts/MilestoneLanes';
 import BuildOrderColumns, { BuildOrderReferenceSwitch, MIN_PLAYER_GAMES, buildOrderLabel, hasPlayerReference } from './components/charts/BuildOrderColumns';
 import MutaliskTimingChart from './components/charts/MutaliskTimingChart';
@@ -4690,6 +4691,7 @@ function App() {
     return { players, groups: entry.groups, group, key: buildOrderKey(group) };
   }, [mainGame, mainGameBuildOrder]);
   const [mainBuildOrderReference, chooseBuildOrderReference] = useStoredSetting(getStoredBuildOrderReference, saveBuildOrderReference);
+  const [boDesign, setBoDesign] = useBoDesign();
   const mainBuildOrderIsYou = isYouPlayer(mainGame?.players?.find((p) => p.player_id === mainBuildOrderView?.group?.player_id));
   const mainMilestones = (mainGame?.milestones || []).find((m) => m.player_id === mainBuildOrderView?.group?.player_id) || null;
   const mainBuildOrderHasPlayerReference = Boolean(mainBuildOrderView?.group && hasPlayerReference(mainBuildOrderView.group))
@@ -7294,8 +7296,29 @@ function App() {
                               </button>
                             ))}
                           </div>
-                          {mainBuildOrderSwitch}
+                          {boDesign === 'now' ? mainBuildOrderSwitch : null}
                         </div>
+                        <BoDesignPicker design={boDesign} onChange={setBoDesign} />
+                        {boDesign !== 'now' ? (() => {
+                          const me = mainBuildOrderView.group.player_id;
+                          const foe = mainGamePlayers.length === 2 ? mainGamePlayers.find((p) => p.player_id !== me) : null;
+                          return (
+                            <BuildStory
+                              key={mainBuildOrderView.key}
+                              title={buildOrderLabel(mainBuildOrderView.group)}
+                              group={mainBuildOrderView.group}
+                              milestones={mainMilestones}
+                              foe={foe}
+                              foeGroup={mainBuildOrderView.players.find((p) => p.playerId === foe?.player_id)?.primary}
+                              foeMilestones={(mainGame?.milestones || []).find((m) => m.player_id === foe?.player_id)}
+                              reference={mainBuildOrderShownReference}
+                              switcher={mainBuildOrderSwitch}
+                              fileName={mainGame?.file_name}
+                              map={{ replayId: selectedReplayId, mapUrl: mainMapVisualAvailable ? mainMapVisualURL : null, mapWidth: mainGame?.map_width_pixels, mapHeight: mainGame?.map_height_pixels, mapAlt: t('events.mapAlt', { map: mainGame?.map_name }) }}
+                            />
+                          );
+                        })() : (
+                        <>
                         <div className="bo-header">
                           <h3 className="bo-title">
                             {buildOrderLabel(mainBuildOrderView.group)}
@@ -7353,6 +7376,8 @@ function App() {
                             />
                           ) : null;
                         })()}
+                        </>
+                        )}
                       </div>
                     ) : (
                       <div className="workflow-card">
