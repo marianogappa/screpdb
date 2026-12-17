@@ -2838,6 +2838,8 @@ function App() {
   const [productionSubFilter, setProductionSubFilter] = useState('all');
   const [productionNameFilter, setProductionNameFilter] = useState('');
   const [mainTimingCategory, setMainTimingCategory] = useState(() => initialMainRoute.timing || 'all');
+  const [mainTimingShow, setMainTimingShow] = useState(() => initialMainRoute.timingShow);
+  const [mainTimingPhase, setMainTimingPhase] = useState(() => initialMainRoute.timingPhase);
 
   const loadGlobalReplayFilterConfig = async () => {
     const data = await api.getGlobalReplayFilter();
@@ -3099,6 +3101,8 @@ function App() {
         : wantTiming === 'carrier' || wantTiming === 'hydra' ? (data?.game_events || []).some((e) => chartOfEvent(e) === wantTiming)
           : true;
       setMainTimingCategory(eventChart || (timingAvailable ? wantTiming : 'all'));
+      setMainTimingShow(options.initialTimingShow || '');
+      setMainTimingPhase(options.initialTimingPhase || '');
       navigateMainView('game');
     } catch (err) {
       setError(err.message);
@@ -3333,7 +3337,7 @@ function App() {
 
   useEffect(() => {
     if (initialMainRoute.view === 'game' && initialMainRoute.replayId != null) {
-      void openMainGame(initialMainRoute.replayId, { initialGameTab: initialMainRoute.gameTab, initialBuildOrder: initialMainRoute.buildOrder, initialTiming: initialMainRoute.timing });
+      void openMainGame(initialMainRoute.replayId, { initialGameTab: initialMainRoute.gameTab, initialBuildOrder: initialMainRoute.buildOrder, initialTiming: initialMainRoute.timing, initialTimingShow: initialMainRoute.timingShow, initialTimingPhase: initialMainRoute.timingPhase });
     } else if (initialMainRoute.view === 'player' && initialMainRoute.playerKey) {
       void openMainPlayer(initialMainRoute.playerKey, {
         initialPlayerTab: initialMainRoute.playerTab,
@@ -3638,6 +3642,8 @@ function App() {
       mainGameTab,
       mainGameBuildOrder,
       mainTimingView: mainTimingCategory,
+      mainTimingShow,
+      mainTimingPhase,
       mainPlayersTab,
       mainPlayerTab,
       mainPlayerSubtab,
@@ -3647,7 +3653,7 @@ function App() {
     }
     if (typeof window === 'undefined') return;
     window.history.pushState({ __spa: 1 }, '', mainRouteHref(next));
-  }, [activeView, selectedReplayId, selectedPlayerKey, mainGameTab, mainGameBuildOrder, mainTimingCategory, mainPlayersTab, mainPlayerTab, mainPlayerSubtab]);
+  }, [activeView, selectedReplayId, selectedPlayerKey, mainGameTab, mainGameBuildOrder, mainTimingCategory, mainTimingShow, mainTimingPhase, mainPlayersTab, mainPlayerTab, mainPlayerSubtab]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -3659,6 +3665,8 @@ function App() {
       setMainGameTab(r.gameTab);
       setMainGameBuildOrder(r.buildOrder);
       setMainTimingCategory(r.timing || 'all');
+      setMainTimingShow(r.timingShow);
+      setMainTimingPhase(r.timingPhase);
       setMainPlayersTab(r.playersTab);
       setMainPlayerTab(r.playerTab);
       setMainPlayerSubtab(r.playerSubtab || '');
@@ -3666,7 +3674,7 @@ function App() {
         suppressUrlSyncRef.current = false;
       };
       if (r.view === 'game' && r.replayId != null) {
-        const p = openMainGameRef.current?.(r.replayId, { initialGameTab: r.gameTab, initialBuildOrder: r.buildOrder });
+        const p = openMainGameRef.current?.(r.replayId, { initialGameTab: r.gameTab, initialBuildOrder: r.buildOrder, initialTiming: r.timing, initialTimingShow: r.timingShow, initialTimingPhase: r.timingPhase });
         if (p && typeof p.finally === 'function') {
           p.finally(finish);
         } else {
@@ -4771,6 +4779,22 @@ function App() {
       {mainGameSeeLoading ? t('game.stage.copying') : t(labelKey)}
     </button>
   );
+  const armyTimingsLink = (phase) => ((mainGame?.unit_composition_markers || []).some((m) => m.phase === phase && m.units?.length) ? {
+    href: `?view=game&replay=${mainGame.replay_id}&gameTab=timings&show=army&phase=${phase}`,
+    tab: 'timings',
+    onOpen: () => {
+      setMainTimingCategory('all');
+      setMainTimingShow('army');
+      setMainTimingPhase(phase);
+      setMainGameTab('timings');
+    },
+  } : null);
+  const openTimingsTab = () => {
+    if (mainGameTab === 'timings') return;
+    setMainTimingShow('');
+    setMainTimingPhase('');
+    setMainGameTab('timings');
+  };
   // A marker pill opens the game event it matches, the same kind by the same player near its time, when the
   // events list shows one.
   const patternEventLink = (player, pattern) => {
@@ -6277,7 +6301,7 @@ function App() {
                       aria-selected={mainGameTab === 'timings'}
                       className={`workflow-production-tab ${mainGameTab === 'timings' ? 'workflow-production-tab-active' : ''}`}
                       data-tab="timings"
-                      onClick={() => setMainGameTab('timings')}
+                      onClick={openTimingsTab}
                     >
                       {t('game.tabs.timings')}
                     </button>
@@ -6507,7 +6531,7 @@ function App() {
                             </div>
                             <div className="wpt-cell wpt-comp">
                               {playerPhases.length > 0 ? (
-                                <CompositionZones phases={playerPhases} slim />
+                                <CompositionZones phases={playerPhases} slim linkFor={armyTimingsLink} />
                               ) : null}
                             </div>
                           </React.Fragment>
@@ -7183,12 +7207,15 @@ function App() {
                       />
                     ) : (
                       <TimingExplorer
-                        key={`timings-${selectedReplayId}-${timingFocus?.units || ''}-${timingFocus?.aim || ''}`}
+                        key={`timings-${selectedReplayId}-${mainTimingShow}-${timingFocus?.units || ''}-${timingFocus?.aim || ''}`}
                         game={mainGame}
                         players={mainGamePlayers}
                         playerColor={playerColorToCss}
                         focus={timingFocus}
                         mark={chartMarkSecond(selectedReplayId)}
+                        show={mainTimingShow}
+                        phase={mainTimingPhase}
+                        onPhase={setMainTimingPhase}
                       />
                     )}
                   </div>

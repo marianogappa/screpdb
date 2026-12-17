@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   parseMainRouteSearch,
   buildMainRouteSearch,
+  mainRouteSnapshotEqual,
 } from './mainRoute.js';
 
 test('old Skill proxies links open Skill', () => {
@@ -41,4 +42,16 @@ test('Timings special views round-trip, and old Mutalisk timing links open them'
   assert.equal(legacy.timing, 'mutalisk');
   assert.equal(parseMainRouteSearch('?view=game&replay=42&gameTab=timings&focus=timings%7Ccarrier').timing, 'carrier');
   assert.equal(parseMainRouteSearch('?view=game&replay=42&gameTab=timings&focus=timings%7Cothers%7Cunits%3DBunker').timing, 'all');
+});
+
+test('a link to army units of one phase round-trips on the all timings view only', () => {
+  const state = { activeView: 'game', selectedReplayId: 42, mainGameTab: 'timings', mainTimingView: 'all', mainTimingShow: 'army', mainTimingPhase: 'mid' };
+  const search = buildMainRouteSearch(state);
+  assert.equal(search, 'view=game&replay=42&gameTab=timings&show=army&phase=mid');
+  assert.equal(parseMainRouteSearch(search).timingShow, 'army');
+  assert.equal(parseMainRouteSearch(search).timingPhase, 'mid');
+  assert.equal(buildMainRouteSearch({ ...state, mainTimingView: 'carrier' }), 'view=game&replay=42&gameTab=timings&timing=carrier');
+  assert.equal(buildMainRouteSearch({ ...state, mainGameTab: 'summary' }), 'view=game&replay=42');
+  assert.equal(parseMainRouteSearch('view=game&replay=42&gameTab=timings&show=x&phase=y').timingPhase, '');
+  assert.ok(!mainRouteSnapshotEqual(search, 'view=game&replay=42&gameTab=timings&show=army'));
 });

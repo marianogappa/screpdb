@@ -3669,6 +3669,29 @@ button.workflow-pill-link {
   align-items: stretch;
   min-width: 0;
 }
+.wpt-comp {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.wpt-comp .workflow-composition-zones-slim {
+  align-self: stretch;
+}
+.workflow-composition-zone-link {
+  align-items: center;
+  padding: 5px 4px;
+}
+/* A phase opens for every player at once, so its whole column lights up. */
+.workflow-player-table:has(a[data-phase="early"]:is(:hover, :focus-visible)) a[data-phase="early"],
+.workflow-player-table:has(a[data-phase="mid"]:is(:hover, :focus-visible)) a[data-phase="mid"],
+.workflow-player-table:has(a[data-phase="late"]:is(:hover, :focus-visible)) a[data-phase="late"] {
+  outline: none;
+  background: rgba(100, 150, 255, 0.2);
+}
+.workflow-player-table:has(a[data-phase="early"]:is(:hover, :focus-visible)) span[data-phase="early"],
+.workflow-player-table:has(a[data-phase="mid"]:is(:hover, :focus-visible)) span[data-phase="mid"],
+.workflow-player-table:has(a[data-phase="late"]:is(:hover, :focus-visible)) span[data-phase="late"] {
+  color: #e6efff;
+}
 /* One phase bar: rounded, clips its colour segments into a solid shape. */
 .workflow-composition-bar {
   display: flex;
@@ -5042,6 +5065,7 @@ html.events-snap .workflow-nav-app {
 /* Something that opens a tab lights that tab while the pointer is on it. */
 .workflow-panel:has([data-opens-tab="events"]:hover) .workflow-production-tab[data-tab="events"],
 .workflow-panel:has([data-opens-tab="skill"]:hover) .workflow-production-tab[data-tab="skill"],
+.workflow-panel:has([data-opens-tab="timings"]:hover) .workflow-production-tab[data-tab="timings"],
 .workflow-panel:has([data-opens-tab="build-orders"]:hover) .workflow-production-tab[data-tab="build-orders"] {
   background: rgba(100, 150, 255, 0.14);
   color: #e6efff;
@@ -8581,20 +8605,8 @@ button.skill-compare-marker:hover { color: #fff; }
 .timing-filter input { width: 100%; padding: 4px 2px; border: 0; outline: none; background: transparent; color: var(--e-strong); font-size: 13px; }
 .timing-filter input::placeholder { color: var(--e-quiet); }
 .timing-filter input.is-hint::placeholder { color: var(--e-quiet); opacity: 0.6; font-style: italic; }
-.timing-explorer-plot { position: relative; }
+.timing-explorer-plot { position: relative; --ground: #0a0a0f; overflow-x: clip; }
 .timing-point { cursor: default; }
-.timing-tip { position: absolute; z-index: 20; transform: translate(-50%, calc(-100% - 18px)); min-width: 150px; max-width: 260px; padding: 8px 10px 9px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 9px; background: rgba(18, 18, 22, 0.96); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5); pointer-events: none; font-size: 12px; color: var(--e-base); white-space: nowrap; }
-.timing-tip.is-left { transform: translate(calc(-100% + 24px), calc(-100% - 18px)); }
-.timing-tip-head { display: flex; align-items: center; gap: 6px; color: var(--e-strong); font-weight: 600; }
-.timing-tip-head img { width: 20px; height: 20px; object-fit: contain; }
-.timing-tip-nth { color: var(--e-quiet); font-weight: 400; }
-.timing-tip-time { margin-top: 3px; font-size: 18px; font-weight: 600; color: var(--e-strong); font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
-.timing-tip-started { color: var(--e-quiet); font-size: 11px; margin-top: -1px; margin-bottom: 3px; font-variant-numeric: tabular-nums; }
-.timing-tip-who { display: flex; align-items: center; gap: 6px; color: var(--e-quiet); font-size: 11.5px; }
-.timing-tip-dot { width: 7px; height: 7px; border-radius: 50%; }
-.timing-tip-vs { margin-top: 5px; padding-top: 5px; border-top: 1px solid rgba(255, 255, 255, 0.08); font-size: 11.5px; }
-.timing-tip-vs.is-first { color: var(--e-mark-ink); }
-.timing-tip-vs.is-second, .timing-tip-vs.is-same { color: var(--e-quiet); }
 .timing-filter-menu { position: absolute; top: calc(100% + 10px); left: -8px; z-index: 30; min-width: 300px; max-width: 420px; margin: 0; padding: 4px; list-style: none; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 10px; background: #16161a; box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55); }
 .timing-filter-menu li { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; color: var(--e-base); font-size: 13px; cursor: pointer; }
 .timing-filter-menu li.is-active { background: var(--e-mark-fill); color: var(--e-strong); }
@@ -8607,6 +8619,27 @@ button.skill-compare-marker:hover { color: #fff; }
 .timing-suggestion:hover { border-style: solid; border-color: var(--e-mark-line); background: var(--e-mark-fill); color: var(--e-strong); }
 .timing-suggestion img { width: 16px; height: 16px; object-fit: contain; }
 .timing-suggestion-plus { color: var(--e-accent); font-weight: 600; }
+.timing-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; }
+.timing-phases { display: flex; align-items: center; gap: 2px; margin-left: auto; padding: 2px 3px 2px 0; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 9px; }
+.timing-zoom-label { display: inline-flex; align-items: center; gap: 6px; margin-right: 4px; padding: 0 10px; border-right: 1px solid rgba(255, 255, 255, 0.12); color: var(--e-quiet); font-size: 12px; cursor: default; user-select: none; }
+.timing-zoom { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.timing-phase { height: 26px; padding: 0 11px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--e-quiet); font-size: 12px; text-transform: capitalize; cursor: pointer; }
+.timing-phase:hover { color: var(--e-strong); background: rgba(255, 255, 255, 0.06); }
+.timing-phase.is-active { border-color: var(--e-mark-line); background: var(--e-mark-fill); color: var(--e-strong); }
+.timing-plot { display: block; }
+.timing-phase-label { fill: rgba(255, 255, 255, 0.6); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; }
+.timing-player { position: absolute; left: 0; z-index: 3; display: flex; align-items: center; gap: 8px; height: 24px; color: var(--e-strong); font-size: 15px; font-weight: 700; }
+.timing-player i { width: 10px; height: 10px; border-radius: 50%; }
+.timing-player button { display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; padding: 2px 6px; border: 0; border-radius: 5px; background: rgba(255, 255, 255, 0.07); color: var(--e-base); font: inherit; font-size: 11.5px; font-weight: 400; cursor: pointer; }
+.timing-player button:hover { background: rgba(255, 255, 255, 0.14); color: var(--e-strong); }
+.timing-player svg { width: 9px; height: 9px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.timing-fold { cursor: pointer; }
+.timing-fold rect { fill: rgba(255, 255, 255, 0.13); }
+.timing-fold:hover rect { fill: rgba(255, 255, 255, 0.26); }
+.timing-fold text { fill: var(--e-strong); font-size: 10.5px; font-weight: 600; }
+.timing-first { fill: rgba(255, 255, 255, 0.85); font-size: 12px; font-weight: 600; }
+.timing-count { fill: var(--e-base); font-size: 11px; font-weight: 600; }
+.timing-name { position: absolute; z-index: 5; transform: translate(-50%, -100%); padding: 2px 7px; border-radius: 5px; background: #23252e; color: #fff; font-size: 11.5px; white-space: nowrap; pointer-events: none; }
 .timing-explorer-players { display: flex; flex-wrap: wrap; gap: 4px; }
 .timing-explorer-players .chart-overlay-toggle { margin-left: 0; margin-right: 12px; }
 /* Starring sits beside the map with the turning point: one control, and a short

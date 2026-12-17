@@ -293,7 +293,7 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 
 <!-- IO-AUDIT:START -->
 ```
-2026-12-17  OK. The update notice becomes a small pill in the top bar, and which version was dismissed is kept in the browser's local storage; frontend only, the same update requests as before, no new I/O.
+2026-12-17  OK. Unit composition columns open army units in the Timings tab, over the per-game timings already served. The update notice moves to the top bar and keeps the dismissed version in the browser's local storage. Frontend only, no new I/O.
 ```
 
 <details>
