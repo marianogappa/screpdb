@@ -64,7 +64,17 @@ func (d *Dashboard) handlerGameAssetBuilding(w http.ResponseWriter, r *http.Requ
 // handlerGameAssetUpgrade serves an upgrade's or tech's command-card icon. The icons are embedded and small,
 // so they skip the disk cache the unit sprites use.
 func (d *Dashboard) handlerGameAssetUpgrade(w http.ResponseWriter, r *http.Request) {
-	pngBytes, err := scmapanalyzer.UpgradeImagePNG(strings.TrimSpace(r.URL.Query().Get("name")))
+	serveEmbeddedIcon(w, r, scmapanalyzer.UpgradeImagePNG)
+}
+
+func (d *Dashboard) handlerGameAssetResource(w http.ResponseWriter, r *http.Request) {
+	serveEmbeddedIcon(w, r, func(name string) ([]byte, error) {
+		return scmapanalyzer.ResourceImagePNG(scmapanalyzer.Resource(name))
+	})
+}
+
+func serveEmbeddedIcon(w http.ResponseWriter, r *http.Request, icon func(name string) ([]byte, error)) {
+	pngBytes, err := icon(strings.TrimSpace(r.URL.Query().Get("name")))
 	if err != nil {
 		http.NotFound(w, r)
 		return

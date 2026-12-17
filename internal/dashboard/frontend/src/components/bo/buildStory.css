@@ -35,7 +35,6 @@
 .bst-unit { position: relative; flex: none; display: inline-flex; }
 .bst-unit img { width: var(--unit, 22px); height: var(--unit, 22px); object-fit: contain; }
 .bst-mark > .bst-unit { margin-left: calc(var(--unit, 22px) / -2); }
-.bst-resource { width: var(--unit, 22px); height: var(--unit, 22px); }
 .bst-badge { position: absolute; top: -5px; right: -6px; width: 14px; height: 14px; overflow: visible; filter: drop-shadow(0 0 1.5px #000) drop-shadow(0 0 1.5px #000); }
 .bst-badge.is-eyes { width: 15px; height: 11px; }
 .bst-badge .is-red, .bst-badge .is-light { fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }

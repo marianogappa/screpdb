@@ -116,6 +116,23 @@ func TestSetupRouter_GameAssetIconReturnsPNG(t *testing.T) {
 	}
 }
 
+func TestSetupRouter_GameAssetResource(t *testing.T) {
+	r := newTestDashboard(t).setupRouter()
+	for name, want := range map[string]int{
+		"minerals": http.StatusOK, "gas_terran": http.StatusOK, "gas_protoss": http.StatusOK, "gas_zerg": http.StatusOK,
+		"gas": http.StatusNotFound, "": http.StatusNotFound,
+	} {
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/custom/game-assets/resource?name="+name, nil))
+		if rec.Code != want {
+			t.Errorf("%q: status %d, want %d", name, rec.Code, want)
+		}
+		if want == http.StatusOK && rec.Header().Get("Content-Type") != "image/png" {
+			t.Errorf("%q: content type %q", name, rec.Header().Get("Content-Type"))
+		}
+	}
+}
+
 func TestSetupRouter_GameAssetMapReturnsJPEG(t *testing.T) {
 	d := newTestDashboard(t)
 	replayID := firstReplayID(t, d)
