@@ -63,3 +63,21 @@ export const saveBuildOrderReference = (reference) => {
     console.error('Failed to save build order reference to localStorage:', e);
   }
 };
+
+const DISMISSED_UPDATE_KEY = 'dashboard_dismissed_update';
+
+export const getDismissedUpdate = () => {
+  try {
+    return localStorage.getItem(DISMISSED_UPDATE_KEY) || '';
+  } catch (e) {
+    return '';
+  }
+};
+
+export const saveDismissedUpdate = (version) => {
+  try {
+    localStorage.setItem(DISMISSED_UPDATE_KEY, version);
+  } catch (e) {
+    console.error('Failed to save the dismissed update to localStorage:', e);
+  }
+};

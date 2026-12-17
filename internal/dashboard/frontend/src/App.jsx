@@ -11,7 +11,7 @@ import GlobalReplayFilterModal from './components/GlobalReplayFilterModal';
 import FilterOmnibar from './components/FilterOmnibar';
 import EngineProgressNote from './components/EngineProgressNote';
 import FeedbackLink from './components/FeedbackDialog';
-import { footerSiteUrl, releaseNotesUrl } from './lib/releaseNotes';
+import { footerSiteUrl } from './lib/releaseNotes';
 import SkillTab, { PlayersSkillTab, LEFT_EARLY_MARK, SkillCard, SkillTierChip, TIER_KEYS, tierLabel } from './components/SkillTab';
 import { cardRaces, skillCardFileName } from './lib/skillCard';
 import { downloadSvgAsPng } from './lib/svgPng';
@@ -35,6 +35,7 @@ import { baseOutline } from './lib/baseOutline';
 import HotkeyTimeline from './components/charts/HotkeyTimeline';
 import HotkeyMaps from './components/charts/HotkeyMaps';
 import HotkeySignature from './components/charts/HotkeySignature';
+import UpdateNotice from './components/UpdateNotice';
 import OneRowPills from './components/OneRowPills';
 import YouAlsoPlayAs from './components/YouAlsoPlayAs';
 import PlayerInsights from './components/PlayerInsights';
@@ -100,7 +101,9 @@ import {
 } from './lib/compositionPill';
 import {
   getStoredBuildOrderReference,
+  getDismissedUpdate,
   getStoredShowFeaturedPros,
+  saveDismissedUpdate,
   saveBuildOrderReference,
   saveShowFeaturedPros,
 } from './lib/dashboardStorage';
@@ -2642,46 +2645,6 @@ const PLAYERS_PER_LIST_ROW = 4;
 
 // Package-manager installs can't self-update, so we surface the exact upgrade
 // command with a one-click copy button plus a link to the release notes.
-const ManagedUpdateHint = ({ latestVersion, command, className }) => {
-  const t = useT();
-  const [copied, setCopied] = useState(false);
-  const copyTimerRef = useRef(null);
-  useEffect(() => () => {
-    if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
-  }, []);
-  const handleCopy = () => {
-    if (!navigator.clipboard || !navigator.clipboard.writeText) return;
-    navigator.clipboard.writeText(command).then(() => {
-      setCopied(true);
-      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
-      copyTimerRef.current = window.setTimeout(() => setCopied(false), 2000);
-    }).catch(() => {});
-  };
-  return (
-    <span className={`managed-update-hint${className ? ` ${className}` : ''}`}>
-      <span className="managed-update-hint-label">🆕 {latestVersion}</span>
-      <code className="managed-update-hint-cmd">{command}</code>
-      <button
-        type="button"
-        className="managed-update-hint-copy"
-        data-tip={copied ? t('update.copied') : t('update.copyCommand')}
-        onClick={handleCopy}
-      >
-        {copied ? t('update.copiedButton') : t('update.copyButton')}
-      </button>
-      <a
-        href={releaseNotesUrl(latestVersion)}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="managed-update-hint-changelog"
-        data-tip={t('update.changelogTip')}
-      >
-        {t('update.changelog')}
-      </a>
-    </span>
-  );
-};
-
 function App() {
   const t = useT();
   const initialMainRoute = useMemo(
@@ -2712,8 +2675,7 @@ function App() {
   const [updateApplying, setUpdateApplying] = useState(false);
   const [updateApplied, setUpdateApplied] = useState(false);
   const [updateError, setUpdateError] = useState('');
-  const [quietUpdateDismissed, setQuietUpdateDismissed] = useState(false);
-  const [loudUpdateDismissed, setLoudUpdateDismissed] = useState(false);
+  const [dismissedUpdate, setDismissedUpdate] = useState(getDismissedUpdate);
   const [stopped, setStopped] = useState(false);
   const [bnetStatus, setBnetStatus] = useState(null);
   // A link to a built-in profile works without replays, so it is not hidden behind the empty-library prompt.
@@ -3562,7 +3524,6 @@ function App() {
     }
   }, [bnetDisabled]);
 
-  const updateTier = updateStatus?.tier || 'none';
   const updateAvailable = Boolean(updateStatus?.update_available);
   const selfUpdateSupported = Boolean(updateStatus?.self_update_supported);
   const updateLatest = String(updateStatus?.latest_version || latestVersion || '');
@@ -3591,14 +3552,12 @@ function App() {
     }
     return '';
   })();
-  const updateUnsupportedTip = (() => {
+  const updateManualReason = (() => {
     const reason = updateStatus?.reason || '';
-    const manager = updateStatus?.package_manager || '';
-    if (updateManagerCommand) return t('update.runInTerminal', { command: updateManagerCommand });
-    if (reason === 'managed') return t('update.viaPackageManager', { manager });
+    if (reason === 'managed') return t('update.viaPackageManager', { manager: updateStatus?.package_manager || '' });
     if (reason === 'not-writable') return t('update.notWritable');
     if (reason === 'unsupported-platform') return t('update.unsupportedPlatform');
-    return t('update.download');
+    return '';
   })();
 
   const handleApplyUpdate = async () => {
@@ -3618,6 +3577,20 @@ function App() {
       setUpdateApplying(false);
     }
   };
+
+  const updateState = updateApplied ? 'applied' : updateApplying ? 'applying' : updateFailed ? 'failed' : 'available';
+  const update = updateAvailable || updateStatus?.update_failed ? {
+    state: updateState,
+    from: currentVersion,
+    to: updateLatest,
+    canApply: selfUpdateSupported,
+    command: updateManagerCommand,
+    manualReason: updateManualReason,
+    downloadUrl: updateDownloadUrl,
+    releaseUrl: updateReleaseUrl,
+    onApply: handleApplyUpdate,
+  } : null;
+  const updateDismissed = dismissedUpdate === updateLatest;
 
   const handleQuit = () => {
     if (stopped) return;
@@ -5891,66 +5864,6 @@ function App() {
             ) : null}
           </div>
           <div className="workflow-nav-group">
-            {((updateAvailable && updateTier === 'loud') || updateStatus?.update_failed) && !loudUpdateDismissed ? (
-              <span className="workflow-nav-update-nudge">
-                {updateApplied ? (
-                  <button
-                    type="button"
-                    className="workflow-nav-update-available tip-below"
-                    data-tip={t('update.installedTip')}
-                    onClick={() => window.location.reload()}
-                  >
-                    {t('update.updatedRefresh', { version: updateLatest })}
-                  </button>
-                ) : updateFailed ? (
-                  <a
-                    href={updateDownloadUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="workflow-nav-update-available tip-below"
-                    data-tip={t('update.failedDownloadTip')}
-                  >
-                    {t('update.failedDownload')}
-                  </a>
-                ) : selfUpdateSupported ? (
-                  <button
-                    type="button"
-                    className="workflow-nav-update-available tip-below"
-                    data-tip={updateError || t('update.fromTo', { from: currentVersion, to: updateLatest })}
-                    disabled={updateApplying}
-                    onClick={handleApplyUpdate}
-                  >
-                    {updateApplying ? t('update.updating') : t('update.updateTo', { version: updateLatest })}
-                  </button>
-                ) : updateManagerCommand ? (
-                  <ManagedUpdateHint
-                    className="workflow-nav-update-available managed-update-hint--nav"
-                    latestVersion={updateLatest}
-                    command={updateManagerCommand}
-                  />
-                ) : (
-                  <a
-                    href={updateReleaseUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="workflow-nav-update-available tip-below"
-                    data-tip={updateUnsupportedTip}
-                  >
-                    {t('update.available')}
-                  </a>
-                )}
-                {!updateApplied ? (
-                  <button
-                    type="button"
-                    className="footer-update-dismiss workflow-nav-update-dismiss"
-                    aria-label={t('update.dismiss')}
-                    onClick={() => setLoudUpdateDismissed(true)}
-                  >
-                    ×
-                  </button>
-                ) : null}
-              </span>
-            ) : null}
             <button
               type="button"
               onClick={() => openSettings('folder')}
@@ -5965,6 +5878,9 @@ function App() {
             </button>
           </div>
           <div className="workflow-nav-group workflow-nav-group-right">
+            {update && !updateDismissed ? (
+              <UpdateNotice update={update} onDismiss={() => { saveDismissedUpdate(updateLatest); setDismissedUpdate(updateLatest); }} />
+            ) : null}
             {sbStatus ? (
               <span
                 className={`bnet-pill sb-pill sb-pill--${sbStatus.recent ? 'recent' : 'idle'} tip-below`}
@@ -7896,6 +7812,7 @@ function App() {
                     {currentVersion}
                     {currentCommit && currentCommit !== 'unknown' ? ` (${currentCommit})` : ''}
                   </span>
+                  {update && updateDismissed ? <UpdateNotice update={update} quiet /> : null}
                 </>
               ) : null}
               <span className="workflow-meta-sep" aria-hidden="true"> · </span>
@@ -7906,53 +7823,6 @@ function App() {
               ) : (
                 <a href="https://discord.com/users/516408972652183576" target="_blank" rel="noopener noreferrer">{t('footer.discord')}</a>
               )}
-              {updateAvailable && updateTier === 'quiet' && !quietUpdateDismissed ? (
-                <>
-                  <span className="workflow-meta-sep" aria-hidden="true"> · </span>
-                  <span className="footer-update-nudge">
-                    {updateApplied ? (
-                      <button type="button" className="footer-update-link" onClick={() => window.location.reload()}>
-                        {t('update.updatedRefreshFooter', { version: updateLatest })}
-                      </button>
-                    ) : updateFailed ? (
-                      <a href={updateDownloadUrl} target="_blank" rel="noopener noreferrer" className="footer-update-link" data-tip={t('update.failedDownloadTip')}>
-                        {t('update.failedDownload')}
-                      </a>
-                    ) : selfUpdateSupported ? (
-                      <button
-                        type="button"
-                        className="footer-update-link"
-                        disabled={updateApplying}
-                        onClick={handleApplyUpdate}
-                        data-tip={updateError || t('update.fromTo', { from: currentVersion, to: updateLatest })}
-                      >
-                        {updateApplying ? t('update.updatingPlain') : t('update.updateTo', { version: updateLatest })}
-                      </button>
-                    ) : updateManagerCommand ? (
-                      <ManagedUpdateHint
-                        className="managed-update-hint--footer"
-                        latestVersion={updateLatest}
-                        command={updateManagerCommand}
-                      />
-                    ) : (
-                      <a href={updateReleaseUrl} target="_blank" rel="noopener noreferrer" className="footer-update-link" data-tip={updateUnsupportedTip}>
-                        {t('update.availableVersion', { version: updateLatest })}
-                      </a>
-                    )}
-                    {!updateApplied ? (
-                      <button
-                        type="button"
-                        className="footer-update-dismiss"
-                        aria-label={t('update.dismiss')}
-                        onClick={() => setQuietUpdateDismissed(true)}
-                      >
-                        ×
-                      </button>
-                    ) : null}
-                  </span>
-                  {updateError ? <span className="footer-update-error">{updateError}</span> : null}
-                </>
-              ) : null}
             </>
           ) : (
             t('footer.loadingReplayCount')
