@@ -38,6 +38,7 @@ func main() {
 	digestsPath := flag.String("digests", procorpus.DefaultDigestsPath(), "engine digest cache")
 	minDuration := flag.Int("min-duration", 180, "minimum game duration in seconds")
 	workers := flag.Int("workers", max(1, runtime.NumCPU()-1), "parallel games")
+	unrated := flag.Bool("unrated", false, "also take games where one or both MMRs are unknown")
 	limit := flag.Int("limit", 0, "stop after this many games (0: all)")
 	flag.Parse()
 
@@ -51,7 +52,7 @@ func main() {
 	}
 	defer digests.Close()
 
-	games := roundRobin(readGames(strings.Split(*harvestDirs, ","), *minDuration))
+	games := roundRobin(readGames(strings.Split(*harvestDirs, ","), *minDuration, *unrated))
 	if *limit > 0 {
 		games = games[:min(len(games), *limit)]
 	}
@@ -71,7 +72,7 @@ func main() {
 					failed.Add(1)
 					continue
 				}
-				_, cached, err := digests.Pass(b)
+				_, cached, err := digests.Readable(b)
 				switch {
 				case cached:
 					hits.Add(1)
@@ -98,7 +99,7 @@ func main() {
 	log.Printf("done: %d games, %d already cached, %d failed, %d digests in cache", ran.Load(), hits.Load(), failed.Load(), digests.Len())
 }
 
-func readGames(dirs []string, minDuration int) []game {
+func readGames(dirs []string, minDuration int, unrated bool) []game {
 	seen := map[string]bool{}
 	var out []game
 	for _, dir := range dirs {
@@ -117,18 +118,25 @@ func readGames(dirs []string, minDuration int) []game {
 				continue
 			}
 			seen[row.MatchID] = true
-			if row.MMR <= 0 || row.OppMMR <= 0 || row.Duration < minDuration {
+			if !unrated && (row.MMR <= 0 || row.OppMMR <= 0) || row.Duration < minDuration {
 				continue
 			}
 			path := filepath.Join(dir, row.File)
 			if _, err := os.Stat(path); err != nil {
 				continue
 			}
-			out = append(out, game{path: path, bin: min(row.MMR, row.OppMMR) / 100})
+			out = append(out, game{path: path, bin: lowerKnown(row.MMR, row.OppMMR) / 100})
 		}
 		f.Close()
 	}
 	return out
+}
+
+func lowerKnown(a, b int) int {
+	if a <= 0 || b <= 0 {
+		return max(a, b, 0)
+	}
+	return min(a, b)
 }
 
 func roundRobin(games []game) []game {

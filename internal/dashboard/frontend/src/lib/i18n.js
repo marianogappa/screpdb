@@ -24,14 +24,18 @@ export const slugKey = (text) => String(text || '')
   .replace(/[^a-z0-9]+/g, '_')
   .replace(/^_+|_+$/g, '');
 
-const HATCH_TECH_LABEL = /^(\d+) Hatch (Muta|Lurker|Hydra)$/;
+const HATCH_TECH_LABEL = /^(\d+) Hatch (Muta|Lurker|Hydra|Spire)$/;
 
 export const buildLabelKey = (label) => {
   const text = String(label || '').trim();
   const match = text.match(HATCH_TECH_LABEL);
   if (match) return { key: `server.payload.nhatch.${match[2].toLowerCase()}`, params: { n: match[1] } };
+  if (text === 'Hydra') return { key: 'server.payload.plan.hydra' };
   return null;
 };
+
+const OPENER_INTO_PLAN = /^(.+) into ((?:\d+ Hatch )?(?:Muta|Lurker|Hydra|Spire))$/;
+const OPENER_NAME_KEY = /^server\.marker\.bo_.+\.name$/;
 
 export const interpolate = (template, params) => {
   if (!params || typeof template !== 'string') return template;
@@ -77,6 +81,12 @@ export const createTranslator = (catalogs, locale) => {
   };
   translate.proNameShort = (label, nameKo) => koreanName(label, nameKo) || label;
   translate.buildLabel = (label) => {
+    const into = OPENER_INTO_PLAN.exec(String(label || '').trim());
+    if (into) {
+      const openerKey = Object.keys(fallback).find((key) => OPENER_NAME_KEY.test(key) && fallback[key] === into[1]);
+      const opener = openerKey ? translate.server(openerKey, into[1]) : into[1];
+      return translate.server('server.payload.into', '{opener} into {plan}', { opener, plan: translate.buildLabel(into[2]) });
+    }
     const resolved = buildLabelKey(label);
     return resolved ? translate.server(resolved.key, label, resolved.params) : label;
   };

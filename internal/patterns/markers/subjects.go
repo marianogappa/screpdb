@@ -18,6 +18,7 @@ var subjectsOfInterest = map[string]struct{}{
 	// Zerg
 	models.GeneralUnitSpawningPool:     {},
 	models.GeneralUnitHatchery:         {},
+	models.GeneralUnitLair:             {},
 	models.GeneralUnitEvolutionChamber: {},
 	models.GeneralUnitExtractor:        {},
 	models.GeneralUnitDrone:            {},

@@ -111,7 +111,8 @@ func IsResearch(subject string) bool {
 	return ok
 }
 
-// Opener is the feature key of the opening build order the player was detected playing, or "".
+// Opener is the feature key of the opening build order the player was detected playing, or "". A build named
+// by supply is timed with the broad one it refines.
 func Opener(r *library.Replay, ordinal uint8) string {
 	for i := range r.Markers {
 		m := &r.Markers[i]
@@ -119,7 +120,7 @@ func Opener(r *library.Replay, ordinal uint8) string {
 			continue
 		}
 		if marker := markers.ByFeatureKey(library.Features.Name(m.Feature)); marker != nil && marker.Kind == markers.KindInitialBuildOrder {
-			return marker.FeatureKey
+			return marker.Family()
 		}
 	}
 	return ""

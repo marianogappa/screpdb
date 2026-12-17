@@ -730,3 +730,24 @@ func TestLibStoreGamesNameSearchFindsShieldBatteryPlayers(t *testing.T) {
 		t.Fatalf("searching a ShieldBattery id should not match: got %v", got)
 	}
 }
+
+func TestAHatchTagNeverContradictsTheBuildName(t *testing.T) {
+	tagged := func(opener string) int {
+		r := librarytest.Replay(librarytest.WithPlayer("Jaedong", librarytest.Race(library.RaceZerg)), librarytest.WithPlayer("Bisu", librarytest.Race(library.RaceProtoss)),
+			librarytest.WithMarker("bo_9_overpool", 0, 75, opener), librarytest.WithMarker("nhatch_hydra", 0, 420, `{"label":"5 Hatch Hydra"}`))
+		rows, err := newTestLibStore(t, r).ListFeaturingPlayerPatternRows(context.Background(), []int64{r.ID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		n := 0
+		for _, row := range rows {
+			if row.PatternName == "nhatch_hydra" {
+				n++
+			}
+		}
+		return n
+	}
+	if tagged(`{"label":"Overpool into 3 Hatch Spire"}`) != 0 || tagged(`{"label":"Overpool into 5 Hatch Hydra"}`) != 1 || tagged("") != 1 {
+		t.Fatal("want the tag unless the build is named after another tech")
+	}
+}

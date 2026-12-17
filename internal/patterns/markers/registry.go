@@ -15,7 +15,7 @@ var (
 )
 
 func init() {
-	markerList = allMarkers()
+	markerList = withRungs(allMarkers())
 	markersByPattern = make(map[string]*Marker, len(markerList))
 	markersByFeature = make(map[string]*Marker, len(markerList))
 	for i := range markerList {

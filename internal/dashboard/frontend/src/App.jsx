@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react';
+import { repeatsBuildName } from './lib/repeatedPills';
 import { api } from './api';
 import { useT, t, getLocale } from './lib/i18nContext';
 import { youTemplate } from './lib/youTemplate';
@@ -2463,7 +2464,8 @@ const shouldHidePatternFromSummaryPills = (pattern, trustGameEventsForDrops) => 
 };
 
 const filterSummaryPillPatterns = (patterns, trustGameEventsForDrops = false) => {
-  const filtered = (patterns || []).filter((pattern) => !shouldHidePatternFromSummaryPills(pattern, trustGameEventsForDrops));
+  const filtered = (patterns || []).filter((pattern) => !shouldHidePatternFromSummaryPills(pattern, trustGameEventsForDrops)
+    && !repeatsBuildName(pattern?.event_type, patterns));
   // The opening build order always leads the row (it's the headline signal and
   // now has a guaranteed pill). After that, pills read chronologically by
   // detected_second — mid-game markers like SK Terran / Mech Transition, then
@@ -2521,6 +2523,7 @@ const pendingEventIndex = (events, pending) => {
 const renderPlayerFeaturingPills = (game, player, registry, links) => {
   const events = Array.isArray(game?.game_events) ? game.game_events : [];
   const parts = playerGameSummarySignalParts(player, game?.game_events);
+  parts.positive = parts.positive.filter((pill) => !repeatsBuildName(pill.event?.type, player?.detected_patterns));
   const patterns = filterSummaryPillPatterns(player?.detected_patterns, events.length > 0);
   const bo = patterns.filter((p) => isOpenerEventType(p?.event_type));
   const shownAsEvent = new Set(parts.positive.flatMap((pill) => [pill.key, ...(pill.replaces || [])]));

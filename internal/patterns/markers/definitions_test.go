@@ -94,7 +94,7 @@ func TestBO_9Pool(t *testing.T) {
 }
 
 func TestBO_9Overpool(t *testing.T) {
-	bo := findBO(t, "9 Overpool")
+	bo := findBO(t, "Overpool")
 	// Positive: 5 drone morphs + 1 Overlord (the "over"), then Pool.
 	b := factsBuilder()
 	for i := 0; i < 5; i++ {
@@ -147,7 +147,7 @@ func TestBO_12Pool(t *testing.T) {
 }
 
 func TestBO_9PoolIntoHatchery(t *testing.T) {
-	bo := findBO(t, "9 Pool into Hatchery")
+	bo := findBO(t, "9 Pool 9 Hatch")
 	// Positive: exactly 5 drone morphs (= supply 9), pool, then hatch within
 	// 60s of pool. The exact 5-Drone count is what separates this from the
 	// 5–8/10–11 Pool rungs that share the "pool then fast hatch" topology.
@@ -312,8 +312,8 @@ func TestBO_GateExpand(t *testing.T) {
 }
 
 func TestBO_ForgeExpa(t *testing.T) {
-	nexusFirst := findBO(t, "Forge Nexus Cannon")
-	cannonFirst := findBO(t, "Forge Cannon Nexus")
+	nexusFirst := findBO(t, "FFE (Nexus first)")
+	cannonFirst := findBO(t, "FFE (Cannon first)")
 	pos := factsBuilder().B(subjForge, 86).B(subjNexus, 152).B(subjGateway, 200).list()
 	if !nexusFirst.Matches(pos) || cannonFirst.Matches(pos) {
 		t.Fatalf("Forge@86, Nexus@152, Gate@200 with no Cannon should be Forge Nexus Cannon only")
@@ -440,10 +440,10 @@ func TestBO_Terran_NamedByBuildingSequence(t *testing.T) {
 		{"Starport that makes no air", base().B(subjRefinery, 97).B(subjFactory, 148).B(subjStarport, 230).list(), "1 Fact"},
 		{"Starport that makes no air, then CC", base().B(subjRefinery, 97).B(subjFactory, 148).B(subjStarport, 230).B(subjCommandCenter, 400).list(), "1 Fact Expand"},
 		{"Factory CC Starport", base().B(subjRefinery, 97).B(subjFactory, 148).B(subjCommandCenter, 211).B(subjStarport, 250).list(), "1 Fact Expand"},
-		{"Rax CC Factory", base().B(subjCommandCenter, 166).B(subjRefinery, 170).B(subjFactory, 216).list(), "Rax CC Fact"},
-		{"Rax CC Academy", base().B(subjCommandCenter, 166).B(subjRefinery, 170).B(subjAcademy, 230).list(), "Rax CC Academy"},
-		{"Rax CC Rax", base().B(subjCommandCenter, 166).B(subjBarracks, 200).B(subjAcademy, 260).list(), "Rax CC Rax"},
-		{"Rax CC alone", base().B(subjCommandCenter, 166).list(), "Rax CC"},
+		{"Rax CC Factory", base().B(subjCommandCenter, 166).B(subjRefinery, 170).B(subjFactory, 216).list(), "1 Rax FE Fact"},
+		{"1 Rax FE Academy", base().B(subjCommandCenter, 166).B(subjRefinery, 170).B(subjAcademy, 230).list(), "1 Rax FE Academy"},
+		{"1 Rax FE Rax", base().B(subjCommandCenter, 166).B(subjBarracks, 200).B(subjAcademy, 260).list(), "1 Rax FE Rax"},
+		{"Rax CC alone", base().B(subjCommandCenter, 166).list(), "1 Rax FE"},
 		{"2 Rax", base().B(subjBarracks, 110).B(subjAcademy, 200).list(), "2 Rax"},
 	}
 	for _, c := range cases {
@@ -488,7 +488,7 @@ func TestBO_Terran_Wraith_Goliath_111(t *testing.T) {
 	w := factsBuilder().B(subjSupplyDepot, 30).B(subjBarracks, 80).B(subjFactory, 150).
 		B(subjStarport, 200).B(subjStarport, 260)
 	produceN(w, subjWraith, 5, 300)
-	if !findBO(t, "2 Starport Wraith").Matches(w.list()) {
+	if !findBO(t, "2 Port Wraith").Matches(w.list()) {
 		t.Fatalf("2 Starports + 5 Wraiths should be 2 Starport Wraith")
 	}
 	// Unlike the old "2 Port Wraith", a 2nd Factory before the Starports no
@@ -496,14 +496,14 @@ func TestBO_Terran_Wraith_Goliath_111(t *testing.T) {
 	w2 := factsBuilder().B(subjSupplyDepot, 30).B(subjBarracks, 80).B(subjFactory, 150).
 		B(subjFactory, 180).B(subjStarport, 220).B(subjStarport, 260)
 	produceN(w2, subjWraith, 5, 320)
-	if !findBO(t, "2 Starport Wraith").Matches(w2.list()) {
+	if !findBO(t, "2 Port Wraith").Matches(w2.list()) {
 		t.Fatalf("2 Factories then a 2-Starport cluster + 5 Wraiths should still be 2 Starport Wraith")
 	}
 	// Two Starports + Valkyries (and not wraith-dominant) → 2 Starport Valkyrie.
 	v := factsBuilder().B(subjSupplyDepot, 30).B(subjBarracks, 80).B(subjFactory, 150).
 		B(subjFactory, 180).B(subjStarport, 250).B(subjStarport, 260)
 	produceN(v, subjValkyrie, 2, 320)
-	if !findBO(t, "2 Starport Valkyrie").Matches(v.list()) {
+	if !findBO(t, "2 Port Valkyrie").Matches(v.list()) {
 		t.Fatalf("2 Starports + 2 Valkyries should be 2 Starport Valkyrie")
 	}
 }
@@ -590,27 +590,63 @@ func TestBO_PoolLadder_5to11(t *testing.T) {
 	}
 }
 
-func TestBO_HatchLadder_4to8(t *testing.T) {
-	cases := map[int]string{4: "4 Hatch", 5: "5 Hatch", 6: "6 Hatch", 7: "7 Hatch", 8: "8 Hatch"}
-	for supply, name := range cases {
-		bo := findBO(t, name)
-		drones := supply - 4
-		b := factsBuilder()
+func TestBO_EarlyHatchIsAnyHatcheryBeforeNineSupply(t *testing.T) {
+	bo := findBO(t, "Early Hatch")
+	for drones := 0; drones <= 5; drones++ {
+		hatchFirst, poolFirst := factsBuilder(), factsBuilder()
 		for i := 0; i < drones; i++ {
+			hatchFirst.P(subjDrone, 5+i*3)
+			poolFirst.P(subjDrone, 5+i*3)
+		}
+		if got, want := bo.Matches(hatchFirst.B(subjHatchery, 50+drones*8).list()), drones < 5; got != want {
+			t.Errorf("Hatchery at %d supply: matches %v, want %v", drones+4, got, want)
+		}
+		if bo.Matches(poolFirst.B(subjSpawningPool, 40).B(subjHatchery, 80).list()) {
+			t.Errorf("%d Drones then Pool should not be hatch first", drones)
+		}
+	}
+	if bo.Matches(factsBuilder().P(subjDrone, 5).list()) {
+		t.Error("no Hatchery at all should not match")
+	}
+}
+
+func TestBO_9PoolIsNamedByWhatFollowedThePool(t *testing.T) {
+	names := []string{"9 Pool", "9 Pool into Speed", "9 Pool into Hatch", "9 Pool 9 Hatch"}
+	for _, c := range []struct {
+		want       string
+		gas, hatch int
+		speed      bool
+	}{
+		{"9 Pool", 0, 0, false},
+		{"9 Pool", 74, 0, false},
+		{"9 Pool into Speed", 74, 0, true},
+		{"9 Pool into Speed", 74, 175, true},
+		{"9 Pool into Hatch", 0, 132, false},
+		{"9 Pool into Hatch", 160, 132, true},
+		{"9 Pool 9 Hatch", 0, 110, false},
+		{"9 Pool 9 Hatch", 74, 110, true},
+	} {
+		b := factsBuilder()
+		for i := 0; i < 5; i++ {
 			b.P(subjDrone, 5+i*3)
 		}
-		pos := b.B(subjHatchery, 50+drones*8).list()
-		if !bo.Matches(pos) {
-			t.Fatalf("%s should match exactly %d drones before the Hatchery", name, drones)
+		b.B(subjSpawningPool, 62)
+		for _, second := range []int{74, 110, 132, 160, 175} {
+			if second == c.gas {
+				b.B(subjExtractor, second)
+			}
+			if second == c.hatch {
+				b.B(subjHatchery, second)
+			}
 		}
-		// A Pool before the Hatchery makes it pool-first, not hatch-first.
-		b2 := factsBuilder()
-		for i := 0; i < drones; i++ {
-			b2.P(subjDrone, 5+i*3)
+		facts := b.list()
+		if c.speed {
+			facts = append(facts, cmdenrich.EnrichedCommand{Kind: cmdenrich.KindUpgrade, Subject: models.UpgradeMetabolicBoostZerglingSpeed, Second: 178})
 		}
-		neg := b2.B(subjSpawningPool, 40).B(subjHatchery, 80).list()
-		if bo.Matches(neg) {
-			t.Fatalf("%s should fail when a Pool precedes the Hatchery", name)
+		for _, name := range names {
+			if got := findBO(t, name).Matches(facts); got != (name == c.want) {
+				t.Errorf("gas %d, Hatchery %d: %s matches %v, want only %s", c.gas, c.hatch, name, got, c.want)
+			}
 		}
 	}
 }
@@ -682,7 +718,7 @@ func TestBO_GateExpand_NonPvZ(t *testing.T) {
 }
 
 func TestBO_ForgeExpand_Loosened(t *testing.T) {
-	bo := findBO(t, "Forge Nexus Cannon")
+	bo := findBO(t, "FFE (Nexus first)")
 	// Positive: slower FFE — Forge@130 (was rejected by the old <100 bound),
 	// Nexus@240 (was rejected by the old <200 bound).
 	pos := factsBuilder().B(subjForge, 130).B(subjNexus, 240).B(subjGateway, 260).list()

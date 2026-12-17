@@ -10,18 +10,45 @@ import (
 
 const buildOrderUsualMinGames = 3
 
-// applyUsualTimings sets each step's median second, and the middle half of its spread, over the player's
-// other games with the same build order.
-func applyUsualTimings(events []workflowMarkerEvent, history []db.PlayerBuildOrderPayload, replayID int64) {
-	seconds := make([][]int64, len(events))
+// openingTimes is when one game's opening steps were placed, by step key.
+type openingTimes map[string]int64
+
+// usualOpenings lists the player's other games with the same build order, at any supply: their 18 Nexus games alone
+// could never show that an 18 Nexus is late for them.
+func (d *Dashboard) usualOpenings(bo *markers.Marker, playerKey string, replayID int64) []openingTimes {
+	var out []openingTimes
+	for _, key := range markers.FamilyKeys(bo.Family()) {
+		if history, err := d.dbStore.ListPlayerBuildOrderPayloads(d.ctx, playerKey, key, replayID); err == nil {
+			out = append(out, openingTimesOf(markers.ByFeatureKey(key), history, replayID)...)
+		}
+	}
+	return out
+}
+
+func openingTimesOf(bo *markers.Marker, history []db.PlayerBuildOrderPayload, replayID int64) []openingTimes {
+	var out []openingTimes
 	for _, game := range history {
 		if game.ReplayID == replayID {
 			continue
 		}
-		actuals := markers.DecodeExpertActuals([]byte(game.Payload))
+		times := openingTimes{}
+		for i, a := range markers.DecodeExpertActuals([]byte(game.Payload)) {
+			if i < len(bo.Expert) && a.Found {
+				times[bo.Expert[i].Key] = int64(a.Second)
+			}
+		}
+		out = append(out, times)
+	}
+	return out
+}
+
+// applyUsualTimings sets each step's median second, and the middle half of its spread, over the given games.
+func applyUsualTimings(events []workflowMarkerEvent, games []openingTimes) {
+	seconds := make([][]int64, len(events))
+	for _, game := range games {
 		for idx, e := range events {
-			if slot := e.expertSlot - 1; slot >= 0 && slot < len(actuals) && actuals[slot].Found {
-				seconds[idx] = append(seconds[idx], int64(actuals[slot].Second))
+			if second, ok := game[e.Key]; ok && !e.NoExpert {
+				seconds[idx] = append(seconds[idx], second)
 			}
 		}
 	}
