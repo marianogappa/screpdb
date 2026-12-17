@@ -16,6 +16,8 @@ const DEFENSE = new Set([
   'Bunker', 'Missile Turret', 'Photon Cannon', 'Shield Battery', 'Creep Colony', 'Sunken Colony', 'Spore Colony',
 ]);
 
+const NOT_ARMY = new Set(['SCV', 'Probe', 'Drone', 'Overlord', 'Larva', 'Egg', 'Lurker Egg', 'Mutalisk Cocoon', 'Scarab', 'Interceptor', 'Nuclear Missile']);
+
 const HP_UPGRADE = /(Weapons|Armor|Plating|Carapace|Attacks|Shields)$/;
 
 // isLeveled says an upgrade goes +1, +2, +3 rather than being had or not.
@@ -27,6 +29,7 @@ const REFINERIES = new Set(['Refinery', 'Extractor', 'Assimilator']);
 export const TIMING_GROUPS = [
   { id: 'expansions', labelKey: 'timings.group.expansions', has: (item) => item.kind === 'expansion' },
   { id: 'gas', labelKey: 'timings.group.gas', has: (item) => item.kind === 'gas' },
+  { id: 'army', labelKey: 'timings.group.army', has: (item) => item.kind === 'unit' && !NOT_ARMY.has(item.name) },
   { id: 'production', labelKey: 'timings.group.production', has: (item) => item.kind === 'building' && PRODUCTION.has(item.name) },
   { id: 'tech_buildings', labelKey: 'timings.group.techBuildings', has: (item) => item.kind === 'building' && TECH_BUILDINGS.has(item.name) },
   { id: 'defense', labelKey: 'timings.group.defense', has: (item) => item.kind === 'building' && DEFENSE.has(item.name) },

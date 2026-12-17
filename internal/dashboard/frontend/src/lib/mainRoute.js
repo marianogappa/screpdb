@@ -18,6 +18,10 @@ export const MAIN_GAME_TABS = [
 // MAIN_TIMING_VIEWS are the Timings tab's special views; 'all' is the one every game has.
 export const MAIN_TIMING_VIEWS = ['all', 'carrier', 'hydra', 'mutalisk', 'supply'];
 
+// TIMING_SHOWS are what a link can ask the 'all' view to open on instead of its default timings.
+export const TIMING_SHOWS = ['army'];
+export const GAME_PHASES = ['early', 'mid', 'late'];
+
 export const MAIN_PLAYERS_TABS = [
   'summary',
   'skill',
@@ -88,6 +92,9 @@ export function parseMainRouteSearch(search) {
   const focusTarget = String(params.get('focus') || '').split('|');
   const timingRaw = params.get('timing') || (legacyMutalisk ? 'mutalisk' : focusTarget[0] === 'timings' ? focusTarget[1] : '');
   let timing = gameTab === 'timings' ? pickEnum(timingRaw, MAIN_TIMING_VIEWS, 'all') : 'all';
+  const showsAll = gameTab === 'timings' && timing === 'all';
+  const timingShow = showsAll ? pickEnum(params.get('show'), TIMING_SHOWS, '') : '';
+  const timingPhase = showsAll ? pickEnum(params.get('phase'), GAME_PHASES, '') : '';
   let buildOrder = gameTab === 'build-orders' ? String(buildOrderRaw || '').trim() : '';
   const legacyPlayersTab = { 'apm-histogram': 'skill', 'unit-production-cadence': 'skill', 'viewport-multitasking': 'skill' };
   let playersTab = pickEnum(legacyPlayersTab[playersTabRaw] || playersTabRaw, MAIN_PLAYERS_TABS, 'summary');
@@ -114,6 +121,8 @@ export function parseMainRouteSearch(search) {
     gameTab,
     buildOrder,
     timing,
+    timingShow,
+    timingPhase,
     playersTab,
     playerTab,
     playerSubtab,
@@ -164,6 +173,12 @@ export function buildMainRouteSearch(s) {
     const timing = pickEnum(s.mainTimingView, MAIN_TIMING_VIEWS, 'all');
     if (tab === 'timings' && timing !== 'all') {
       params.set('timing', timing);
+    }
+    if (tab === 'timings' && timing === 'all') {
+      const show = pickEnum(s.mainTimingShow, TIMING_SHOWS, '');
+      const phase = pickEnum(s.mainTimingPhase, GAME_PHASES, '');
+      if (show) params.set('show', show);
+      if (phase) params.set('phase', phase);
     }
   }
 
@@ -219,6 +234,8 @@ export function mainRouteSnapshotEqual(searchA, searchB) {
     && ra.playerKey === rb.playerKey
     && ra.gameTab === rb.gameTab
     && ra.buildOrder === rb.buildOrder
+    && ra.timingShow === rb.timingShow
+    && ra.timingPhase === rb.timingPhase
     && ra.playersTab === rb.playersTab
     && ra.playerTab === rb.playerTab
     && ra.playerSubtab === rb.playerSubtab;

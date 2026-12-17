@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getResourceIcon, getUnitIcon, getUpgradeIcon } from '../../lib/gameAssets';
 import { useT } from '../../lib/i18nContext';
-import { NAMED_MISS_SECONDS, VERDICT, YOU, buildSteps, clump, elasticScale, foeTimings, mmss, packRows, shortName, variation } from '../../lib/boStory';
+import { NAMED_MISS_SECONDS, VERDICT, YOU, buildSteps, clump, elasticScale, foeTimings, packRows, shortName, variation } from '../../lib/boStory';
 import Eyes from '../charts/Eyes';
+import { Axis, HoverLines, hoverTimes } from '../charts/TimeAxis';
 import BuildMap from './BuildMap';
 
 const LAST_SECOND = 600;
@@ -84,7 +85,6 @@ const STEP_H = 46;
 const EXTRA_H = 25;
 const REASON_H = 36;
 const LABEL_ROOM = 225;
-const AXIS_LABEL = 38;
 
 const Count = ({ n }) => (n > 1 ? <b className="bst-count">×{n}</b> : null);
 
@@ -170,24 +170,6 @@ function Step({ step, race, x, top, linked, open, onToggle, onHover }) {
     </div>
   );
 }
-
-const hoverTimes = (hover, x) => {
-  if (!hover) return [];
-  const end = { second: hover.done, at: x(hover.done), label: x(hover.done) };
-  if (hover.done - hover.second < 1) return [end];
-  const start = { second: hover.second, at: x(hover.second), label: x(hover.second) };
-  const short = Math.max(0, AXIS_LABEL - (end.at - start.at)) / 2;
-  return [{ ...start, label: start.label - short }, { ...end, label: end.label + short }];
-};
-
-// The hovered thing's start and finish take over the axis, covering any minute label in their way.
-const Axis = ({ ticks, x, times, className }) => (
-  <div className={`bst-axis ${className}`}>
-    {ticks.filter((s) => times.every((h) => Math.abs(h.label - x(s)) > AXIS_LABEL)).map((s) => <em key={s} style={{ left: x(s) }}>{mmss(s)}</em>)}
-    {times.map((h, i) => <b key={i} style={{ left: h.label }}>{mmss(h.second)}</b>)}
-  </div>
-);
-const HoverLines = ({ times }) => times.map((h, i) => <i key={i} className="bst-hoverline" style={{ left: h.at }} />);
 
 const rowsOf = (items) => Math.max(0, ...items.map((m) => m.row + 1));
 

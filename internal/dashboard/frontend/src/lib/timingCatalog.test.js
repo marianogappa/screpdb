@@ -23,7 +23,7 @@ test('every timing of a game becomes an item and a point', () => {
   assert.deepEqual([...c.items.keys()].sort(), ['building:Barracks', 'building:Missile Turret', 'building:Supply Depot', 'expansion', 'gas',
     'tech:Spider Mines', 'unit:Marine', 'upgrade:Ion Thrusters (Vulture Speed)', 'upgrade:Terran Vehicle Weapons']);
   assert.equal(c.points.length, 9);
-  assert.deepEqual(c.groups.map((g) => g.id), ['expansions', 'gas', 'production', 'defense', 'research', 'upgrades', 'weapons']);
+  assert.deepEqual(c.groups.map((g) => g.id), ['expansions', 'gas', 'army', 'production', 'defense', 'research', 'upgrades', 'weapons']);
 });
 
 test('groups cover their items and nothing else', () => {
