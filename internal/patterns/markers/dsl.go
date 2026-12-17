@@ -605,6 +605,7 @@ type produceCountBeforeBuildState struct {
 	refFrame    int32
 	refSecond   int
 	cutoffFrame int32
+	exact       bool
 }
 
 type produceObservation struct {
@@ -636,8 +637,8 @@ func (s *produceCountBeforeBuildState) Observe(f cmdenrich.EnrichedCommand) {
 		}
 	case cmdenrich.KindMakeBuilding:
 		if f.Subject == s.ref && !s.refSeen {
-			s.refSeen, s.refFrame, s.refSecond, s.cutoffFrame = true, f.Frame, f.Second, f.Frame
-			if s.unit == subjDrone && f.Frame > 0 {
+			s.refSeen, s.refFrame, s.refSecond, s.cutoffFrame, s.exact = true, f.Frame, f.Second, f.Frame, f.Exact
+			if s.unit == subjDrone && f.Frame > 0 && !f.Exact {
 				s.cutoffFrame = f.Frame + droneTravelGraceFrames
 			}
 			if s.cutoffFrame == s.refFrame {
@@ -662,6 +663,9 @@ func (s *produceCountBeforeBuildState) resolve() {
 }
 
 func (s *produceCountBeforeBuildState) countsBeforeRef(p produceObservation) bool {
+	if s.exact {
+		return p.frame < s.refFrame
+	}
 	if s.cutoffFrame == s.refFrame {
 		return p.second < s.refSecond
 	}
@@ -758,7 +762,7 @@ func (s *buildCountBeforeBuildState) Observe(f cmdenrich.EnrichedCommand) {
 	case s.ref:
 		count := 0
 		for _, sec := range s.seconds {
-			if sec < f.Second {
+			if f.Exact || sec < f.Second {
 				count++
 			}
 		}

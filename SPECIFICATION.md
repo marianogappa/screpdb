@@ -408,7 +408,7 @@ Fixed value sets screpdb reads from a parsed replay. Races are screpdb's; speeds
 
 ## Build orders & expert timings
 
-The openings screpdb recognizes and each milestone's "progamer ideal" timing. The Build Orders tab marks a milestone on-time if it lands within the tolerance window around its target. Targets are seconds from game start ("Fastest" speed); tolerance is the accepted early/late deviation.
+The openings screpdb recognizes and each milestone's "progamer ideal" timing. The Build Orders tab marks a milestone on-time if it lands within the tolerance window around its target. Targets are seconds from game start ("Fastest" speed); tolerance is the accepted early/late deviation. In 1v1 games the engine has processed, the tab moves these ranges to fit what else the player bought, and says why a milestone came late.
 
 | Build order | Race | Milestone | Target (s) | Tolerance (s) |
 | --- | --- | --- | --- | --- |
@@ -432,8 +432,11 @@ The openings screpdb recognizes and each milestone's "progamer ideal" timing. Th
 | 1 Gate Core | Protoss | Gateway | 73 | ±2 |
 | 1 Gate Core | Protoss | Assimilator | 93 | −5 / +27 |
 | 1 Gate Core | Protoss | Cybernetics Core | 116 | −2 / +29 |
-| 1 Gate Reaver | Protoss | Robotics Facility | 243 | −22 / +38 |
-| 1 Gate Reaver | Protoss | First Reaver | 339 | −27 / +36 |
+| 1 Gate Expand Reaver | Protoss | Nexus | 194 | −27 / +55 |
+| 1 Gate Expand Reaver | Protoss | Robotics Facility | 244 | −28 / +38 |
+| 1 Gate Expand Reaver | Protoss | First Reaver | 345 | −34 / +32 |
+| 1 Gate Reaver | Protoss | Robotics Facility | 199 | −16 / +30 |
+| 1 Gate Reaver | Protoss | First Reaver | 299 | −19 / +26 |
 | 1 Gate Robo | Protoss | Pylon | 46 | ±2 |
 | 1 Gate Robo | Protoss | Gateway | 73 | ±2 |
 | 1 Gate Robo | Protoss | Assimilator | 93 | −5 / +27 |
@@ -629,6 +632,7 @@ Each opener's detector commits its decision once the replay passes this second �
 | 1 Gate (no expa) | Protoss | 320 |
 | 1 Gate Citadel | Protoss | 330 |
 | 1 Gate Core | Protoss | 330 |
+| 1 Gate Expand Reaver | Protoss | 600 |
 | 1 Gate Reaver | Protoss | 600 |
 | 1 Gate Robo | Protoss | 330 |
 | 1 Gate Stargate | Protoss | 330 |
@@ -890,40 +894,41 @@ The fixed left-to-right order of chips in the games-list "Featuring" strip — a
 | 60 | bo_forge_nexus_cannon |
 | 61 | bo_forge_cannon_nexus |
 | 62 | bo_p_1gate_reaver |
-| 63 | bo_p_gate_forge_cannon |
-| 64 | bo_p_forge_cannon_gate |
-| 65 | bo_p_forge_gate_cannon |
-| 66 | bo_bbs |
-| 67 | bo_cc_first |
-| 68 | bo_t_1fact |
-| 69 | bo_t_2fact |
-| 70 | bo_t_fact_expand_1 |
-| 71 | bo_t_fact_expand_2 |
-| 72 | bo_t_fact_expand_3 |
-| 73 | bo_t_fact_expand_4 |
-| 74 | bo_t_fact_expand_5 |
-| 75 | bo_t_fact_expand_6plus |
-| 76 | bo_t_111 |
-| 77 | bo_t_rax_cc |
-| 78 | bo_t_rax_cc_fact |
-| 79 | bo_t_rax_cc_academy |
-| 80 | bo_t_rax_cc_rax |
-| 81 | bo_t_2rax |
-| 82 | t_comp_mech |
-| 83 | t_comp_tankless |
-| 84 | t_comp_goliath |
-| 85 | t_comp_bio |
-| 86 | bo_t_2starport_wraith |
-| 87 | bo_t_2starport_valk |
-| 88 | bo_t_3starport_wraith |
-| 89 | bo_t_3starport_valk |
-| 90 | double_stargate |
-| 91 | crazy_zerg |
-| 92 | guardians |
-| 93 | carriers |
-| 94 | battlecruisers |
-| 95 | ten_plus_scouts |
-| 96 | cliff_drop |
+| 63 | bo_p_1gate_expand_reaver |
+| 64 | bo_p_gate_forge_cannon |
+| 65 | bo_p_forge_cannon_gate |
+| 66 | bo_p_forge_gate_cannon |
+| 67 | bo_bbs |
+| 68 | bo_cc_first |
+| 69 | bo_t_1fact |
+| 70 | bo_t_2fact |
+| 71 | bo_t_fact_expand_1 |
+| 72 | bo_t_fact_expand_2 |
+| 73 | bo_t_fact_expand_3 |
+| 74 | bo_t_fact_expand_4 |
+| 75 | bo_t_fact_expand_5 |
+| 76 | bo_t_fact_expand_6plus |
+| 77 | bo_t_111 |
+| 78 | bo_t_rax_cc |
+| 79 | bo_t_rax_cc_fact |
+| 80 | bo_t_rax_cc_academy |
+| 81 | bo_t_rax_cc_rax |
+| 82 | bo_t_2rax |
+| 83 | t_comp_mech |
+| 84 | t_comp_tankless |
+| 85 | t_comp_goliath |
+| 86 | t_comp_bio |
+| 87 | bo_t_2starport_wraith |
+| 88 | bo_t_2starport_valk |
+| 89 | bo_t_3starport_wraith |
+| 90 | bo_t_3starport_valk |
+| 91 | double_stargate |
+| 92 | crazy_zerg |
+| 93 | guardians |
+| 94 | carriers |
+| 95 | battlecruisers |
+| 96 | ten_plus_scouts |
+| 97 | cliff_drop |
 
 ## Game-event featuring chips
 

@@ -649,8 +649,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 1 Gate Reaver",
-        "value": "{\"expert_actuals\":[{\"second\":210,\"found\":true},{\"second\":293,\"found\":true}],\"modifiers\":[\"expand\"]}"
+        "pattern_name": "Build Order: 1 Gate Expand Reaver",
+        "value": "{\"expert_actuals\":[{\"second\":183,\"found\":true},{\"second\":210,\"found\":true},{\"second\":293,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,

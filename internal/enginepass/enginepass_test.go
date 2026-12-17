@@ -5,6 +5,8 @@ import (
 	"crypto/sha256"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -12,7 +14,9 @@ import (
 	"github.com/marianogappa/screpdb/internal/engine/digestcache"
 	"github.com/marianogappa/screpdb/internal/gamedata"
 	"github.com/marianogappa/screpdb/internal/library"
+	"github.com/marianogappa/screpdb/internal/library/compact"
 	"github.com/marianogappa/screpdb/internal/library/librarytest"
+	"github.com/marianogappa/screpdb/internal/parser"
 )
 
 func TestQueueOrder(t *testing.T) {
@@ -109,10 +113,23 @@ func TestUpgradeAndWarmStart(t *testing.T) {
 	}
 	cachePath := filepath.Join(t.TempDir(), "digests.bin")
 	jyj := testReplay(t, "SomaJyJ.rep")
+	parsed, err := parser.ParseReplayWithOptions(jyj.Path(), parser.CreateReplayFromFileInfo(jyj.Path(), "SomaJyJ.rep", 0, ""), parser.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if jyj, err = compact.FromReplayData(parsed, compact.FileMeta{Path: jyj.Path(), Checksum: jyj.Checksum}); err != nil {
+		t.Fatal(err)
+	}
+	jyj.Markers = nil
 	lib, cold := runUntilUpgraded(t, cachePath, data, jyj)
 	got, _ := lib.Snapshot().ByChecksum(jyj.Checksum)
 	if got.EngineData.EngineVersion != engine.EngineVersion || got.EngineData.LowConfidence || got.EngineData.TrustedUntil < 14000 {
 		t.Fatalf("engine data %+v", got.EngineData)
+	}
+	if !slices.ContainsFunc(got.Markers, func(m library.Marker) bool {
+		return strings.HasPrefix(library.Features.Name(m.Feature), "bo_") && m.Player == 0
+	}) {
+		t.Fatalf("the pass named no build order: %+v", got.Markers)
 	}
 
 	_, warm := runUntilUpgraded(t, cachePath, data, testReplay(t, "SomaJyJ.rep"))

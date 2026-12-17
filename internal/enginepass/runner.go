@@ -23,6 +23,7 @@ import (
 	"github.com/marianogappa/screpdb/internal/engine/digestcache"
 	"github.com/marianogappa/screpdb/internal/engine/macro"
 	"github.com/marianogappa/screpdb/internal/engine/moments"
+	"github.com/marianogappa/screpdb/internal/engine/openers"
 	"github.com/marianogappa/screpdb/internal/gamedata"
 	"github.com/marianogappa/screpdb/internal/iofacade"
 	"github.com/marianogappa/screpdb/internal/library"
@@ -730,11 +731,13 @@ func (r *Runner) passJob(j *job) {
 }
 
 func (r *Runner) summarize(checksum [32]byte, d *engine.Digest) *library.EngineData {
-	money, bases := false, []moments.Base(nil)
+	money, bases, buildOrders := false, []moments.Base(nil), []library.Marker(nil)
 	if rec, ok := r.lib.Snapshot().ByChecksum(checksum); ok {
 		money, bases = rec.MapKind == library.MapKindMoney, moments.LayoutBases(rec.Layout)
+		buildOrders = openers.Markers(d, rec)
 	}
 	data := Summarize(d, bases, money)
+	data.Markers = buildOrders
 	if r.opts.Features != nil && !data.LowConfidence {
 		data.Features = r.opts.Features(checksum, d)
 	}

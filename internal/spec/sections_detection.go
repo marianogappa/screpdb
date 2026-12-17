@@ -55,7 +55,9 @@ func registerBuildOrders() {
 		Intro: "The openings screpdb recognizes and each milestone's \"progamer ideal\" " +
 			"timing. The Build Orders tab marks a milestone on-time if it lands within " +
 			"the tolerance window around its target. Targets are seconds from game " +
-			"start (\"Fastest\" speed); tolerance is the accepted early/late deviation.",
+			"start (\"Fastest\" speed); tolerance is the accepted early/late deviation. " +
+			"In 1v1 games the engine has processed, the tab moves these ranges to fit what " +
+			"else the player bought, and says why a milestone came late.",
 		Columns: []string{"Build order", "Race", "Milestone", "Target (s)", "Tolerance (s)"},
 		Rows: func() [][]string {
 			var rows [][]string

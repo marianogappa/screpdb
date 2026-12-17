@@ -128,6 +128,7 @@ func (d *Dashboard) buildWorkflowGameDetail(replayID int64) (workflowGameDetail,
 	if err := d.populateMilestonesForGameDetail(&detail); err != nil {
 		return detail, err
 	}
+	d.tellBuildStories(&detail)
 	if err := d.populateMutaliskTimingForGameDetail(&detail); err != nil {
 		return detail, err
 	}
@@ -778,6 +779,7 @@ func (d *Dashboard) populateMarkersForGameDetail(detail *workflowGameDetail) err
 	// always shows their name.
 	var boOpeners []workflowGameEventBuildOrder
 	anyBO := false
+	made := d.realTimesByPlayer(detail.ReplayID)
 	for _, player := range detail.Players {
 		detected := detectedByPlayer[player.PlayerID]
 		playerHadOpener := false
@@ -813,9 +815,10 @@ func (d *Dashboard) populateMarkersForGameDetail(detail *workflowGameDetail) err
 					events[i].BuildTimeSeconds = int64(buildSecondsOf(events[i].Subject))
 				}
 			}
-			if history, err := d.dbStore.ListPlayerBuildOrderPayloads(d.ctx, player.PlayerKey, bo.FeatureKey); err == nil {
+			if history, err := d.dbStore.ListPlayerBuildOrderPayloads(d.ctx, player.PlayerKey, bo.FeatureKey, detail.ReplayID); err == nil {
 				applyUsualTimings(events, history, detail.ReplayID)
 			}
+			made[player.PlayerID].dateEvents(events)
 			detail.Markers = append(detail.Markers, workflowMarkerPlayer{
 				PlayerID:   player.PlayerID,
 				PlayerKey:  player.PlayerKey,

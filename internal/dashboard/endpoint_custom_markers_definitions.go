@@ -147,6 +147,7 @@ var staticFeaturingOrder = []string{
 	"bo_forge_cannon_nexus",
 	// Preferred Protoss tech-pathway openers (issue #182).
 	"bo_p_1gate_reaver",
+	"bo_p_1gate_expand_reaver",
 	"bo_p_gate_forge_cannon",
 	"bo_p_forge_cannon_gate",
 	"bo_p_forge_gate_cannon",

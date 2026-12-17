@@ -253,7 +253,9 @@ type Replay struct {
 	ShieldBattery *models.ShieldBatteryGame
 
 	// parsed keeps the parser's results while the engine's or Battle.net's override them.
-	parsed      *parsedOutcomes
+	parsed *parsedOutcomes
+	// fastMarkers keeps the command-inferred markers while the engine's override them.
+	fastMarkers []Marker
 	bnetResults []BnetResult
 	bnetSource  string
 }
@@ -273,6 +275,9 @@ type EngineData struct {
 	// with the real game can.
 	ResultsKnown bool
 	Results      []EngineResult
+	// Markers replace the replay's command-inferred ones, with each build order named from what the engine
+	// saw built. Nil means the command-inferred ones stand.
+	Markers []Marker
 }
 
 // EnginePlayer is one player's macro scorecard; a ratio is NaN when the game gives it no basis.

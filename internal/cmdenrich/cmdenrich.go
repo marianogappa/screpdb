@@ -104,6 +104,10 @@ type EnrichedCommand struct {
 	// must add Count rather than 1, or multi-larva morphs get undercounted.
 	Count int
 
+	// Exact marks a fact the game engine saw happen: Frame is when the building went down or the unit
+	// started, not when it was ordered.
+	Exact bool
+
 	// OrderName preserves the raw order for KindCast and any KindRightClick that
 	// carried an explicit one, so worldstate can tell PsionicStorm from Recall from
 	// Restoration without re-walking the raw stream. Empty otherwise.

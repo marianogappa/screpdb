@@ -15,10 +15,11 @@ func (d *Dashboard) populateMilestonesForGameDetail(detail *workflowGameDetail) 
 	if err != nil {
 		return err
 	}
+	d.dateMilestones(detail.ReplayID, players)
 	for _, p := range players {
 		out := workflowPlayerMilestones{PlayerID: p.PlayerID, Matchup: p.Matchup}
 		for _, r := range p.Rows {
-			row := workflowMilestoneRow{Key: r.Key, Kind: r.Kind, Subject: r.Subject, Reached: r.Reached, Second: r.Second, BuildSeconds: milestones.BuildSeconds(r.Subject)}
+			row := workflowMilestoneRow{Key: r.Key, Kind: r.Kind, Subject: r.Subject, Reached: r.Reached, Second: r.Second, BuildSeconds: milestones.BuildSeconds(r.Subject), workflowRealTimes: workflowRealTimes{PlacedSecond: r.Placed, DoneSecond: r.Done}}
 			if r.Pro != nil {
 				row.Pro = &workflowMilestoneRange{
 					Floor: int64(r.Pro.P[0]), Low: int64(r.Pro.P[1]), Mid: int64(r.Pro.P[2]), High: int64(r.Pro.P[3]), Ceil: int64(r.Pro.P[4]),
@@ -29,7 +30,7 @@ func (d *Dashboard) populateMilestonesForGameDetail(detail *workflowGameDetail) 
 				row.Usual = &workflowMilestoneRange{Low: r.Usual[0], Mid: r.Usual[1], High: r.Usual[2], Games: r.UsualGames}
 			}
 			if r.OppSubject != "" {
-				row.Opponent = &workflowMilestoneOpponent{Subject: r.OppSubject, Kind: r.OppKind, Reached: r.OppReached, Second: r.OppSecond, BuildSeconds: milestones.BuildSeconds(r.OppSubject)}
+				row.Opponent = &workflowMilestoneOpponent{Subject: r.OppSubject, Kind: r.OppKind, Reached: r.OppReached, Second: r.OppSecond, BuildSeconds: milestones.BuildSeconds(r.OppSubject), workflowRealTimes: workflowRealTimes{PlacedSecond: r.OppPlaced, DoneSecond: r.OppDone}}
 			}
 			out.Rows = append(out.Rows, row)
 		}
@@ -40,6 +41,32 @@ func (d *Dashboard) populateMilestonesForGameDetail(detail *workflowGameDetail) 
 	}
 	annotateConsequences(detail, players)
 	return nil
+}
+
+// dateMilestones adds when each milestone really went down and finished, and drops the ones whose order
+// never made anything.
+func (d *Dashboard) dateMilestones(replayID int64, players []db.PlayerMilestones) {
+	for i := range players {
+		p := &players[i]
+		mine := d.realTimesByPlayer(replayID)[p.PlayerID]
+		if mine == nil {
+			return
+		}
+		for j := range p.Rows {
+			r := &p.Rows[j]
+			r.Reached, r.Second, r.Placed, r.Done = mine.date(r.Reached, r.Subject, r.Second)
+		}
+	}
+	if len(players) != 2 {
+		return
+	}
+	for i := range players {
+		theirs := d.realTimesByPlayer(replayID)[players[1-i].PlayerID]
+		for j := range players[i].Rows {
+			r := &players[i].Rows[j]
+			r.OppReached, r.OppSecond, r.OppPlaced, r.OppDone = theirs.date(r.OppReached, r.OppSubject, r.OppSecond)
+		}
+	}
 }
 
 // beginner says the game rates the player Beginner: below the ladder games progamer timings were checked
