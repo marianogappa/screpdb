@@ -35,7 +35,7 @@ const SEG_PALETTE = [
 ];
 const SEG_TAIL_FILL = 'rgba(255, 255, 255, 0.035)';
 
-const formatPhaseLabel = (t, phase) => {
+export const formatPhaseLabel = (t, phase) => {
   switch (phase) {
     case 'early': return t('composition.phase.early');
     case 'mid':   return t('composition.phase.mid');
@@ -168,7 +168,7 @@ export const CompositionZonesHeader = ({ slim }) => {
   return (
     <span className={`workflow-composition-zones workflow-composition-zones-header${slim ? ' workflow-composition-zones-slim' : ''}`}>
       {PHASE_ORDER.map((phase) => (
-        <span key={phase} className="workflow-composition-zone-label">{formatPhaseLabel(t, phase)}</span>
+        <span key={phase} data-phase={phase} className="workflow-composition-zone-label">{formatPhaseLabel(t, phase)}</span>
       ))}
     </span>
   );
@@ -176,7 +176,9 @@ export const CompositionZonesHeader = ({ slim }) => {
 
 // Always three fixed columns so rows line up under the shared header; a missing
 // phase shows a faint "–".
-export const CompositionZones = ({ phases, slim }) => {
+// linkFor gives a phase's bar the place it opens, if any.
+export const CompositionZones = ({ phases, slim, linkFor }) => {
+  const t = useT();
   const byPhase = new Map();
   for (const p of (phases || [])) {
     if (p && p.phase) byPhase.set(p.phase, p);
@@ -188,11 +190,28 @@ export const CompositionZones = ({ phases, slim }) => {
   const cap = slim ? 3 : 7;
   return (
     <span className={`workflow-composition-zones${slim ? ' workflow-composition-zones-slim' : ''}`}>
-      {PHASE_ORDER.map((phase) => (
-        <span key={phase} className="workflow-composition-zone">
-          <CompositionZone units={byPhase.get(phase)?.units} cap={cap} />
-        </span>
-      ))}
+      {PHASE_ORDER.map((phase) => {
+        const units = byPhase.get(phase)?.units || [];
+        const link = linkFor?.(phase);
+        const bar = <CompositionZone units={units} cap={cap} />;
+        return link ? (
+          <a
+            key={phase}
+            className="workflow-composition-zone workflow-composition-zone-link"
+            href={link.href}
+            data-phase={phase}
+            data-opens-tab={link.tab}
+            aria-label={`${t('timings.group.army')}, ${formatPhaseLabel(t, phase)}`}
+            onClick={(event) => {
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+              event.preventDefault();
+              link.onOpen();
+            }}
+          >
+            {bar}
+          </a>
+        ) : <span key={phase} className="workflow-composition-zone">{bar}</span>;
+      })}
     </span>
   );
 };

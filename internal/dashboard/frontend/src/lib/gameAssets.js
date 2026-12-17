@@ -19,6 +19,15 @@ export const getUpgradeIcon = (name) => (String(name || '').trim()
   ? `/api/custom/game-assets/upgrade?name=${encodeURIComponent(String(name).trim())}&v=${encodeURIComponent(GAME_ASSET_ICON_RENDER_VERSION)}`
   : null);
 
+const RESOURCE_RACES = new Set(['terran', 'protoss', 'zerg']);
+
+// getResourceIcon is the game's top bar icon for 'minerals' or 'gas', which each race draws its own way.
+export const getResourceIcon = (resource, race) => {
+  const key = String(race || '').toLowerCase();
+  const name = resource === 'gas' ? `gas_${RESOURCE_RACES.has(key) ? key : 'terran'}` : resource;
+  return `/api/custom/game-assets/resource?name=${name}&v=${encodeURIComponent(GAME_ASSET_ICON_RENDER_VERSION)}`;
+};
+
 const buildingIconURL = (mapKey, opts) => `/api/custom/game-assets/building?${iconQuery(mapKey, opts)}`;
 
 export const normalizeUnitName = (value) =>

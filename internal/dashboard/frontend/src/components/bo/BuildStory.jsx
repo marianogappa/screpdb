@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { getUnitIcon, getUpgradeIcon } from '../../lib/gameAssets';
+import { getResourceIcon, getUnitIcon, getUpgradeIcon } from '../../lib/gameAssets';
 import { useT } from '../../lib/i18nContext';
-import { NAMED_MISS_SECONDS, VERDICT, YOU, buildSteps, clump, elasticScale, foeTimings, mmss, packRows, shortName, variation } from '../../lib/boStory';
+import { NAMED_MISS_SECONDS, VERDICT, YOU, buildSteps, clump, elasticScale, foeTimings, packRows, shortName, variation } from '../../lib/boStory';
 import Eyes from '../charts/Eyes';
+import { Axis, HoverLines, hoverTimes } from '../charts/TimeAxis';
 import BuildMap from './BuildMap';
 
 const LAST_SECOND = 600;
@@ -23,28 +24,22 @@ const BADGES = {
   busy: <><circle className="is-light" cx="7" cy="7" r="4.6" /><path className="is-light" d="M7 4v3l2 1.5" /></>,
   saw: <Eyes x={7} y={7} />,
 };
-const RESOURCES = {
-  minerals: <path d="M9 2l4 6-3 13H6L4 9zM16 8l4 4-2 9h-5z" fill="#5cc8f5" stroke="#d6f3ff" strokeWidth="1" strokeLinejoin="round" />,
-  gas: <path d="M12 2c4 5 7 9 7 13a7 7 0 0 1-14 0c0-4 3-8 7-13Z" fill="#3fcf6b" stroke="#c9f7d6" strokeWidth="1" />,
-};
 const WORKER_OF = { terran: 'SCV', protoss: 'Probe', zerg: 'Drone' };
 const GAS_OF = { terran: 'Refinery', protoss: 'Assimilator', zerg: 'Extractor' };
 const HALL_OF = { terran: 'Command Center', protoss: 'Nexus', zerg: 'Hatchery' };
 
-function Pic({ name, color, research, badge }) {
+function Pic({ name, src, color, research, badge }) {
   return (
     <span className="bst-unit">
-      {RESOURCES[name]
-        ? <svg className="bst-resource" viewBox="0 0 24 24" aria-hidden="true">{RESOURCES[name]}</svg>
-        : <img src={research ? getUpgradeIcon(name) : unitIcon(name, color)} alt={name} />}
+      <img src={src || (research ? getUpgradeIcon(name) : unitIcon(name, color))} alt={name} />
       {badge ? <svg className={`bst-badge${badge === 'saw' ? ' is-eyes' : ''}`} viewBox={badge === 'saw' ? '-4 -1 22 16' : '0 0 14 14'} aria-hidden="true">{BADGES[badge]}</svg> : null}
     </span>
   );
 }
 
 function ReasonPic({ kind, name, race }) {
-  if (RESOURCES[kind]) return <Pic name={kind} />;
-  if (kind === 'gasShort') return <Pic name="gas" badge="supply" />;
+  if (kind === 'minerals') return <Pic name="" src={getResourceIcon('minerals')} />;
+  if (kind === 'gasShort') return <Pic name="" src={getResourceIcon('gas', race)} badge="supply" />;
   const key = String(race || '').toLowerCase();
   const subject = { workers: WORKER_OF[key], mined: WORKER_OF[key], steal: GAS_OF[key], attacked: HALL_OF[key] }[kind] || name;
   return <Pic name={subject} color={kind === 'saw' ? undefined : YOU} badge={kind} />;
@@ -90,7 +85,6 @@ const STEP_H = 46;
 const EXTRA_H = 25;
 const REASON_H = 36;
 const LABEL_ROOM = 225;
-const AXIS_LABEL = 38;
 
 const Count = ({ n }) => (n > 1 ? <b className="bst-count">×{n}</b> : null);
 
@@ -176,24 +170,6 @@ function Step({ step, race, x, top, linked, open, onToggle, onHover }) {
     </div>
   );
 }
-
-const hoverTimes = (hover, x) => {
-  if (!hover) return [];
-  const end = { second: hover.done, at: x(hover.done), label: x(hover.done) };
-  if (hover.done - hover.second < 1) return [end];
-  const start = { second: hover.second, at: x(hover.second), label: x(hover.second) };
-  const short = Math.max(0, AXIS_LABEL - (end.at - start.at)) / 2;
-  return [{ ...start, label: start.label - short }, { ...end, label: end.label + short }];
-};
-
-// The hovered thing's start and finish take over the axis, covering any minute label in their way.
-const Axis = ({ ticks, x, times, className }) => (
-  <div className={`bst-axis ${className}`}>
-    {ticks.filter((s) => times.every((h) => Math.abs(h.label - x(s)) > AXIS_LABEL)).map((s) => <em key={s} style={{ left: x(s) }}>{mmss(s)}</em>)}
-    {times.map((h, i) => <b key={i} style={{ left: h.label }}>{mmss(h.second)}</b>)}
-  </div>
-);
-const HoverLines = ({ times }) => times.map((h, i) => <i key={i} className="bst-hoverline" style={{ left: h.at }} />);
 
 const rowsOf = (items) => Math.max(0, ...items.map((m) => m.row + 1));
 

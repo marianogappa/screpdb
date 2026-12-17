@@ -1,29 +1,33 @@
-import React, { useMemo, useRef, useState } from 'react';
-import { useTickFont } from '../../lib/chartTicks';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { getUnitIcon, getUpgradeIcon } from '../../lib/gameAssets';
 import { useT } from '../../lib/i18nContext';
 import { slugKey } from '../../lib/i18n';
+import { formatPhaseLabel } from '../../lib/compositionPill';
+import { fitLanes, foldMarks, hatchTogether, inPhase, phaseWindows, ticksBetween } from '../../lib/timingRows';
+import { Axis, HoverLines, hoverTimes } from './TimeAxis';
 import { DEFAULT_TIMING_TOKENS, focusTokens, isLeveled, searchTokens, timingCatalog, tokenMatches } from '../../lib/timingCatalog';
 
 const YOU_MARKER = '🫵';
-const W = 980;
-const LEFT = 16;
-const RIGHT = 16;
-const TOP = 26;
-const CAPTION = 22;
-const LANE = 26;
-const BLOCK_GAP = 10;
-const ICON = 20;
+const MIN_W = 480;
+const SIDE = 22;
+const HEAD = 18;
+const CAPTION = 26;
+const LANE_GAP = 4;
+const BLOCK_GAP = 14;
+const ICON = 26;
+const UNIT_ICON = 20;
+const COUNT_W = 20;
+const FOLD_W = 34;
+const MIN_ROOM = 110;
 const MIN_LEAD = 9;
-const MAX_LANES = 10;
-const FIRST_ROW = 14;
+const FIRST_ROW = 16;
 const MAX_FIRST_ITEMS = 4;
-const AXIS = 26;
+// The axis above the plot: its height and margin in buildStory.css.
+const AXIS_H = 28;
 
-const clock = (v) => {
-  const r = Math.max(0, Math.round(v));
-  return `${Math.floor(r / 60)}:${String(r % 60).padStart(2, '0')}`;
-};
+// What the Timings tab shows around the players once scrolled past its sub-tabs: filter, suggestions and axes.
+const AROUND = 190;
+const PLAYER_PICKER = 34;
 
 const RACE_ICONS = {
   expansion: { terran: 'Command Center', zerg: 'Hatchery', protoss: 'Nexus' },
@@ -43,18 +47,6 @@ const defaultPlayers = (players) => {
   return new Set(you.map((p) => p.player_id));
 };
 
-// packLanes puts each [from, to] span in the first lane where it does not touch the one before it, up to
-// MAX_LANES.
-const packLanes = (spans) => {
-  const ends = [];
-  return spans.map(([from, to]) => {
-    let lane = ends.findIndex((end) => end <= from);
-    if (lane < 0) lane = ends.length < MAX_LANES ? ends.length : ends.indexOf(Math.min(...ends));
-    ends[lane] = to + 2;
-    return lane;
-  });
-};
-
 // stackLabels gives each label the first row where it clears the labels before it.
 const stackLabels = (labels, width) => {
   const ends = [];
@@ -66,17 +58,51 @@ const stackLabels = (labels, width) => {
   });
 };
 
+function useWidth() {
+  const ref = useRef(null);
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    if (!ref.current) return undefined;
+    const measure = (w) => setWidth(Math.max(MIN_W, Math.floor(w)));
+    measure(ref.current.clientWidth);
+    const ro = new ResizeObserver(([e]) => measure(e.contentRect.width));
+    ro.observe(ref.current);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, width];
+}
+
+const useWindowHeight = () => {
+  const [height, setHeight] = useState(() => window.innerHeight);
+  useEffect(() => {
+    const update = () => setHeight(window.innerHeight);
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, []);
+  return height;
+};
+
+const Zoom = () => (
+  <svg className="timing-zoom" viewBox="0 0 16 16" aria-hidden="true">
+    <circle cx="6.8" cy="6.8" r="4.6" />
+    <path d="M10.3 10.3L14 14" />
+  </svg>
+);
+
 // TimingExplorer is the Timings tab every game has: pick what to compare, as suggested groups or anything
 // typed, and see when each player got it.
-export default function TimingExplorer({ game, players, playerColor, focus, mark }) {
-  const [tickRef, tickFont] = useTickFont(W);
+export default function TimingExplorer({ game, players, playerColor, focus, mark, show, phase, onPhase }) {
+  const [plotRef, W] = useWidth();
+  const windowHeight = useWindowHeight();
+  const [expanded, setExpanded] = useState(() => new Set());
   const t = useT();
   const catalog = useMemo(() => timingCatalog(game), [game]);
   const [tokens, setTokens] = useState(() => {
+    if (show && catalog.groups.some((g) => g.id === show)) return [`g:${show}`];
     const asked = focusTokens(focus, catalog.items);
     return asked.length ? asked : DEFAULT_TIMING_TOKENS.filter((tk) => catalog.groups.some((g) => `g:${g.id}` === tk));
   });
-  const [shown, setShown] = useState(() => defaultPlayers(players || []));
+  const [shown, setShown] = useState(() => (show ? new Set((players || []).map((p) => p.player_id)) : defaultPlayers(players || [])));
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -140,56 +166,74 @@ export default function TimingExplorer({ game, players, playerColor, focus, mark
 
   const timeline = (game?.production_timeline || []).map((p) => p.player_id);
   const order = [...new Set([...(players || []).map((p) => p.player_id), ...timeline])].filter((pid) => shown.has(pid));
-  const picked = catalog.points.filter((p) => tokens.some((tk) => tokenMatches(tk, catalog.items.get(p.key))));
+  const windows = phaseWindows(game);
+  const zoom = windows.length > 1 ? windows.find((w) => w.phase === phase) : null;
+  const picked = catalog.points.filter((p) => tokens.some((tk) => tokenMatches(tk, catalog.items.get(p.key)))).filter(inPhase(game, zoom?.phase));
   const aim = focus?.aim != null && Number.isFinite(Number(focus.aim)) ? Number(focus.aim) : null;
   const last = Math.max(0, aim ?? 0, mark ?? 0, ...picked.filter((p) => shown.has(p.playerId)).map((p) => p.done));
   const duration = Number(game?.duration_seconds) || 0;
-  const end = Math.max(180, Math.min(duration || Infinity, last * 1.06 + 30));
-  const plotW = W - LEFT - RIGHT;
-  const xAt = (sec) => LEFT + (Math.min(end, Math.max(0, sec)) / end) * plotW;
+  const start = zoom ? zoom.from : 0;
+  // A phase keeps the units started in it, so its end stretches to where the last of them finished.
+  const end = zoom ? Math.max(start + 30, last, Number.isFinite(zoom.to) ? zoom.to : 0) : Math.max(180, Math.min(duration || Infinity, last * 1.06 + 30));
+  const plotW = Math.max(1, W - SIDE * 2);
+  const xAt = (sec) => SIDE + ((Math.min(end, Math.max(start, sec)) - start) / (end - start)) * plotW;
+  const iconOf = (p, scale) => Math.round((p.kind === 'unit' ? UNIT_ICON : ICON) * scale);
   // Short builds would hide their start under the icon, so the lead keeps a minimum length to read as started.
-  const startX = (p) => (p.done > p.second ? Math.min(xAt(p.second), xAt(p.done) - ICON / 2 - MIN_LEAD) : null);
+  const startX = (p, scale) => (p.done > p.second ? Math.min(xAt(p.second), xAt(p.done) - iconOf(p, scale) / 2 - MIN_LEAD) : null);
+  const spanOf = (p, scale) => {
+    const half = iconOf(p, scale) / 2;
+    return [p.done > p.second ? startX(p, scale) - 4 : xAt(p.done) - half, xAt(p.done) + half + (p.count > 1 && p.kind === 'unit' ? COUNT_W : 0)];
+  };
+  const isZerg = (pid) => String(raceOf(pid) || '').toLowerCase() === 'zerg';
 
   const firstItems = tokens.filter((tk) => tk.startsWith('i:')).slice(0, MAX_FIRST_ITEMS);
   const firsts = stackLabels(firstItems.flatMap((tk) => order.map((pid) => {
     const p = picked.filter((q) => q.playerId === pid && `i:${q.key}` === tk).sort((a, b) => a.done - b.done)[0];
     return p ? { p, x: xAt(p.done) } : null;
-  }).filter(Boolean)), 30);
+  }).filter(Boolean)), 42);
   const firstRows = firsts.length ? Math.max(...firsts.map((f) => f.row)) + 1 : 0;
-  const top = TOP + firstRows * FIRST_ROW;
+  const top = HEAD + firstRows * FIRST_ROW;
 
+  // Two players fit the window together, so their timings compare without scrolling.
+  const around = AROUND + firstRows * FIRST_ROW + ((players || []).length > 2 ? PLAYER_PICKER : 0);
+  const room = Math.max(MIN_ROOM, (windowHeight - around) / Math.min(2, order.length) - CAPTION - BLOCK_GAP);
   let y = top;
   const blocks = order.map((pid) => {
-    const pts = picked.filter((p) => p.playerId === pid).sort((a, b) => a.done - b.done);
-    const laneOf = packLanes(pts.map((p) => [p.done > p.second ? startX(p) - 4 : xAt(p.done) - ICON / 2, xAt(p.done) + ICON / 2]));
-    const rows = Math.max(1, ...laneOf.map((l) => l + 1));
+    const mine = picked.filter((p) => p.playerId === pid);
+    const all = [...mine.filter((p) => p.kind !== 'unit'), ...hatchTogether(mine.filter((p) => p.kind === 'unit'), isZerg)];
+    const laneHeight = (scale) => Math.max(0, ...all.map((p) => iconOf(p, scale))) + LANE_GAP;
+    const fit = fitLanes(all, { spanOf, laneHeight, room });
+    const squeezed = fit.scale < 1;
+    const { scale, placed, lanes, leftover } = squeezed && expanded.has(pid) ? fitLanes(all, { spanOf, laneHeight, room: Infinity }) : fit;
+    const lane = laneHeight(scale);
     const top = y;
-    y += CAPTION + rows * LANE + BLOCK_GAP;
-    return { pid, pts, laneOf, top, rows };
+    const yAt = (n) => top + CAPTION + n * lane + lane / 2;
+    y = top + CAPTION + Math.max(1, lanes) * lane + BLOCK_GAP;
+    return {
+      pid, top, scale, squeezed,
+      marks: placed.map((m) => ({ p: m.p, cy: yAt(m.lane) })),
+      folds: foldMarks(leftover, xAt, FOLD_W).map((f) => ({ ...f, cy: yAt(lanes - 1) })),
+    };
   });
-  const plotBottom = Math.max(y - BLOCK_GAP, top + 40);
-  const H = plotBottom + AXIS;
-  const step = end > 900 ? 60 : 30;
-  const ticks = [];
-  for (let s = 0; s <= end; s += step) ticks.push(s);
+  const toggleExpanded = (pid) => {
+    const next = new Set(expanded);
+    if (!next.delete(pid)) next.add(pid);
+    setHover(null);
+    setExpanded(next);
+  };
+  const H = Math.max(y - BLOCK_GAP, top + 40) + 6;
+  const ticks = ticksBetween(start, end, plotW);
+  const times = hoverTimes(hover?.p, xAt);
   const suggestions = catalog.groups.map((g) => `g:${g.id}`).filter((tk) => !tokens.includes(tk));
-  const nthOf = (p) => (p.kind === 'expansion' || p.kind === 'gas' || p.kind === 'upgrade' ? p.order
-    : picked.filter((q) => q.playerId === p.playerId && q.key === p.key && q.second <= p.second).length);
   const pointName = (p) => (p.kind === 'expansion' ? t('timings.expansionNumber', { n: p.order })
     : p.kind === 'gas' ? t('timings.gasNumber', { n: p.order })
       : p.kind === 'upgrade' && isLeveled(p.name) ? `${nameOf(p.name)} +${p.order}`
         : nameOf(p.name));
-  const playerName = (pid) => String((players || []).find((pl) => pl.player_id === pid)?.name || '').replace(YOU_MARKER, '').trim();
-  const versus = (p) => order.filter((pid) => pid !== p.playerId).map((pid) => {
-    const nth = nthOf(p);
-    const same = picked.filter((q) => q.playerId === pid && q.key === p.key).sort((a, b) => a.second - b.second)
-      .find((q, i) => (p.kind === 'expansion' || p.kind === 'gas' || p.kind === 'upgrade' ? q.order === p.order : i + 1 === nth));
-    if (!same) return { pid, key: 'timings.tip.none', params: { name: playerName(pid) }, tone: 'first' };
-    const d = p.done - same.done;
-    if (Math.abs(d) < 3) return { pid, key: 'timings.tip.same', params: { name: playerName(pid) }, tone: 'same' };
-    return { pid, key: d < 0 ? 'timings.tip.earlier' : 'timings.tip.later', params: { name: playerName(pid), time: clock(Math.abs(d)) }, tone: d < 0 ? 'first' : 'second' };
-  });
-
+  const foldName = (f) => {
+    const made = new Map();
+    for (const p of f.points) made.set(pointName(p), (made.get(pointName(p)) || 0) + (p.count || 1));
+    return [...made].map(([name, n]) => (n > 1 ? `${name} ×${n}` : name)).join(', ');
+  };
   return (
     <div className="workflow-card timing-explorer">
       <div className="timing-explorer-bar">
@@ -235,7 +279,7 @@ export default function TimingExplorer({ game, players, playerColor, focus, mark
             ) : null}
           </span>
         </div>
-        {suggestions.length ? (
+        <div className="timing-toolbar">
           <div className="timing-suggestions">
             {suggestions.map((tk) => {
               const icon = tokenIcon(tk);
@@ -248,7 +292,21 @@ export default function TimingExplorer({ game, players, playerColor, focus, mark
               );
             })}
           </div>
-        ) : null}
+          {windows.length > 1 ? (
+            <div className="timing-phases" role="group">
+              <span className="timing-zoom-label"><Zoom />{t('timings.zoom')}</span>
+              {[null, ...windows].map((w) => {
+                const active = (zoom || null) === w;
+                return (
+                  <button key={w?.phase || 'all'} type="button" className={`timing-phase ${active ? 'is-active' : ''}`} aria-pressed={active}
+                    onClick={() => { setHover(null); onPhase?.(active || !w ? '' : w.phase); }}>
+                    {w ? formatPhaseLabel(t, w.phase) : t('common.all')}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+        </div>
         {(players || []).length > 2 ? (
           <div className="timing-explorer-players">
             {(players || []).map((p) => (
@@ -269,97 +327,101 @@ export default function TimingExplorer({ game, players, playerColor, focus, mark
 
       {!tokens.length ? (
         <div className="chart-empty">{t('timings.filter.empty')}</div>
-      ) : (
-        <div className="workflow-timing-chart-wrap timing-explorer-plot">
-          <svg ref={tickRef} className="workflow-timing-scatter" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMinYMin meet">
-            {ticks.map((s) => (
-              <g key={`tick-${s}`}>
-                <line x1={xAt(s)} y1={top - 4} x2={xAt(s)} y2={plotBottom} stroke={s % (step * 2) ? 'rgba(255,255,255,0.035)' : 'rgba(255,255,255,0.07)'} strokeWidth="1" />
-                <text x={xAt(s)} y={plotBottom + 16} textAnchor="middle" fill={s % (step * 2) ? 'rgba(255,255,255,0.4)' : 'rgba(255,255,255,0.6)'} fontSize={tickFont}>
-                  {clock(s)}
-                </text>
-              </g>
-            ))}
-
-            {blocks.map((b, bi) => (
-              <g key={`p-${b.pid}`}>
-                {bi > 0 ? <line x1={LEFT} y1={b.top - BLOCK_GAP / 2} x2={W - RIGHT} y2={b.top - BLOCK_GAP / 2} stroke="rgba(255,255,255,0.1)" strokeWidth="1" /> : null}
-                <circle cx={LEFT + 4} cy={b.top + 9} r="4" fill={colorOf(b.pid)} />
-                <text x={LEFT + 14} y={b.top + 13} fill="rgba(255,255,255,0.85)" fontSize="11">
-                  {(players || []).find((p) => p.player_id === b.pid)?.name}
-                </text>
-                {!b.pts.length ? (
-                  <text x={LEFT + 14} y={b.top + CAPTION + LANE / 2 + 4} fill="rgba(255,255,255,0.35)" fontSize="11">{t('timings.filter.noneForPlayer')}</text>
-                ) : null}
-                {b.pts.map((p, i) => {
-                  const sx = startX(p);
-                  const cx = xAt(p.done);
-                  const cy = b.top + CAPTION + b.laneOf[i] * LANE + LANE / 2;
-                  const icon = pictureOf(p.kind, p.name, raceOf(b.pid));
-                  const hovered = hover?.p === p;
-                  return (
-                    <g key={`${p.key}-${i}`} className="timing-point" onMouseEnter={() => setHover({ p, cx, cy })} onMouseLeave={() => setHover(null)}>
-                      {sx != null ? (
-                        <g>
-                          <rect x={sx - 4} y={cy - ICON / 2} width={cx - sx + 4} height={ICON} fill="transparent" />
-                          <circle cx={sx} cy={cy} r="3" fill="none" stroke={hovered ? colorOf(b.pid) : 'rgba(255,255,255,0.55)'} strokeWidth="1" />
-                          <line x1={sx + 3.5} y1={cy} x2={cx - ICON / 2} y2={cy} stroke={hovered ? colorOf(b.pid) : 'rgba(255,255,255,0.32)'} strokeWidth="1" strokeDasharray="2 3" />
-                        </g>
-                      ) : null}
-                      <circle cx={cx} cy={cy} r={ICON / 2 + 3} fill="transparent" />
-                      {hovered ? <circle cx={cx} cy={cy} r={ICON / 2 + 4} fill="none" stroke={colorOf(b.pid)} strokeWidth="1.5" /> : null}
-                      {icon ? <image href={icon} x={cx - ICON / 2} y={cy - ICON / 2} width={ICON} height={ICON} />
-                        : <circle cx={cx} cy={cy} r="5" fill="none" stroke={colorOf(b.pid)} strokeWidth="1.5" />}
-                      {p.kind === 'upgrade' && isLeveled(p.name) ? (
-                        <g>
-                          <rect x={cx + ICON / 2 - 9} y={cy + ICON / 2 - 8} width="15" height="11" rx="3" fill="#111114" stroke="rgba(255,255,255,0.35)" strokeWidth="0.8" />
-                          <text x={cx + ICON / 2 - 1.5} y={cy + ICON / 2 + 0.5} textAnchor="middle" fill="#fff" fontSize="8.5" fontWeight="700">{`+${p.order}`}</text>
-                        </g>
-                      ) : null}
-                    </g>
-                  );
-                })}
-              </g>
-            ))}
-
-            {firsts.map((f) => (
-              <g key={`first-${f.p.key}-${f.p.playerId}`} pointerEvents="none">
-                <line x1={f.x} y1={TOP - 6 + (f.row + 1) * FIRST_ROW} x2={f.x} y2={plotBottom} stroke={colorOf(f.p.playerId)} strokeOpacity="0.55" strokeWidth="1" strokeDasharray="1 3" />
-                <circle cx={f.x - 14} cy={TOP - 13.5 + (f.row + 1) * FIRST_ROW} r="2.5" fill={colorOf(f.p.playerId)} />
-                <text x={f.x - 9} y={TOP - 10 + (f.row + 1) * FIRST_ROW} fill="rgba(255,255,255,0.85)" fontSize={tickFont} fontWeight="600">{clock(f.p.done)}</text>
-              </g>
-            ))}
-            {aim != null ? (
-              <g>
-                <line x1={xAt(aim)} y1={TOP - 8} x2={xAt(aim)} y2={plotBottom} stroke="var(--e-accent)" strokeWidth="1.5" strokeDasharray="3 4" />
-                <text x={xAt(aim) + 5} y={TOP - 10} fill="var(--e-accent)" fontSize="11" fontWeight="600">{t('timings.aim', { time: clock(aim) })}</text>
-              </g>
-            ) : null}
-            {mark != null ? (
-              <g>
-                <line x1={xAt(mark)} y1={TOP - 8} x2={xAt(mark)} y2={plotBottom} stroke="rgba(255,255,255,0.55)" strokeWidth="1" strokeDasharray="3 4" />
-                <text x={xAt(mark) + 5} y={TOP - 10} fill="rgba(255,255,255,0.7)" fontSize="11">{clock(mark)}</text>
-              </g>
-            ) : null}
-            {hover ? <line x1={hover.cx} y1={TOP - 4} x2={hover.cx} y2={plotBottom} stroke={colorOf(hover.p.playerId)} strokeOpacity="0.45" strokeWidth="1" strokeDasharray="2 3" pointerEvents="none" /> : null}
-          </svg>
-          {hover ? (
-            <div className={`timing-tip ${hover.cx > W * 0.7 ? 'is-left' : ''}`} style={{ left: `${(hover.cx / W) * 100}%`, top: `${(hover.cy / H) * 100}%` }}>
-              <div className="timing-tip-head">
-                {pictureOf(hover.p.kind, hover.p.name, raceOf(hover.p.playerId)) ? <img src={pictureOf(hover.p.kind, hover.p.name, raceOf(hover.p.playerId))} alt="" /> : null}
-                <span className="timing-tip-name">{pointName(hover.p)}</span>
-                {hover.p.kind === 'building' || hover.p.kind === 'unit' ? <span className="timing-tip-nth">#{nthOf(hover.p)}</span> : null}
-              </div>
-              <div className="timing-tip-time">{clock(hover.p.done)}</div>
-              {hover.p.done > hover.p.second ? <div className="timing-tip-started">{t('timings.tip.started', { time: clock(hover.p.second) })}</div> : null}
-              <div className="timing-tip-who"><span className="timing-tip-dot" style={{ background: colorOf(hover.p.playerId) }} />{playerName(hover.p.playerId)}</div>
-              {versus(hover.p).map((v) => (
-                <div key={v.pid} className={`timing-tip-vs is-${v.tone}`}>{t(v.key, v.params)}</div>
+      ) : null}
+      <div className="timing-explorer-plot" ref={plotRef}>
+        {tokens.length && W ? (
+          <>
+            <div className="bst-gridlines">{ticks.map((s) => <i key={s} style={{ left: xAt(s) }} />)}<HoverLines times={times} /></div>
+            <Axis className="is-top" ticks={ticks} x={xAt} times={times} />
+            <svg className="timing-plot" width={W} height={H}>
+              {windows.slice(1).filter((w) => w.from > start && w.from < end).map((w) => (
+                <g key={`phase-${w.phase}`} pointerEvents="none">
+                  <line x1={xAt(w.from)} y1={0} x2={xAt(w.from)} y2={H} stroke="rgba(255,255,255,0.28)" strokeWidth="1" />
+                  <text x={xAt(w.from) + 6} y={11} className="timing-phase-label">{formatPhaseLabel(t, w.phase)}</text>
+                </g>
               ))}
-            </div>
-          ) : null}
-        </div>
-      )}
+              {blocks.map((b, bi) => (
+                <g key={`p-${b.pid}`}>
+                  {bi > 0 ? <line x1={0} y1={b.top - BLOCK_GAP / 2} x2={W} y2={b.top - BLOCK_GAP / 2} stroke="rgba(255,255,255,0.1)" strokeWidth="1" /> : null}
+                  {!b.marks.length ? (
+                    <text x={18} y={b.top + CAPTION + 12} fill="rgba(255,255,255,0.35)" fontSize="12">{t('timings.filter.noneForPlayer')}</text>
+                  ) : null}
+                  {b.marks.map(({ p, cy }, i) => {
+                    const sx = startX(p, b.scale);
+                    const cx = xAt(p.done);
+                    const size = iconOf(p, b.scale);
+                    const half = size / 2;
+                    const icon = pictureOf(p.kind, p.name, raceOf(b.pid));
+                    const hovered = hover?.cx === cx && hover?.cy === cy;
+                    const line = hovered ? colorOf(b.pid) : 'rgba(255,255,255,0.45)';
+                    const [from, to] = spanOf(p, b.scale);
+                    return (
+                      <g key={`${p.key}-${i}`} className="timing-point" onMouseEnter={() => setHover({ p, name: pointName(p), cx, cy, half })} onMouseLeave={() => setHover(null)}>
+                        <rect x={from} y={cy - half} width={to - from} height={size} fill="transparent" />
+                        {sx != null ? (
+                          <g>
+                            <circle cx={sx} cy={cy} r="2.5" fill={line} />
+                            <line x1={sx + 4} y1={cy} x2={cx - half} y2={cy} stroke={line} strokeWidth="1.5" strokeDasharray="1.5 3" />
+                          </g>
+                        ) : null}
+                        {icon ? <image href={icon} x={cx - half} y={cy - half} width={size} height={size} />
+                          : <circle cx={cx} cy={cy} r="5" fill="none" stroke={colorOf(b.pid)} strokeWidth="1.5" />}
+                        {p.kind === 'unit' && p.count > 1 ? <text x={cx + half + 1} y={cy + 4} className="timing-count">{`×${p.count}`}</text> : null}
+                        {p.kind === 'upgrade' && isLeveled(p.name) ? (
+                          <g>
+                            <rect x={cx + half - 9} y={cy + half - 10} width="17" height="12" rx="3" fill="#111114" stroke="rgba(255,255,255,0.35)" strokeWidth="0.8" />
+                            <text x={cx + half - 0.5} y={cy + half - 0.8} textAnchor="middle" fill="#fff" fontSize="9.5" fontWeight="700">{`+${p.order}`}</text>
+                          </g>
+                        ) : null}
+                      </g>
+                    );
+                  })}
+                  {b.folds.map((f) => (
+                    <g key={`fold-${f.x}`} className="timing-fold" onClick={() => toggleExpanded(b.pid)}
+                      onMouseEnter={() => setHover({ p: f, name: foldName(f), cx: f.x, cy: f.cy, half: 8 })} onMouseLeave={() => setHover(null)}>
+                      <rect x={f.x - 14} y={f.cy - 7.5} width={28} height={15} rx={7.5} />
+                      <text x={f.x} y={f.cy + 3.8} textAnchor="middle">{`+${f.count}`}</text>
+                    </g>
+                  ))}
+                </g>
+              ))}
+              {firsts.map((f) => (
+                <g key={`first-${f.p.key}-${f.p.playerId}`} pointerEvents="none">
+                  <line x1={f.x} y1={HEAD + f.row * FIRST_ROW + 12} x2={f.x} y2={H} stroke={colorOf(f.p.playerId)} strokeOpacity="0.55" strokeWidth="1" strokeDasharray="1 3" />
+                  <circle cx={f.x - 16} cy={HEAD + f.row * FIRST_ROW + 4.5} r="3" fill={colorOf(f.p.playerId)} />
+                  <text x={f.x - 10} y={HEAD + f.row * FIRST_ROW + 9} className="timing-first">{clock(f.p.done)}</text>
+                </g>
+              ))}
+              {aim != null ? (
+                <g>
+                  <line x1={xAt(aim)} y1={0} x2={xAt(aim)} y2={H} stroke="var(--e-accent)" strokeWidth="1.5" strokeDasharray="3 4" />
+                  <text x={xAt(aim) + 5} y={11} fill="var(--e-accent)" fontSize="12" fontWeight="600">{t('timings.aim', { time: clock(aim) })}</text>
+                </g>
+              ) : null}
+              {mark != null ? (
+                <g>
+                  <line x1={xAt(mark)} y1={0} x2={xAt(mark)} y2={H} stroke="rgba(255,255,255,0.55)" strokeWidth="1" strokeDasharray="3 4" />
+                  <text x={xAt(mark) + 5} y={11} fill="rgba(255,255,255,0.7)" fontSize="12">{clock(mark)}</text>
+                </g>
+              ) : null}
+            </svg>
+            {blocks.map((b) => (
+              <div key={b.pid} className="timing-player" style={{ top: AXIS_H + b.top }}>
+                <i style={{ background: colorOf(b.pid) }} />
+                {(players || []).find((p) => p.player_id === b.pid)?.name}
+                {b.squeezed ? (
+                  <button type="button" aria-expanded={expanded.has(b.pid)} onClick={() => toggleExpanded(b.pid)}>
+                    {t(expanded.has(b.pid) ? 'timings.collapse' : 'timings.expand')}
+                    <svg viewBox="0 0 10 10" aria-hidden="true"><path d={expanded.has(b.pid) ? 'M2 6.5l3-3 3 3' : 'M2 3.5l3 3 3-3'} /></svg>
+                  </button>
+                ) : null}
+              </div>
+            ))}
+            <Axis className="is-bottom" ticks={ticks} x={xAt} times={times} />
+            {hover ? <span className="timing-name" style={{ left: hover.cx, top: AXIS_H + hover.cy - hover.half - 4 }}>{hover.name}</span> : null}
+          </>
+        ) : null}
+      </div>
     </div>
   );
 }
