@@ -11,7 +11,7 @@ import GlobalReplayFilterModal from './components/GlobalReplayFilterModal';
 import FilterOmnibar from './components/FilterOmnibar';
 import EngineProgressNote from './components/EngineProgressNote';
 import FeedbackLink from './components/FeedbackDialog';
-import { releaseNotesUrl } from './lib/releaseNotes';
+import { footerSiteUrl, releaseNotesUrl } from './lib/releaseNotes';
 import SkillTab, { PlayersSkillTab, LEFT_EARLY_MARK, SkillCard, SkillTierChip, TIER_KEYS, tierLabel } from './components/SkillTab';
 import { cardRaces, skillCardFileName } from './lib/skillCard';
 import { downloadSvgAsPng } from './lib/svgPng';
@@ -7883,7 +7883,7 @@ function App() {
             <>
               {t('footer.replaysInDatabase', { count: replayCount.toLocaleString() })}
               <span className="workflow-meta-sep" aria-hidden="true"> · </span>
-              <a href="https://marianogappa.github.io/screpdb/" target="_blank" rel="noopener noreferrer">screpdb</a>
+              <a href={footerSiteUrl} target="_blank" rel="noopener noreferrer">screpdb</a>
               {t('footer.by')}
               <a href="https://marianogappa.github.io" target="_blank" rel="noopener noreferrer">Mariano Gappa</a>
               {currentVersion ? (
