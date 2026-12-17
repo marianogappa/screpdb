@@ -9,7 +9,7 @@
  "PvT": {
   "bo_gate_core_expand": [{"key": "Observer", "opp": "Spider Mines"}, {"key": "base:3"}, {"key": "Reaver"}, {"key": "Gravitic Drive (Shuttle Speed)"}, {"key": "Protoss Ground Weapons"}, {"key": "Leg Enhancement (Zealot Speed)"}],
   "bo_nexus_first": [{"key": "Cybernetics Core"}, {"key": "Dragoon"}, {"key": "Singularity Charge (Dragoon Range)"}, {"key": "Robotics Facility"}, {"key": "Observer", "opp": "Spider Mines"}, {"key": "base:3"}],
-  "bo_p_1gate_reaver": [{"key": "Observer", "opp": "Spider Mines"}, {"key": "base:3"}, {"key": "Gravitic Drive (Shuttle Speed)"}, {"key": "Protoss Ground Weapons"}, {"key": "Leg Enhancement (Zealot Speed)"}, {"key": "base:4"}]
+  "bo_p_1gate_expand_reaver": [{"key": "Observer", "opp": "Spider Mines"}, {"key": "base:3"}, {"key": "Gravitic Drive (Shuttle Speed)"}, {"key": "Protoss Ground Weapons"}, {"key": "Leg Enhancement (Zealot Speed)"}, {"key": "base:4"}]
  },
  "PvZ": {
   "bo_2_gate": [{"key": "base:2", "opp": "base:3"}, {"key": "Forge"}, {"key": "Cybernetics Core"}, {"key": "Dragoon", "opp": "Hydralisk"}, {"key": "Protoss Ground Weapons"}],

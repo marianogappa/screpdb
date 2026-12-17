@@ -24,6 +24,9 @@ type MilestoneRow struct {
 	OppKind    string
 	OppReached bool
 	OppSecond  int64
+	// Placed and Done are when the engine saw it go down and finish; 0 without the engine.
+	Placed, Done       int64
+	OppPlaced, OppDone int64
 }
 
 type PlayerMilestones struct {
@@ -124,8 +127,15 @@ func proRange(pro *milestones.ProRanges, matchup, opener, key, variant string) (
 // usualMilestones is the player's own spread over their other games of the matchup, and of the same
 // opener and branch when the game is timed on its opener's milestones.
 func (s *LibStore) usualMilestones(playerKey string, replayID int64, matchup, line string, defs []milestones.Milestone, current map[string]milestones.Timing) map[string]usualMilestone {
+	game, ok := s.view().ByID(replayID)
+	if !ok {
+		return nil
+	}
 	seconds := map[string][]int64{}
 	for _, ref := range s.playerGames(playerKey) {
+		if gameKindOf(ref.Replay) != gameKindOf(game) {
+			continue
+		}
 		if ref.Replay.ID == replayID {
 			continue
 		}

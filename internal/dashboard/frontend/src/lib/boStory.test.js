@@ -1,31 +1,45 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { explainSteps, storyOf } from './boStory.js';
+import { buildSteps, doneOf, placedSteps, variation } from './boStory.js';
 
-const late = (subject, kind = 'building') => ({ id: 'late', subject, kind, name: subject, second: 300, build: 10, band: { lo: 200, hi: 210, mid: 205 }, drift: 95, off: 90, verdict: 'off' });
-const whyOf = (step, { extras = [], sightings = [], blocks = [] }) => explainSteps([step], storyOf({ extras, sightings, deaths: [], slack: [], blocks }, [step]))[0].why;
-const bought = (second, name, cost = 100) => [second, name, cost, second + 20];
+const t = Object.assign((k) => k, { server: (k, f) => f });
+const forge = { key: 'Forge', subject: 'Forge', found: true, actual_second: 100, target_second: 76, tolerance_early_seconds: 5, tolerance_late_seconds: 5, build_time_seconds: 25 };
+const stepOf = (event, reference = 'pro') => buildSteps(t, { feature_key: 'bo', events: [event] }, null, reference)[0];
+const timing = { start: 101, low: 90, mid: 95, high: 99, moved: [{ name: 'Zealot', count: 2 }], why: { kind: 'lost', events: [] }, usual_why: { kind: 'steal', events: [] } };
 
-test('a sighting explains what was bought after it to fight it', () => {
-  assert.equal(whyOf(late('Nexus'), { sightings: [[180, 'Zealot']], extras: [bought(190, 'Dragoon')] }).kind, 'saw');
+test('a range made for the game replaces the fixed one, with its reason', () => {
+  const step = stepOf({ ...forge, timing });
+  assert.deepEqual([step.second, step.band, step.off, step.why.kind], [101, { lo: 90, hi: 99, mid: 95 }, 2, 'lost']);
+  assert.deepEqual(variation([step]).extras, timing.moved);
 });
 
-[
-  ['units bought before the sighting', [[260, 'Scourge']], [bought(240, 'Corsair')]],
-  ['a building that cannot attack the base', [[180, 'Photon Cannon']], [bought(190, 'Marine')]],
-  ['units that cannot hit what was seen', [[180, 'Zealot']], [bought(190, 'Corsair')]],
-  ['units bought long after the sighting', [[100, 'Zealot']], [bought(190, 'Dragoon')]],
-].forEach(([name, sightings, extras]) => test(`a sighting does not explain ${name}`, () => {
-  assert.equal(whyOf(late('Nexus'), { sightings, extras }).kind, 'extra');
-}));
-
-test('a supply block delays units and not buildings', () => {
-  const blocks = [[220, 240]];
-  assert.equal(whyOf(late('Factory'), { blocks }), null);
-  assert.equal(whyOf(late('Dragoon', 'unit'), { blocks }).kind, 'supply');
+test('against their own games a player keeps their usual range and the facts behind it', () => {
+  const step = stepOf({ ...forge, usual_second: 80, usual_low_second: 78, usual_high_second: 84, timing }, 'player');
+  assert.deepEqual([step.band.mid, step.why.kind, variation([step])], [80, 'steal', null]);
 });
 
-test('a sighting shows only the purchases that answer it', () => {
-  const { events } = whyOf(late('Nexus'), { sightings: [[180, 'Zealot']], extras: [bought(170, 'Dragoon'), bought(190, 'Dragoon'), bought(230, 'Dragoon')] });
-  assert.deepEqual(events.map((e) => [e.kind, e.second]), [['saw', 180], ['extra', 190], ['extra', 230]]);
+test('an item in range has no reason, and one no range fits has neither', () => {
+  assert.equal(stepOf({ ...forge, timing: { ...timing, high: 105 } }).why, null);
+  const unfit = stepOf({ ...forge, timing: { no_range: true, why: timing.why } });
+  assert.deepEqual([unfit.band, unfit.verdict, unfit.why], [null, 'none', null]);
+});
+
+test('a later item follows the opening step that moved', () => {
+  const row = { key: 'Goliath', kind: 'unit', subject: 'Goliath', reached: true, second: 300, pro: { low: 280, mid: 285, high: 290 } };
+  const [step] = buildSteps(t, { events: [], later: { Goliath: { shift: 12 } } }, { rows: [row] }, 'pro');
+  assert.deepEqual([step.band.hi, step.verdict], [302, 'in']);
+});
+
+test('items show when they were really placed and finished, judged by when they were ordered', () => {
+  const event = { key: 'Forge', subject: 'Forge', found: true, actual_second: 80, target_second: 76, tolerance_early_seconds: 5, tolerance_late_seconds: 5, build_time_seconds: 25, placed_second: 84, done_second: 112 };
+  const [forge] = buildSteps(t, { feature_key: 'bo', events: [event] }, null, 'pro');
+  assert.deepEqual([forge.second, doneOf(forge), forge.verdict], [84, 112, 'in']);
+  const [ordered] = buildSteps(t, { feature_key: 'bo', events: [{ ...event, placed_second: 0, done_second: 0 }] }, null, 'pro');
+  assert.deepEqual([ordered.second, doneOf(ordered), ordered.verdict], [80, 105, 'in']);
+});
+
+test('the map marks buildings with the times of the timeline', () => {
+  const steps = [{ id: 'bo-Forge', opening: true, subject: 'Forge', second: 84, build: 28 }, { id: 'ms-Nexus', opening: false, subject: 'Nexus', second: 90, build: 75 }];
+  const marks = placedSteps(steps, [{ building: 'Forge', second: 80, build_seconds: 25 }, { building: 'Nexus', second: 90 }]);
+  assert.deepEqual(marks.map((m) => [m.id, doneOf(m)]), [['bo-Forge', 112]]);
 });

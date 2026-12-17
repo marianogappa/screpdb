@@ -460,6 +460,7 @@ func (w *workingSet) setEngine(checksum [32]byte, data *EngineData) bool {
 	w.mutate(r, func(r *Replay) {
 		r.EngineData = data
 		r.resolveOutcomes()
+		r.resolveMarkers()
 	})
 	if _, addedNow := w.added[r.ID]; !addedNow {
 		w.upgraded[r.ID] = struct{}{}

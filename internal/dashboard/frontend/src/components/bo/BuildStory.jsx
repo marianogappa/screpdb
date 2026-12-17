@@ -1,14 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getUnitIcon, getUpgradeIcon } from '../../lib/gameAssets';
 import { useT } from '../../lib/i18nContext';
-import { NAMED_MISS_SECONDS, VERDICT, YOU, buildSteps, clump, elasticScale, explainSteps, foeTimings, mmss, packRows, shortName, storyOf, variation } from '../../lib/boStory';
+import { NAMED_MISS_SECONDS, VERDICT, YOU, buildSteps, clump, elasticScale, foeTimings, mmss, packRows, shortName, variation } from '../../lib/boStory';
 import Eyes from '../charts/Eyes';
 import BuildMap from './BuildMap';
-
-// Example games live outside the repository: without them there are no extras or reasons to show.
-const devData = import.meta.glob('../../dev/*.json', { eager: true, import: 'default' });
-const stories = devData['../../dev/boStory.json'] || {};
-const examples = devData['../../dev/boExamples.json'] || [];
 
 const LAST_SECOND = 600;
 
@@ -20,16 +15,21 @@ const BADGES = {
   lost: <path className="is-red" d="M3 3l8 8M11 3l-8 8" />,
   supply: <><circle className="is-red" cx="7" cy="7" r="4.6" /><path className="is-red" d="M3.8 3.8l6.4 6.4" /></>,
   workers: <path className="is-red" d="M7 2.5v9M3.5 8L7 11.5 10.5 8" />,
+  mined: <path className="is-red" d="M7 2.5v9M3.5 8L7 11.5 10.5 8" />,
+  steal: <path className="is-red" d="M3 3l8 8M11 3l-8 8" />,
+  attacked: <path className="is-red" d="M3 3l8 8M11 3l-8 8" />,
   extra: <path className="is-light" d="M7 2.5v9M2.5 7h9" />,
+  building: <><circle className="is-light" cx="7" cy="7" r="4.6" /><path className="is-light" d="M7 4v3l2 1.5" /></>,
+  busy: <><circle className="is-light" cx="7" cy="7" r="4.6" /><path className="is-light" d="M7 4v3l2 1.5" /></>,
   saw: <Eyes x={7} y={7} />,
 };
 const RESOURCES = {
   minerals: <path d="M9 2l4 6-3 13H6L4 9zM16 8l4 4-2 9h-5z" fill="#5cc8f5" stroke="#d6f3ff" strokeWidth="1" strokeLinejoin="round" />,
   gas: <path d="M12 2c4 5 7 9 7 13a7 7 0 0 1-14 0c0-4 3-8 7-13Z" fill="#3fcf6b" stroke="#c9f7d6" strokeWidth="1" />,
 };
-const SUPPLY_OF = { terran: 'Supply Depot', protoss: 'Pylon', zerg: 'Overlord' };
 const WORKER_OF = { terran: 'SCV', protoss: 'Probe', zerg: 'Drone' };
-const REASON_WORD = { lost: 'lost', extra: 'extra', saw: 'seen' };
+const GAS_OF = { terran: 'Refinery', protoss: 'Assimilator', zerg: 'Extractor' };
+const HALL_OF = { terran: 'Command Center', protoss: 'Nexus', zerg: 'Hatchery' };
 
 function Pic({ name, color, research, badge }) {
   return (
@@ -44,16 +44,22 @@ function Pic({ name, color, research, badge }) {
 
 function ReasonPic({ kind, name, race }) {
   if (RESOURCES[kind]) return <Pic name={kind} />;
+  if (kind === 'gasShort') return <Pic name="gas" badge="supply" />;
   const key = String(race || '').toLowerCase();
-  const subject = { supply: SUPPLY_OF[key], workers: WORKER_OF[key] }[kind] || name;
+  const subject = { workers: WORKER_OF[key], mined: WORKER_OF[key], steal: GAS_OF[key], attacked: HALL_OF[key] }[kind] || name;
   return <Pic name={subject} color={kind === 'saw' ? undefined : YOU} badge={kind} />;
 }
 
-const SLACK_TEXT = {
-  supply: (n) => `Supply blocked for ${Math.round(n.size)}s`,
-  minerals: (n) => `${Math.round(n.size / 10) * 10} minerals unspent`,
-  gas: (n) => `${Math.round(n.size / 10) * 10} gas unspent`,
-  workers: (n) => `${Math.round(n.size)} fewer workers`,
+const tens = (n) => Math.round(n / 10) * 10;
+const SPAN_TEXT = {
+  minerals: (t, n) => t(n.gas ? 'chart.bo.why.unspentBoth' : 'chart.bo.why.unspent', { minerals: tens(n.size), gas: tens(n.gas) }),
+  workers: (t, n) => t('chart.bo.why.workers', { n: Math.round(n.size) }),
+  mined: (t) => t('chart.bo.why.mined'),
+  gasShort: (t, n) => t('chart.bo.why.gasShort', { seconds: Math.round(n.size) }),
+  steal: (t) => t('chart.bo.why.steal'),
+  attacked: (t) => t('chart.bo.why.attacked'),
+  building: (t, n) => t('chart.bo.why.building', { name: shortName(n.name) }),
+  busy: (t, n) => t('chart.bo.why.busy', { name: shortName(n.name) }),
 };
 
 function useWidth() {
@@ -68,12 +74,13 @@ function useWidth() {
 }
 
 function Variation({ variation: v }) {
+  const t = useT();
   if (!v?.extras.length) return null;
   return (
     <p className="bst-sub">
-      <em>Variation:</em>
-      {v.extras.map((e) => <span key={e.name}><b>+{e.count}</b><img src={unitIcon(e.name, YOU)} alt={e.name} title={e.name} /></span>)}
-      before <img src={iconOf(v.before, YOU)} alt={v.before.name} title={v.before.name} />
+      <em>{t('chart.bo.variation')}</em>
+      {v.extras.map((e) => <span key={e.name}><b>{e.count > 0 ? '+' : '−'}{Math.abs(e.count)}</b><img src={unitIcon(e.name, YOU)} alt={e.name} title={e.name} /></span>)}
+      {t('chart.bo.variation.before')} <img src={iconOf(v.before, YOU)} alt={v.before.name} title={v.before.name} />
     </p>
   );
 }
@@ -122,6 +129,7 @@ const reasonSpan = (x) => (e) => {
 };
 
 function Reasons({ events, x, top, race, onHover }) {
+  const t = useT();
   return events.map((e, i) => {
     const style = { top: top + e.row * REASON_H };
     if (!e.units) {
@@ -129,7 +137,7 @@ function Reasons({ events, x, top, race, onHover }) {
       return (
         <div key={i} className="bst-line is-reason" style={style}>
           <span className="bst-span" style={{ left: x(e.second), width: right - x(e.second) }} onMouseEnter={() => onHover({ second: e.second, done: e.end })} onMouseLeave={() => onHover(null)} />
-          <span className="bst-span-text" style={{ left: right + 8 }}><ReasonPic kind={e.kind} race={race} />{SLACK_TEXT[e.kind](e)}</span>
+          <span className="bst-span-text" style={{ left: right + 8 }}><ReasonPic kind={e.kind} name={e.name} race={race} />{SPAN_TEXT[e.kind](t, e)}</span>
         </div>
       );
     }
@@ -137,7 +145,7 @@ function Reasons({ events, x, top, race, onHover }) {
       <div key={i} className="bst-line is-reason" style={style}>
         <Made x={x} item={e} tip={e.units.map((u) => shortName(u.name)).join(', ')} onHover={onHover}>
           {e.units.map((u) => <React.Fragment key={u.name}><ReasonPic kind={e.kind} name={u.name} /><Count n={u.count} /></React.Fragment>)}
-          <span className="bst-word">{REASON_WORD[e.kind]}</span>
+          <span className="bst-word">{t(`chart.bo.why.${e.word || e.kind}`)}</span>
         </Made>
       </div>
     );
@@ -269,41 +277,17 @@ function Timeline({ you, foe, minor, name, race, foeName }) {
   );
 }
 
-const EXAMPLE_PARAMS = (e) => `?view=game&gameTab=build-orders&replay=${e.replay}&bo=${encodeURIComponent(e.bo)}`;
-
-export function ExampleGames() {
-  if (!examples.length) return null;
-  const here = new URLSearchParams(window.location.search);
-  const at = examples.findIndex((e) => e.replay === here.get('replay') && e.bo === here.get('bo'));
-  const go = (i) => window.location.assign(EXAMPLE_PARAMS(examples[(i + examples.length) % examples.length]));
-  return (
-    <div className="bst-picker">
-      <button type="button" onClick={() => go(at < 0 ? 0 : at - 1)} aria-label="Previous example">‹</button>
-      <select value={at} onChange={(e) => go(Number(e.target.value))} aria-label="Example games">
-        {at < 0 ? <option value={-1}>Example games</option> : null}
-        {examples.map((e, i) => <option key={e.replay + e.bo} value={i}>{i + 1}. {e.label}</option>)}
-      </select>
-      <button type="button" onClick={() => go(at + 1)} aria-label="Next example">›</button>
-    </div>
-  );
-}
-
-export default function BuildStory({ title, variants, group, milestones, foe, foeGroup, foeMilestones, reference, switcher, fileName, map }) {
+export default function BuildStory({ title, variants, group, milestones, foe, foeGroup, foeMilestones, reference, switcher, map }) {
   const t = useT();
-  const raw = stories[String(fileName || '').replace(/\.rep$/, '')]?.[group.player_id];
-  const { you, summary } = useMemo(() => {
-    const steps = buildSteps(t, group, milestones, reference);
-    const story = storyOf(raw, steps);
-    return { you: explainSteps(steps, story), summary: variation(steps, story) };
-  }, [raw, group, milestones, reference]);
+  const you = useMemo(() => buildSteps(t, group, milestones, reference), [group, milestones, reference]);
   const foeSteps = useMemo(() => foeTimings(you, buildSteps(t, foeGroup, foeMilestones, 'pro'), milestones), [you, foeGroup, foeMilestones, milestones]);
-  const minor = useMemo(() => (raw?.minor || []).map(([second, name, done]) => ({ second, name, done })), [raw]);
+  const minor = useMemo(() => (group.made || []).map((m) => ({ second: m.second, name: m.subject, done: m.done })), [group]);
   return (
     <div className={`bst is-${reference}`}>
       <div className="bst-head">
         <div>
           <div className="bst-titles"><h3 className="bst-title">{title}</h3>{variants}</div>
-          <Variation variation={summary} />
+          <Variation variation={variation(you)} />
         </div>
         {switcher}
       </div>

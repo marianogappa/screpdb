@@ -13,11 +13,19 @@ export const hasPlayerReference = (group) => (group?.events || []).some((e) => e
 
 // BuildOrderReferenceSwitch picks what each step is judged against: the usual progamer window, or the
 // player's own usual timings from their other games with this opener.
-export function BuildOrderReferenceSwitch({ reference, onChange, playerLabel, playerUnavailable }) {
+export function BuildOrderReferenceSwitch({ reference, onChange, playerLabel, playerUnavailable, proUnavailable }) {
   const t = useT();
   return (
     <div className={`bo-ref-switch is-${reference}`} role="radiogroup">
-      <button type="button" role="radio" aria-checked={reference === 'pro'} className={reference === 'pro' ? 'is-on' : ''} onClick={() => onChange('pro')}>
+      <button
+        type="button"
+        role="radio"
+        aria-checked={reference === 'pro'}
+        aria-disabled={proUnavailable ? true : undefined}
+        className={reference === 'pro' ? 'is-on' : ''}
+        onClick={() => !proUnavailable && onChange('pro')}
+        data-tip={proUnavailable || undefined}
+      >
         {t('chart.bo.ref.pro')}
       </button>
       <button

@@ -38,13 +38,34 @@ type PlayerBuildOrderPayload struct {
 	Payload  string
 }
 
-func (s *LibStore) ListPlayerBuildOrderPayloads(_ context.Context, playerKey, featureKey string) ([]PlayerBuildOrderPayload, error) {
+// gameKind separates games whose timings cannot be compared: the map sets the income, and allies and extra
+// opponents change what an opening has to survive.
+type gameKind struct {
+	mapKind  library.MapKind
+	oneVsOne bool
+}
+
+func gameKindOf(r *library.Replay) gameKind {
+	return gameKind{mapKind: r.MapKind, oneVsOne: library.Strings.Name(r.TeamFormat) == "1v1"}
+}
+
+// ListPlayerBuildOrderPayloads lists the player's games that opened with the build order, among those of
+// the same kind as replayID.
+func (s *LibStore) ListPlayerBuildOrderPayloads(_ context.Context, playerKey, featureKey string, replayID int64) ([]PlayerBuildOrderPayload, error) {
 	feature, ok := library.Features.Lookup(featureKey)
 	if !ok {
 		return nil, nil
 	}
+	current, ok := s.view().ByID(replayID)
+	if !ok {
+		return nil, nil
+	}
+	kind := gameKindOf(current)
 	var out []PlayerBuildOrderPayload
 	for _, ref := range s.playerGames(playerKey) {
+		if gameKindOf(ref.Replay) != kind {
+			continue
+		}
 		for i := range ref.Replay.Markers {
 			m := &ref.Replay.Markers[i]
 			if m.Feature == feature && m.Player == ref.Ordinal {

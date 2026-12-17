@@ -91,11 +91,11 @@ build order (and, where noted, a modifier):
 | `bo_1base_bio_sst` | `Build Order: 2 Rax` + `Bio` (bio all-in, no natural CC in the opening) |
 | `bo_2base_bio_cabeiri` | `Build Order: Rax CC Rax` + `Bio` (bio that takes a natural CC in the opening) |
 | `bo_2hatch_hydra_mbushine`, `bo_2hatch_hydra_lilli`, `bo_2hatch_hydra_mentalgap` | `2 Hatch Hydra` marker (issue #245: now a composition marker on top of the supply opener, not a BO opener — two town halls at the hydra transition) |
-| `bo_1gate_reaver_flashrilla` | `Build Order: 1 Gate Reaver`, **no** `expand` modifier (Nexus only after the Reaver) |
-| `bo_1gate_reaver_minimaxii` | `Build Order: 1 Gate Reaver` **with** `expand` modifier (Nexus before the first Reaver) |
+| `bo_1gate_reaver_flashrilla` | `Build Order: 1 Gate Reaver` (Nexus only after the Reaver) |
+| `bo_1gate_reaver_minimaxii` | `Build Order: 1 Gate Expand Reaver` (Nexus before the first Reaver) |
 
 The sst/cabeiri pair guards the one-base vs natural-CC bio split; the two 1 Gate Reaver
-fixtures guard the `expand` modifier (present vs absent). The opponent's BO in
+fixtures guard the split between one base and a Nexus before the Reaver. The opponent's BO in
 each fixture is tier-2.
 
 Protoss opener batch (round 4). Thirteen non-mirror 1v1 ladder replays, each

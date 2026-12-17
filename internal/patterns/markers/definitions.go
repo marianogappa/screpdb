@@ -553,6 +553,8 @@ func allMarkers() []Marker {
 		zergHatchTechMarker(techMuta, "mutalisk", "nhatch_muta", []string{"TvZ"}),
 		zergHatchTechMarker(techLurker, "lurker", "nhatch_lurker", []string{"TvZ"}),
 
+		// A Nexus before the first Reaver is another build: progamers get the Robotics
+		// Facility and the Reaver about 46s later than from one base.
 		{
 			Name: "1 Gate Reaver", PatternName: InitialBuildOrderPatternNamePrefix + "1 Gate Reaver", FeatureKey: "bo_p_1gate_reaver",
 			Race: RaceProtoss, Kind: KindInitialBuildOrder, Tier: TierPreferred, Matchup: []string{"PvT"},
@@ -562,15 +564,33 @@ func allMarkers() []Marker {
 				// A 2nd Gateway before the first Reaver makes it a 2-Gate build.
 				Not(NthBuildBeforeFirstProduce(subjGateway, 2, subjReaver)),
 				Not(ProduceCountAtLeast(subjDarkTemplar, 1)),
+				Not(NthBuildBeforeFirstProduce(subjNexus, 1, subjReaver)),
 			),
-			// "expand" separates the economic variant from one-base reaver pressure.
-			Modifiers:    []Modifier{{Name: "expand", Rule: NthBuildBeforeFirstProduce(subjNexus, 1, subjReaver)}},
 			RuleDeadline: 600,
 			Expert: []ExpertEvent{
-				{Key: "Robotics Facility", Match: MatchBuild(subjRoboticsFacility), TargetSecond: 243, Tolerance: Asym(22, 38)}, // n=34, p10/50/90 = 221/243/281
-				{Key: "First Reaver", Match: MatchFirstProduce(subjReaver), TargetSecond: 339, Tolerance: Asym(27, 36)},         // n=34, p10/50/90 = 312/339/375
+				{Key: "Robotics Facility", Match: MatchBuild(subjRoboticsFacility), TargetSecond: 199, Tolerance: Asym(16, 30)}, // n=22, p10/50/90 = 183/199/229
+				{Key: "First Reaver", Match: MatchFirstProduce(subjReaver), TargetSecond: 299, Tolerance: Asym(19, 26)},         // n=22, p10/50/90 = 280/299/325
 			},
 			SummaryPlayer: mkPill("1 Gate Reaver", "reaver"), GamesList: mkPill("1 Gate Reaver", "reaver"),
+		},
+		{
+			Name: "1 Gate Expand Reaver", PatternName: InitialBuildOrderPatternNamePrefix + "1 Gate Expand Reaver", FeatureKey: "bo_p_1gate_expand_reaver",
+			Race: RaceProtoss, Kind: KindInitialBuildOrder, Tier: TierPreferred, Matchup: []string{"PvT"},
+			Rule: All(
+				FirstBuildExists(subjRoboticsFacility),
+				ProduceCountAtLeast(subjReaver, 1),
+				// A 2nd Gateway before the first Reaver makes it a 2-Gate build.
+				Not(NthBuildBeforeFirstProduce(subjGateway, 2, subjReaver)),
+				Not(ProduceCountAtLeast(subjDarkTemplar, 1)),
+				NthBuildBeforeFirstProduce(subjNexus, 1, subjReaver),
+			),
+			RuleDeadline: 600,
+			Expert: []ExpertEvent{
+				{Key: "Nexus", Match: MatchBuild(subjNexus), TargetSecond: 194, Tolerance: Asym(27, 55)},                        // n=135, p10/50/90 = 167/194/249
+				{Key: "Robotics Facility", Match: MatchBuild(subjRoboticsFacility), TargetSecond: 244, Tolerance: Asym(28, 38)}, // n=135, p10/50/90 = 216/244/282
+				{Key: "First Reaver", Match: MatchFirstProduce(subjReaver), TargetSecond: 345, Tolerance: Asym(34, 32)},         // n=135, p10/50/90 = 311/345/377
+			},
+			SummaryPlayer: mkPill("1 Gate Expand Reaver", "reaver"), GamesList: mkPill("1 Gate Expand Reaver", "reaver"),
 		},
 		// 2 Gate DT, 2 Gate Reaver and Sair/Speedlot were removed as openers: they
 		// classified the post-opening tech composition, not the opening itself. They

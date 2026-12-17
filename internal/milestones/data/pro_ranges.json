@@ -1144,7 +1144,7 @@
      ]
     }
    },
-   "bo_p_1gate_reaver": {
+   "bo_p_1gate_expand_reaver": {
     "Gravitic Drive (Shuttle Speed)": {
      "n": 28,
      "reach": 0.82,
@@ -8152,7 +8152,7 @@
     ],
     "first_gas": 151
    },
-   "bo_p_1gate_reaver": {
+   "bo_p_1gate_expand_reaver": {
     "n": 33,
     "army": [
      0,
@@ -34438,7 +34438,7 @@
      }
     }
    },
-   "bo_p_1gate_reaver": {
+   "bo_p_1gate_expand_reaver": {
     "Gravitic Drive (Shuttle Speed)": {
      "third": {
       "n": 12,
@@ -38863,7 +38863,7 @@
    "bo_gate_expand": 18,
    "bo_nexus_first": 77,
    "bo_nexus_forge": 1,
-   "bo_p_1gate_reaver": 34
+   "bo_p_1gate_expand_reaver": 34
   },
   "PvZ": {
    "bo_1_gate_core": 1,

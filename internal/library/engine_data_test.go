@@ -80,3 +80,40 @@ func TestClearEngineData(t *testing.T) {
 		t.Fatalf("event %+v", ev)
 	}
 }
+
+func TestEngineMarkersReplaceTheFastOnesUntilCleared(t *testing.T) {
+	lib := newTestLibrary(t, library.Options{})
+	r := librarytest.Replay(librarytest.WithPlayer("a"), librarytest.WithMarker("bo_t_2fact", 0, 100, ""))
+	lib.Add(0, r)
+	feature := func() string {
+		lib.Flush()
+		got, _ := lib.Snapshot().ByChecksum(r.Checksum)
+		if len(got.Markers) != 1 {
+			t.Fatalf("markers %+v", got.Markers)
+		}
+		return library.Features.Name(got.Markers[0].Feature)
+	}
+	engineSays := func(name string) *library.EngineData {
+		return &library.EngineData{EngineVersion: 1, Markers: []library.Marker{{Feature: library.Features.Intern(name)}}}
+	}
+	for _, step := range []struct {
+		data *library.EngineData
+		want string
+	}{
+		{&library.EngineData{EngineVersion: 1}, "bo_t_2fact"},
+		{engineSays("bo_cc_first"), "bo_cc_first"},
+		{engineSays("bo_t_1fact"), "bo_t_1fact"},
+		{&library.EngineData{EngineVersion: 1}, "bo_t_2fact"},
+		{engineSays("bo_cc_first"), "bo_cc_first"},
+		{nil, "bo_t_2fact"},
+	} {
+		if step.data == nil {
+			lib.ClearEngineData()
+		} else {
+			lib.SetEngineData(r.Checksum, step.data)
+		}
+		if got := feature(); got != step.want {
+			t.Fatalf("got %s, want %s", got, step.want)
+		}
+	}
+}

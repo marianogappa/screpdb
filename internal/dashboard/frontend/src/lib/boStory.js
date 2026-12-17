@@ -1,11 +1,9 @@
-import { stepSubject, referenceBand } from './buildOrderColumns.js';
+import { matchPlacements, stepSubject, referenceBand } from './buildOrderColumns.js';
 import { milestoneName, unitShortName } from './milestoneLanes.js';
 
 export const YOU = '#b9c6da';
 export const FOE = '#6f7682';
 export const VERDICT = { in: '#22c55e', off: '#ef4444', none: '#8a93a3' };
-const SUPPLY = new Set(['Supply Depot', 'Pylon', 'Overlord']);
-const DEFENCE = new Set(['Bunker', 'Missile Turret', 'Photon Cannon', 'Creep Colony', 'Sunken Colony', 'Spore Colony', 'Shield Battery']);
 const SAME_THING_SECONDS = 30;
 // Opening ranges are only 4 to 7 seconds wide, so a miss this small is coloured but not worth a number.
 export const NAMED_MISS_SECONDS = 5;
@@ -20,30 +18,47 @@ export const shortName = (name) => unitShortName(String(name || '')).replace(/^T
 const stepName = (t, key, kind, subject) => milestoneName(t, key, kind, subject)
   .replace(/^1st /, '').replace(/^(Terran|Protoss|Zerg) (Vehicle|Infantry|Ground|Melee|Missile|Flyer|Ship|Air) /, '').replace('Spider Mines', 'Mines').replace('Tank Siege Mode', 'Siege Mode');
 
+// realTimes is when a thing really went down and how long it took, by the engine. Ranges were measured on orders,
+// so they move by the lag between the two.
+const realTimes = (e, ordered, usualBuild) => {
+  const second = e.placed_second || ordered;
+  return { second, lag: second - ordered, build: e.done_second ? e.done_second - second : Number(usualBuild) || 0 };
+};
+const moveBand = (band, seconds) => band && { ...band, lo: band.lo + seconds, hi: band.hi + seconds, mid: band.mid + seconds };
+
+const bandOf = (own) => ({ lo: own.low, hi: own.high, mid: own.mid });
+
+// buildSteps is every item on the timeline. The server sends a range of its own for this very game, and the reason an
+// item came late, once the engine has played the game through; until then the fixed range stands.
 export const buildSteps = (t, group, milestones, reference) => {
+  const pro = reference === 'pro';
   const opening = (group?.events || []).filter((e) => e.found).map((e) => {
-    const band = referenceBand(e, reference);
+    const own = e.timing || {};
+    const real = realTimes(e, Number(e.actual_second) || 0, e.build_time_seconds);
     const subject = stepSubject(e);
-    return { id: `bo-${e.key}`, opening: true, kind: 'building', subject, name: shortName(subject), second: Number(e.actual_second) || 0, build: Number(e.build_time_seconds) || 0, band };
-  });
-  const later = (milestones?.rows || []).filter((r) => r.reached).map((r) => {
-    const range = reference === 'player' ? r.usual : r.pro;
     return {
-      id: `ms-${r.key}`, opening: false, kind: r.kind, subject: r.subject, name: shortName(stepName(t, r.key, r.kind, r.subject)),
-      second: r.second, build: Number(r.build_seconds) || 0, band: range ? { lo: range.low, hi: range.high, mid: range.mid } : null,
+      id: `bo-${e.key}`, opening: true, kind: 'building', subject, name: shortName(subject), second: own.start ?? real.second, build: real.build,
+      band: pro && own.no_range ? null : pro && own.mid ? bandOf(own) : moveBand(referenceBand(e, reference), real.lag),
+      moved: (pro && own.moved) || [], why: pro ? own.why : own.usual_why,
+    };
+  });
+  const afterwards = (milestones?.rows || []).filter((r) => r.reached).map((r) => {
+    const own = group?.later?.[r.key] || {};
+    const real = realTimes(r, r.second, r.build_seconds);
+    const range = pro ? r.pro : r.usual;
+    return {
+      id: `ms-${r.key}`, opening: false, kind: r.kind, subject: r.subject, name: shortName(stepName(t, r.key, r.kind, r.subject)), second: own.start ?? real.second, build: real.build,
+      band: pro && own.no_range ? null : pro && own.mid ? bandOf(own) : range ? moveBand(bandOf(range), real.lag + ((pro && own.shift) || 0)) : null,
+      why: pro ? own.why : own.usual_why,
     };
   }).filter((m) => !opening.some((o) => o.subject === m.subject && Math.abs(o.second - m.second) < SAME_THING_SECONDS));
-  return [...opening, ...later]
+  return [...opening, ...afterwards]
     .sort((a, b) => a.second - b.second)
     .map((s) => {
-      const drift = s.band ? s.second - s.band.mid : null;
       const off = !s.band ? 0 : Math.max(0, s.second - s.band.hi) - Math.max(0, s.band.lo - s.second);
-      return { ...s, drift, off, verdict: !s.band ? 'none' : off ? 'off' : 'in' };
+      return { ...s, off, why: off > 0 ? s.why || null : null, verdict: !s.band ? 'none' : off ? 'off' : 'in' };
     });
 };
-
-export const isExtra = (name, steps) => !steps.some((s) => s.subject === name && s.kind === 'building')
-  && (DEFENCE.has(name) || !BUILDINGS.test(name));
 
 export const clump = (items, gap = 18) => {
   const out = [];
@@ -53,123 +68,20 @@ export const clump = (items, gap = 18) => {
       last.count += it.count || 1;
       last.end = it.second;
       last.done = Math.max(last.done, it.done || it.second);
-      last.cost += it.cost || 0;
-    } else out.push({ ...it, end: it.second, done: it.done || it.second, count: it.count || 1, cost: it.cost || 0 });
+    } else out.push({ ...it, end: it.second, done: it.done || it.second, count: it.count || 1 });
   });
   return out;
 };
 
-export const storyOf = (raw, steps) => {
-  if (!raw) return { extras: [], sightings: [], fights: [], slack: [], known: false };
-  const extras = clump(raw.extras.filter(([, name]) => isExtra(name, steps)).map(([second, name, cost, done]) => ({ key: name, name, second, cost, done })));
-  const sightings = raw.sightings.map(([second, name]) => ({ key: name, name, second }));
-  const fights = [];
-  raw.deaths.filter(([, name]) => name !== 'Spider Mine').forEach(([second, name, mine]) => {
-    let f = fights[fights.length - 1];
-    if (!f || second - f.end > 14) {
-      f = { second, end: second, lost: [] };
-      fights.push(f);
-    }
-    f.end = second;
-    if (mine) f.lost.push({ key: name, name, second });
-  });
-  return { extras, sightings, fights, slack: slackNotes(raw), known: true, raw };
-};
-
-const slackNotes = (raw) => {
-  const notes = raw.blocks.map(([from, to]) => ({ kind: 'supply', second: from, end: to, size: to - from }));
-  const runs = (index, kind, sign, floor) => {
-    let cur = null;
-    raw.slack.forEach((s) => {
-      const v = s[index] * sign;
-      if (v < floor) { cur = null; return; }
-      if (!cur) {
-        cur = { kind, second: s[0], end: s[0], size: v };
-        notes.push(cur);
-      }
-      cur.end = s[0];
-      cur.size = Math.max(cur.size, v);
-    });
-  };
-  runs(1, 'minerals', 1, 150);
-  runs(2, 'gas', 1, 150);
-  runs(3, 'workers', -1, 3);
-  return notes.filter((n) => n.end - n.second >= 6).sort((a, b) => a.second - b.second);
-};
-
 const TOWN_HALLS = new Set(['Nexus', 'Command Center', 'Hatchery']);
-const BUILDINGS = /Gate|Nexus|Forge|Factory|Barracks|Starport|Armory|Academy|Bay|Facility|Shop|Tower|Hatchery|Lair|Hive|Pool|Den|Spire|Chamber|Extractor|Refinery|Assimilator|Citadel|Stargate|Archives|Observatory|Tribunal|Core|Center/;
-const REACTION_SECONDS = 60;
-const SLIPPED_SECONDS = 8;
-const HEAVY_LOSSES = 3;
-
-const GROUND_THREATS = new Set(['Marine', 'Firebat', 'Vulture', 'Goliath', 'Siege Tank (Tank Mode)', 'Terran Siege Tank (Siege Mode)', 'Zealot', 'Dragoon', 'Dark Templar', 'Reaver', 'Archon', 'Zergling', 'Hydralisk', 'Lurker', 'Ultralisk']);
-const AIR_THREATS = new Set(['Wraith', 'Battlecruiser', 'Scout', 'Corsair', 'Carrier', 'Mutalisk', 'Scourge', 'Guardian', 'Devourer', 'Valkyrie']);
-const HITS_AIR_ONLY = new Set(['Corsair', 'Scourge', 'Valkyrie', 'Devourer', 'Missile Turret', 'Spore Colony']);
-const HITS_BOTH = new Set(['Marine', 'Goliath', 'Ghost', 'Wraith', 'Battlecruiser', 'Bunker', 'Dragoon', 'Archon', 'Scout', 'Carrier', 'Photon Cannon', 'High Templar', 'Hydralisk', 'Mutalisk']);
-const HITS_GROUND_ONLY = new Set(['Firebat', 'Vulture', 'Siege Tank (Tank Mode)', 'Zealot', 'Dark Templar', 'Reaver', 'Zergling', 'Lurker', 'Ultralisk', 'Guardian', 'Creep Colony', 'Sunken Colony', 'Shield Battery']);
-
-// A sighting can only explain what was bought after it, soon enough to be an answer, and able to fight what was seen.
-const answers = (bought, seen) => {
-  const wait = bought.second - seen.second;
-  if (wait <= 0 || wait > REACTION_SECONDS) return false;
-  if (AIR_THREATS.has(seen.name)) return HITS_AIR_ONLY.has(bought.name) || HITS_BOTH.has(bought.name);
-  return GROUND_THREATS.has(seen.name) && (HITS_GROUND_ONLY.has(bought.name) || HITS_BOTH.has(bought.name));
-};
-
-const costOf = (list) => list.reduce((n, i) => n + i.cost, 0);
-
-const sightingBehind = (bought, sightings) => {
-  const best = sightings.map((s) => ({ s, cost: costOf(bought.filter((b) => answers(b, s))) })).sort((a, b) => b.cost - a.cost || a.s.second - b.s.second)[0];
-  return best && best.cost * 2 > costOf(bought) ? best.s : null;
-};
-const REASON_TYPES = 2;
-
-// A supply block stops units only: buildings and research still go down, sooner if anything, with the minerals it frees.
-const needsSupply = (step) => step.kind !== 'research' && !BUILDINGS.test(step.subject) && !DEFENCE.has(step.subject) && !SUPPLY.has(step.subject);
-
-const BURST_SECONDS = 30;
-
-// explain commits to one cause for a step that landed late. Only time lost since from counts:
-// a step that is merely still behind has nothing new to explain.
-const explain = (story, from, gained, step) => {
-  if (!story.known || step.off <= 0 || gained < SLIPPED_SECONDS) return null;
-  const inside = (list, since = from) => list.filter((i) => i.second >= since && i.second < step.second);
-  const bought = inside(story.extras);
-  const extras = clump(bought, Infinity).sort((a, b) => b.cost - a.cost).slice(0, REASON_TYPES);
-  const deaths = inside(story.fights.flatMap((f) => f.lost));
-  const losses = clump(deaths, Infinity).sort((a, b) => b.count - a.count).slice(0, REASON_TYPES);
-  const shown = bought.filter((b) => extras.some((x) => x.name === b.name));
-  const seen = sightingBehind(shown, inside(story.sightings, from - REACTION_SECONDS));
-  const slack = inside(story.slack).filter((n) => n.kind !== 'supply' || needsSupply(step)).sort((a, b) => (b.end - b.second) - (a.end - a.second)).slice(0, 1);
-  const bursts = (list, types, kind) => clump(list.filter((i) => types.some((x) => x.name === i.name)), BURST_SECONDS).map((e) => ({ ...e, kind, units: [e] }));
-  const purchases = bursts(bought, extras, 'extra');
-  const fights = clump(deaths.map((d) => ({ ...d, key: 'lost' })), BURST_SECONDS).map((f) => ({
-    kind: 'lost', second: f.second, done: f.second, units: clump(deaths.filter((d) => d.second >= f.second && d.second <= f.end), Infinity).sort((p, q) => q.count - p.count).slice(0, REASON_TYPES),
-  }));
-  const lost = losses[0] && { kind: 'lost', unit: losses[0].name, events: fights };
-  if (deaths.length >= HEAVY_LOSSES) return lost;
-  if (seen) return { kind: 'saw', unit: seen.name, events: [{ kind: 'saw', second: seen.second, done: seen.second, units: [{ name: seen.name, count: 1 }] }, ...bursts(bought.filter((b) => answers(b, seen)), extras, 'extra')] };
-  if (extras.length) return { kind: 'extra', unit: extras[0].name, events: purchases };
-  if (slack.length) return { kind: slack[0].kind, events: slack.map((n) => ({ ...n, done: n.end })) };
-  return lost || null;
-};
-
-// A step's delay builds up from the last step placed before it was due, which is not always its neighbour.
-export const explainSteps = (steps, story) => steps.map((s, i) => {
-  if (s.drift == null) return s;
-  const anchor = steps.slice(0, i).reverse().find((p) => p.drift != null && p.second < s.band.mid) || { second: 0, drift: 0 };
-  return { ...s, why: explain(story, anchor.second, s.drift - anchor.drift, s) };
-});
-
-export const variation = (steps, story) => {
+// variation lists only what moved the range of the last opening step, so nothing here is also a reason for being late.
+export const variation = (steps) => {
   const opening = steps.filter((s) => s.opening);
   const last = opening[opening.length - 1];
-  if (!last || !story.known) return null;
-  return { extras: clump(story.extras.filter((e) => e.second < last.second), Infinity), before: last };
+  return last?.moved?.length ? { extras: last.moved, before: last } : null;
 };
 
-const doneOf = (s) => s.second + s.build;
+export const doneOf = (s) => s.second + s.build;
 
 // foeTimings keeps only the opponent timings that answer one of this player's: the counterpart each timing
 // is paired with, and their bases matched one to one with this player's.
@@ -178,7 +90,8 @@ export const foeTimings = (steps, foeSteps, milestones) => {
   const paired = (milestones?.rows || []).filter((r) => r.opponent?.reached).map((r) => {
     const o = r.opponent;
     const mine = steps.find((s) => s.id === `ms-${r.key}`) || steps.find((s) => s.subject === r.subject);
-    return mine && { id: `foe-${r.key}`, answers: mine.id, kind: o.kind, subject: o.subject, name: shortName(unitShortName(o.subject)), second: o.second, build: Number(o.build_seconds) || 0 };
+    const real = realTimes(o, o.second, o.build_seconds);
+    return mine && { id: `foe-${r.key}`, answers: mine.id, kind: o.kind, subject: o.subject, name: shortName(unitShortName(o.subject)), second: real.second, build: real.build };
   });
   const theirBases = bases(foeSteps);
   return [
@@ -243,6 +156,13 @@ export const elasticScale = (lanes, end, width, ticks) => {
     }
     return pts[pts.length - 1][1];
   };
+};
+
+// placedSteps finds where each opening building stood. The map shows the timeline's own times, so the two never disagree.
+export const placedSteps = (steps, buildings) => {
+  const opening = steps.filter((s) => s.opening);
+  const at = matchPlacements(opening.map((s) => ({ found: true, subject: s.subject, actual_second: s.second })), buildings);
+  return opening.map((s, i) => ({ ...s, building: buildings[at[i]] })).filter((s) => s.building);
 };
 
 // fixedFrame widens a crop to one aspect ratio, sliding it back inside the map, so the map panel never changes shape.

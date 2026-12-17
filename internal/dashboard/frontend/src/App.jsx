@@ -25,7 +25,7 @@ import NoValue from './components/NoValue';
 import { StarButton, StarNoteInput } from './components/GameStar';
 import LanguageSwitcher from './components/LanguageSwitcher';
 import TimingExplorer from './components/charts/TimingExplorer';
-import BuildStory, { ExampleGames } from './components/bo/BuildStory';
+import BuildStory from './components/bo/BuildStory';
 import { BuildOrderReferenceSwitch, MIN_PLAYER_GAMES, buildOrderLabel, hasPlayerReference } from './components/bo/buildOrderReference';
 import MutaliskTimingChart from './components/charts/MutaliskTimingChart';
 import MutaliskWave from './components/charts/MutaliskWave';
@@ -4694,12 +4694,14 @@ function App() {
   const mainMilestones = (mainGame?.milestones || []).find((m) => m.player_id === mainBuildOrderView?.group?.player_id) || null;
   const mainBuildOrderHasPlayerReference = Boolean(mainBuildOrderView?.group && hasPlayerReference(mainBuildOrderView.group))
     || Boolean(mainMilestones?.rows?.some((row) => row.usual));
-  const mainBuildOrderShownReference = mainBuildOrderHasPlayerReference ? mainBuildOrderReference : 'pro';
+  const mainHasProTimings = mainGamePlayers.length === 2 && mainGame?.map_kind !== 'Money';
+  const mainBuildOrderShownReference = !mainHasProTimings ? 'player' : mainBuildOrderHasPlayerReference ? mainBuildOrderReference : 'pro';
   const mainBuildOrderSwitch = mainBuildOrderView ? (
     <BuildOrderReferenceSwitch
       reference={mainBuildOrderShownReference}
       onChange={chooseBuildOrderReference}
       playerLabel={mainBuildOrderIsYou ? t('chart.bo.ref.yours') : t('chart.bo.ref.player', { name: mainBuildOrderView.group.name })}
+      proUnavailable={mainHasProTimings ? null : t('chart.bo.ref.proUnavailable')}
       playerUnavailable={mainBuildOrderHasPlayerReference ? null : t('chart.bo.ref.playerUnavailable', { games: MIN_PLAYER_GAMES })}
     />
   ) : null;
@@ -7295,7 +7297,6 @@ function App() {
                             ))}
                           </div>
                         </div>
-                        <ExampleGames />
                         {(() => {
                           const me = mainBuildOrderView.group.player_id;
                           const foe = mainGamePlayers.length === 2 ? mainGamePlayers.find((p) => p.player_id !== me) : null;
@@ -7337,7 +7338,6 @@ function App() {
                               foeMilestones={(mainGame?.milestones || []).find((m) => m.player_id === foe?.player_id)}
                               reference={mainBuildOrderShownReference}
                               switcher={mainBuildOrderSwitch}
-                              fileName={mainGame?.file_name}
                               map={{ replayId: selectedReplayId, mapUrl: mainMapVisualAvailable ? mainMapVisualURL : null, mapWidth: mainGame?.map_width_pixels, mapHeight: mainGame?.map_height_pixels, mapAlt: t('events.mapAlt', { map: mainGame?.map_name }) }}
                             />
                           );

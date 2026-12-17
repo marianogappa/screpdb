@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import EngineSnapshotMap from '../EngineSnapshotMap';
-import { buildOrderColumns, frameCrop, snapToEngine } from '../../lib/buildOrderColumns';
-import { FOE, VERDICT, YOU, fixedFrame, mmss } from '../../lib/boStory';
+import { frameCrop, snapToEngine } from '../../lib/buildOrderColumns';
+import { FOE, VERDICT, YOU, doneOf, fixedFrame, mmss, placedSteps } from '../../lib/boStory';
 
 const ASPECT = 16 / 9;
 
@@ -16,8 +16,8 @@ export default function BuildMap({ replayId, group, foe, steps: timed, mapUrl, m
       .then((d) => { if (!cancelled) setData(d); });
     return () => { cancelled = true; };
   }, [replayId, group.player_id, last]);
-  const steps = useMemo(() => buildOrderColumns(group.events || [], data?.buildings || [], data?.source === 'engine').filter((c) => c.step && c.building), [group, data]);
-  const buildings = useMemo(() => steps.map((c) => c.building), [steps]);
+  const steps = useMemo(() => placedSteps(timed, data?.buildings || []), [timed, data]);
+  const buildings = useMemo(() => steps.map((s) => s.building), [steps]);
   const crop = useMemo(() => (data ? fixedFrame(frameCrop(data.start, buildings, mapWidth, mapHeight), ASPECT, mapWidth, mapHeight) : null), [data, buildings, mapWidth, mapHeight]);
   const second = last + 5;
   const event = useMemo(() => (crop ? { second, engine: { snapshot_second: second, region: crop } } : null), [crop, second]);
@@ -43,12 +43,12 @@ export default function BuildMap({ replayId, group, foe, steps: timed, mapUrl, m
         onSnapshot={setSnapshot}
         overlay={snapped.map((b, i) => {
           const f = b.footprint;
-          const verdict = timed.find((s) => s.id === `bo-${steps[i].step.key}`)?.verdict || 'none';
+          const tag = f.y - 20 * k < crop.y ? f.y + f.h + 2 * k : f.y - 20 * k;
           return (
-            <g key={`${b.building}-${b.second}`} className="bst-map-mark">
-              <rect x={f.x} y={f.y} width={f.w} height={f.h} rx="4" fill="none" stroke={VERDICT[verdict]} strokeWidth="2" vectorEffect="non-scaling-stroke" />
-              <rect x={f.x + f.w / 2 - 21 * k} y={f.y - 20 * k} width={42 * k} height={18 * k} rx={9 * k} fill="rgba(8,10,14,0.88)" />
-              <text x={f.x + f.w / 2} y={f.y - 11 * k} fontSize={12 * k} textAnchor="middle" dominantBaseline="central" fill="#fff" fontWeight="700">{mmss(b.second + (Number(b.build_seconds) || 0))}</text>
+            <g key={steps[i].id} className="bst-map-mark">
+              <rect x={f.x} y={f.y} width={f.w} height={f.h} rx="4" fill="none" stroke={VERDICT[steps[i].verdict]} strokeWidth="2" vectorEffect="non-scaling-stroke" />
+              <rect x={f.x + f.w / 2 - 21 * k} y={tag} width={42 * k} height={18 * k} rx={9 * k} fill="rgba(8,10,14,0.88)" />
+              <text x={f.x + f.w / 2} y={tag + 9 * k} fontSize={12 * k} textAnchor="middle" dominantBaseline="central" fill="#fff" fontWeight="700">{mmss(doneOf(steps[i]))}</text>
             </g>
           );
         })}

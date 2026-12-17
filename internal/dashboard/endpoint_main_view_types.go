@@ -2,6 +2,7 @@ package dashboard
 
 import (
 	"encoding/json"
+	"github.com/marianogappa/screpdb/internal/buildstory"
 	"github.com/marianogappa/screpdb/internal/milestones"
 
 	"github.com/marianogappa/screpdb/internal/skill"
@@ -227,6 +228,7 @@ var workflowFeaturingFilters = []struct {
 	{Key: "bo_forge_nexus_cannon", Label: "Forge Nexus Cannon", Group: "bo", Race: "protoss"},
 	{Key: "bo_forge_cannon_nexus", Label: "Forge Cannon Nexus", Group: "bo", Race: "protoss"},
 	{Key: "bo_p_1gate_reaver", Label: "1 Gate Reaver", Group: "bo", Race: "protoss"},
+	{Key: "bo_p_1gate_expand_reaver", Label: "1 Gate Expand Reaver", Group: "bo", Race: "protoss"},
 	{Key: "bo_p_gate_forge_cannon", Label: "Gate Forge Cannon (before expa)", Group: "bo", Race: "protoss"},
 	{Key: "bo_p_forge_cannon_gate", Label: "Forge Cannon Gate (before expa)", Group: "bo", Race: "protoss"},
 	{Key: "bo_p_forge_gate_cannon", Label: "Forge Gate Cannon (before expa)", Group: "bo", Race: "protoss"},
@@ -435,6 +437,10 @@ type workflowMarkerPlayer struct {
 	FeatureKey string                `json:"feature_key"` // e.g. "bo_9_pool"
 	Events     []workflowMarkerEvent `json:"events"`
 	Modifiers  []string              `json:"modifiers,omitempty"` // e.g. ["all-in","proxy"]
+	// Later times the milestones after this opening, by milestone key, and Made is every building up to the
+	// end of the timeline. Both need the engine.
+	Later map[string]*buildstory.Timing `json:"later,omitempty"`
+	Made  []workflowMadeBuilding        `json:"made,omitempty"`
 }
 
 // NoExpert=true rows come from the player's command stream rather than the
@@ -466,6 +472,16 @@ type workflowMarkerEvent struct {
 	// registered. The frontend falls back to start + BuildTimeSeconds when unset.
 	ActualBuiltSecond int64 `json:"actual_built_second,omitempty"`
 	TargetBuiltSecond int64 `json:"target_built_second,omitempty"`
+	// Timing is this step's range for this game and why it came late; absent without the engine.
+	Timing *buildstory.Timing `json:"timing,omitempty"`
+	workflowRealTimes
+}
+
+// workflowRealTimes is when the thing really went down and finished, by the engine. The other seconds are
+// of the order, which is what progamer ranges were measured on.
+type workflowRealTimes struct {
+	PlacedSecond int64 `json:"placed_second,omitempty"`
+	DoneSecond   int64 `json:"done_second,omitempty"`
 }
 
 // The gap is (turret_finished - mutalisk_finished): how much later the first
@@ -1100,6 +1116,7 @@ type workflowMilestoneRow struct {
 	Pro          *workflowMilestoneRange    `json:"pro,omitempty"`
 	Usual        *workflowMilestoneRange    `json:"usual,omitempty"`
 	Opponent     *workflowMilestoneOpponent `json:"opponent,omitempty"`
+	workflowRealTimes
 }
 
 // workflowMilestoneRange is a spread of seconds; the progamer range also carries its outer 10th and 90th percentiles.
@@ -1119,4 +1136,5 @@ type workflowMilestoneOpponent struct {
 	Reached      bool   `json:"reached"`
 	Second       int64  `json:"second"`
 	BuildSeconds int    `json:"build_seconds,omitempty"`
+	workflowRealTimes
 }

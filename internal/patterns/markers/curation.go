@@ -29,8 +29,9 @@ var curatedFeatureKeys = map[string]bool{
 	"bo_13_hatch":   true, // fixture bo_z_13hatch_llllII (clean, unambiguous)
 
 	// Round 3 (Protoss/Terran).
-	"bo_cc_first":       true,
-	"bo_p_1gate_reaver": true,
+	"bo_cc_first":              true,
+	"bo_p_1gate_reaver":        true,
+	"bo_p_1gate_expand_reaver": true,
 	// Round 4 (Protoss).
 	"bo_1_gate_core": true,
 	"bo_2_gate":      true,
