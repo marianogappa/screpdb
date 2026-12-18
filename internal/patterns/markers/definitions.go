@@ -860,9 +860,11 @@ func allMarkers() []Marker {
 			Not(ninePoolIntoSpeed),
 			Not(BuildBefore(subjHatchery, subjExtractor)),
 		)),
-		// Ladder MMR≥2000 n=1006, Extractor p10/50/90 = 73/74/78.
+		// Ladder MMR≥2000 n=1006, Extractor p10/50/90 = 73/74/78. Speed, n=835, p10/50/90 = 123/127/156:
+		// most start it on the first 100 gas, a fifth about half a minute later.
 		zergNinePoolBO("9 Pool into Speed", "bo_9_pool_speed", ninePoolIntoSpeed,
-			ExpertEvent{Key: "Extractor", Match: MatchBuild(subjExtractor), TargetSecond: 74, Tolerance: Asym(2, 4)}),
+			ExpertEvent{Key: "Extractor", Match: MatchBuild(subjExtractor), TargetSecond: 74, Tolerance: Asym(2, 4)},
+			ExpertEvent{Key: "Zergling Speed", Match: MatchUpgrade(models.UpgradeMetabolicBoostZerglingSpeed), TargetSecond: 127, Tolerance: Asym(4, 29)}),
 		// Ladder MMR≥2000 n=645, Hatchery p10/50/90 = 129/132/142.
 		zergNinePoolBO("9 Pool into Hatch", "bo_9_pool_then_hatch", BuildBefore(subjHatchery, subjExtractor),
 			ExpertEvent{Key: "Hatchery", Match: MatchBuild(subjHatchery), TargetSecond: 132, Tolerance: Asym(3, 10)}),

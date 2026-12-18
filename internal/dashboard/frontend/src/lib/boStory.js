@@ -62,8 +62,9 @@ export const buildSteps = (t, group, milestones, reference) => {
     const own = e.timing || {};
     const real = realTimes(e, Number(e.actual_second) || 0, e.build_time_seconds);
     const subject = stepSubject(e);
+    const kind = e.research ? 'research' : 'building';
     return {
-      id: `bo-${e.key}`, opening: true, kind: 'building', subject, name: shortName(subject), second: own.start ?? real.second, build: real.build,
+      id: `bo-${e.key}`, opening: true, kind, subject, name: shortName(e.research ? stepName(t, e.key, kind, subject) : subject), second: own.start ?? real.second, build: real.build,
       band: pro && own.no_range ? null : pro && own.mid ? bandOf(own) : moveBand(referenceBand(e, reference), real.lag),
       moved: (pro && own.moved) || [], why: pro ? own.why : own.usual_why,
     };

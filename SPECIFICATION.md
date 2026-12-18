@@ -729,6 +729,7 @@ The openings screpdb recognizes and each milestone's "progamer ideal" timing. Th
 | 9 Pool into Speed | Zerg | Spawning Pool | 62 | ±2 |
 | 9 Pool into Speed | Zerg | Extractor | 74 | −2 / +4 |
 | 9 Pool into Speed | Zerg | First Zerglings | 114 | ±2 |
+| 9 Pool into Speed | Zerg | Zergling Speed | 127 | −4 / +29 |
 | 9/9 Gate | Protoss | Pylon | 47 | −12 / +3 |
 | 9/9 Gate | Protoss | 1st Gateway | 73 | −7 / +3 |
 | 9/9 Gate | Protoss | 2nd Gateway | 90 | −15 / +12 |

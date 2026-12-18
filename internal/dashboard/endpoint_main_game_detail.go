@@ -683,9 +683,15 @@ func expertStepEvent(idx int, expert markers.ExpertEvent, actuals []markers.Expe
 	event := workflowMarkerEvent{
 		Key:                   expert.Key,
 		Subject:               expert.Match.Subject,
+		Research:              expert.Match.Kind == cmdenrich.KindUpgrade,
 		TargetSecond:          int64(expert.TargetSecond),
 		ToleranceEarlySeconds: int64(expert.Tolerance.EarlySeconds),
 		ToleranceLateSeconds:  int64(expert.Tolerance.LateSeconds),
+	}
+	if event.Research {
+		if u, ok := models.LookupUpgrade(expert.Match.Subject); ok {
+			event.BuildTimeSeconds = int64(math.Round(u.Levels[0].DurationS))
+		}
 	}
 	if idx < len(actuals) && actuals[idx].Found {
 		event.Found = true

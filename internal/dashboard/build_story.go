@@ -91,7 +91,7 @@ func eventItems(events []workflowMarkerEvent) []buildstory.Item {
 		if !e.Found {
 			continue
 		}
-		i := buildstory.Item{Key: e.Key, Subject: e.Subject, Second: int(e.ActualSecond), Lag: e.lag(e.ActualSecond)}
+		i := buildstory.Item{Key: e.Key, Subject: e.Subject, Research: e.Research, Second: int(e.ActualSecond), Lag: e.lag(e.ActualSecond)}
 		if !e.NoExpert {
 			i.Pro = &buildstory.Range{Low: int(e.TargetSecond - e.ToleranceEarlySeconds), Mid: int(e.TargetSecond), High: int(e.TargetSecond + e.ToleranceLateSeconds)}
 		}
