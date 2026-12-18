@@ -747,7 +747,7 @@ func TestAHatchTagNeverContradictsTheBuildName(t *testing.T) {
 		}
 		return n
 	}
-	if tagged(`{"label":"Overpool into 3 Hatch Spire"}`) != 0 || tagged(`{"label":"Overpool into 5 Hatch Hydra"}`) != 1 || tagged("") != 1 {
+	if tagged(`{"label":"Overpool into 3 Hatch Muta"}`) != 0 || tagged(`{"label":"Overpool into 5 Hatch Hydra"}`) != 1 || tagged("") != 1 {
 		t.Fatal("want the tag unless the build is named after another tech")
 	}
 }

@@ -365,7 +365,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: 11 Pool",
-        "value": "{\"expert_actuals\":[{\"second\":82,\"found\":true},{\"second\":134,\"found\":true}],\"label\":\"11 Pool into 2 Hatch Spire\"}"
+        "value": "{\"expert_actuals\":[{\"second\":82,\"found\":true},{\"second\":134,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -534,7 +534,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "Build Order: 9 Pool into Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":61,\"found\":true},{\"second\":113,\"found\":true},{\"second\":126,\"found\":true}],\"label\":\"9 Pool into 2 Hatch Spire\"}"
+        "value": "{\"expert_actuals\":[{\"second\":61,\"found\":true},{\"second\":113,\"found\":true},{\"second\":126,\"found\":true}]}"
       }
     ]
   },
@@ -2209,7 +2209,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "Build Order: Overpool",
-        "value": "{\"expert_actuals\":[{\"second\":71,\"found\":true},{\"second\":125,\"found\":true}],\"label\":\"Overpool into 3 Hatch Spire\"}"
+        "value": "{\"expert_actuals\":[{\"second\":71,\"found\":true},{\"second\":125,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -2871,7 +2871,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: 13 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":102,\"found\":true},{\"second\":121,\"found\":true}],\"label\":\"13 Hatch into 3 Hatch Spire\"}"
+        "value": "{\"expert_actuals\":[{\"second\":102,\"found\":true},{\"second\":121,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -3078,7 +3078,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: Overpool",
-        "value": "{\"expert_actuals\":[{\"second\":72,\"found\":true},{\"second\":125,\"found\":true}],\"label\":\"Overpool into 3 Hatch Spire\"}"
+        "value": "{\"expert_actuals\":[{\"second\":72,\"found\":true},{\"second\":125,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -3117,7 +3117,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: Overpool",
-        "value": "{\"expert_actuals\":[{\"second\":73,\"found\":true},{\"second\":127,\"found\":true}],\"label\":\"Overpool into 3 Hatch Spire\"}"
+        "value": "{\"expert_actuals\":[{\"second\":73,\"found\":true},{\"second\":127,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -3156,7 +3156,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: Overpool",
-        "value": "{\"expert_actuals\":[{\"second\":72,\"found\":true},{\"second\":124,\"found\":true}],\"label\":\"Overpool into 3 Hatch Spire\"}"
+        "value": "{\"expert_actuals\":[{\"second\":72,\"found\":true},{\"second\":124,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -4660,7 +4660,7 @@
       {
         "replay_player_id": 4,
         "pattern_name": "Build Order: 9 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":84,\"found\":true},{\"second\":115,\"found\":true}],\"label\":\"9 Hatch into 2 Hatch Spire\"}"
+        "value": "{\"expert_actuals\":[{\"second\":84,\"found\":true},{\"second\":115,\"found\":true}]}"
       },
       {
         "replay_player_id": 4,
@@ -4670,7 +4670,7 @@
       {
         "replay_player_id": 5,
         "pattern_name": "Build Order: 11 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":104,\"found\":true},{\"second\":121,\"found\":true}],\"label\":\"11 Hatch into 3 Hatch Spire\"}"
+        "value": "{\"expert_actuals\":[{\"second\":104,\"found\":true},{\"second\":121,\"found\":true}]}"
       },
       {
         "replay_player_id": 5,
@@ -5383,7 +5383,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: Overpool",
-        "value": "{\"expert_actuals\":[{\"second\":72,\"found\":true},{\"second\":127,\"found\":true}],\"label\":\"Overpool into 2 Hatch Spire\"}"
+        "value": "{\"expert_actuals\":[{\"second\":72,\"found\":true},{\"second\":127,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -6822,7 +6822,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: Overpool",
-        "value": "{\"expert_actuals\":[{\"second\":72,\"found\":true},{\"second\":125,\"found\":true}],\"label\":\"Overpool into 3 Hatch Spire\"}"
+        "value": "{\"expert_actuals\":[{\"second\":72,\"found\":true},{\"second\":125,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -6851,7 +6851,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: 9 Pool into Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":64,\"found\":true},{\"second\":116,\"found\":true},{\"second\":128,\"found\":true}],\"label\":\"9 Pool into 3 Hatch Spire\"}"
+        "value": "{\"expert_actuals\":[{\"second\":64,\"found\":true},{\"second\":116,\"found\":true},{\"second\":128,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,

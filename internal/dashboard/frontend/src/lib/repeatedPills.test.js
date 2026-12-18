@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { repeatsBuildName } from './repeatedPills.js';
 
 test('a pill is dropped only when the build name already says it', () => {
-  const spire = [{ event_type: 'bo_9_overpool', payload: { label: 'Overpool into 3 Hatch Spire' } }];
+  const spire = [{ event_type: 'bo_9_overpool', payload: { label: 'Overpool into 3 Hatch Muta' } }];
   assert.equal(repeatsBuildName('nhatch_hydra', spire), true);
   assert.equal(repeatsBuildName('nhatch_hydra', [{ event_type: 'bo_9_overpool' }]), false);
   assert.equal(repeatsBuildName('hydra_bust', spire), false);

@@ -68,14 +68,14 @@ test('buildLabel translates the resolved N Hatch tech label and leaves everythin
 
 test('buildLabel translates both halves of an opener and the plan it led to', () => {
   const catalogs = {
-    en: { 'server.payload.nhatch.spire': '{n} Hatch Spire', 'server.payload.into': '{opener} into {plan}', 'server.payload.plan.hydra': 'Hydra', 'server.marker.bo_9_overpool.name': 'Overpool' },
-    ko: { 'server.payload.nhatch.spire': '{n}해처리 스파이어', 'server.payload.into': '{opener} 후 {plan}', 'server.payload.plan.hydra': '히드라', 'server.marker.bo_9_overpool.name': '오버풀' },
+    en: { 'server.payload.nhatch.muta': '{n} Hatch Muta', 'server.payload.into': '{opener} into {plan}', 'server.payload.plan.hydra': 'Hydra', 'server.marker.bo_9_overpool.name': 'Overpool' },
+    ko: { 'server.payload.nhatch.muta': '{n}해처리 뮤탈', 'server.payload.into': '{opener} 후 {plan}', 'server.payload.plan.hydra': '히드라', 'server.marker.bo_9_overpool.name': '오버풀' },
   };
   const ko = createTranslator(catalogs, 'ko');
-  assert.equal(ko.buildLabel('Overpool into 3 Hatch Spire'), '오버풀 후 3해처리 스파이어');
+  assert.equal(ko.buildLabel('Overpool into 3 Hatch Muta'), '오버풀 후 3해처리 뮤탈');
   assert.equal(ko.buildLabel('Overpool into Hydra'), '오버풀 후 히드라');
   assert.equal(ko.buildLabel('9 Pool into Speed'), '9 Pool into Speed');
-  assert.equal(createTranslator(catalogs, 'en').buildLabel('Overpool into 3 Hatch Spire'), 'Overpool into 3 Hatch Spire');
+  assert.equal(createTranslator(catalogs, 'en').buildLabel('Overpool into 3 Hatch Muta'), 'Overpool into 3 Hatch Muta');
 });
 
 test('translator.serverExact only overrides text that matches the English catalog', () => {

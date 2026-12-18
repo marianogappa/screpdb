@@ -711,7 +711,6 @@
   "server.payload.nhatch.hydra": "{n}해처리 히드라",
   "server.payload.nhatch.lurker": "{n}해처리 러커",
   "server.payload.nhatch.muta": "{n}해처리 뮤탈",
-  "server.payload.nhatch.spire": "{n}해처리 스파이어",
   "server.payload.into": "{opener} 후 {plan}",
   "server.payload.plan.hydra": "히드라",
   "server.chip.featuring.reaver_drop.label": "리버 드랍",
