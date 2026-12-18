@@ -1115,13 +1115,26 @@ func NthBuildBeforeAll(subject string, n int, others []string) Predicate {
 	}
 }
 
+// NthDistinctBuildBeforeAll is NthBuildBeforeAll counting a build only minGap seconds or more after the last one
+// counted: an order placed again right after the first, because the worker could not place it, is the same building.
+func NthDistinctBuildBeforeAll(subject string, n, minGap int, others []string) Predicate {
+	inner := NthBuildBeforeAll(subject, n, others)
+	return func() PredicateState {
+		s := inner().(*nthBuildBeforeAllState)
+		s.minGap = minGap
+		return s
+	}
+}
+
 type nthBuildBeforeAllState struct {
 	commitState
-	subject   string
-	n         int
-	others    map[string]struct{}
-	subjCount int
-	otherSeen bool
+	subject     string
+	n           int
+	others      map[string]struct{}
+	subjCount   int
+	otherSeen   bool
+	minGap      int
+	lastCounted int
 }
 
 func (s *nthBuildBeforeAllState) Observe(f cmdenrich.EnrichedCommand) {
@@ -1138,7 +1151,11 @@ func (s *nthBuildBeforeAllState) Observe(f cmdenrich.EnrichedCommand) {
 	if f.Subject != s.subject {
 		return
 	}
+	if s.subjCount > 0 && f.Second-s.lastCounted < s.minGap {
+		return
+	}
 	s.subjCount++
+	s.lastCounted = f.Second
 	if s.subjCount >= s.n {
 		if s.otherSeen {
 			s.done = Rejected

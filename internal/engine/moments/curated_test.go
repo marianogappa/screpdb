@@ -77,6 +77,32 @@ func TestZerglingRushNeedsANinePoolAndCommitment(t *testing.T) {
 	}
 }
 
+func TestZerglingRushIntoAnEmptyNaturalCounts(t *testing.T) {
+	d := digest()
+	d.Productions = []engine.Production{pool(40)}
+	d.Army = []engine.ArmySnapshot{army(150, 0, bwgame.UnitTypesZergZergling, 6, 3100, 3600)}
+	d.Deaths = []engine.Death{
+		{Frame: f(155), Type: ut(bwgame.UnitTypesProtossProbe), Owner: 1, X: 3110, Y: 3610, Reason: uint8(openbw.ReasonDamage), KillerOwner: 0},
+		{Frame: f(160), Type: ut(bwgame.UnitTypesProtossProbe), Owner: 1, X: 3110, Y: 3610, Reason: uint8(openbw.ReasonDamage), KillerOwner: 0},
+	}
+	got := Detect(d, testBases, zvp)
+	if len(got) != 1 || got[0].Type != "zergling_rush" || got[0].Target != 1 || got[0].Base != 3 {
+		t.Fatalf("lings killing Probes in the natural before it is taken: %+v", got)
+	}
+	d.Army = []engine.ArmySnapshot{
+		army(140, 0, bwgame.UnitTypesZergZergling, 6, 3100, 3600),
+		army(150, 0, bwgame.UnitTypesZergZergling, 6, 2000, 400),
+		army(165, 0, bwgame.UnitTypesZergZergling, 6, 3100, 3600),
+	}
+	if got := Detect(d, testBases, zvp); len(got) != 1 || got[0].SnapshotSecond != 165 {
+		t.Fatalf("the picture is taken while the lings are in the natural, not after they pull back: %+v", got)
+	}
+	d.Army = []engine.ArmySnapshot{army(150, 0, bwgame.UnitTypesZergZergling, 6, 2000, 400)}
+	if got := Detect(d, testBases, zvp); len(got) != 0 {
+		t.Fatalf("lings at an open expansion are not a rush: %v", types(got))
+	}
+}
+
 func TestDropsNeedDangerOrNumbersOrDamage(t *testing.T) {
 	d := digest()
 	d.Unloads = []engine.Unload{{Frame: f(600), TransportType: ut(bwgame.UnitTypesProtossShuttle), Owner: 1, X: 350, Y: 350, Cargo: []uint16{ut(bwgame.UnitTypesProtossReaver)}}}

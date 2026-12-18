@@ -468,7 +468,8 @@ func (g *game) expansions() []Event {
 	return out
 }
 
-// zerglingRushes fires when Zerglings of an early pool really stood in an enemy main or natural.
+// zerglingRushes fires when Zerglings of an early pool really stood in an enemy main or natural, taken or not:
+// a Terran walls and bunkers the natural before the Command Center lands there.
 func (g *game) zerglingRushes() []Event {
 	var out []Event
 	done := map[int8]bool{}
@@ -492,6 +493,9 @@ func (g *game) zerglingRushes() []Event {
 			x, y := u.X*engine.ArmyCellPixels, u.Y*engine.ArmyCellPixels
 			b, owner := g.enemyHomeBase(u.Owner, x, y, sec)
 			if b == NoBase {
+				b, owner = g.enemyUntakenNatural(u.Owner, x, y, sec)
+			}
+			if b == NoBase {
 				continue
 			}
 			k := [2]int64{int64(u.Owner), int64(b)<<8 | int64(owner)}
@@ -511,12 +515,30 @@ func (g *game) zerglingRushes() []Event {
 			e := g.event("zergling_rush", sec, actor, target, b, where[k][0], where[k][1], []uint16{ut(bwgame.UnitTypesZergZergling)})
 			deaths := g.fight(actor, target, b, sec, sec+rushDamageWindow)
 			e.Outcome = g.outcome(actor, deaths)
-			e.SnapshotSecond = min(peakSecond(deaths, sec), sec+peakLate)
+			e.SnapshotSecond = g.whileIn(actor, ut(bwgame.UnitTypesZergZergling), b, min(peakSecond(deaths, sec), sec+peakLate), sec, sec+rushDamageWindow)
 			e.Region = fightRegion(deaths, e.Region, e.X, e.Y)
 			out = append(out, e)
 		}
 	}
 	return out
+}
+
+// whileIn moves a moment to the nearest sample, between from and to, with the actor's units of a type in the
+// base: Zerglings pull back between waves, and the picture must show them.
+func (g *game) whileIn(actor int8, kind uint16, base, at, from, to int) int {
+	best, gap := at, -1
+	for _, snap := range g.d.Army {
+		sec := second(snap.Frame)
+		if sec < from || sec > to {
+			continue
+		}
+		if d := abs(sec - at); (gap < 0 || d < gap) && slices.ContainsFunc(snap.Units, func(u engine.ArmyUnit) bool {
+			return u.Owner == actor && u.Type == kind && g.baseOf(u.X*engine.ArmyCellPixels, u.Y*engine.ArmyCellPixels) == base
+		}) {
+			best, gap = sec, d
+		}
+	}
+	return best
 }
 
 // buildingRushes fires for a Photon Cannon by 4:00 or a Bunker by 5:00 really started in or next to an

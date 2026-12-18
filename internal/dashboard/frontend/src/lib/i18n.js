@@ -24,7 +24,7 @@ export const slugKey = (text) => String(text || '')
   .replace(/[^a-z0-9]+/g, '_')
   .replace(/^_+|_+$/g, '');
 
-const HATCH_TECH_LABEL = /^(\d+) Hatch (Muta|Lurker|Hydra|Spire)$/;
+const HATCH_TECH_LABEL = /^(\d+) Hatch (Muta|Lurker|Hydra)$/;
 
 export const buildLabelKey = (label) => {
   const text = String(label || '').trim();
@@ -34,7 +34,7 @@ export const buildLabelKey = (label) => {
   return null;
 };
 
-const OPENER_INTO_PLAN = /^(.+) into ((?:\d+ Hatch )?(?:Muta|Lurker|Hydra|Spire))$/;
+const OPENER_INTO_PLAN = /^(.+) into ((?:\d+ Hatch )?(?:Muta|Lurker|Hydra))$/;
 const OPENER_NAME_KEY = /^server\.marker\.bo_.+\.name$/;
 
 export const interpolate = (template, params) => {

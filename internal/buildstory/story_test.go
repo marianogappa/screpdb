@@ -113,3 +113,21 @@ func TestABuildNamedBySupplyIsTimedWithItsFamilyUnlessItsStepsAreItsOwn(t *testi
 		t.Errorf("want the build's own range left alone: %+v", got)
 	}
 }
+
+func TestRangesWiderThanAMinuteAreNotShown(t *testing.T) {
+	if (&stepRange{Low: -20, High: 40}).tooWide() {
+		t.Error("a minute is narrow enough")
+	}
+	if !(&stepRange{Low: -11, High: 99}).tooWide() {
+		t.Error("9 Pool's Lair against Terran spans almost two minutes")
+	}
+	wide := 0
+	for _, r := range learned().Later {
+		if r.tooWide() {
+			wide++
+		}
+	}
+	if wide == 0 || wide > 5 {
+		t.Errorf("%d learned Zerg tech ranges are too wide", wide)
+	}
+}

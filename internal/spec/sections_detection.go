@@ -96,7 +96,7 @@ func registerBuildOrders() {
 					if e.Tolerance.EarlySeconds < 0 || e.Tolerance.LateSeconds < 0 {
 						return fmt.Errorf("%s milestone %q has negative tolerance", m.Name, e.Key)
 					}
-					if s := e.Match.Subject; s != "" && !known[s] {
+					if s := e.Match.Subject; s != "" && !known[s] && !isUpgrade(s) {
 						return fmt.Errorf("%s milestone %q matches unknown subject %q", m.Name, e.Key, s)
 					}
 				}
@@ -431,4 +431,9 @@ func registerGameEventFeatures() {
 			return nil
 		},
 	})
+}
+
+func isUpgrade(name string) bool {
+	_, ok := models.LookupUpgrade(name)
+	return ok
 }

@@ -7,6 +7,7 @@ import (
 	"github.com/marianogappa/screpdb/internal/buildstory"
 	"github.com/marianogappa/screpdb/internal/engine"
 	"github.com/marianogappa/screpdb/internal/library"
+	"github.com/marianogappa/screpdb/internal/milestones"
 	"github.com/marianogappa/screpdb/internal/patterns/markers"
 )
 
@@ -60,10 +61,20 @@ func (d *Dashboard) tellBuildStories(detail *workflowGameDetail) {
 		}
 		stories := side.Tell(library.Strings.Name(rec.Map), matchup, builds, later)
 		made := buildingsMade(dg, int8(p.Slot))
+		rush, rushed, hasRush := rushBefore(detail.GameEvents, id, detail.DurationSeconds+1)
+		blame := func(t *buildstory.Timing) {
+			if t != nil && hasRush && rushed {
+				t.Why, t.UsualWhy = rushWhy(t.Why, rush), rushWhy(t.UsualWhy, rush)
+			}
+		}
 		for _, g := range groups {
 			story := stories[g.FeatureKey]
 			for i := range g.Events {
 				g.Events[i].Timing = story.Steps[g.Events[i].Key]
+				blame(g.Events[i].Timing)
+			}
+			for _, t := range story.Later {
+				blame(t)
 			}
 			g.Later, g.Made = story.Later, made
 		}
@@ -91,7 +102,7 @@ func eventItems(events []workflowMarkerEvent) []buildstory.Item {
 		if !e.Found {
 			continue
 		}
-		i := buildstory.Item{Key: e.Key, Subject: e.Subject, Second: int(e.ActualSecond), Lag: e.lag(e.ActualSecond)}
+		i := buildstory.Item{Key: e.Key, Subject: e.Subject, Research: e.Research, Second: int(e.ActualSecond), Lag: e.lag(e.ActualSecond)}
 		if !e.NoExpert {
 			i.Pro = &buildstory.Range{Low: int(e.TargetSecond - e.ToleranceEarlySeconds), Mid: int(e.TargetSecond), High: int(e.TargetSecond + e.ToleranceLateSeconds)}
 		}
@@ -152,3 +163,20 @@ func buildingsMade(dg *engine.Digest, slot int8) []workflowMadeBuilding {
 	slices.SortStableFunc(out, func(a, b workflowMadeBuilding) int { return int(a.Second - b.Second) })
 	return out
 }
+
+// rushLossSeconds is how far from a rush's second the first loss of a late step may be and still be the rush's.
+// The event is dated when the rush was seen, which can come after the first workers fell.
+const rushLossSeconds = 90
+
+// rushWhy tells losses the player suffered to a rush they faced as that rush, keeping what was lost under it.
+func rushWhy(why *buildstory.Why, rush workflowGameEvent) *buildstory.Why {
+	if why == nil || why.Kind != "lost" || len(why.Events) == 0 || abs64(int64(why.Events[0].Second)-rush.Second) > rushLossSeconds {
+		return why
+	}
+	unit := milestones.RushUnit(rush.Type)
+	at := int(rush.Second)
+	head := buildstory.Event{Kind: "rush", Word: rush.Type, Second: at, Done: at, End: at, Units: []buildstory.Count{{Name: unit}}}
+	return &buildstory.Why{Kind: "rush", Unit: unit, Word: rush.Type, Events: append([]buildstory.Event{head}, why.Events...)}
+}
+
+func abs64(n int64) int64 { return max(n, -n) }

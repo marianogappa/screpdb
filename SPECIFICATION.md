@@ -675,6 +675,9 @@ The openings screpdb recognizes and each milestone's "progamer ideal" timing. Th
 | 3 Fact Expand | Terran | Refinery | 97 | −2 / +4 |
 | 3 Fact Expand | Terran | 1st Factory | 148 | −3 / +4 |
 | 3 Fact Expand | Terran | Command Center | 321 | −52 / +99 |
+| 3 Hatch before Pool | Zerg | Hatchery | 99 | ±7 |
+| 3 Hatch before Pool | Zerg | Third Hatchery | 136 | −11 / +8 |
+| 3 Hatch before Pool | Zerg | Spawning Pool | 155 | −8 / +15 |
 | 3 Port Valkyrie | Terran | 1st Starport | 205 | −40 / +90 |
 | 3 Port Valkyrie | Terran | 2nd Starport | 212 | −40 / +90 |
 | 3 Port Valkyrie | Terran | 3rd Starport | 225 | −40 / +90 |
@@ -688,6 +691,10 @@ The openings screpdb recognizes and each milestone's "progamer ideal" timing. Th
 | 4 Fact Expand | Terran | Refinery | 97 | −2 / +4 |
 | 4 Fact Expand | Terran | 1st Factory | 148 | −3 / +4 |
 | 4 Fact Expand | Terran | Command Center | 321 | −52 / +99 |
+| 4 Hatch before Pool | Zerg | Hatchery | 95 | ±7 |
+| 4 Hatch before Pool | Zerg | Third Hatchery | 140 | −11 / +8 |
+| 4 Hatch before Pool | Zerg | Fourth Hatchery | 164 | −11 / +8 |
+| 4 Hatch before Pool | Zerg | Spawning Pool | 189 | −8 / +15 |
 | 4 Pool | Zerg | Spawning Pool | 33 | ±4 |
 | 4 Pool | Zerg | First Zerglings | 83 | ±3 |
 | 5 Fact Expand | Terran | Supply Depot | 54 | −2 / +3 |
@@ -729,6 +736,7 @@ The openings screpdb recognizes and each milestone's "progamer ideal" timing. Th
 | 9 Pool into Speed | Zerg | Spawning Pool | 62 | ±2 |
 | 9 Pool into Speed | Zerg | Extractor | 74 | −2 / +4 |
 | 9 Pool into Speed | Zerg | First Zerglings | 114 | ±2 |
+| 9 Pool into Speed | Zerg | Zergling Speed | 127 | −4 / +29 |
 | 9/9 Gate | Protoss | Pylon | 47 | −12 / +3 |
 | 9/9 Gate | Protoss | 1st Gateway | 73 | −7 / +3 |
 | 9/9 Gate | Protoss | 2nd Gateway | 90 | −15 / +12 |
@@ -807,24 +815,24 @@ Each opener's detector commits its decision once the replay passes this second �
 | 1 Rax FE Rax | Terran | 600 |
 | 1-1-1 | Terran | 600 |
 | 10 Gas 9 Pool | Zerg | 180 |
-| 10 Hatch | Zerg | 180 |
+| 10 Hatch | Zerg | 240 |
 | 10 Pool | Zerg | 180 |
 | 10/12 Gate | Protoss | 180 |
-| 11 Hatch | Zerg | 180 |
+| 11 Hatch | Zerg | 240 |
 | 11 Nexus | Protoss | 200 |
 | 11 Nexus Forge | Protoss | 200 |
 | 11 Pool | Zerg | 180 |
-| 12 Hatch | Zerg | 180 |
+| 12 Hatch | Zerg | 240 |
 | 12 Nexus | Protoss | 200 |
 | 12 Nexus Forge | Protoss | 200 |
 | 12 Pool | Zerg | 180 |
 | 13 CC | Terran | 200 |
-| 13 Hatch | Zerg | 180 |
+| 13 Hatch | Zerg | 240 |
 | 13 Nexus | Protoss | 200 |
 | 13 Nexus Forge | Protoss | 200 |
 | 13 Pool | Zerg | 180 |
 | 14 CC | Terran | 200 |
-| 14 Hatch | Zerg | 180 |
+| 14 Hatch | Zerg | 240 |
 | 15 CC | Terran | 600 |
 | 15 CC Academy | Terran | 600 |
 | 15 CC Fact | Terran | 600 |
@@ -863,9 +871,11 @@ Each opener's detector commits its decision once the replay passes this second �
 | 22 Nexus | Protoss | 330 |
 | 23 Nexus | Protoss | 330 |
 | 3 Fact Expand | Terran | 600 |
+| 3 Hatch before Pool | Zerg | 240 |
 | 3 Port Valkyrie | Terran | 600 |
 | 3 Port Wraith | Terran | 600 |
 | 4 Fact Expand | Terran | 600 |
+| 4 Hatch before Pool | Zerg | 240 |
 | 4 Pool | Zerg | 60 |
 | 5 Fact Expand | Terran | 600 |
 | 5 Pool | Zerg | 180 |
@@ -877,7 +887,7 @@ Each opener's detector commits its decision once the replay passes this second �
 | 9 Gas 11 Pool | Zerg | 180 |
 | 9 Gas 8 Pool | Zerg | 180 |
 | 9 Gas 9 Pool | Zerg | 180 |
-| 9 Hatch | Zerg | 150 |
+| 9 Hatch | Zerg | 240 |
 | 9 Pool | Zerg | 180 |
 | 9 Pool 9 Hatch | Zerg | 180 |
 | 9 Pool into Hatch | Zerg | 180 |

@@ -459,7 +459,7 @@ func (s *LibStore) ListFeaturingPlayerPatternRows(ctx context.Context, replayIDs
 }
 
 // contradictsOpener spots an "N Hatch Hydra" tag on a game whose build is named after an earlier tech, such as
-// "Overpool into 3 Hatch Spire".
+// "Overpool into 3 Hatch Muta".
 func contradictsOpener(r *library.Replay, tag *library.Marker, key string) bool {
 	if !strings.HasPrefix(key, "nhatch_") {
 		return false

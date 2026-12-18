@@ -143,6 +143,10 @@ func MatchNthBuild(subject string, n int) FactMatcher {
 	return FactMatcher{Kind: cmdenrich.KindMakeBuilding, Subject: subject, OccurrenceIndex: n}
 }
 
+func MatchUpgrade(upgrade string) FactMatcher {
+	return FactMatcher{Kind: cmdenrich.KindUpgrade, Subject: upgrade, OccurrenceIndex: 1}
+}
+
 func MatchFirstProduce(unit string) FactMatcher {
 	return FactMatcher{Kind: cmdenrich.KindMakeUnit, Subject: unit, OccurrenceIndex: 1}
 }

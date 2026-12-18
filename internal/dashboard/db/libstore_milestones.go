@@ -59,6 +59,10 @@ func (s *LibStore) ListGameMilestones(_ context.Context, replayID int64, bases m
 			continue
 		}
 		defs, line := milestones.For(r, ordinal, matchup)
+		plan, hasPlan := milestones.Plan(r, ordinal)
+		if hasPlan {
+			defs = plan.WithHatcheries(defs)
+		}
 		comparable := line != "" || pro.Comparable(matchup, milestones.Opener(r, ordinal))
 		timings := milestones.MeasureBases(r, ordinal, defs, basesOf(r, ordinal, bases))
 		usual := s.usualMilestones(r.Players[i].Key, replayID, matchup, line, defs, timings)
@@ -78,6 +82,11 @@ func (s *LibStore) ListGameMilestones(_ context.Context, replayID int64, bases m
 			row.Kind = kindName(m.Kind, row.Subject)
 			if rng, ok := proRange(pro, matchup, line, m.Key, t.Variant); ok && comparable {
 				row.Pro = &rng
+			}
+			if m.Kind == milestones.KindHatchery {
+				if rng, ok := plan.Range(matchup, m.Key); ok {
+					row.Pro = &rng
+				}
 			}
 			if rng, reordered, ok := pro.Reordered(matchup, line, m.Key, seconds); reordered && comparable {
 				row.Pro = nil

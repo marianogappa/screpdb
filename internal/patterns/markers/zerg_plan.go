@@ -13,8 +13,8 @@ import (
 // Hydralisks were made for. A Hydralisk build researches their own upgrades first.
 const lurkerResearchGrace = 15
 
-// ZergPlan follows what a Zerg opening led to: the first tech and how many Hatcheries stood behind it. Players
-// count those when they commit to the tech, so later Hatcheries, however soon, do not change the name.
+// ZergPlan follows what an opening led to: the first tech and how many Hatcheries stood behind it when that
+// tech started. Later Hatcheries, however soon, do not change the name.
 type ZergPlan struct{ first map[string]int }
 
 // ObserveCommand also reads the order to morph a Lair, which no other marker needs and Classify leaves out.
@@ -57,18 +57,20 @@ func (p *ZergPlan) Name(matchup string, hatcheries []int) string {
 	}
 	spire, hasSpire := p.first[subjSpire]
 	den, hasDen := p.first[subjHydraliskDen]
-	lair, hasLair := p.first[subjLair]
 	if hasSpire && (!hasDen || spire < den) {
-		if hasLair {
-			spire = min(spire, lair)
+		muta, madeMutas := p.first[subjMutalisk]
+		hydra, madeHydras := p.first[subjHydralisk]
+		// Against Protoss a Spire behind three or more Hatcheries is for Scourge first, so its Mutas do not name the plan.
+		scourgeFirst := before(spire) >= 3 && MatchupAdmits([]string{"PvZ"}, matchup, "1v1")
+		switch {
+		case madeMutas && !scourgeFirst:
+			return fmt.Sprintf("%d Hatch Muta", before(spire))
+		// A Spire that made no Mutalisks before the Hydras answered air, and the army it led to is Hydras.
+		case madeHydras && (!madeMutas || hydra < muta):
+			return fmt.Sprintf("%d Hatch Hydra", before(hydra))
 		}
-		n := before(spire)
-		_, madeMutas := p.first[subjMutalisk]
-		// Against Protoss a Spire behind three or more Hatcheries is for Scourge first, and is named after the Spire.
-		if !madeMutas || n >= 3 && MatchupAdmits([]string{"PvZ"}, matchup, "1v1") {
-			return fmt.Sprintf("%d Hatch Spire", n)
-		}
-		return fmt.Sprintf("%d Hatch Muta", n)
+		// Until Mutas or Hydras show, the Spire alone does not say which plan it was.
+		return ""
 	}
 	if !hasDen {
 		return ""
@@ -77,6 +79,7 @@ func (p *ZergPlan) Name(matchup string, hatcheries []int) string {
 	if !ok {
 		return ""
 	}
+	lair, hasLair := p.first[subjLair]
 	research, researched := p.first[models.TechLurkerAspect]
 	if _, made := p.first[subjLurker]; made && researched && hasLair && research <= hydra+lurkerResearchGrace {
 		return fmt.Sprintf("%d Hatch Lurker", before(min(lair, den)))

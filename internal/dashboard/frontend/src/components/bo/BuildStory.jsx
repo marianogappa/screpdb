@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getResourceIcon, getUnitIcon, getUpgradeIcon } from '../../lib/gameAssets';
 import { useT } from '../../lib/i18nContext';
-import { NAMED_MISS_SECONDS, VERDICT, YOU, buildSteps, clump, elasticScale, foeTimings, packRows, shortName, variation } from '../../lib/boStory';
+import { FOE, NAMED_MISS_SECONDS, VERDICT, YOU, buildSteps, clump, elasticScale, foeTimings, packRows, unitName, variation } from '../../lib/boStory';
 import Eyes from '../charts/Eyes';
 import { Axis, HoverLines, hoverTimes } from '../charts/TimeAxis';
 import BuildMap from './BuildMap';
@@ -42,8 +42,14 @@ function ReasonPic({ kind, name, race }) {
   if (kind === 'gasShort') return <Pic name="" src={getResourceIcon('gas', race)} badge="supply" />;
   const key = String(race || '').toLowerCase();
   const subject = { workers: WORKER_OF[key], mined: WORKER_OF[key], steal: GAS_OF[key], attacked: HALL_OF[key] }[kind] || name;
-  return <Pic name={subject} color={kind === 'saw' ? undefined : YOU} badge={kind} />;
+  return <Pic name={subject} color={{ saw: undefined, rush: FOE }[kind] ?? YOU} badge={kind} />;
 }
+
+const RUSH_LABEL = {
+  zergling_rush: 'events.zerglingRush', bunker_rush: 'events.bunkerRush', cannon_rush: 'events.cannonRush',
+  proxy_gate: 'events.proxyGateway', proxy_rax: 'events.proxyBarracks', proxy_factory: 'events.proxyFactory', proxy_starport: 'events.proxyStarport',
+};
+const reasonWord = (t, e) => (e.kind === 'rush' ? t(RUSH_LABEL[e.word] || 'events.rush') : t(`chart.bo.why.${e.word || e.kind}`));
 
 const tens = (n) => Math.round(n / 10) * 10;
 const SPAN_TEXT = {
@@ -53,8 +59,8 @@ const SPAN_TEXT = {
   gasShort: (t, n) => t('chart.bo.why.gasShort', { seconds: Math.round(n.size) }),
   steal: (t) => t('chart.bo.why.steal'),
   attacked: (t) => t('chart.bo.why.attacked'),
-  building: (t, n) => t('chart.bo.why.building', { name: shortName(n.name) }),
-  busy: (t, n) => t('chart.bo.why.busy', { name: shortName(n.name) }),
+  building: (t, n) => t('chart.bo.why.building', { name: unitName(t, n.name) }),
+  busy: (t, n) => t('chart.bo.why.busy', { name: unitName(t, n.name) }),
 };
 
 function useWidth() {
@@ -74,7 +80,7 @@ function Variation({ variation: v }) {
   return (
     <p className="bst-sub">
       <em>{t('chart.bo.variation')}</em>
-      {v.extras.map((e) => <span key={e.name}><b>{e.count > 0 ? '+' : '−'}{Math.abs(e.count)}</b><img src={unitIcon(e.name, YOU)} alt={e.name} title={e.name} /></span>)}
+      {v.extras.map((e) => <span key={e.name}><b>{e.count > 0 ? '+' : '−'}{Math.abs(e.count)}</b><img src={unitIcon(e.name, YOU)} alt={unitName(t, e.name)} title={unitName(t, e.name)} /></span>)}
       {t('chart.bo.variation.before')} <img src={iconOf(v.before, YOU)} alt={v.before.name} title={v.before.name} />
     </p>
   );
@@ -137,9 +143,9 @@ function Reasons({ events, x, top, race, onHover }) {
     }
     return (
       <div key={i} className="bst-line is-reason" style={style}>
-        <Made x={x} item={e} tip={e.units.map((u) => shortName(u.name)).join(', ')} onHover={onHover}>
+        <Made x={x} item={e} tip={e.units.map((u) => unitName(t, u.name)).join(', ')} onHover={onHover}>
           {e.units.map((u) => <React.Fragment key={u.name}><ReasonPic kind={e.kind} name={u.name} /><Count n={u.count} /></React.Fragment>)}
-          <span className="bst-word">{t(`chart.bo.why.${e.word || e.kind}`)}</span>
+          <span className="bst-word">{reasonWord(t, e)}</span>
         </Made>
       </div>
     );
@@ -174,6 +180,7 @@ function Step({ step, race, x, top, linked, open, onToggle, onHover }) {
 const rowsOf = (items) => Math.max(0, ...items.map((m) => m.row + 1));
 
 function Timeline({ you, foe, minor, name, race, foeName }) {
+  const t = useT();
   const [ref, width] = useWidth();
   const [open, setOpen] = useState(() => new Set());
   const [hover, setHover] = useState(null);
@@ -183,7 +190,7 @@ function Timeline({ you, foe, minor, name, race, foeName }) {
     return next;
   });
   const withDone = (s) => ({ ...s, done: s.second + s.build });
-  const mine = you.filter((s) => s.second <= LAST_SECOND).map(withDone).sort((a, b) => a.done - b.done);
+  const mine = you.filter((s) => s.second <= LAST_SECOND).map(withDone).sort((a, b) => a.second - b.second);
   const theirs = foe.filter((s) => mine.some((m) => m.id === s.answers)).map(withDone);
   const end = Math.max(300, ...mine.flatMap((s) => [s.done, s.band ? s.band.hi + s.build : 0]), ...theirs.map((s) => s.done)) + 5;
   const ticks = [];
@@ -220,7 +227,7 @@ function Timeline({ you, foe, minor, name, race, foeName }) {
           <div className="bst-track" style={{ height: y }}>
             {placedExtras.map((m, i) => (
               <div key={i} className="bst-line bst-extra" style={{ top: m.top }}>
-                <Made x={x} item={m} tip={shortName(m.name)} onHover={setHover}><Pic name={m.name} color={YOU} /><Count n={m.count} /></Made>
+                <Made x={x} item={m} tip={unitName(t, m.name)} onHover={setHover}><Pic name={m.name} color={YOU} /><Count n={m.count} /></Made>
               </div>
             ))}
             {placedSteps.map(({ step, top, events }) => (
@@ -255,8 +262,8 @@ function Timeline({ you, foe, minor, name, race, foeName }) {
 
 export default function BuildStory({ title, variants, group, milestones, foe, foeGroup, foeMilestones, reference, switcher, map }) {
   const t = useT();
-  const you = useMemo(() => buildSteps(t, group, milestones, reference), [group, milestones, reference]);
-  const foeSteps = useMemo(() => foeTimings(you, buildSteps(t, foeGroup, foeMilestones, 'pro'), milestones), [you, foeGroup, foeMilestones, milestones]);
+  const you = useMemo(() => buildSteps(t, group, milestones, reference), [t, group, milestones, reference]);
+  const foeSteps = useMemo(() => foeTimings(t, you, buildSteps(t, foeGroup, foeMilestones, 'pro'), milestones), [t, you, foeGroup, foeMilestones, milestones]);
   const minor = useMemo(() => (group.made || []).map((m) => ({ second: m.second, name: m.subject, done: m.done })), [group]);
   return (
     <div className={`bst is-${reference}`}>

@@ -338,6 +338,15 @@ const playerGameSummarySignalParts = (player, gameEvents) => {
       className: 'workflow-pattern-pill workflow-pattern-pill-strong',
     });
   }
+  if (playerIsActorForGameEventTypes(events, pid, ['zergling_rush'])) {
+    positive.push({
+      event: pillEvent(events, pid, ['zergling_rush']),
+      key: `ge-zergling-rush-${pid}`,
+      icon: getUnitIcon('zergling'),
+      label: t('events.zerglingRush'),
+      className: 'workflow-pattern-pill workflow-pattern-pill-strong',
+    });
+  }
   if (playerIsActorForGameEventTypes(events, pid, ['proxy_gate'])) {
     positive.push({
       event: pillEvent(events, pid, ['proxy_gate']),
@@ -865,6 +874,12 @@ const nukeSentence = (event) => {
 };
 
 const RECALL_WORKERS_WORTH_NAMING = 5;
+const RUSH_WORKERS_WORTH_NAMING = 3;
+
+const rushOutcomeSuffix = (event) => {
+  const workers = Number(event?.outcome?.workers) || 0;
+  return workers >= RUSH_WORKERS_WORTH_NAMING ? t('events.rush.killedWorkers', { count: workers }) : '';
+};
 
 const DROP_RESULT_KEYS = {
   traded_well: 'events.drop.tradedWell',
@@ -1086,7 +1101,7 @@ const gameEventLeadDescription = (event, registry) => {
   }
   if (RUSH_SENTENCE_KEYS[eventType]) {
     const kind = RUSH_SENTENCE_KEYS[eventType];
-    if (actor && target) return t(`events.sentence.${kind}`, { actor, target });
+    if (actor && target) return t(`events.sentence.${kind}`, { actor, target }) + rushOutcomeSuffix(event);
     if (actor && location) return t(`events.sentence.${kind}At`, { actor, location });
     if (actor) return t(`events.sentence.${kind}NoTarget`, { actor });
     return t('events.rush');
@@ -1808,7 +1823,11 @@ const renderGameEventLeadDescription = (event, registry, playerRaceByID) => {
   }
   if (RUSH_SENTENCE_KEYS[eventType]) {
     const kind = RUSH_SENTENCE_KEYS[eventType];
-    if (actorName && targetName) return fill(`events.sentence.${kind}`, { actor: actorSpan, target: targetSpan });
+    if (actorName && targetName) {
+      const sentence = fill(`events.sentence.${kind}`, { actor: actorSpan, target: targetSpan });
+      const suffix = rushOutcomeSuffix(event);
+      return suffix ? <>{sentence}{suffix}</> : sentence;
+    }
     if (actorName && location) return fill(`events.sentence.${kind}At`, { actor: actorSpan, location });
     if (actorName) return fill(`events.sentence.${kind}NoTarget`, { actor: actorSpan });
     return t('events.rush');

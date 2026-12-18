@@ -373,6 +373,9 @@ var rushUnits = map[string]string{
 	"proxy_gate": "Gateway", "proxy_rax": "Barracks", "proxy_factory": "Factory", "proxy_starport": "Starport",
 }
 
+// RushUnit is the unit or building a rush game event is told with.
+func RushUnit(eventType string) string { return rushUnits[eventType] }
+
 func IsRush(eventType string) bool {
 	_, ok := rushUnits[eventType]
 	return ok

@@ -142,6 +142,18 @@ func zergGasPoolBO(gasSupply, poolSupply, gasSec, poolSec int) Marker {
 	}
 }
 
+// replacedHatcherySeconds is under the shortest gap progamers leave between two Hatcheries before a Pool, 23s.
+const replacedHatcherySeconds = 15
+
+// hatchFirstDeadline leaves room for a Spawning Pool placed after a third Hatchery.
+const hatchFirstDeadline = 240
+
+var (
+	threeHatchBeforePool    = NthDistinctBuildBeforeAll(subjHatchery, 2, replacedHatcherySeconds, []string{subjSpawningPool})
+	notThreeHatchBeforePool = Not(threeHatchBeforePool)
+	fourHatchBeforePool     = NthDistinctBuildBeforeAll(subjHatchery, 3, replacedHatcherySeconds, []string{subjSpawningPool})
+)
+
 // zergHatchBO builds one rung of the hatch-first ladder, keyed on the exact
 // Drone-morph count so the rungs are mutually exclusive by construction.
 func zergHatchBO(supply, hatchSec int) Marker {
@@ -158,8 +170,9 @@ func zergHatchBO(supply, hatchSec int) Marker {
 			Not(BuildBefore(subjExtractor, subjHatchery)),
 			Not(BuildBefore(subjSpawningPool, subjHatchery)),
 			Not(BuildBefore(subjEvolutionChamber, subjHatchery)),
+			notThreeHatchBeforePool,
 		),
-		RuleDeadline: 180,
+		RuleDeadline: hatchFirstDeadline,
 		Expert: []ExpertEvent{
 			{
 				Key:          "Hatchery",
@@ -860,9 +873,11 @@ func allMarkers() []Marker {
 			Not(ninePoolIntoSpeed),
 			Not(BuildBefore(subjHatchery, subjExtractor)),
 		)),
-		// Ladder MMR≥2000 n=1006, Extractor p10/50/90 = 73/74/78.
+		// Ladder MMR≥2000 n=1006, Extractor p10/50/90 = 73/74/78. Speed, n=835, p10/50/90 = 123/127/156:
+		// most start it on the first 100 gas, a fifth about half a minute later.
 		zergNinePoolBO("9 Pool into Speed", "bo_9_pool_speed", ninePoolIntoSpeed,
-			ExpertEvent{Key: "Extractor", Match: MatchBuild(subjExtractor), TargetSecond: 74, Tolerance: Asym(2, 4)}),
+			ExpertEvent{Key: "Extractor", Match: MatchBuild(subjExtractor), TargetSecond: 74, Tolerance: Asym(2, 4)},
+			ExpertEvent{Key: "Zergling Speed", Match: MatchUpgrade(models.UpgradeMetabolicBoostZerglingSpeed), TargetSecond: 127, Tolerance: Asym(4, 29)}),
 		// Ladder MMR≥2000 n=645, Hatchery p10/50/90 = 129/132/142.
 		zergNinePoolBO("9 Pool into Hatch", "bo_9_pool_then_hatch", BuildBefore(subjHatchery, subjExtractor),
 			ExpertEvent{Key: "Hatchery", Match: MatchBuild(subjHatchery), TargetSecond: 132, Tolerance: Asym(3, 10)}),
@@ -1017,8 +1032,9 @@ func allMarkers() []Marker {
 				Not(ProduceCountAtLeastBeforeBuild(subjOverlord, subjHatchery, 2)),
 				Not(BuildBefore(subjSpawningPool, subjHatchery)),
 				Not(BuildBefore(subjEvolutionChamber, subjHatchery)),
+				notThreeHatchBeforePool,
 			),
-			RuleDeadline: 150,
+			RuleDeadline: hatchFirstDeadline,
 			// unmeasured legacy (n=4)
 			Expert: []ExpertEvent{
 				{
@@ -1053,8 +1069,9 @@ func allMarkers() []Marker {
 				Not(BuildBefore(subjExtractor, subjHatchery)),
 				Not(BuildBefore(subjSpawningPool, subjHatchery)),
 				Not(BuildBefore(subjEvolutionChamber, subjHatchery)),
+				notThreeHatchBeforePool,
 			),
-			RuleDeadline: 180,
+			RuleDeadline: hatchFirstDeadline,
 			// unmeasured legacy (n=2)
 			Expert: []ExpertEvent{
 				{
@@ -1085,8 +1102,9 @@ func allMarkers() []Marker {
 				ProduceCountBeforeBuild(subjOverlord, subjHatchery, 1),
 				Not(BuildBefore(subjSpawningPool, subjHatchery)),
 				Not(BuildBefore(subjEvolutionChamber, subjHatchery)),
+				notThreeHatchBeforePool,
 			),
-			RuleDeadline: 180,
+			RuleDeadline: hatchFirstDeadline,
 			// unmeasured legacy (n=3)
 			Expert: []ExpertEvent{
 				{
@@ -1117,8 +1135,9 @@ func allMarkers() []Marker {
 				ProduceCountBeforeBuild(subjOverlord, subjHatchery, 1),
 				Not(BuildBefore(subjSpawningPool, subjHatchery)),
 				Not(BuildBefore(subjEvolutionChamber, subjHatchery)),
+				notThreeHatchBeforePool,
 			),
-			RuleDeadline: 180,
+			RuleDeadline: hatchFirstDeadline,
 			// unmeasured legacy (n=2)
 			Expert: []ExpertEvent{
 				{
@@ -1149,8 +1168,9 @@ func allMarkers() []Marker {
 				ProduceCountBeforeBuild(subjOverlord, subjHatchery, 1),
 				Not(BuildBefore(subjSpawningPool, subjHatchery)),
 				Not(BuildBefore(subjEvolutionChamber, subjHatchery)),
+				notThreeHatchBeforePool,
 			),
-			RuleDeadline: 180,
+			RuleDeadline: hatchFirstDeadline,
 			// unmeasured legacy (n=0)
 			Expert: []ExpertEvent{
 				{
@@ -1170,6 +1190,52 @@ func allMarkers() []Marker {
 			GamesList:     &Pill{Label: "13 Hatch", IconKey: "hatchery"},
 		},
 		zergHatchBO(14, 110), // unmeasured (n=1)
+		{
+			Name:        "3 Hatch before Pool",
+			PatternName: "Build Order: 3 Hatch before Pool",
+			FeatureKey:  "bo_3_hatch_before_pool",
+			Race:        RaceZerg,
+			Kind:        KindInitialBuildOrder,
+			Rule: All(
+				ProduceCountAtLeastBeforeBuild(subjDrone, subjHatchery, 5),
+				Not(BuildBefore(subjExtractor, subjHatchery)),
+				Not(BuildBefore(subjEvolutionChamber, subjHatchery)),
+				threeHatchBeforePool,
+				Not(fourHatchBeforePool),
+			),
+			RuleDeadline: hatchFirstDeadline,
+			// Ladder MMR≥2000 ZvP and ZvT n=64, p10/50/90: Hatchery 92/99/106, Hatchery 125/136/144, Pool 147/155/170.
+			Expert: []ExpertEvent{
+				{Key: "Hatchery", Match: MatchBuild(subjHatchery), TargetSecond: 99, Tolerance: Asym(7, 7)},
+				{Key: "Third Hatchery", Match: MatchNthBuild(subjHatchery, 2), TargetSecond: 136, Tolerance: Asym(11, 8)},
+				{Key: "Spawning Pool", Match: MatchBuild(subjSpawningPool), TargetSecond: 155, Tolerance: Asym(8, 15)},
+			},
+			SummaryPlayer: &Pill{Label: "3 Hatch before Pool", IconKey: "hatchery"},
+			GamesList:     &Pill{Label: "3 Hatch before Pool", IconKey: "hatchery"},
+		},
+		{
+			Name:        "4 Hatch before Pool",
+			PatternName: "Build Order: 4 Hatch before Pool",
+			FeatureKey:  "bo_4_hatch_before_pool",
+			Race:        RaceZerg,
+			Kind:        KindInitialBuildOrder,
+			Rule: All(
+				ProduceCountAtLeastBeforeBuild(subjDrone, subjHatchery, 5),
+				Not(BuildBefore(subjExtractor, subjHatchery)),
+				Not(BuildBefore(subjEvolutionChamber, subjHatchery)),
+				fourHatchBeforePool,
+			),
+			RuleDeadline: hatchFirstDeadline,
+			// Unmeasured: 10 ladder games, the only two at MMR≥2000 by one progamer (Hatchery 95, 140, 164, Pool 189).
+			Expert: []ExpertEvent{
+				{Key: "Hatchery", Match: MatchBuild(subjHatchery), TargetSecond: 95, Tolerance: Asym(7, 7)},
+				{Key: "Third Hatchery", Match: MatchNthBuild(subjHatchery, 2), TargetSecond: 140, Tolerance: Asym(11, 8)},
+				{Key: "Fourth Hatchery", Match: MatchNthBuild(subjHatchery, 3), TargetSecond: 164, Tolerance: Asym(11, 8)},
+				{Key: "Spawning Pool", Match: MatchBuild(subjSpawningPool), TargetSecond: 189, Tolerance: Asym(8, 15)},
+			},
+			SummaryPlayer: &Pill{Label: "4 Hatch before Pool", IconKey: "hatchery"},
+			GamesList:     &Pill{Label: "4 Hatch before Pool", IconKey: "hatchery"},
+		},
 		// Protoss openers, mutually exclusive within (Protoss, matchup) by build-order
 		// topology — each requires its defining building before the others'.
 

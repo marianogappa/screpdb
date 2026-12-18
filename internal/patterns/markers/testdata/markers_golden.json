@@ -172,7 +172,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: 10 Gas 9 Pool",
-        "value": "{\"expert_actuals\":[{\"second\":83,\"found\":true},{\"second\":86,\"found\":true}],\"label\":\"10 Gas 9 Pool into 1 Hatch Muta\"}"
+        "value": "{\"expert_actuals\":[{\"second\":83,\"found\":true},{\"second\":86,\"found\":true}],\"label\":\"10 Gas 9 Pool into 2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 0,
@@ -365,7 +365,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: 11 Pool",
-        "value": "{\"expert_actuals\":[{\"second\":82,\"found\":true},{\"second\":134,\"found\":true}],\"label\":\"11 Pool into 2 Hatch Spire\"}"
+        "value": "{\"expert_actuals\":[{\"second\":82,\"found\":true},{\"second\":134,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -534,7 +534,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "Build Order: 9 Pool into Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":61,\"found\":true},{\"second\":113,\"found\":true},{\"second\":126,\"found\":true}],\"label\":\"9 Pool into 2 Hatch Spire\"}"
+        "value": "{\"expert_actuals\":[{\"second\":61,\"found\":true},{\"second\":113,\"found\":true},{\"second\":126,\"found\":true}]}"
       }
     ]
   },
@@ -1293,7 +1293,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: 9 Pool into Speed",
-        "value": "{\"expert_actuals\":[{\"second\":62,\"found\":true},{\"second\":76,\"found\":true},{\"second\":115,\"found\":true}],\"label\":\"9 Pool into 2 Hatch Hydra\"}"
+        "value": "{\"expert_actuals\":[{\"second\":62,\"found\":true},{\"second\":76,\"found\":true},{\"second\":115,\"found\":true},{\"second\":127,\"found\":true}],\"label\":\"9 Pool into 2 Hatch Hydra\"}"
       },
       {
         "replay_player_id": 0,
@@ -1347,7 +1347,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "Build Order: 9 Pool into Speed",
-        "value": "{\"expert_actuals\":[{\"second\":62,\"found\":true},{\"second\":75,\"found\":true},{\"second\":115,\"found\":true}],\"label\":\"9 Pool into 2 Hatch Hydra\"}"
+        "value": "{\"expert_actuals\":[{\"second\":62,\"found\":true},{\"second\":75,\"found\":true},{\"second\":115,\"found\":true},{\"second\":157,\"found\":true}],\"label\":\"9 Pool into 2 Hatch Hydra\"}"
       },
       {
         "replay_player_id": 1,
@@ -1381,7 +1381,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "Build Order: 9 Pool into Speed",
-        "value": "{\"expert_actuals\":[{\"second\":62,\"found\":true},{\"second\":75,\"found\":true},{\"second\":114,\"found\":true}],\"label\":\"9 Pool into 2 Hatch Hydra\"}"
+        "value": "{\"expert_actuals\":[{\"second\":62,\"found\":true},{\"second\":75,\"found\":true},{\"second\":114,\"found\":true},{\"second\":127,\"found\":true}],\"label\":\"9 Pool into 2 Hatch Hydra\"}"
       },
       {
         "replay_player_id": 1,
@@ -1935,8 +1935,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 11 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":95,\"found\":true},{\"second\":157,\"found\":true}],\"label\":\"11 Hatch into 3 Hatch Lurker\"}"
+        "pattern_name": "Build Order: 3 Hatch before Pool",
+        "value": "{\"expert_actuals\":[{\"second\":95,\"found\":true},{\"second\":143,\"found\":true},{\"second\":157,\"found\":true}],\"label\":\"3 Hatch before Pool into 3 Hatch Lurker\"}"
       },
       {
         "replay_player_id": 0,
@@ -2209,7 +2209,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "Build Order: Overpool",
-        "value": "{\"expert_actuals\":[{\"second\":71,\"found\":true},{\"second\":125,\"found\":true}],\"label\":\"Overpool into 3 Hatch Spire\"}"
+        "value": "{\"expert_actuals\":[{\"second\":71,\"found\":true},{\"second\":125,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -2725,8 +2725,8 @@
       },
       {
         "replay_player_id": 6,
-        "pattern_name": "Build Order: 10 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":84,\"found\":true},{\"second\":164,\"found\":true}],\"label\":\"10 Hatch into 3 Hatch Muta\"}"
+        "pattern_name": "Build Order: 3 Hatch before Pool",
+        "value": "{\"expert_actuals\":[{\"second\":84,\"found\":true},{\"second\":132,\"found\":true},{\"second\":164,\"found\":true}],\"label\":\"3 Hatch before Pool into 5 Hatch Muta\"}"
       },
       {
         "replay_player_id": 6,
@@ -2871,7 +2871,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: 13 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":102,\"found\":true},{\"second\":121,\"found\":true}],\"label\":\"13 Hatch into 2 Hatch Spire\"}"
+        "value": "{\"expert_actuals\":[{\"second\":102,\"found\":true},{\"second\":121,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -3078,7 +3078,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: Overpool",
-        "value": "{\"expert_actuals\":[{\"second\":72,\"found\":true},{\"second\":125,\"found\":true}],\"label\":\"Overpool into 3 Hatch Spire\"}"
+        "value": "{\"expert_actuals\":[{\"second\":72,\"found\":true},{\"second\":125,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -3117,7 +3117,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: Overpool",
-        "value": "{\"expert_actuals\":[{\"second\":73,\"found\":true},{\"second\":127,\"found\":true}],\"label\":\"Overpool into 3 Hatch Spire\"}"
+        "value": "{\"expert_actuals\":[{\"second\":73,\"found\":true},{\"second\":127,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -3156,7 +3156,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: Overpool",
-        "value": "{\"expert_actuals\":[{\"second\":72,\"found\":true},{\"second\":124,\"found\":true}],\"label\":\"Overpool into 3 Hatch Spire\"}"
+        "value": "{\"expert_actuals\":[{\"second\":72,\"found\":true},{\"second\":124,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -3249,7 +3249,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: 9 Pool into Speed",
-        "value": "{\"expert_actuals\":[{\"second\":62,\"found\":true},{\"second\":74,\"found\":true},{\"second\":115,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":62,\"found\":true},{\"second\":74,\"found\":true},{\"second\":115,\"found\":true},{\"second\":126,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -3293,7 +3293,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: 9 Pool into Speed",
-        "value": "{\"expert_actuals\":[{\"second\":61,\"found\":true},{\"second\":75,\"found\":true},{\"second\":113,\"found\":true}],\"label\":\"9 Pool into 3 Hatch Hydra\"}"
+        "value": "{\"expert_actuals\":[{\"second\":61,\"found\":true},{\"second\":75,\"found\":true},{\"second\":113,\"found\":true},{\"second\":126,\"found\":true}],\"label\":\"9 Pool into 3 Hatch Hydra\"}"
       },
       {
         "replay_player_id": 0,
@@ -3723,7 +3723,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "Build Order: 12 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":98,\"found\":true},{\"second\":128,\"found\":true}],\"label\":\"12 Hatch into 2 Hatch Muta\"}"
+        "value": "{\"expert_actuals\":[{\"second\":98,\"found\":true},{\"second\":128,\"found\":true}],\"label\":\"12 Hatch into 3 Hatch Muta\"}"
       },
       {
         "replay_player_id": 1,
@@ -3733,7 +3733,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "N Hatch Muta",
-        "value": "{\"label\":\"2 Hatch Muta\"}"
+        "value": "{\"label\":\"3 Hatch Muta\"}"
       },
       {
         "replay_player_id": 1,
@@ -3964,7 +3964,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: 12 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":98,\"found\":true},{\"second\":119,\"found\":true}],\"label\":\"12 Hatch into 2 Hatch Muta\"}"
+        "value": "{\"expert_actuals\":[{\"second\":98,\"found\":true},{\"second\":119,\"found\":true}],\"label\":\"12 Hatch into 3 Hatch Muta\"}"
       },
       {
         "replay_player_id": 0,
@@ -3979,7 +3979,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "N Hatch Muta",
-        "value": "{\"label\":\"2 Hatch Muta\"}"
+        "value": "{\"label\":\"3 Hatch Muta\"}"
       },
       {
         "replay_player_id": 0,
@@ -4243,7 +4243,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "Build Order: 12 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":98,\"found\":true},{\"second\":115,\"found\":true}],\"label\":\"12 Hatch into 2 Hatch Muta\"}"
+        "value": "{\"expert_actuals\":[{\"second\":98,\"found\":true},{\"second\":115,\"found\":true}],\"label\":\"12 Hatch into 3 Hatch Muta\"}"
       },
       {
         "replay_player_id": 1,
@@ -4253,7 +4253,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "N Hatch Muta",
-        "value": "{\"label\":\"2 Hatch Muta\"}"
+        "value": "{\"label\":\"3 Hatch Muta\"}"
       },
       {
         "replay_player_id": 1,
@@ -4566,7 +4566,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "Build Order: 9 Pool into Speed",
-        "value": "{\"expert_actuals\":[{\"second\":68,\"found\":true},{\"second\":80,\"found\":true},{\"second\":120,\"found\":true}],\"label\":\"9 Pool into 1 Hatch Muta\"}"
+        "value": "{\"expert_actuals\":[{\"second\":68,\"found\":true},{\"second\":80,\"found\":true},{\"second\":120,\"found\":true},{\"second\":134,\"found\":true}],\"label\":\"9 Pool into 2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 1,
@@ -4660,7 +4660,7 @@
       {
         "replay_player_id": 4,
         "pattern_name": "Build Order: 9 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":84,\"found\":true},{\"second\":115,\"found\":true}],\"label\":\"9 Hatch into 2 Hatch Spire\"}"
+        "value": "{\"expert_actuals\":[{\"second\":84,\"found\":true},{\"second\":115,\"found\":true}]}"
       },
       {
         "replay_player_id": 4,
@@ -4670,7 +4670,7 @@
       {
         "replay_player_id": 5,
         "pattern_name": "Build Order: 11 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":104,\"found\":true},{\"second\":121,\"found\":true}],\"label\":\"11 Hatch into 3 Hatch Spire\"}"
+        "value": "{\"expert_actuals\":[{\"second\":104,\"found\":true},{\"second\":121,\"found\":true}]}"
       },
       {
         "replay_player_id": 5,
@@ -5383,7 +5383,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: Overpool",
-        "value": "{\"expert_actuals\":[{\"second\":72,\"found\":true},{\"second\":127,\"found\":true}],\"label\":\"Overpool into 2 Hatch Spire\"}"
+        "value": "{\"expert_actuals\":[{\"second\":72,\"found\":true},{\"second\":127,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -5422,7 +5422,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "Build Order: 9 Pool into Speed",
-        "value": "{\"expert_actuals\":[{\"second\":66,\"found\":true},{\"second\":78,\"found\":true},{\"second\":119,\"found\":true}],\"label\":\"9 Pool into 1 Hatch Muta\"}"
+        "value": "{\"expert_actuals\":[{\"second\":66,\"found\":true},{\"second\":78,\"found\":true},{\"second\":119,\"found\":true},{\"second\":134,\"found\":true}],\"label\":\"9 Pool into 2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 2,
@@ -5952,8 +5952,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 13 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":131,\"found\":true},{\"found\":false}],\"label\":\"13 Hatch into 3 Hatch Spire\"}"
+        "pattern_name": "Build Order: 3 Hatch before Pool",
+        "value": "{\"expert_actuals\":[{\"second\":131,\"found\":true},{\"second\":176,\"found\":true},{\"found\":false}],\"label\":\"3 Hatch before Pool into 5 Hatch Hydra\"}"
       },
       {
         "replay_player_id": 1,
@@ -6822,7 +6822,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: Overpool",
-        "value": "{\"expert_actuals\":[{\"second\":72,\"found\":true},{\"second\":125,\"found\":true}],\"label\":\"Overpool into 3 Hatch Spire\"}"
+        "value": "{\"expert_actuals\":[{\"second\":72,\"found\":true},{\"second\":125,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -6851,7 +6851,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: 9 Pool into Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":64,\"found\":true},{\"second\":116,\"found\":true},{\"second\":128,\"found\":true}],\"label\":\"9 Pool into 3 Hatch Spire\"}"
+        "value": "{\"expert_actuals\":[{\"second\":64,\"found\":true},{\"second\":116,\"found\":true},{\"second\":128,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,

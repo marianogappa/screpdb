@@ -12,7 +12,9 @@ const (
 	// leastMargin widens ranges tighter than rounding to whole seconds allows.
 	leastMargin  = 2
 	movedSeconds = 3
-	matchSeconds = 1.5
+	// A range wider than this mixes builds that only share a name, so the ladder's range for the build stands instead.
+	maxSpreadSeconds = 60
+	matchSeconds     = 1.5
 	// untimedMap's fast income gives it openers and timings of its own.
 	untimedMap = "Odyssey"
 )
@@ -177,6 +179,9 @@ func (t *teller) step(b Build, i Item) *Timing {
 	if !ok {
 		return &Timing{NoRange: true}
 	}
+	if r.tooWide() {
+		return &Timing{Why: t.lateFor(i, kind, i.Pro)}
+	}
 	made := t.purchases(kind)
 	due, over := r.due(made, placed)
 	t.moves[i.Key] = move{bases, due - r.Mid}
@@ -193,6 +198,10 @@ func (t *teller) step(b Build, i Item) *Timing {
 		out.Why = t.why(item{kind: kind, due: due, placed: placed, since: since, mid: r.Mid, ref: &r.reference, income: r.income(r.Ref)}, &t.chart)
 	}
 	return out
+}
+
+func (r *stepRange) tooWide() bool {
+	return math.Max(r.High, leastMargin)-math.Min(r.Low, -leastMargin) > maxSpreadSeconds
 }
 
 func (t *Timing) setRange(r *stepRange, due float64) {
@@ -289,7 +298,7 @@ func (t *teller) zergTech(build string, kind uint16, i Item) (out *Timing, due, 
 		return nil, 0, 0, false
 	}
 	r, found := learned().Later[strings.Join([]string{build, t.matchup, strconv.Itoa(int(kind)), strconv.Itoa(t.bases(float64(start)))}, "|")]
-	if !found {
+	if !found || r.tooWide() {
 		return nil, 0, 0, false
 	}
 	due, _ = r.due(t.purchases(kind), float64(start))

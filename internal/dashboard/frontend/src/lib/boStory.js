@@ -1,5 +1,6 @@
 import { matchPlacements, stepSubject, referenceBand } from './buildOrderColumns.js';
 import { milestoneName, unitShortName } from './milestoneLanes.js';
+import { slugKey } from './i18n.js';
 
 export const YOU = '#b9c6da';
 export const FOE = '#6f7682';
@@ -14,6 +15,8 @@ export const mmss = (seconds) => {
 };
 
 export const shortName = (name) => unitShortName(String(name || '')).replace(/^Terran (Siege Tank)/, '$1').replace('Siege Tank', 'Tank').replace('Command Center', 'CC').replace('Cybernetics Core', 'Core').replace('Supply Depot', 'Depot').replace('Engineering Bay', 'E-Bay').replace('Robotics Facility', 'Robo');
+
+export const unitName = (t, name) => shortName(t.server(`server.name.${slugKey(name)}`, String(name || '')));
 
 const stepName = (t, key, kind, subject) => milestoneName(t, key, kind, subject)
   .replace(/^1st /, '').replace(/^(Terran|Protoss|Zerg) (Vehicle|Infantry|Ground|Melee|Missile|Flyer|Ship|Air) /, '').replace('Spider Mines', 'Mines').replace('Tank Siege Mode', 'Siege Mode');
@@ -54,6 +57,9 @@ const explainOnce = (steps) => {
   return steps.map((s) => (silent.has(s.id) ? { ...s, why: null } : s));
 };
 
+// A plan's Hatcheries are counted from the second, so the opening's Hatcheries are its first ones.
+const hatcheryNth = (m) => Number(String(m.id).match(/^ms-hatchery:(\d+)$/)?.[1]) || 0;
+
 // buildSteps is every item on the timeline. The server sends a range of its own for this very game, and the reason an
 // item came late, once the engine has played the game through; until then the fixed range stands.
 export const buildSteps = (t, group, milestones, reference) => {
@@ -62,8 +68,9 @@ export const buildSteps = (t, group, milestones, reference) => {
     const own = e.timing || {};
     const real = realTimes(e, Number(e.actual_second) || 0, e.build_time_seconds);
     const subject = stepSubject(e);
+    const kind = e.research ? 'research' : 'building';
     return {
-      id: `bo-${e.key}`, opening: true, kind: 'building', subject, name: shortName(subject), second: own.start ?? real.second, build: real.build,
+      id: `bo-${e.key}`, opening: true, kind, subject, name: e.research ? shortName(stepName(t, e.key, kind, subject)) : unitName(t, subject), second: own.start ?? real.second, build: real.build,
       band: pro && own.no_range ? null : pro && own.mid ? bandOf(own) : moveBand(referenceBand(e, reference), real.lag),
       moved: (pro && own.moved) || [], why: pro ? own.why : own.usual_why,
     };
@@ -77,7 +84,8 @@ export const buildSteps = (t, group, milestones, reference) => {
       band: pro && own.no_range ? null : pro && own.mid ? bandOf(own) : range ? moveBand(bandOf(range), real.lag + ((pro && own.shift) || 0)) : null,
       why: pro ? own.why : own.usual_why,
     };
-  }).filter((m) => !opening.some((o) => o.subject === m.subject && Math.abs(o.second - m.second) < SAME_THING_SECONDS));
+  }).filter((m) => (hatcheryNth(m) ? hatcheryNth(m) > 1 + opening.filter((o) => o.subject === 'Hatchery').length
+    : !opening.some((o) => o.subject === m.subject && Math.abs(o.second - m.second) < SAME_THING_SECONDS)));
   return explainOnce([...opening, ...afterwards]
     .sort((a, b) => a.second - b.second)
     .map((s) => {
@@ -111,13 +119,13 @@ export const doneOf = (s) => s.second + s.build;
 
 // foeTimings keeps only the opponent timings that answer one of this player's: the counterpart each timing
 // is paired with, and their bases matched one to one with this player's.
-export const foeTimings = (steps, foeSteps, milestones) => {
+export const foeTimings = (t, steps, foeSteps, milestones) => {
   const bases = (list) => list.filter((s) => TOWN_HALLS.has(s.subject));
   const paired = (milestones?.rows || []).filter((r) => r.opponent?.reached).map((r) => {
     const o = r.opponent;
     const mine = steps.find((s) => s.id === `ms-${r.key}`) || steps.find((s) => s.subject === r.subject);
     const real = realTimes(o, o.second, o.build_seconds);
-    return mine && { id: `foe-${r.key}`, answers: mine.id, kind: o.kind, subject: o.subject, name: shortName(unitShortName(o.subject)), second: real.second, build: real.build };
+    return mine && { id: `foe-${r.key}`, answers: mine.id, kind: o.kind, subject: o.subject, name: unitName(t, o.subject), second: real.second, build: real.build };
   });
   const theirBases = bases(foeSteps);
   return [

@@ -488,6 +488,7 @@ type workflowMarkerPlayer struct {
 type workflowMarkerEvent struct {
 	Key                   string `json:"key"`     // e.g. "Spawning Pool"
 	Subject               string `json:"subject"` // canonical unit/building name for icon lookup (e.g. "Zergling")
+	Research              bool   `json:"research,omitempty"`
 	TargetSecond          int64  `json:"target_second"`
 	ToleranceEarlySeconds int64  `json:"tolerance_early_seconds"`
 	ToleranceLateSeconds  int64  `json:"tolerance_late_seconds"`

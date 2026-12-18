@@ -41,11 +41,15 @@ export const upgradeShortName = (name) => {
 
 export const unitShortName = (name) => String(name || '').replace(/\s*\([^)]*\)\s*$/, '');
 
+const ordinalSuffix = (n) => ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th');
+
 export const milestoneName = (t, key, kind, subject) => {
   if (key === 'natural') return t('events.base.natural');
   if (key === 'third') return t('chart.milestones.third');
   if (key === 'fourth') return t('chart.milestones.fourth');
   const unit = t.server(`server.name.${slugKey(subject)}`, subject);
+  const nth = Number(String(key).match(/^hatchery:(\d+)$/)?.[1]);
+  if (nth) return t('chart.ordinal.unit', { n: nth, suffix: t(`chart.ordinal.${ordinalSuffix(nth)}`), unit: unitShortName(unit) });
   if (kind === 'research') return upgradeShortName(unit);
   if (kind !== 'unit') return unit;
   return t('chart.ordinal.unit', { n: 1, suffix: t('chart.ordinal.st'), unit: unitShortName(unit) });
