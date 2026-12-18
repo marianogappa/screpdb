@@ -76,3 +76,11 @@ test("a plan's Hatcheries leave out the ones the opening times, however close", 
   const steps = buildSteps(t, { feature_key: 'bo', events: [hatch('Hatchery', 108), hatch('Third Hatchery', 143)] }, { rows: [row(2, 108), row(3, 143), row(4, 166)] }, 'pro');
   assert.deepEqual(steps.map((s) => s.id), ['bo-Hatchery', 'bo-Third Hatchery', 'ms-hatchery:4']);
 });
+
+test('opening steps are named in the reader\'s language, like the later steps', () => {
+  const ko = Object.assign((k) => k, { server: (k, f) => ({ 'server.name.supply_depot': '서플라이', 'server.name.spawning_pool': '스포닝 풀' }[k] ?? f) });
+  const names = buildSteps(ko, { feature_key: 'bo', events: [{ ...forge, key: 'Supply Depot', subject: 'Supply Depot' }, { ...forge, key: 'Spawning Pool', subject: 'Spawning Pool' }, forge] }, null, 'pro').map((s) => s.name);
+  assert.deepEqual(names.sort(), ['Forge', '서플라이', '스포닝 풀'].sort());
+  const en = buildSteps(t, { feature_key: 'bo', events: [{ ...forge, key: 'Supply Depot', subject: 'Supply Depot' }] }, null, 'pro');
+  assert.equal(en[0].name, 'Depot');
+});
