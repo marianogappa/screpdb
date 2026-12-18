@@ -136,6 +136,20 @@ var branchBuildings = map[byte][]string{
 
 const branchSep = "@"
 
+// earlyBranch splits an opener whose progamer games come at two speeds: by the time its subject goes down.
+type earlyBranch struct {
+	subject string
+	before  int
+}
+
+const EarlyGateway = "early Gateway"
+
+// earlyBranches are named by what tells them apart. A PvP Gate Expand with its Gateway down by 1:05 takes
+// its Nexus about a minute sooner and its gas after the Cybernetics Core, so the two share no timings.
+var earlyBranches = map[string]map[string]earlyBranch{
+	"bo_gate_expand": {EarlyGateway: {subject: "Gateway", before: 65}},
+}
+
 // Branch is the first of its race's branch buildings the player made, or "".
 func Branch(r *library.Replay, ordinal uint8, matchup string) string {
 	firsts := FirstSeconds(r, ordinal)
@@ -155,6 +169,13 @@ func Line(r *library.Replay, ordinal uint8, matchup string) string {
 	lines := byOpener()[matchup]
 	if _, ok := lines[opener]; !ok {
 		return ""
+	}
+	for name, b := range earlyBranches[opener] {
+		if sec, ok := FirstSeconds(r, ordinal)[b.subject]; ok && sec < b.before {
+			if _, ok := lines[opener+branchSep+name]; ok {
+				return opener + branchSep + name
+			}
+		}
 	}
 	if branch := Branch(r, ordinal, matchup); branch != "" {
 		if _, ok := lines[opener+branchSep+branch]; ok {
