@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Why was my Nexus late? · screpdb research</title>
+  <meta name="description" content="Tighter progamer timings, and a reason for each step that came late. What 11,000 ladder games say about which reasons go with MMR.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#090911">
+  <link rel="icon" type="image/png" href="../../icon.png">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Why was my Nexus late?">
+  <meta property="og:description" content="screpdb can now tell you. Some of the reasons line up with MMR almost step by step.">
+  <meta property="og:image" content="https://marianogappa.github.io/screpdb/articles/why-was-my-nexus-late/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Late opening steps with unspent minerals, by ladder MMR">
+  <meta property="og:url" content="https://marianogappa.github.io/screpdb/articles/why-was-my-nexus-late/">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://marianogappa.github.io/screpdb/articles/why-was-my-nexus-late/og.png">
+  <link rel="stylesheet" href="../../style.css">
+  <link rel="stylesheet" href="../../article.css">
+  <script>
+    if (location.hostname === "marianogappa.github.io") {
+      var ga = document.createElement("script");
+      ga.async = true;
+      ga.src = "https://www.googletagmanager.com/gtag/js?id=G-FWF642V3PP";
+      document.head.appendChild(ga);
+      window.dataLayer = window.dataLayer || [];
+      window.gtag = function () { dataLayer.push(arguments); };
+      gtag("js", new Date());
+      gtag("config", "G-FWF642V3PP");
+    }
+  </script>
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-row">
+      <a class="logo" href="../../" aria-label="screpdb">screp<b>db</b></a>
+      <nav class="nav-links" aria-label="Sections">
+        <a href="../../#learn">Learn</a>
+        <a href="../../#news">News</a>
+        <a href="../../articles/">Articles</a>
+        <a href="../../#author">About</a>
+        <a href="https://github.com/marianogappa/screpdb">GitHub</a>
+      </nav>
+      <a class="btn btn-sm btn-primary" href="../../#install">Install</a>
+    </div>
+  </header>
+
+  <main class="article">
+    <header>
+      <p class="eyebrow">screpdb research</p>
+      <h1>Why was my Nexus late?</h1>
+      <p class="dek">screpdb can now tell you. Some of the reasons line up with MMR almost step by step.</p>
+      <p class="byline">Mariano Gappa · December 2026 · 2 minute read</p>
+    </header>
+
+    <p>I didn't build screpdb to make anyone better at StarCraft. I just wanted to look at my replays. But the new Build Orders tab is the first part of it that tells me what to fix.</p>
+    <p>This is one of my games. Every step of my opening was late, and each one says why:</p>
+    <figure>
+      <img src="nexus.webp" alt="The new Build Orders tab: Pylon 7 seconds late, mined less. Gateway 10 seconds late, 180 minerals unspent. Core 8 seconds late, waiting for Gateway. Assimilator 37 seconds late, mined less. Nexus 16 seconds late, 2 fewer workers." loading="lazy">
+      <figcaption>Yellow is when progamers finish each building. Red is me.</figcaption>
+    </figure>
+
+    <h2>The old version said my Nexus was fine</h2>
+    <figure>
+      <svg viewBox="0 0 720 190" role="img" aria-label="Old range for the Nexus: 3:02 to 4:18. New range for this game: 2:53 to 3:18. My Nexus started at 3:34: inside the old range, 16 seconds after the new one.">
+<line x1="178" x2="178" y1="20" y2="150" stroke="#262a35"/><text class="quiet" x="178" y="172" text-anchor="middle" font-size="12">3:00</text><line x1="316" x2="316" y1="20" y2="150" stroke="#262a35"/><text class="quiet" x="316" y="172" text-anchor="middle" font-size="12">3:30</text><line x1="454" x2="454" y1="20" y2="150" stroke="#262a35"/><text class="quiet" x="454" y="172" text-anchor="middle" font-size="12">4:00</text><line x1="592" x2="592" y1="20" y2="150" stroke="#262a35"/><text class="quiet" x="592" y="172" text-anchor="middle" font-size="12">4:30</text>
+<text x="187" y="38" font-size="13">Old range: 3:02 to 4:18</text>
+<rect x="187" y="46" width="350" height="18" rx="9" fill="#8b93a3"/>
+<text x="146" y="100" font-size="13">New range: 2:53 to 3:18</text>
+<rect x="146" y="108" width="115" height="18" rx="9" fill="#e0a04a"/>
+<line x1="334" x2="334" y1="42" y2="132" stroke="#e07a72" stroke-width="3"/>
+<text x="344" y="122" font-size="13" font-weight="600">My Nexus: 3:34</text>
+</svg>
+    </figure>
+    <p>The old range was 76 seconds wide because it put every progamer game of that build together. One progamer makes an extra Dragoon first, another reacts to early pressure, and they all end up in the same range.</p>
+    <p>Now the range adjusts to what you made before that step. I skipped a Dragoon, so my Nexus should have been earlier. On the steps that used to have wide ranges, the average went from 67 seconds to 18, and about as many progamers still fit.</p>
+    <p>Those wide ranges couldn't tell a beginner from a progamer. The new ones can:</p>
+    <figure>
+      <svg viewBox="0 0 720 366" role="img" aria-label="Steps inside the progamer range by ladder level. Old range: 83% under 1000 MMR and 80% for pros. New range: 37% and 83%.">
+<line x1="40" x2="710" y1="270.0" y2="270.0" stroke="#262a35"/><text class="quiet" x="32" y="274.0" text-anchor="end" font-size="12">0%</text>
+<line x1="40" x2="710" y1="210.0" y2="210.0" stroke="#262a35"/><text class="quiet" x="32" y="214.0" text-anchor="end" font-size="12">25%</text>
+<line x1="40" x2="710" y1="150.0" y2="150.0" stroke="#262a35"/><text class="quiet" x="32" y="154.0" text-anchor="end" font-size="12">50%</text>
+<line x1="40" x2="710" y1="90.0" y2="90.0" stroke="#262a35"/><text class="quiet" x="32" y="94.0" text-anchor="end" font-size="12">75%</text>
+<line x1="40" x2="710" y1="30.0" y2="30.0" stroke="#262a35"/><text class="quiet" x="32" y="34.0" text-anchor="end" font-size="12">100%</text>
+<rect x="48.0" y="70.8" width="31.9" height="199.2" rx="2" fill="#8b93a3"/><text x="63.9" y="64.8" text-anchor="middle" font-size="11">83</text>
+<rect x="81.9" y="181.2" width="31.9" height="88.8" rx="2" fill="#e0a04a"/><text x="97.8" y="175.2" text-anchor="middle" font-size="11">37</text>
+<text class="quiet" x="81.9" y="290" text-anchor="middle" font-size="13">Under 1000</text>
+<rect x="131.8" y="80.4" width="31.9" height="189.6" rx="2" fill="#8b93a3"/><text x="147.7" y="74.4" text-anchor="middle" font-size="11">79</text>
+<rect x="165.6" y="171.6" width="31.9" height="98.4" rx="2" fill="#e0a04a"/><text x="181.6" y="165.6" text-anchor="middle" font-size="11">41</text>
+<text class="quiet" x="165.6" y="290" text-anchor="middle" font-size="13">1000s</text>
+<rect x="215.5" y="78.0" width="31.9" height="192.0" rx="2" fill="#8b93a3"/><text x="231.4" y="72.0" text-anchor="middle" font-size="11">80</text>
+<rect x="249.4" y="121.2" width="31.9" height="148.8" rx="2" fill="#e0a04a"/><text x="265.3" y="115.2" text-anchor="middle" font-size="11">62</text>
+<text class="quiet" x="249.4" y="290" text-anchor="middle" font-size="13">1400s</text>
+<rect x="299.2" y="73.2" width="31.9" height="196.8" rx="2" fill="#8b93a3"/><text x="315.2" y="67.2" text-anchor="middle" font-size="11">82</text>
+<rect x="333.1" y="97.2" width="31.9" height="172.8" rx="2" fill="#e0a04a"/><text x="349.1" y="91.2" text-anchor="middle" font-size="11">72</text>
+<text class="quiet" x="333.1" y="290" text-anchor="middle" font-size="13">1800s</text>
+<rect x="383.0" y="70.8" width="31.9" height="199.2" rx="2" fill="#8b93a3"/><text x="398.9" y="64.8" text-anchor="middle" font-size="11">83</text>
+<rect x="416.9" y="82.8" width="31.9" height="187.2" rx="2" fill="#e0a04a"/><text x="432.8" y="76.8" text-anchor="middle" font-size="11">78</text>
+<text class="quiet" x="416.9" y="290" text-anchor="middle" font-size="13">2000s</text>
+<rect x="466.8" y="75.6" width="31.9" height="194.4" rx="2" fill="#8b93a3"/><text x="482.7" y="69.6" text-anchor="middle" font-size="11">81</text>
+<rect x="500.6" y="78.0" width="31.9" height="192.0" rx="2" fill="#e0a04a"/><text x="516.6" y="72.0" text-anchor="middle" font-size="11">80</text>
+<text class="quiet" x="500.6" y="290" text-anchor="middle" font-size="13">2200s</text>
+<rect x="550.5" y="78.0" width="31.9" height="192.0" rx="2" fill="#8b93a3"/><text x="566.4" y="72.0" text-anchor="middle" font-size="11">80</text>
+<rect x="584.4" y="70.8" width="31.9" height="199.2" rx="2" fill="#e0a04a"/><text x="600.3" y="64.8" text-anchor="middle" font-size="11">83</text>
+<text class="quiet" x="584.4" y="290" text-anchor="middle" font-size="13">2400+</text>
+<rect x="634.2" y="78.0" width="31.9" height="192.0" rx="2" fill="#8b93a3"/><text x="650.2" y="72.0" text-anchor="middle" font-size="11">80</text>
+<rect x="668.1" y="70.8" width="31.9" height="199.2" rx="2" fill="#e0a04a"/><text x="684.1" y="64.8" text-anchor="middle" font-size="11">83</text>
+<text class="quiet" x="668.1" y="290" text-anchor="middle" font-size="13">Pro</text>
+<text class="quiet" x="375" y="310" text-anchor="middle" font-size="13">ladder MMR</text>
+<rect x="40" y="322" width="12" height="12" rx="2" fill="#8b93a3"/><text x="58" y="332" font-size="13">In the old range</text>
+<rect x="40" y="344" width="12" height="12" rx="2" fill="#e0a04a"/><text x="58" y="354" font-size="13">In the new range</text>
+</svg>
+      <figcaption>Steps inside the progamer range, for steps whose old range was 20 seconds or wider.</figcaption>
+    </figure>
+
+    <h2>The reasons that go with MMR</h2>
+    <p>Then I counted why opening steps came late at each level:</p>
+    <figure>
+      <svg viewBox="0 0 720 388" role="img" aria-label="Share of opening steps that came late, by reason and ladder level. Unspent minerals falls from 13.0% under 1000 MMR to 1.0% for pros, mining less from 9.1% to 0.4%, and losses stay near 1% or below.">
+<line x1="40" x2="710" y1="270.0" y2="270.0" stroke="#262a35"/><text class="quiet" x="32" y="274.0" text-anchor="end" font-size="12">0%</text>
+<line x1="40" x2="710" y1="190.0" y2="190.0" stroke="#262a35"/><text class="quiet" x="32" y="194.0" text-anchor="end" font-size="12">5%</text>
+<line x1="40" x2="710" y1="110.0" y2="110.0" stroke="#262a35"/><text class="quiet" x="32" y="114.0" text-anchor="end" font-size="12">10%</text>
+<line x1="40" x2="710" y1="30.0" y2="30.0" stroke="#262a35"/><text class="quiet" x="32" y="34.0" text-anchor="end" font-size="12">15%</text>
+<rect x="48.0" y="62.0" width="20.6" height="208.0" rx="2" fill="#5aa6cc"/><text x="58.3" y="56.0" text-anchor="middle" font-size="11">13</text>
+<rect x="70.6" y="124.4" width="20.6" height="145.6" rx="2" fill="#e0a04a"/><text x="80.9" y="118.4" text-anchor="middle" font-size="11">9.1</text>
+<rect x="93.2" y="262.0" width="20.6" height="8.0" rx="2" fill="#e07a72"/><text x="103.5" y="256.0" text-anchor="middle" font-size="11">0.5</text>
+<text class="quiet" x="81.9" y="290" text-anchor="middle" font-size="13">Under 1000</text>
+<rect x="131.8" y="130.8" width="20.6" height="139.2" rx="2" fill="#5aa6cc"/><text x="142.0" y="124.8" text-anchor="middle" font-size="11">8.7</text>
+<rect x="154.3" y="158.0" width="20.6" height="112.0" rx="2" fill="#e0a04a"/><text x="164.6" y="152.0" text-anchor="middle" font-size="11">7.0</text>
+<rect x="176.9" y="255.6" width="20.6" height="14.4" rx="2" fill="#e07a72"/><text x="187.2" y="249.6" text-anchor="middle" font-size="11">0.9</text>
+<text class="quiet" x="165.6" y="290" text-anchor="middle" font-size="13">1000s</text>
+<rect x="215.5" y="196.4" width="20.6" height="73.6" rx="2" fill="#5aa6cc"/><text x="225.8" y="190.4" text-anchor="middle" font-size="11">4.6</text>
+<rect x="238.1" y="217.2" width="20.6" height="52.8" rx="2" fill="#e0a04a"/><text x="248.4" y="211.2" text-anchor="middle" font-size="11">3.3</text>
+<rect x="260.7" y="249.2" width="20.6" height="20.8" rx="2" fill="#e07a72"/><text x="271.0" y="243.2" text-anchor="middle" font-size="11">1.3</text>
+<text class="quiet" x="249.4" y="290" text-anchor="middle" font-size="13">1400s</text>
+<rect x="299.2" y="233.2" width="20.6" height="36.8" rx="2" fill="#5aa6cc"/><text x="309.5" y="227.2" text-anchor="middle" font-size="11">2.3</text>
+<rect x="321.8" y="250.8" width="20.6" height="19.2" rx="2" fill="#e0a04a"/><text x="332.1" y="244.8" text-anchor="middle" font-size="11">1.2</text>
+<rect x="344.4" y="254.0" width="20.6" height="16.0" rx="2" fill="#e07a72"/><text x="354.7" y="248.0" text-anchor="middle" font-size="11">1.0</text>
+<text class="quiet" x="333.1" y="290" text-anchor="middle" font-size="13">1800s</text>
+<rect x="383.0" y="246.0" width="20.6" height="24.0" rx="2" fill="#5aa6cc"/><text x="393.3" y="240.0" text-anchor="middle" font-size="11">1.5</text>
+<rect x="405.6" y="255.6" width="20.6" height="14.4" rx="2" fill="#e0a04a"/><text x="415.9" y="249.6" text-anchor="middle" font-size="11">0.9</text>
+<rect x="428.2" y="257.2" width="20.6" height="12.8" rx="2" fill="#e07a72"/><text x="438.5" y="251.2" text-anchor="middle" font-size="11">0.8</text>
+<text class="quiet" x="416.9" y="290" text-anchor="middle" font-size="13">2000s</text>
+<rect x="466.8" y="252.4" width="20.6" height="17.6" rx="2" fill="#5aa6cc"/><text x="477.0" y="246.4" text-anchor="middle" font-size="11">1.1</text>
+<rect x="489.3" y="262.0" width="20.6" height="8.0" rx="2" fill="#e0a04a"/><text x="499.6" y="256.0" text-anchor="middle" font-size="11">0.5</text>
+<rect x="511.9" y="262.0" width="20.6" height="8.0" rx="2" fill="#e07a72"/><text x="522.2" y="256.0" text-anchor="middle" font-size="11">0.5</text>
+<text class="quiet" x="500.6" y="290" text-anchor="middle" font-size="13">2200s</text>
+<rect x="550.5" y="262.0" width="20.6" height="8.0" rx="2" fill="#5aa6cc"/><text x="560.8" y="256.0" text-anchor="middle" font-size="11">0.5</text>
+<rect x="573.1" y="266.8" width="20.6" height="3.2" rx="2" fill="#e0a04a"/><text x="583.4" y="260.8" text-anchor="middle" font-size="11">0.2</text>
+<rect x="595.7" y="262.0" width="20.6" height="8.0" rx="2" fill="#e07a72"/><text x="606.0" y="256.0" text-anchor="middle" font-size="11">0.5</text>
+<text class="quiet" x="584.4" y="290" text-anchor="middle" font-size="13">2400+</text>
+<rect x="634.2" y="254.0" width="20.6" height="16.0" rx="2" fill="#5aa6cc"/><text x="644.5" y="248.0" text-anchor="middle" font-size="11">1.0</text>
+<rect x="656.8" y="263.6" width="20.6" height="6.4" rx="2" fill="#e0a04a"/><text x="667.1" y="257.6" text-anchor="middle" font-size="11">0.4</text>
+<rect x="679.4" y="263.6" width="20.6" height="6.4" rx="2" fill="#e07a72"/><text x="689.7" y="257.6" text-anchor="middle" font-size="11">0.4</text>
+<text class="quiet" x="668.1" y="290" text-anchor="middle" font-size="13">Pro</text>
+<text class="quiet" x="375" y="310" text-anchor="middle" font-size="13">ladder MMR</text>
+<rect x="40" y="322" width="12" height="12" rx="2" fill="#5aa6cc"/><text x="58" y="332" font-size="13">Late with unspent minerals</text>
+<rect x="40" y="344" width="12" height="12" rx="2" fill="#e0a04a"/><text x="58" y="354" font-size="13">Late from mining less or having fewer workers</text>
+<rect x="40" y="366" width="12" height="12" rx="2" fill="#e07a72"/><text x="58" y="376" font-size="13">Late after losing units or being attacked</text>
+</svg>
+      <figcaption>Out of every 100 opening steps, how many came 5 or more seconds late for each reason.</figcaption>
+    </figure>
+    <ul>
+      <li><b>Unspent minerals drop at almost every level.</b> Under 1000 MMR, 13 in 100 steps are late while the money sits there. For progamers it's 1.</li>
+      <li><b>So does mining less.</b> Usually that's missing workers, or workers that weren't mining.</li>
+      <li><b>Losing units doesn't.</b> It stays at around 1 step in 100 or less, whatever the level.</li>
+    </ul>
+    <p>So if your build is late, it's probably not your opponent's fault. Mine wasn't.</p>
+
+    <h2>What I don't know</h2>
+    <ul>
+      <li><b>It's beta.</b> About 1 in 5 late steps gets no reason, and some reasons will be wrong.</li>
+      <li><b>It's mostly for 1v1.</b> Team games and money maps have no progamer ranges, so you're only compared with yourself.</li>
+      <li><b>It needs StarCraft: Remastered installed.</b> screpdb plays your replay through the game's engine to see your money, workers and losses.</li>
+      <li><b>Going together isn't proof.</b> I can't promise that spending faster will raise your MMR by some amount.</li>
+    </ul>
+    <p class="note"><b>The data.</b> 11,110 ladder 1v1s from August to October 2026, about 73,000 opening steps. Only 474 of those games have a player under 1400 MMR, so trust the left side of the charts a bit less. The ranges were learned from progamer games, many of them probably in these charts. In a separate test on progamers the ranges hadn't seen, 83% of steps still fit.</p>
+
+    <h2>Thank you, yupi</h2>
+    <p>This started with yupi, from the Korean community, who wanted to see how the rest of the build compares with progamers, not just the first few steps: the natural, the third base, the first Reaver, Corsair or Observer. Thank you for the feedback and the ideas.</p>
+
+    <h2>Out now in screpdb v2.9.0</h2>
+    <p>Free, open source, and it runs on your own computer. If it gives you a reason that makes no sense, please send me the replay. That's how it gets better.</p>
+    <section class="look-first" aria-labelledby="look-first">
+      <h2 id="look-first">Have a look before you install</h2>
+      <p>Nothing to sign up for. If you would rather see it first:</p>
+      <div class="look-cards">
+        <a class="look-card" href="../../#learn"><b>See how it works</b><span>A short walk through what it shows you after a game.</span></a>
+        <a class="look-card" href="../../#tour"><b>Watch the tour</b><span>The ten minute video tour, and more on YouTube.</span></a>
+        <a class="look-card" href="https://www.youtube.com/watch?v=p5fUvRRv-Rc"><b>Is it safe to install?</b><span>A short video on what screpdb does on your computer.</span></a>
+        <a class="look-card" href="../../#news"><b>What's new</b><span>Every release, video and article, newest first.</span></a>
+      </div>
+      <div class="cta">
+        <a class="btn btn-primary" href="../../#install">Install screpdb</a>
+        <a class="btn btn-ghost" href="https://github.com/marianogappa/screpdb">See the code</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-row">
+      <a class="logo logo-sm" href="../../">screp<b>db</b></a>
+      <nav aria-label="Links">
+        <a href="https://github.com/marianogappa/screpdb">GitHub</a>
+        <a href="https://www.youtube.com/@screpdb">YouTube</a>
+        <a href="https://discord.com/users/516408972652183576">Discord</a>
+        <a href="../../#news">Changelog</a>
+        <a href="https://tl.net/forum/brood-war/645718-screpdb-new-starcraft-reporting-tool">TL.net thread</a>
+        <a href="https://github.com/marianogappa/screpdb/issues">Report an issue</a>
+      </nav>
+      <p class="footer-k">MIT license. Made by Mariano Gappa. StarCraft is a trademark of Blizzard Entertainment; screpdb is not affiliated with Blizzard.</p>
+    </div>
+  </footer>
+</body>
+</html>
