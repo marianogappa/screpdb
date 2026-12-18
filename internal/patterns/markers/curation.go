@@ -116,10 +116,9 @@ var curatedFeatureKeys = map[string]bool{
 	"t_comp_bio":          true,
 
 	// Round 10 (remove-betas pass) — watched & confirmed ladder replays.
-	"bo_1_gate_no_expa":   true, // bo_1gatenoexpa_pvz_566 / _pvt_broodwarisbest
-	"bo_7_pool":           true, // bo_7pool_zvt_3050sdsd / _zvp_herwater
-	"bo_8_pool":           true, // bo_8pool_zvt_coffeegene / _zvt_loveaddio
-	"bo_t_3starport_valk": true, // bo_3starport_valk_tvz_as2qs
+	"bo_1_gate_no_expa": true, // bo_1gatenoexpa_pvz_566 / _pvt_broodwarisbest
+	"bo_7_pool":         true, // bo_7pool_zvt_3050sdsd / _zvp_herwater
+	"bo_8_pool":         true, // bo_8pool_zvt_coffeegene / _zvt_loveaddio
 	// Round 10 batch 2.
 	"carriers":                true, // bo_carriers_pvt_vncgsncs
 	"battlecruisers":          true, // bo_bcs_tvz_1246768854333 / _lIIIlIllIlIll

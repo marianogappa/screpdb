@@ -293,7 +293,7 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 
 <!-- IO-AUDIT:START -->
 ```
-2026-12-17  OK. Protoss and Terran openers are named by supply from the engine results already stored, and several build orders are renamed; computed in memory, no new I/O.
+2026-12-17  OK. Protoss and Terran openers are named by supply from the engine results already stored, and several build orders are renamed, and N Port builds need their Starports before a second Barracks or Factory; computed in memory, no new I/O.
 ```
 
 <details>

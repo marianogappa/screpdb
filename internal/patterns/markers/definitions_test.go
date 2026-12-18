@@ -491,17 +491,20 @@ func TestBO_Terran_Wraith_Goliath_111(t *testing.T) {
 	if !findBO(t, "2 Port Wraith").Matches(w.list()) {
 		t.Fatalf("2 Starports + 5 Wraiths should be 2 Starport Wraith")
 	}
-	// Unlike the old "2 Port Wraith", a 2nd Factory before the Starports no
-	// longer disqualifies — the cluster of two Starports is what counts.
 	w2 := factsBuilder().B(subjSupplyDepot, 30).B(subjBarracks, 80).B(subjFactory, 150).
 		B(subjFactory, 180).B(subjStarport, 220).B(subjStarport, 260)
 	produceN(w2, subjWraith, 5, 320)
-	if !findBO(t, "2 Port Wraith").Matches(w2.list()) {
-		t.Fatalf("2 Factories then a 2-Starport cluster + 5 Wraiths should still be 2 Starport Wraith")
+	if findBO(t, "2 Port Wraith").Matches(w2.list()) {
+		t.Fatalf("Starports after a 2nd Factory are a late transition, not 2 Port Wraith")
 	}
-	// Two Starports + Valkyries (and not wraith-dominant) → 2 Starport Valkyrie.
+	w3 := factsBuilder().B(subjSupplyDepot, 30).B(subjBarracks, 80).B(subjBarracks, 120).B(subjFactory, 150).
+		B(subjStarport, 220).B(subjStarport, 260).B(subjStarport, 280)
+	produceN(w3, subjWraith, 5, 320)
+	if findBO(t, "3 Port Wraith").Matches(w3.list()) {
+		t.Fatalf("Starports after a 2nd Barracks are a late transition, not 3 Port Wraith")
+	}
 	v := factsBuilder().B(subjSupplyDepot, 30).B(subjBarracks, 80).B(subjFactory, 150).
-		B(subjFactory, 180).B(subjStarport, 250).B(subjStarport, 260)
+		B(subjStarport, 250).B(subjStarport, 260)
 	produceN(v, subjValkyrie, 2, 320)
 	if !findBO(t, "2 Port Valkyrie").Matches(v.list()) {
 		t.Fatalf("2 Starports + 2 Valkyries should be 2 Starport Valkyrie")

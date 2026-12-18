@@ -459,10 +459,16 @@ func allMarkers() []Marker {
 	tcTank0 := ProduceCountAtMostBefore(subjSiegeTank, 0, 600)
 	// Goliath is a composition flavor of mech, not its own opener (issue #227).
 	tcGoliathDom := All(tcTank0, Predominant([]string{subjGoliath}, []string{subjVulture}, 600))
-	// Ignores what came before the Starports. The Wraith floor is 3, not 5: a
-	// 3-Starport opener pumping only 3 Wraiths by 10:00 is still a Wraith build.
-	tc2Starport := NthBuildWithinGapOfFirst(subjStarport, 2, 90)
-	tc3Starport := NthBuildWithinGapOfFirst(subjStarport, 3, 120)
+	// A Starport that only comes after a second Barracks or Factory is a late
+	// transition, so naming the opening after it would misdescribe the game. The
+	// Wraith floor is 3, not 5: a 3-Starport opener pumping only 3 Wraiths by
+	// 10:00 is still a Wraith build.
+	tcStarportsFirst := All(
+		Not(NthBuildBeforeAll(subjBarracks, 2, []string{subjStarport})),
+		Not(NthBuildBeforeAll(subjFactory, 2, []string{subjStarport})),
+	)
+	tc2Starport := All(tcStarportsFirst, NthBuildWithinGapOfFirst(subjStarport, 2, 90))
+	tc3Starport := All(tcStarportsFirst, NthBuildWithinGapOfFirst(subjStarport, 3, 120))
 	tcWraithAir := ProduceCountAtLeastBefore(subjWraith, 3, 600)
 	tcValkAir := All(ProduceCountAtLeastBefore(subjValkyrie, 2, 600), Not(tcWraithAir))
 	tc3StarportWraith := All(tc3Starport, tcWraithAir)
