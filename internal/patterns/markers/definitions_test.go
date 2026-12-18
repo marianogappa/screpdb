@@ -1047,3 +1047,34 @@ func TestBO_DroneMorphedWhileTheBuilderWalksCountsTowardSupply(t *testing.T) {
 		t.Fatalf("a Drone ordered seconds after the Pool is placed does not count toward it")
 	}
 }
+
+func TestBO_3HatchBeforePool(t *testing.T) {
+	three, thirteen := findBO(t, "3 Hatch before Pool"), findBO(t, "13 Hatch")
+	opening := func(rest func(b *factsB) *factsB) []cmdenrich.EnrichedCommand {
+		b := factsBuilder()
+		for i := 0; i < 9; i++ {
+			b.P(subjDrone, 5+i*5)
+		}
+		return rest(b.P(subjOverlord, 50).B(subjHatchery, 108)).list()
+	}
+	threeFirst := opening(func(b *factsB) *factsB { return b.B(subjHatchery, 143).B(subjSpawningPool, 185) })
+	if !three.Matches(threeFirst) || thirteen.Matches(threeFirst) {
+		t.Fatalf("two more Hatcheries before the Pool is 3 Hatch before Pool, not 13 Hatch")
+	}
+	replaced := opening(func(b *factsB) *factsB { return b.B(subjHatchery, 112).B(subjSpawningPool, 125) })
+	if three.Matches(replaced) || !thirteen.Matches(replaced) {
+		t.Fatalf("a Hatchery ordered again right away is the same Hatchery")
+	}
+	four := findBO(t, "4 Hatch before Pool")
+	fourFirst := opening(func(b *factsB) *factsB { return b.B(subjHatchery, 143).B(subjHatchery, 166).B(subjSpawningPool, 185) })
+	if !four.Matches(fourFirst) || three.Matches(fourFirst) || thirteen.Matches(fourFirst) {
+		t.Fatalf("three more Hatcheries before the Pool is 4 Hatch before Pool")
+	}
+	if four.Matches(threeFirst) {
+		t.Fatalf("two more Hatcheries before the Pool is not 4 Hatch before Pool")
+	}
+	poolFirst := opening(func(b *factsB) *factsB { return b.B(subjSpawningPool, 125).B(subjHatchery, 143) })
+	if three.Matches(poolFirst) || !thirteen.Matches(poolFirst) {
+		t.Fatalf("a third Hatchery after the Pool is 13 Hatch")
+	}
+}

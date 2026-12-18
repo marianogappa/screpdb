@@ -3,6 +3,8 @@
 package milestones
 
 import (
+	"slices"
+
 	"github.com/marianogappa/screpdb/internal/library"
 	"github.com/marianogappa/screpdb/internal/models"
 )
@@ -13,6 +15,7 @@ const (
 	KindBase Kind = iota + 1
 	KindProduce
 	KindResearch
+	KindHatchery
 )
 
 // Milestone is one moment worth timing in a matchup. Before splits the progamer range in two where pros
@@ -167,6 +170,10 @@ func MeasureBases(r *library.Replay, ordinal uint8, defs []Milestone, bases []in
 		return nil
 	}
 	firsts := FirstSeconds(r, ordinal)
+	var hatcheries []int
+	if slices.ContainsFunc(defs, func(m Milestone) bool { return m.Kind == KindHatchery }) {
+		hatcheries = HatcherySeconds(r, ordinal)
+	}
 	out := make(map[string]Timing, len(defs))
 	for _, m := range defs {
 		t := Timing{}
@@ -174,6 +181,10 @@ func MeasureBases(r *library.Replay, ordinal uint8, defs []Milestone, bases []in
 		case KindBase:
 			if len(bases) >= m.Nth {
 				t = Timing{Second: bases[m.Nth-1], Reached: true}
+			}
+		case KindHatchery:
+			if len(hatcheries) >= m.Nth {
+				t = Timing{Second: hatcheries[m.Nth-1], Reached: true}
 			}
 		default:
 			if sec, ok := firsts[m.Subject]; ok {

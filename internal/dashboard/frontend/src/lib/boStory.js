@@ -54,6 +54,9 @@ const explainOnce = (steps) => {
   return steps.map((s) => (silent.has(s.id) ? { ...s, why: null } : s));
 };
 
+// A plan's Hatcheries are counted from the second, so the opening's Hatcheries are its first ones.
+const hatcheryNth = (m) => Number(String(m.id).match(/^ms-hatchery:(\d+)$/)?.[1]) || 0;
+
 // buildSteps is every item on the timeline. The server sends a range of its own for this very game, and the reason an
 // item came late, once the engine has played the game through; until then the fixed range stands.
 export const buildSteps = (t, group, milestones, reference) => {
@@ -78,7 +81,8 @@ export const buildSteps = (t, group, milestones, reference) => {
       band: pro && own.no_range ? null : pro && own.mid ? bandOf(own) : range ? moveBand(bandOf(range), real.lag + ((pro && own.shift) || 0)) : null,
       why: pro ? own.why : own.usual_why,
     };
-  }).filter((m) => !opening.some((o) => o.subject === m.subject && Math.abs(o.second - m.second) < SAME_THING_SECONDS));
+  }).filter((m) => (hatcheryNth(m) ? hatcheryNth(m) > 1 + opening.filter((o) => o.subject === 'Hatchery').length
+    : !opening.some((o) => o.subject === m.subject && Math.abs(o.second - m.second) < SAME_THING_SECONDS)));
   return explainOnce([...opening, ...afterwards]
     .sort((a, b) => a.second - b.second)
     .map((s) => {

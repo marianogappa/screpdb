@@ -69,3 +69,10 @@ test('a step held up by a late building keeps only its seconds once that buildin
 test('a miss too small to name does not count as explained, and separate stretches of the same trouble do', () => {
   assert.deepEqual(explainedOf(lateItem('Depot', 60, 3, [span('minerals', 50, 60)]), lateItem('Barracks', 64, 9, [span('minerals', 50, 64)]), lateItem('Refinery', 120, 9, [span('minerals', 110, 120)])).map((s) => s[2]), [true, true, true]);
 });
+
+test("a plan's Hatcheries leave out the ones the opening times, however close", () => {
+  const hatch = (key, second) => ({ key, subject: 'Hatchery', found: true, actual_second: second, build_time_seconds: 75 });
+  const row = (n, second) => ({ key: `hatchery:${n}`, kind: 'building', subject: 'Hatchery', reached: true, second, build_seconds: 75 });
+  const steps = buildSteps(t, { feature_key: 'bo', events: [hatch('Hatchery', 108), hatch('Third Hatchery', 143)] }, { rows: [row(2, 108), row(3, 143), row(4, 166)] }, 'pro');
+  assert.deepEqual(steps.map((s) => s.id), ['bo-Hatchery', 'bo-Third Hatchery', 'ms-hatchery:4']);
+});

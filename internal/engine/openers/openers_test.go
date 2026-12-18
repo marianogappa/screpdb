@@ -256,7 +256,7 @@ func TestZergOpenersSayWhatTheyLedTo(t *testing.T) {
 		t.Fatal("not an Overpool")
 		return ""
 	}
-	tech := []built{{name: "Lair", sec: 210}, {name: "Spire", sec: 285}, {name: "Mutalisk", sec: 400}, {name: "Hatchery", sec: 230}}
+	tech := []built{{name: "Lair", sec: 210}, {name: "Spire", sec: 285}, {name: "Mutalisk", sec: 400}, {name: "Hatchery", sec: 300}}
 	if got := label(digest(t, 900, overpool(append(tech, built{name: "Hatchery", sec: 170})...)...)); got != "Overpool into 3 Hatch Spire" {
 		t.Errorf("got %q", got)
 	}
