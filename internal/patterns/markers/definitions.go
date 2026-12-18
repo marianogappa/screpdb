@@ -1,8 +1,10 @@
 package markers
 
 import (
+	"cmp"
 	"fmt"
 	"math"
+	"slices"
 
 	"github.com/marianogappa/screpdb/internal/models"
 )
@@ -53,6 +55,59 @@ func zergPoolBO(supply, poolSec int, expert ...ExpertEvent) Marker {
 		),
 		RuleDeadline:  180,
 		Expert:        ev,
+		SummaryPlayer: &Pill{Label: label, IconKey: "spawningpool"},
+		GamesList:     &Pill{Label: label, IconKey: "spawningpool"},
+	}
+}
+
+// ninePoolIntoSpeed is gas right after the Pool, spent on Zergling speed by the opener's deadline.
+var ninePoolIntoSpeed = All(BuildBefore(subjExtractor, subjHatchery), UpgradeStarted(models.UpgradeMetabolicBoostZerglingSpeed))
+
+// zergNinePoolBO is a 9 Pool told apart by next, the rule on what followed the Pool. The two ways to go on
+// are about a minute apart and lead to different games, and both are timed with the 9 Pool.
+func zergNinePoolBO(label, featureKey string, next Predicate, step ...ExpertEvent) Marker {
+	refines := ""
+	if featureKey != featureNinePool {
+		refines = featureNinePool
+	}
+	expert := append([]ExpertEvent{
+		{
+			Key:          "Spawning Pool",
+			Match:        MatchBuild(subjSpawningPool),
+			TargetSecond: 62, // n=348, p10/50/90 = 60/62/63
+			Tolerance:    Sym(2),
+		},
+		{
+			// Measured directly, not derived from the Pool: build time does not include
+			// larva availability.
+			Key:          "First Zerglings",
+			Match:        MatchFirstProduce(subjZergling),
+			TargetSecond: 114, // n=348, p10/50/90 = 113/114/116
+			Tolerance:    Sym(2),
+		},
+	}, step...)
+	slices.SortStableFunc(expert, func(a, b ExpertEvent) int { return cmp.Compare(a.TargetSecond, b.TargetSecond) })
+	return Marker{
+		Name:        label,
+		PatternName: InitialBuildOrderPatternNamePrefix + label,
+		FeatureKey:  featureKey,
+		Race:        RaceZerg,
+		Kind:        KindInitialBuildOrder,
+		Refines:     refines,
+		Rule: All(
+			// Supply 9 = 5 Drone morphs with no Overlord yet; the same count WITH the
+			// Overlord already morphed is 9 Overpool, its own BO.
+			ProduceCountBeforeBuild(subjDrone, subjSpawningPool, 5),
+			Not(BuildBefore(subjExtractor, subjSpawningPool)),
+			ProduceCountBeforeBuild(subjOverlord, subjSpawningPool, 0),
+			Not(BuildBefore(subjHatchery, subjSpawningPool)),
+			Not(BuildBefore(subjEvolutionChamber, subjSpawningPool)),
+			// Mutex with "9 Pool 9 Hatch", which owns the fast follow-up Hatch.
+			Not(BuildAfterWithin(subjHatchery, subjSpawningPool, 60)),
+			next,
+		),
+		RuleDeadline:  180,
+		Expert:        expert,
 		SummaryPlayer: &Pill{Label: label, IconKey: "spawningpool"},
 		GamesList:     &Pill{Label: label, IconKey: "spawningpool"},
 	}
@@ -404,10 +459,16 @@ func allMarkers() []Marker {
 	tcTank0 := ProduceCountAtMostBefore(subjSiegeTank, 0, 600)
 	// Goliath is a composition flavor of mech, not its own opener (issue #227).
 	tcGoliathDom := All(tcTank0, Predominant([]string{subjGoliath}, []string{subjVulture}, 600))
-	// Ignores what came before the Starports. The Wraith floor is 3, not 5: a
-	// 3-Starport opener pumping only 3 Wraiths by 10:00 is still a Wraith build.
-	tc2Starport := NthBuildWithinGapOfFirst(subjStarport, 2, 90)
-	tc3Starport := NthBuildWithinGapOfFirst(subjStarport, 3, 120)
+	// A Starport that only comes after a second Barracks or Factory is a late
+	// transition, so naming the opening after it would misdescribe the game. The
+	// Wraith floor is 3, not 5: a 3-Starport opener pumping only 3 Wraiths by
+	// 10:00 is still a Wraith build.
+	tcStarportsFirst := All(
+		Not(NthBuildBeforeAll(subjBarracks, 2, []string{subjStarport})),
+		Not(NthBuildBeforeAll(subjFactory, 2, []string{subjStarport})),
+	)
+	tc2Starport := All(tcStarportsFirst, NthBuildWithinGapOfFirst(subjStarport, 2, 90))
+	tc3Starport := All(tcStarportsFirst, NthBuildWithinGapOfFirst(subjStarport, 3, 120))
 	tcWraithAir := ProduceCountAtLeastBefore(subjWraith, 3, 600)
 	tcValkAir := All(ProduceCountAtLeastBefore(subjValkyrie, 2, 600), Not(tcWraithAir))
 	tc3StarportWraith := All(tc3Starport, tcWraithAir)
@@ -660,10 +721,26 @@ func allMarkers() []Marker {
 			SummaryPlayer: mkPill("Forge Gate Cannon (before expa)", "photoncannon"), GamesList: mkPill("Forge Gate Cannon (before expa)", "photoncannon"),
 		},
 
+		// A fast expand whose Cannons went to the enemy first gets its Nexus about 50s later than one at home.
+		{
+			Name: "Cannon Rush Expand", PatternName: InitialBuildOrderPatternNamePrefix + "Cannon Rush Expand", FeatureKey: "bo_p_cannon_rush_expand",
+			Race: RaceProtoss, Kind: KindInitialBuildOrder, Tier: TierPreferred,
+			Rule:                   pRuleForgeCannonNexus,
+			RequireWorldstateEvent: "cannon_rush",
+			RuleDeadline:           endOfReplaySentinel,
+			Expert: []ExpertEvent{
+				{Key: "Pylon", Match: MatchBuild(subjPylon), TargetSecond: 47, Tolerance: Sym(2)},
+				{Key: "Forge", Match: MatchBuild(subjForge), TargetSecond: 93, Tolerance: Asym(7, 5)},              // ladder MMR≥2000 n=82, p10/50/90 = 86/93/98
+				{Key: "Photon Cannon", Match: MatchBuild(subjPhotonCannon), TargetSecond: 146, Tolerance: Sym(11)}, // ladder MMR≥2000 n=82, p10/50/90 = 135/146/157
+				{Key: "Nexus", Match: MatchBuild(subjNexus), TargetSecond: 209, Tolerance: Asym(26, 24)},           // ladder MMR≥2000 n=82, p10/50/90 = 183/209/233
+			},
+			SummaryPlayer: mkPill("Cannon Rush Expand", "photoncannon"), GamesList: mkPill("Cannon Rush Expand", "photoncannon"),
+		},
+
 		// Terran air opener. Absorbs the former "2 Port Wraith" and, unlike the old
 		// rule, ignores what was built before the Starports.
 		{
-			Name: "2 Starport Wraith", PatternName: InitialBuildOrderPatternNamePrefix + "2 Starport Wraith", FeatureKey: "bo_t_2starport_wraith",
+			Name: "2 Port Wraith", PatternName: InitialBuildOrderPatternNamePrefix + "2 Port Wraith", FeatureKey: "bo_t_2starport_wraith",
 			Race: RaceTerran, Kind: KindInitialBuildOrder, Tier: TierPreferred, Matchup: []string{"TvT", "TvZ"},
 			Rule:         All(tCohort, tc2StarportWraith),
 			RuleDeadline: 600,
@@ -680,10 +757,10 @@ func allMarkers() []Marker {
 				{Key: "2nd Starport", Match: MatchNthBuild(subjStarport, 2), TargetSecond: 210, Tolerance: Asym(20, 117)}, // n=77, p10/50/90 = 190/210/327
 				{Key: "First Wraith", Match: MatchFirstProduce(subjWraith), TargetSecond: 248, Tolerance: Asym(12, 131)},  // n=77, p10/50/90 = 236/248/379
 			},
-			SummaryPlayer: mkPill("2 Starport Wraith", "wraith"), GamesList: mkPill("2 Starport Wraith", "wraith"),
+			SummaryPlayer: mkPill("2 Port Wraith", "wraith"), GamesList: mkPill("2 Port Wraith", "wraith"),
 		},
 		{
-			Name: "2 Starport Valkyrie", PatternName: InitialBuildOrderPatternNamePrefix + "2 Starport Valkyrie", FeatureKey: "bo_t_2starport_valk",
+			Name: "2 Port Valkyrie", PatternName: InitialBuildOrderPatternNamePrefix + "2 Port Valkyrie", FeatureKey: "bo_t_2starport_valk",
 			Race: RaceTerran, Kind: KindInitialBuildOrder, Tier: TierPreferred, Matchup: []string{"TvT", "TvZ"},
 			Rule:         All(tCohort, tc2StarportValkyrie),
 			RuleDeadline: 600,
@@ -697,11 +774,11 @@ func allMarkers() []Marker {
 				{Key: "2nd Starport", Match: MatchNthBuild(subjStarport, 2), TargetSecond: 212, Tolerance: Asym(40, 90)},
 				{Key: "First Valkyrie", Match: MatchFirstProduce(subjValkyrie), TargetSecond: 300, Tolerance: Asym(60, 120)},
 			},
-			SummaryPlayer: mkPill("2 Starport Valkyrie", "valkyrie"), GamesList: mkPill("2 Starport Valkyrie", "valkyrie"),
+			SummaryPlayer: mkPill("2 Port Valkyrie", "valkyrie"), GamesList: mkPill("2 Port Valkyrie", "valkyrie"),
 		},
 		{
-			// Same family as 2 Starport, but the cluster size names it (issue #227).
-			Name: "3 Starport Wraith", PatternName: InitialBuildOrderPatternNamePrefix + "3 Starport Wraith", FeatureKey: "bo_t_3starport_wraith",
+			// Same family as 2 Port Wraith, but the cluster size names it (issue #227).
+			Name: "3 Port Wraith", PatternName: InitialBuildOrderPatternNamePrefix + "3 Port Wraith", FeatureKey: "bo_t_3starport_wraith",
 			Race: RaceTerran, Kind: KindInitialBuildOrder, Tier: TierPreferred, Matchup: []string{"TvT", "TvZ"},
 			Rule:         All(tCohort, tc3StarportWraith),
 			RuleDeadline: 600,
@@ -712,13 +789,14 @@ func allMarkers() []Marker {
 			// unmeasured legacy (n=6)
 			Expert: []ExpertEvent{
 				{Key: "1st Starport", Match: MatchBuild(subjStarport), TargetSecond: 205, Tolerance: Asym(40, 90)},
+				{Key: "2nd Starport", Match: MatchNthBuild(subjStarport, 2), TargetSecond: 212, Tolerance: Asym(40, 90)},
 				{Key: "3rd Starport", Match: MatchNthBuild(subjStarport, 3), TargetSecond: 225, Tolerance: Asym(40, 90)},
 				{Key: "First Wraith", Match: MatchFirstProduce(subjWraith), TargetSecond: 253, Tolerance: Asym(40, 90)},
 			},
-			SummaryPlayer: mkPill("3 Starport Wraith", "wraith"), GamesList: mkPill("3 Starport Wraith", "wraith"),
+			SummaryPlayer: mkPill("3 Port Wraith", "wraith"), GamesList: mkPill("3 Port Wraith", "wraith"),
 		},
 		{
-			Name: "3 Starport Valkyrie", PatternName: InitialBuildOrderPatternNamePrefix + "3 Starport Valkyrie", FeatureKey: "bo_t_3starport_valk",
+			Name: "3 Port Valkyrie", PatternName: InitialBuildOrderPatternNamePrefix + "3 Port Valkyrie", FeatureKey: "bo_t_3starport_valk",
 			Race: RaceTerran, Kind: KindInitialBuildOrder, Tier: TierPreferred, Matchup: []string{"TvT", "TvZ"},
 			Rule:         All(tCohort, tc3StarportValkyrie),
 			RuleDeadline: 600,
@@ -729,10 +807,11 @@ func allMarkers() []Marker {
 			// unmeasured legacy (n=1)
 			Expert: []ExpertEvent{
 				{Key: "1st Starport", Match: MatchBuild(subjStarport), TargetSecond: 205, Tolerance: Asym(40, 90)},
+				{Key: "2nd Starport", Match: MatchNthBuild(subjStarport, 2), TargetSecond: 212, Tolerance: Asym(40, 90)},
 				{Key: "3rd Starport", Match: MatchNthBuild(subjStarport, 3), TargetSecond: 225, Tolerance: Asym(40, 90)},
 				{Key: "First Valkyrie", Match: MatchFirstProduce(subjValkyrie), TargetSecond: 300, Tolerance: Asym(60, 120)},
 			},
-			SummaryPlayer: mkPill("3 Starport Valkyrie", "valkyrie"), GamesList: mkPill("3 Starport Valkyrie", "valkyrie"),
+			SummaryPlayer: mkPill("3 Port Valkyrie", "valkyrie"), GamesList: mkPill("3 Port Valkyrie", "valkyrie"),
 		},
 
 		// Pool-first BOs key off exact pre-Pool morph counts: the early-game spam
@@ -777,46 +856,19 @@ func allMarkers() []Marker {
 		zergPoolBO(6, 52), // unmeasured legacy (n=1)
 		zergPoolBO(7, 60), // unmeasured legacy (n=1)
 		zergPoolBO(8, 67), // unmeasured legacy (n=0)
+		zergNinePoolBO("9 Pool", featureNinePool, All(
+			Not(ninePoolIntoSpeed),
+			Not(BuildBefore(subjHatchery, subjExtractor)),
+		)),
+		// Ladder MMR≥2000 n=1006, Extractor p10/50/90 = 73/74/78.
+		zergNinePoolBO("9 Pool into Speed", "bo_9_pool_speed", ninePoolIntoSpeed,
+			ExpertEvent{Key: "Extractor", Match: MatchBuild(subjExtractor), TargetSecond: 74, Tolerance: Asym(2, 4)}),
+		// Ladder MMR≥2000 n=645, Hatchery p10/50/90 = 129/132/142.
+		zergNinePoolBO("9 Pool into Hatch", "bo_9_pool_then_hatch", BuildBefore(subjHatchery, subjExtractor),
+			ExpertEvent{Key: "Hatchery", Match: MatchBuild(subjHatchery), TargetSecond: 132, Tolerance: Asym(3, 10)}),
 		{
-			Name:        "9 Pool",
-			PatternName: "Build Order: 9 Pool",
-			FeatureKey:  "bo_9_pool",
-			Race:        RaceZerg,
-			Kind:        KindInitialBuildOrder,
-			Rule: All(
-				// Supply 9 = 5 Drone morphs with no Overlord yet; the same count WITH the
-				// Overlord already morphed is 9 Overpool, its own BO.
-				ProduceCountBeforeBuild(subjDrone, subjSpawningPool, 5),
-				Not(BuildBefore(subjExtractor, subjSpawningPool)),
-				ProduceCountBeforeBuild(subjOverlord, subjSpawningPool, 0),
-				Not(BuildBefore(subjHatchery, subjSpawningPool)),
-				Not(BuildBefore(subjEvolutionChamber, subjSpawningPool)),
-				// Mutex with "9 Pool into Hatchery", which owns the fast follow-up Hatch.
-				Not(BuildAfterWithin(subjHatchery, subjSpawningPool, 60)),
-			),
-			RuleDeadline: 180,
-			Expert: []ExpertEvent{
-				{
-					Key:          "Spawning Pool",
-					Match:        MatchBuild(subjSpawningPool),
-					TargetSecond: 62, // n=348, p10/50/90 = 60/62/63
-					Tolerance:    Sym(2),
-				},
-				{
-					// Measured directly, not derived from the Pool: build time does not include
-					// larva availability.
-					Key:          "First Zerglings",
-					Match:        MatchFirstProduce(subjZergling),
-					TargetSecond: 114, // n=348, p10/50/90 = 113/114/116
-					Tolerance:    Sym(2),
-				},
-			},
-			SummaryPlayer: &Pill{Label: "9 Pool", IconKey: "spawningpool"},
-			GamesList:     &Pill{Label: "9 Pool", IconKey: "spawningpool"},
-		},
-		{
-			Name:        "9 Overpool",
-			PatternName: "Build Order: 9 Overpool",
+			Name:        "Overpool",
+			PatternName: "Build Order: Overpool",
 			FeatureKey:  "bo_9_overpool",
 			Race:        RaceZerg,
 			Kind:        KindInitialBuildOrder,
@@ -843,8 +895,8 @@ func allMarkers() []Marker {
 					Tolerance:    Sym(2),
 				},
 			},
-			SummaryPlayer: &Pill{Label: "9 Overpool", IconKey: "spawningpool"},
-			GamesList:     &Pill{Label: "9 Overpool", IconKey: "spawningpool"},
+			SummaryPlayer: &Pill{Label: "Overpool", IconKey: "spawningpool"},
+			GamesList:     &Pill{Label: "Overpool", IconKey: "spawningpool"},
 		},
 		{
 			Name:        "12 Pool",
@@ -893,8 +945,8 @@ func allMarkers() []Marker {
 		zergGasPoolBO(9, 11, 67, 100), // unmeasured (n=5)
 		zergGasPoolBO(10, 9, 72, 86),  // unmeasured (n=1 in the probe corpus); the watched mentalgap ZvZ
 		{
-			Name:        "9 Pool into Hatchery",
-			PatternName: "Build Order: 9 Pool into Hatchery",
+			Name:        "9 Pool 9 Hatch",
+			PatternName: "Build Order: 9 Pool 9 Hatch",
 			FeatureKey:  "bo_9_pool_hatch",
 			Race:        RaceZerg,
 			Kind:        KindInitialBuildOrder,
@@ -932,13 +984,25 @@ func allMarkers() []Marker {
 			SummaryPlayer: &Pill{Label: "9 Pool 9 Hatch", IconKey: "hatchery"},
 			GamesList:     &Pill{Label: "9 Pool 9 Hatch", IconKey: "hatchery"},
 		},
-		// 4–8 Hatch: a Hatchery costs 300 minerals, so placing one at supply 4–8 is a
-		// real greedy/fast expansion rather than noise.
-		zergHatchBO(4, 40), // unmeasured legacy (n=8)
-		zergHatchBO(5, 50), // unmeasured legacy (n=17)
-		zergHatchBO(6, 58), // unmeasured legacy (n=11)
-		zergHatchBO(7, 66), // unmeasured legacy (n=13)
-		zergHatchBO(8, 70), // unmeasured legacy (n=3)
+		{
+			// The ladder games that opened this way were nearly all on one fast-money map and too few to name by
+			// supply or to time.
+			Name:        "Early Hatch",
+			PatternName: "Build Order: Early Hatch",
+			FeatureKey:  "bo_early_hatch",
+			Race:        RaceZerg,
+			Kind:        KindInitialBuildOrder,
+			Rule: All(
+				FirstBuildExists(subjHatchery),
+				Not(ProduceCountAtLeastBeforeBuild(subjDrone, subjHatchery, 5)),
+				Not(BuildBefore(subjExtractor, subjHatchery)),
+				Not(BuildBefore(subjSpawningPool, subjHatchery)),
+				Not(BuildBefore(subjEvolutionChamber, subjHatchery)),
+			),
+			RuleDeadline:  180,
+			SummaryPlayer: &Pill{Label: "Early Hatch", IconKey: "hatchery"},
+			GamesList:     &Pill{Label: "Early Hatch", IconKey: "hatchery"},
+		},
 		{
 			Name:        "9 Hatch",
 			PatternName: "Build Order: 9 Hatch",
@@ -1208,13 +1272,13 @@ func allMarkers() []Marker {
 			SummaryPlayer: &Pill{Label: "Gate Expand", IconKey: "nexus"},
 			GamesList:     &Pill{Label: "Gate Expand", IconKey: "nexus"},
 		},
-		ffeBO("Forge Nexus Cannon", "bo_forge_nexus_cannon", pRuleForgeNexusCannon,
+		ffeBO("FFE (Nexus first)", "bo_forge_nexus_cannon", pRuleForgeNexusCannon,
 			ExpertEvent{Key: "Nexus", Match: MatchBuild(subjNexus), TargetSecond: 131, Tolerance: Asym(8, 6)},                 // ladder MMR≥2000 n=408, p10/50/90 = 123/131/137
 			ExpertEvent{Key: "Photon Cannon", Match: MatchBuild(subjPhotonCannon), TargetSecond: 144, Tolerance: Asym(5, 38)}, // ladder MMR≥2000 n=364, p10/50/90 = 139/144/182
 		),
-		ffeBO("Forge Cannon Nexus", "bo_forge_cannon_nexus", pRuleForgeCannonNexus,
-			ExpertEvent{Key: "Photon Cannon", Match: MatchBuild(subjPhotonCannon), TargetSecond: 129, Tolerance: Asym(7, 17)}, // ladder MMR≥2000 n=236, p10/50/90 = 122/129/146
-			ExpertEvent{Key: "Nexus", Match: MatchBuild(subjNexus), TargetSecond: 163, Tolerance: Asym(16, 45)},               // ladder MMR≥2000 n=236, p10/50/90 = 147/163/208
+		ffeBO("FFE (Cannon first)", "bo_forge_cannon_nexus", pRuleForgeCannonNexus,
+			ExpertEvent{Key: "Photon Cannon", Match: MatchBuild(subjPhotonCannon), TargetSecond: 129, Tolerance: Asym(7, 8)}, // ladder MMR≥2000 n=319, p10/50/90 = 122/129/137
+			ExpertEvent{Key: "Nexus", Match: MatchBuild(subjNexus), TargetSecond: 158, Tolerance: Asym(13, 14)},              // ladder MMR≥2000 n=319, p10/50/90 = 145/158/172
 		),
 		{
 			// Proxy vs in-base cannons is the cannon_rush marker's distinction.
@@ -1267,14 +1331,14 @@ func allMarkers() []Marker {
 			{Key: "Factory", Match: MatchBuild(subjFactory), TargetSecond: 148, Tolerance: Asym(3, 58)},         // n=129, p10/50/90 = 145/148/206
 			{Key: "Starport", Match: MatchBuild(subjStarport), TargetSecond: 230, Tolerance: Asym(28, 89)},      // n=129, p10/50/90 = 202/230/319
 		}),
-		tOpener("Rax CC", "bo_t_rax_cc", "commandcenter", tRuleRaxCC, "", tBio2BaseExpert),
-		tOpener("Rax CC Fact", "bo_t_rax_cc_fact", "factory", tRuleRaxCCFact, "", append(append([]ExpertEvent{}, tMechOpeningExpandFirst...),
+		tOpener("1 Rax FE", "bo_t_rax_cc", "commandcenter", tRuleRaxCC, "", tBio2BaseExpert),
+		tOpener("1 Rax FE Fact", "bo_t_rax_cc_fact", "factory", tRuleRaxCCFact, "", append(append([]ExpertEvent{}, tMechOpeningExpandFirst...),
 			ExpertEvent{Key: "Command Center", Match: MatchBuild(subjCommandCenter), TargetSecond: 166, Tolerance: Asym(19, 41)}, // Rax CC Academy n=405
 		)),
-		tOpener("Rax CC Academy", "bo_t_rax_cc_academy", "marine", tRuleRaxCCAcademy, "", append(append([]ExpertEvent{}, tBio2BaseExpert...),
+		tOpener("1 Rax FE Academy", "bo_t_rax_cc_academy", "marine", tRuleRaxCCAcademy, "", append(append([]ExpertEvent{}, tBio2BaseExpert...),
 			ExpertEvent{Key: "Academy", Match: MatchBuild(subjAcademy), TargetSecond: 230, Tolerance: Asym(23, 183)}, // n=388, p10/50/90 = 207/230/413
 		)),
-		tOpener("Rax CC Rax", "bo_t_rax_cc_rax", "barracks", tRuleRaxCCRax, "", append(append([]ExpertEvent{}, tBio2BaseExpert...),
+		tOpener("1 Rax FE Rax", "bo_t_rax_cc_rax", "barracks", tRuleRaxCCRax, "", append(append([]ExpertEvent{}, tBio2BaseExpert...),
 			ExpertEvent{Key: "2nd Barracks", Match: MatchNthBuild(subjBarracks, 2), TargetSecond: 200, Tolerance: Asym(30, 60)}, // unmeasured
 		)),
 		tOpener("2 Rax", "bo_t_2rax", "barracks", All(tRule2Rax, Not(tRuleBBS)), "proxy_rax", []ExpertEvent{

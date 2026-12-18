@@ -300,6 +300,14 @@ type Marker struct {
 	// and they never gate the match — they only annotate it.
 	Modifiers []Modifier
 
+	// Refines is the broad opener this one is a narrower name of. Supplies tells a rung apart: supply is only
+	// known once the engine has played the game, so a rung has no Rule and other games keep the broad name.
+	Refines  string
+	Supplies []SupplyAt
+
+	// OwnTimings says a rung's Expert was measured on its own games rather than shared with Refines.
+	OwnTimings bool
+
 	// RuleDeadline is the last in-game second that could still change the answer;
 	// past it the detector finalizes. Set to the tightest upper bound across all
 	// sub-predicates.

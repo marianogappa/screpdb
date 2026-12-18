@@ -55,7 +55,7 @@ func libFeatureShapeFor(featureKey string) (libFeatureShape, bool) {
 		lookup = alias
 	}
 	if marker := markers.ByFeatureKey(lookup); marker != nil {
-		return libFeatureShape{markerFeatures: []string{marker.FeatureKey}}, true
+		return libFeatureShape{markerFeatures: markers.FamilyKeys(marker.FeatureKey)}, true
 	}
 	return libFeatureShape{}, false
 }
@@ -440,7 +440,7 @@ func (s *LibStore) ListFeaturingPlayerPatternRows(ctx context.Context, replayIDs
 		for i := range r.Markers {
 			m := &r.Markers[i]
 			key := library.Features.Name(m.Feature)
-			if _, ok := allowed[key]; !ok {
+			if _, ok := allowed[key]; !ok || contradictsOpener(r, m, key) {
 				continue
 			}
 			row := WorkflowPlayerPatternRow{
@@ -456,6 +456,27 @@ func (s *LibStore) ListFeaturingPlayerPatternRows(ctx context.Context, replayIDs
 		}
 	}
 	return result, nil
+}
+
+// contradictsOpener spots an "N Hatch Hydra" tag on a game whose build is named after an earlier tech, such as
+// "Overpool into 3 Hatch Spire".
+func contradictsOpener(r *library.Replay, tag *library.Marker, key string) bool {
+	if !strings.HasPrefix(key, "nhatch_") {
+		return false
+	}
+	label, _ := markers.DecodePayloadLabel(tag.Payload)
+	for i := range r.Markers {
+		m := &r.Markers[i]
+		if m.Player != tag.Player {
+			continue
+		}
+		if bo := markers.ByFeatureKey(library.Features.Name(m.Feature)); bo != nil && bo.IsOpening() {
+			if name, ok := markers.DecodePayloadLabel(m.Payload); ok {
+				return !strings.HasSuffix(name, " into "+label)
+			}
+		}
+	}
+	return false
 }
 
 // libFeaturingEventTypes is the game-event allowlist of the Featuring column.

@@ -447,6 +447,22 @@ The openings screpdb recognizes and each milestone's "progamer ideal" timing. Th
 | 1 Gate Stargate | Protoss | Assimilator | 93 | −5 / +27 |
 | 1 Gate Stargate | Protoss | Cybernetics Core | 116 | −2 / +29 |
 | 1 Gate Stargate | Protoss | Stargate | 204 | −37 / +81 |
+| 1 Rax FE | Terran | Supply Depot | 55 | −6 / +7 |
+| 1 Rax FE | Terran | Barracks | 84 | −7 / +2 |
+| 1 Rax FE | Terran | Command Center | 166 | −19 / +41 |
+| 1 Rax FE Academy | Terran | Supply Depot | 55 | −6 / +7 |
+| 1 Rax FE Academy | Terran | Barracks | 84 | −7 / +2 |
+| 1 Rax FE Academy | Terran | Command Center | 166 | −19 / +41 |
+| 1 Rax FE Academy | Terran | Academy | 230 | −23 / +183 |
+| 1 Rax FE Fact | Terran | Supply Depot | 54 | −2 / +3 |
+| 1 Rax FE Fact | Terran | Barracks | 85 | −2 / +10 |
+| 1 Rax FE Fact | Terran | Refinery | 164 | −6 / +9 |
+| 1 Rax FE Fact | Terran | Command Center | 166 | −19 / +41 |
+| 1 Rax FE Fact | Terran | 1st Factory | 216 | −7 / +27 |
+| 1 Rax FE Rax | Terran | Supply Depot | 55 | −6 / +7 |
+| 1 Rax FE Rax | Terran | Barracks | 84 | −7 / +2 |
+| 1 Rax FE Rax | Terran | Command Center | 166 | −19 / +41 |
+| 1 Rax FE Rax | Terran | 2nd Barracks | 200 | −30 / +60 |
 | 1-1-1 | Terran | Supply Depot | 54 | −2 / +22 |
 | 1-1-1 | Terran | Barracks | 85 | −25 / +3 |
 | 1-1-1 | Terran | Refinery | 98 | −3 / +62 |
@@ -458,20 +474,143 @@ The openings screpdb recognizes and each milestone's "progamer ideal" timing. Th
 | 10 Hatch | Zerg | Spawning Pool | 110 | −3 / +10 |
 | 10 Pool | Zerg | Spawning Pool | 84 | ±2 |
 | 10 Pool | Zerg | First Zerglings | 136 | −2 / +3 |
+| 10/12 Gate | Protoss | Pylon | 47 | −12 / +3 |
+| 10/12 Gate | Protoss | 1st Gateway | 73 | −7 / +3 |
+| 10/12 Gate | Protoss | 2nd Gateway | 90 | −15 / +12 |
+| 10/12 Gate | Protoss | First Zealot | 116 | −3 / +12 |
 | 11 Hatch | Zerg | Hatchery | 94 | ±5 |
 | 11 Hatch | Zerg | Spawning Pool | 116 | −3 / +10 |
+| 11 Nexus | Protoss | Pylon | 47 | ±2 |
+| 11 Nexus | Protoss | Nexus | 102 | ±2 |
+| 11 Nexus | Protoss | Gateway | 116 | −2 / +12 |
+| 11 Nexus Forge | Protoss | Pylon | 47 | ±2 |
+| 11 Nexus Forge | Protoss | Nexus | 103 | −2 / +3 |
+| 11 Nexus Forge | Protoss | Forge | 116 | −2 / +4 |
 | 11 Pool | Zerg | Spawning Pool | 98 | ±5 |
 | 11 Pool | Zerg | First Zerglings | 148 | ±4 |
 | 12 Hatch | Zerg | Hatchery | 98 | ±5 |
 | 12 Hatch | Zerg | Spawning Pool | 116 | −3 / +10 |
+| 12 Nexus | Protoss | Pylon | 47 | ±2 |
+| 12 Nexus | Protoss | Nexus | 105 | −2 / +6 |
+| 12 Nexus | Protoss | Gateway | 125 | −6 / +4 |
+| 12 Nexus Forge | Protoss | Pylon | 47 | ±2 |
+| 12 Nexus Forge | Protoss | Nexus | 105 | −2 / +6 |
+| 12 Nexus Forge | Protoss | Forge | 118 | −4 / +9 |
 | 12 Pool | Zerg | Spawning Pool | 104 | ±5 |
 | 12 Pool | Zerg | First Zerglings | 154 | ±4 |
+| 13 CC | Terran | Supply Depot | 54 | ±2 |
+| 13 CC | Terran | Command Center | 115 | −2 / +5 |
+| 13 CC | Terran | Barracks | 135 | −5 / +3 |
 | 13 Hatch | Zerg | Hatchery | 104 | ±5 |
 | 13 Hatch | Zerg | Spawning Pool | 122 | −3 / +10 |
+| 13 Nexus | Protoss | Pylon | 47 | ±2 |
+| 13 Nexus | Protoss | Nexus | 116 | ±7 |
+| 13 Nexus | Protoss | Gateway | 133 | −6 / +8 |
+| 13 Nexus Forge | Protoss | Pylon | 47 | ±2 |
+| 13 Nexus Forge | Protoss | Nexus | 118 | −4 / +3 |
+| 13 Nexus Forge | Protoss | Forge | 137 | −4 / +12 |
 | 13 Pool | Zerg | Spawning Pool | 110 | ±5 |
 | 13 Pool | Zerg | First Zerglings | 160 | ±4 |
+| 14 CC | Terran | Supply Depot | 55 | ±2 |
+| 14 CC | Terran | Command Center | 122 | −3 / +4 |
+| 14 CC | Terran | Barracks | 137 | ±4 |
 | 14 Hatch | Zerg | Hatchery | 110 | ±6 |
 | 14 Hatch | Zerg | Spawning Pool | 140 | −6 / +12 |
+| 15 CC | Terran | Supply Depot | 55 | −6 / +7 |
+| 15 CC | Terran | Barracks | 84 | −7 / +2 |
+| 15 CC | Terran | Command Center | 166 | −19 / +41 |
+| 15 CC Academy | Terran | Supply Depot | 55 | −6 / +7 |
+| 15 CC Academy | Terran | Barracks | 84 | −7 / +2 |
+| 15 CC Academy | Terran | Command Center | 166 | −19 / +41 |
+| 15 CC Academy | Terran | Academy | 230 | −23 / +183 |
+| 15 CC Fact | Terran | Supply Depot | 54 | −2 / +3 |
+| 15 CC Fact | Terran | Barracks | 85 | −2 / +10 |
+| 15 CC Fact | Terran | Refinery | 164 | −6 / +9 |
+| 15 CC Fact | Terran | Command Center | 166 | −19 / +41 |
+| 15 CC Fact | Terran | 1st Factory | 216 | −7 / +27 |
+| 15 CC Rax | Terran | Supply Depot | 55 | −6 / +7 |
+| 15 CC Rax | Terran | Barracks | 84 | −7 / +2 |
+| 15 CC Rax | Terran | Command Center | 166 | −19 / +41 |
+| 15 CC Rax | Terran | 2nd Barracks | 200 | −30 / +60 |
+| 16 CC | Terran | Supply Depot | 55 | −6 / +7 |
+| 16 CC | Terran | Barracks | 84 | −7 / +2 |
+| 16 CC | Terran | Command Center | 166 | −19 / +41 |
+| 16 CC Academy | Terran | Supply Depot | 55 | −6 / +7 |
+| 16 CC Academy | Terran | Barracks | 84 | −7 / +2 |
+| 16 CC Academy | Terran | Command Center | 166 | −19 / +41 |
+| 16 CC Academy | Terran | Academy | 230 | −23 / +183 |
+| 16 CC Fact | Terran | Supply Depot | 54 | −2 / +3 |
+| 16 CC Fact | Terran | Barracks | 85 | −2 / +10 |
+| 16 CC Fact | Terran | Refinery | 164 | −6 / +9 |
+| 16 CC Fact | Terran | Command Center | 166 | −19 / +41 |
+| 16 CC Fact | Terran | 1st Factory | 216 | −7 / +27 |
+| 16 CC Rax | Terran | Supply Depot | 55 | −6 / +7 |
+| 16 CC Rax | Terran | Barracks | 84 | −7 / +2 |
+| 16 CC Rax | Terran | Command Center | 166 | −19 / +41 |
+| 16 CC Rax | Terran | 2nd Barracks | 200 | −30 / +60 |
+| 17 CC | Terran | Supply Depot | 55 | −6 / +7 |
+| 17 CC | Terran | Barracks | 84 | −7 / +2 |
+| 17 CC | Terran | Command Center | 166 | −19 / +41 |
+| 17 CC Academy | Terran | Supply Depot | 55 | −6 / +7 |
+| 17 CC Academy | Terran | Barracks | 84 | −7 / +2 |
+| 17 CC Academy | Terran | Command Center | 166 | −19 / +41 |
+| 17 CC Academy | Terran | Academy | 230 | −23 / +183 |
+| 17 CC Fact | Terran | Supply Depot | 54 | −2 / +3 |
+| 17 CC Fact | Terran | Barracks | 85 | −2 / +10 |
+| 17 CC Fact | Terran | Refinery | 164 | −6 / +9 |
+| 17 CC Fact | Terran | Command Center | 166 | −19 / +41 |
+| 17 CC Fact | Terran | 1st Factory | 216 | −7 / +27 |
+| 17 CC Rax | Terran | Supply Depot | 55 | −6 / +7 |
+| 17 CC Rax | Terran | Barracks | 84 | −7 / +2 |
+| 17 CC Rax | Terran | Command Center | 166 | −19 / +41 |
+| 17 CC Rax | Terran | 2nd Barracks | 200 | −30 / +60 |
+| 17 Nexus | Protoss | Pylon | 46 | ±2 |
+| 17 Nexus | Protoss | Gateway | 73 | ±2 |
+| 17 Nexus | Protoss | Assimilator | 93 | −5 / +27 |
+| 17 Nexus | Protoss | Cybernetics Core | 116 | −2 / +29 |
+| 17 Nexus | Protoss | Nexus | 213 | −31 / +45 |
+| 18 CC | Terran | Supply Depot | 55 | −6 / +7 |
+| 18 CC | Terran | Barracks | 84 | −7 / +2 |
+| 18 CC | Terran | Command Center | 166 | −19 / +41 |
+| 18 CC Academy | Terran | Supply Depot | 55 | −6 / +7 |
+| 18 CC Academy | Terran | Barracks | 84 | −7 / +2 |
+| 18 CC Academy | Terran | Command Center | 166 | −19 / +41 |
+| 18 CC Academy | Terran | Academy | 230 | −23 / +183 |
+| 18 CC Fact | Terran | Supply Depot | 54 | −2 / +3 |
+| 18 CC Fact | Terran | Barracks | 85 | −2 / +10 |
+| 18 CC Fact | Terran | Refinery | 164 | −6 / +9 |
+| 18 CC Fact | Terran | Command Center | 166 | −19 / +41 |
+| 18 CC Fact | Terran | 1st Factory | 216 | −7 / +27 |
+| 18 CC Rax | Terran | Supply Depot | 55 | −6 / +7 |
+| 18 CC Rax | Terran | Barracks | 84 | −7 / +2 |
+| 18 CC Rax | Terran | Command Center | 166 | −19 / +41 |
+| 18 CC Rax | Terran | 2nd Barracks | 200 | −30 / +60 |
+| 18 Nexus | Protoss | Pylon | 46 | ±2 |
+| 18 Nexus | Protoss | Gateway | 73 | ±2 |
+| 18 Nexus | Protoss | Assimilator | 93 | −5 / +27 |
+| 18 Nexus | Protoss | Cybernetics Core | 116 | −2 / +29 |
+| 18 Nexus | Protoss | Nexus | 213 | −31 / +45 |
+| 19 CC | Terran | Supply Depot | 55 | −6 / +7 |
+| 19 CC | Terran | Barracks | 84 | −7 / +2 |
+| 19 CC | Terran | Command Center | 166 | −19 / +41 |
+| 19 CC Academy | Terran | Supply Depot | 55 | −6 / +7 |
+| 19 CC Academy | Terran | Barracks | 84 | −7 / +2 |
+| 19 CC Academy | Terran | Command Center | 166 | −19 / +41 |
+| 19 CC Academy | Terran | Academy | 230 | −23 / +183 |
+| 19 CC Fact | Terran | Supply Depot | 54 | −2 / +3 |
+| 19 CC Fact | Terran | Barracks | 85 | −2 / +10 |
+| 19 CC Fact | Terran | Refinery | 164 | −6 / +9 |
+| 19 CC Fact | Terran | Command Center | 166 | −19 / +41 |
+| 19 CC Fact | Terran | 1st Factory | 216 | −7 / +27 |
+| 19 CC Rax | Terran | Supply Depot | 55 | −6 / +7 |
+| 19 CC Rax | Terran | Barracks | 84 | −7 / +2 |
+| 19 CC Rax | Terran | Command Center | 166 | −19 / +41 |
+| 19 CC Rax | Terran | 2nd Barracks | 200 | −30 / +60 |
+| 19 Nexus | Protoss | Pylon | 46 | ±2 |
+| 19 Nexus | Protoss | Gateway | 73 | ±2 |
+| 19 Nexus | Protoss | Assimilator | 93 | −5 / +27 |
+| 19 Nexus | Protoss | Cybernetics Core | 116 | −2 / +29 |
+| 19 Nexus | Protoss | Nexus | 213 | −31 / +45 |
 | 2 Fact | Terran | Supply Depot | 54 | −2 / +3 |
 | 2 Fact | Terran | Barracks | 84 | −3 / +4 |
 | 2 Fact | Terran | Refinery | 97 | −2 / +4 |
@@ -486,33 +625,69 @@ The openings screpdb recognizes and each milestone's "progamer ideal" timing. Th
 | 2 Gate | Protoss | 1st Gateway | 73 | −7 / +3 |
 | 2 Gate | Protoss | 2nd Gateway | 90 | −15 / +12 |
 | 2 Gate | Protoss | First Zealot | 116 | −3 / +12 |
+| 2 Port Valkyrie | Terran | 1st Starport | 205 | −40 / +90 |
+| 2 Port Valkyrie | Terran | 2nd Starport | 212 | −40 / +90 |
+| 2 Port Valkyrie | Terran | First Valkyrie | 300 | −60 / +120 |
+| 2 Port Wraith | Terran | 1st Starport | 201 | −12 / +126 |
+| 2 Port Wraith | Terran | 2nd Starport | 210 | −20 / +117 |
+| 2 Port Wraith | Terran | First Wraith | 248 | −12 / +131 |
 | 2 Rax | Terran | Supply Depot | 55 | −8 / +50 |
 | 2 Rax | Terran | Barracks | 77 | −23 / +12 |
 | 2 Rax | Terran | 2nd Barracks | 110 | −30 / +60 |
-| 2 Starport Valkyrie | Terran | 1st Starport | 205 | −40 / +90 |
-| 2 Starport Valkyrie | Terran | 2nd Starport | 212 | −40 / +90 |
-| 2 Starport Valkyrie | Terran | First Valkyrie | 300 | −60 / +120 |
-| 2 Starport Wraith | Terran | 1st Starport | 201 | −12 / +126 |
-| 2 Starport Wraith | Terran | 2nd Starport | 210 | −20 / +117 |
-| 2 Starport Wraith | Terran | First Wraith | 248 | −12 / +131 |
+| 20 CC | Terran | Supply Depot | 55 | −6 / +7 |
+| 20 CC | Terran | Barracks | 84 | −7 / +2 |
+| 20 CC | Terran | Command Center | 166 | −19 / +41 |
+| 20 CC Academy | Terran | Supply Depot | 55 | −6 / +7 |
+| 20 CC Academy | Terran | Barracks | 84 | −7 / +2 |
+| 20 CC Academy | Terran | Command Center | 166 | −19 / +41 |
+| 20 CC Academy | Terran | Academy | 230 | −23 / +183 |
+| 20 CC Fact | Terran | Supply Depot | 54 | −2 / +3 |
+| 20 CC Fact | Terran | Barracks | 85 | −2 / +10 |
+| 20 CC Fact | Terran | Refinery | 164 | −6 / +9 |
+| 20 CC Fact | Terran | Command Center | 166 | −19 / +41 |
+| 20 CC Fact | Terran | 1st Factory | 216 | −7 / +27 |
+| 20 CC Rax | Terran | Supply Depot | 55 | −6 / +7 |
+| 20 CC Rax | Terran | Barracks | 84 | −7 / +2 |
+| 20 CC Rax | Terran | Command Center | 166 | −19 / +41 |
+| 20 CC Rax | Terran | 2nd Barracks | 200 | −30 / +60 |
+| 20 Nexus | Protoss | Pylon | 46 | ±2 |
+| 20 Nexus | Protoss | Gateway | 73 | ±2 |
+| 20 Nexus | Protoss | Assimilator | 93 | −5 / +27 |
+| 20 Nexus | Protoss | Cybernetics Core | 116 | −2 / +29 |
+| 20 Nexus | Protoss | Nexus | 213 | −31 / +45 |
+| 21 Nexus | Protoss | Pylon | 46 | ±2 |
+| 21 Nexus | Protoss | Gateway | 73 | ±2 |
+| 21 Nexus | Protoss | Assimilator | 93 | −5 / +27 |
+| 21 Nexus | Protoss | Cybernetics Core | 116 | −2 / +29 |
+| 21 Nexus | Protoss | Nexus | 213 | −31 / +45 |
+| 22 Nexus | Protoss | Pylon | 46 | ±2 |
+| 22 Nexus | Protoss | Gateway | 73 | ±2 |
+| 22 Nexus | Protoss | Assimilator | 93 | −5 / +27 |
+| 22 Nexus | Protoss | Cybernetics Core | 116 | −2 / +29 |
+| 22 Nexus | Protoss | Nexus | 213 | −31 / +45 |
+| 23 Nexus | Protoss | Pylon | 46 | ±2 |
+| 23 Nexus | Protoss | Gateway | 73 | ±2 |
+| 23 Nexus | Protoss | Assimilator | 93 | −5 / +27 |
+| 23 Nexus | Protoss | Cybernetics Core | 116 | −2 / +29 |
+| 23 Nexus | Protoss | Nexus | 213 | −31 / +45 |
 | 3 Fact Expand | Terran | Supply Depot | 54 | −2 / +3 |
 | 3 Fact Expand | Terran | Barracks | 84 | −3 / +4 |
 | 3 Fact Expand | Terran | Refinery | 97 | −2 / +4 |
 | 3 Fact Expand | Terran | 1st Factory | 148 | −3 / +4 |
 | 3 Fact Expand | Terran | Command Center | 321 | −52 / +99 |
-| 3 Starport Valkyrie | Terran | 1st Starport | 205 | −40 / +90 |
-| 3 Starport Valkyrie | Terran | 3rd Starport | 225 | −40 / +90 |
-| 3 Starport Valkyrie | Terran | First Valkyrie | 300 | −60 / +120 |
-| 3 Starport Wraith | Terran | 1st Starport | 205 | −40 / +90 |
-| 3 Starport Wraith | Terran | 3rd Starport | 225 | −40 / +90 |
-| 3 Starport Wraith | Terran | First Wraith | 253 | −40 / +90 |
+| 3 Port Valkyrie | Terran | 1st Starport | 205 | −40 / +90 |
+| 3 Port Valkyrie | Terran | 2nd Starport | 212 | −40 / +90 |
+| 3 Port Valkyrie | Terran | 3rd Starport | 225 | −40 / +90 |
+| 3 Port Valkyrie | Terran | First Valkyrie | 300 | −60 / +120 |
+| 3 Port Wraith | Terran | 1st Starport | 205 | −40 / +90 |
+| 3 Port Wraith | Terran | 2nd Starport | 212 | −40 / +90 |
+| 3 Port Wraith | Terran | 3rd Starport | 225 | −40 / +90 |
+| 3 Port Wraith | Terran | First Wraith | 253 | −40 / +90 |
 | 4 Fact Expand | Terran | Supply Depot | 54 | −2 / +3 |
 | 4 Fact Expand | Terran | Barracks | 84 | −3 / +4 |
 | 4 Fact Expand | Terran | Refinery | 97 | −2 / +4 |
 | 4 Fact Expand | Terran | 1st Factory | 148 | −3 / +4 |
 | 4 Fact Expand | Terran | Command Center | 321 | −52 / +99 |
-| 4 Hatch | Zerg | Hatchery | 40 | ±6 |
-| 4 Hatch | Zerg | Spawning Pool | 70 | −6 / +12 |
 | 4 Pool | Zerg | Spawning Pool | 33 | ±4 |
 | 4 Pool | Zerg | First Zerglings | 83 | ±3 |
 | 5 Fact Expand | Terran | Supply Depot | 54 | −2 / +3 |
@@ -520,12 +695,8 @@ The openings screpdb recognizes and each milestone's "progamer ideal" timing. Th
 | 5 Fact Expand | Terran | Refinery | 97 | −2 / +4 |
 | 5 Fact Expand | Terran | 1st Factory | 148 | −3 / +4 |
 | 5 Fact Expand | Terran | Command Center | 321 | −52 / +99 |
-| 5 Hatch | Zerg | Hatchery | 50 | ±6 |
-| 5 Hatch | Zerg | Spawning Pool | 80 | −6 / +12 |
 | 5 Pool | Zerg | Spawning Pool | 45 | ±5 |
 | 5 Pool | Zerg | First Zerglings | 95 | ±4 |
-| 6 Hatch | Zerg | Hatchery | 58 | ±6 |
-| 6 Hatch | Zerg | Spawning Pool | 88 | −6 / +12 |
 | 6 Pool | Zerg | Spawning Pool | 52 | ±5 |
 | 6 Pool | Zerg | First Zerglings | 102 | ±4 |
 | 6+ Fact Expand | Terran | Supply Depot | 54 | −2 / +3 |
@@ -533,12 +704,8 @@ The openings screpdb recognizes and each milestone's "progamer ideal" timing. Th
 | 6+ Fact Expand | Terran | Refinery | 97 | −2 / +4 |
 | 6+ Fact Expand | Terran | 1st Factory | 148 | −3 / +4 |
 | 6+ Fact Expand | Terran | Command Center | 321 | −52 / +99 |
-| 7 Hatch | Zerg | Hatchery | 66 | ±6 |
-| 7 Hatch | Zerg | Spawning Pool | 96 | −6 / +12 |
 | 7 Pool | Zerg | Spawning Pool | 60 | ±5 |
 | 7 Pool | Zerg | First Zerglings | 110 | ±4 |
-| 8 Hatch | Zerg | Hatchery | 70 | ±6 |
-| 8 Hatch | Zerg | Spawning Pool | 100 | −6 / +12 |
 | 8 Pool | Zerg | Spawning Pool | 67 | ±5 |
 | 8 Pool | Zerg | First Zerglings | 117 | ±4 |
 | 9 Gas 10 Pool | Zerg | Extractor | 67 | ±3 |
@@ -551,13 +718,21 @@ The openings screpdb recognizes and each milestone's "progamer ideal" timing. Th
 | 9 Gas 9 Pool | Zerg | Spawning Pool | 85 | ±3 |
 | 9 Hatch | Zerg | Hatchery | 73 | ±4 |
 | 9 Hatch | Zerg | Spawning Pool | 103 | −6 / +10 |
-| 9 Overpool | Zerg | Spawning Pool | 73 | ±2 |
-| 9 Overpool | Zerg | First Zerglings | 126 | ±2 |
 | 9 Pool | Zerg | Spawning Pool | 62 | ±2 |
 | 9 Pool | Zerg | First Zerglings | 114 | ±2 |
-| 9 Pool into Hatchery | Zerg | Spawning Pool | 73 | ±4 |
-| 9 Pool into Hatchery | Zerg | Hatchery | 118 | ±5 |
-| 9 Pool into Hatchery | Zerg | First Zerglings | 123 | ±3 |
+| 9 Pool 9 Hatch | Zerg | Spawning Pool | 73 | ±4 |
+| 9 Pool 9 Hatch | Zerg | Hatchery | 118 | ±5 |
+| 9 Pool 9 Hatch | Zerg | First Zerglings | 123 | ±3 |
+| 9 Pool into Hatch | Zerg | Spawning Pool | 62 | ±2 |
+| 9 Pool into Hatch | Zerg | First Zerglings | 114 | ±2 |
+| 9 Pool into Hatch | Zerg | Hatchery | 132 | −3 / +10 |
+| 9 Pool into Speed | Zerg | Spawning Pool | 62 | ±2 |
+| 9 Pool into Speed | Zerg | Extractor | 74 | −2 / +4 |
+| 9 Pool into Speed | Zerg | First Zerglings | 114 | ±2 |
+| 9/9 Gate | Protoss | Pylon | 47 | −12 / +3 |
+| 9/9 Gate | Protoss | 1st Gateway | 73 | −7 / +3 |
+| 9/9 Gate | Protoss | 2nd Gateway | 90 | −15 / +12 |
+| 9/9 Gate | Protoss | First Zealot | 116 | −3 / +12 |
 | BBS | Terran | 1st Barracks | 60 | ±8 |
 | BBS | Terran | 2nd Barracks | 80 | ±8 |
 | BBS | Terran | Supply Depot | 100 | ±10 |
@@ -566,22 +741,26 @@ The openings screpdb recognizes and each milestone's "progamer ideal" timing. Th
 | CC First | Terran | Supply Depot | 54 | ±2 |
 | CC First | Terran | Command Center | 115 | −2 / +5 |
 | CC First | Terran | Barracks | 135 | −5 / +3 |
+| Cannon Rush Expand | Protoss | Pylon | 47 | ±2 |
+| Cannon Rush Expand | Protoss | Forge | 93 | −7 / +5 |
+| Cannon Rush Expand | Protoss | Photon Cannon | 146 | ±11 |
+| Cannon Rush Expand | Protoss | Nexus | 209 | −26 / +24 |
+| FFE (Cannon first) | Protoss | Pylon | 47 | ±2 |
+| FFE (Cannon first) | Protoss | Forge | 91 | −7 / +10 |
+| FFE (Cannon first) | Protoss | Photon Cannon | 129 | −7 / +8 |
+| FFE (Cannon first) | Protoss | Nexus | 158 | −13 / +14 |
+| FFE (Nexus first) | Protoss | Pylon | 47 | ±2 |
+| FFE (Nexus first) | Protoss | Forge | 91 | −7 / +10 |
+| FFE (Nexus first) | Protoss | Nexus | 131 | −8 / +6 |
+| FFE (Nexus first) | Protoss | Photon Cannon | 144 | −5 / +38 |
 | Forge Cannon (no expa) | Protoss | Forge | 90 | ±20 |
 | Forge Cannon (no expa) | Protoss | Photon Cannon | 130 | ±30 |
 | Forge Cannon Gate before expa | Protoss | Forge | 96 | −30 / +60 |
 | Forge Cannon Gate before expa | Protoss | Photon Cannon | 126 | −30 / +60 |
 | Forge Cannon Gate before expa | Protoss | Gateway | 144 | −30 / +80 |
-| Forge Cannon Nexus | Protoss | Pylon | 47 | ±2 |
-| Forge Cannon Nexus | Protoss | Forge | 91 | −7 / +10 |
-| Forge Cannon Nexus | Protoss | Photon Cannon | 129 | −7 / +17 |
-| Forge Cannon Nexus | Protoss | Nexus | 163 | −16 / +45 |
 | Forge Gate Cannon before expa | Protoss | Forge | 96 | −30 / +60 |
 | Forge Gate Cannon before expa | Protoss | Gateway | 130 | −30 / +70 |
 | Forge Gate Cannon before expa | Protoss | Photon Cannon | 160 | −30 / +80 |
-| Forge Nexus Cannon | Protoss | Pylon | 47 | ±2 |
-| Forge Nexus Cannon | Protoss | Forge | 91 | −7 / +10 |
-| Forge Nexus Cannon | Protoss | Nexus | 131 | −8 / +6 |
-| Forge Nexus Cannon | Protoss | Photon Cannon | 144 | −5 / +38 |
 | Gate Core Expand | Protoss | Pylon | 46 | ±2 |
 | Gate Core Expand | Protoss | Gateway | 73 | ±2 |
 | Gate Core Expand | Protoss | Assimilator | 93 | −5 / +27 |
@@ -604,22 +783,8 @@ The openings screpdb recognizes and each milestone's "progamer ideal" timing. Th
 | Nexus Forge | Protoss | Pylon | 47 | ±2 |
 | Nexus Forge | Protoss | Nexus | 105 | −2 / +6 |
 | Nexus Forge | Protoss | Forge | 118 | −4 / +9 |
-| Rax CC | Terran | Supply Depot | 55 | −6 / +7 |
-| Rax CC | Terran | Barracks | 84 | −7 / +2 |
-| Rax CC | Terran | Command Center | 166 | −19 / +41 |
-| Rax CC Academy | Terran | Supply Depot | 55 | −6 / +7 |
-| Rax CC Academy | Terran | Barracks | 84 | −7 / +2 |
-| Rax CC Academy | Terran | Command Center | 166 | −19 / +41 |
-| Rax CC Academy | Terran | Academy | 230 | −23 / +183 |
-| Rax CC Fact | Terran | Supply Depot | 54 | −2 / +3 |
-| Rax CC Fact | Terran | Barracks | 85 | −2 / +10 |
-| Rax CC Fact | Terran | Refinery | 164 | −6 / +9 |
-| Rax CC Fact | Terran | Command Center | 166 | −19 / +41 |
-| Rax CC Fact | Terran | 1st Factory | 216 | −7 / +27 |
-| Rax CC Rax | Terran | Supply Depot | 55 | −6 / +7 |
-| Rax CC Rax | Terran | Barracks | 84 | −7 / +2 |
-| Rax CC Rax | Terran | Command Center | 166 | −19 / +41 |
-| Rax CC Rax | Terran | 2nd Barracks | 200 | −30 / +60 |
+| Overpool | Zerg | Spawning Pool | 73 | ±2 |
+| Overpool | Zerg | First Zerglings | 126 | ±2 |
 
 ## Build-order rule deadlines
 
@@ -636,65 +801,105 @@ Each opener's detector commits its decision once the replay passes this second �
 | 1 Gate Reaver | Protoss | 600 |
 | 1 Gate Robo | Protoss | 330 |
 | 1 Gate Stargate | Protoss | 330 |
+| 1 Rax FE | Terran | 600 |
+| 1 Rax FE Academy | Terran | 600 |
+| 1 Rax FE Fact | Terran | 600 |
+| 1 Rax FE Rax | Terran | 600 |
 | 1-1-1 | Terran | 600 |
 | 10 Gas 9 Pool | Zerg | 180 |
 | 10 Hatch | Zerg | 180 |
 | 10 Pool | Zerg | 180 |
+| 10/12 Gate | Protoss | 180 |
 | 11 Hatch | Zerg | 180 |
+| 11 Nexus | Protoss | 200 |
+| 11 Nexus Forge | Protoss | 200 |
 | 11 Pool | Zerg | 180 |
 | 12 Hatch | Zerg | 180 |
+| 12 Nexus | Protoss | 200 |
+| 12 Nexus Forge | Protoss | 200 |
 | 12 Pool | Zerg | 180 |
+| 13 CC | Terran | 200 |
 | 13 Hatch | Zerg | 180 |
+| 13 Nexus | Protoss | 200 |
+| 13 Nexus Forge | Protoss | 200 |
 | 13 Pool | Zerg | 180 |
+| 14 CC | Terran | 200 |
 | 14 Hatch | Zerg | 180 |
+| 15 CC | Terran | 600 |
+| 15 CC Academy | Terran | 600 |
+| 15 CC Fact | Terran | 600 |
+| 15 CC Rax | Terran | 600 |
+| 16 CC | Terran | 600 |
+| 16 CC Academy | Terran | 600 |
+| 16 CC Fact | Terran | 600 |
+| 16 CC Rax | Terran | 600 |
+| 17 CC | Terran | 600 |
+| 17 CC Academy | Terran | 600 |
+| 17 CC Fact | Terran | 600 |
+| 17 CC Rax | Terran | 600 |
+| 17 Nexus | Protoss | 330 |
+| 18 CC | Terran | 600 |
+| 18 CC Academy | Terran | 600 |
+| 18 CC Fact | Terran | 600 |
+| 18 CC Rax | Terran | 600 |
+| 18 Nexus | Protoss | 330 |
+| 19 CC | Terran | 600 |
+| 19 CC Academy | Terran | 600 |
+| 19 CC Fact | Terran | 600 |
+| 19 CC Rax | Terran | 600 |
+| 19 Nexus | Protoss | 330 |
 | 2 Fact | Terran | 600 |
 | 2 Fact Expand | Terran | 600 |
 | 2 Gate | Protoss | 180 |
+| 2 Port Valkyrie | Terran | 600 |
+| 2 Port Wraith | Terran | 600 |
 | 2 Rax | Terran | 600 |
-| 2 Starport Valkyrie | Terran | 600 |
-| 2 Starport Wraith | Terran | 600 |
+| 20 CC | Terran | 600 |
+| 20 CC Academy | Terran | 600 |
+| 20 CC Fact | Terran | 600 |
+| 20 CC Rax | Terran | 600 |
+| 20 Nexus | Protoss | 330 |
+| 21 Nexus | Protoss | 330 |
+| 22 Nexus | Protoss | 330 |
+| 23 Nexus | Protoss | 330 |
 | 3 Fact Expand | Terran | 600 |
-| 3 Starport Valkyrie | Terran | 600 |
-| 3 Starport Wraith | Terran | 600 |
+| 3 Port Valkyrie | Terran | 600 |
+| 3 Port Wraith | Terran | 600 |
 | 4 Fact Expand | Terran | 600 |
-| 4 Hatch | Zerg | 180 |
 | 4 Pool | Zerg | 60 |
 | 5 Fact Expand | Terran | 600 |
-| 5 Hatch | Zerg | 180 |
 | 5 Pool | Zerg | 180 |
-| 6 Hatch | Zerg | 180 |
 | 6 Pool | Zerg | 180 |
 | 6+ Fact Expand | Terran | 600 |
-| 7 Hatch | Zerg | 180 |
 | 7 Pool | Zerg | 180 |
-| 8 Hatch | Zerg | 180 |
 | 8 Pool | Zerg | 180 |
 | 9 Gas 10 Pool | Zerg | 180 |
 | 9 Gas 11 Pool | Zerg | 180 |
 | 9 Gas 8 Pool | Zerg | 180 |
 | 9 Gas 9 Pool | Zerg | 180 |
 | 9 Hatch | Zerg | 150 |
-| 9 Overpool | Zerg | 180 |
 | 9 Pool | Zerg | 180 |
-| 9 Pool into Hatchery | Zerg | 180 |
+| 9 Pool 9 Hatch | Zerg | 180 |
+| 9 Pool into Hatch | Zerg | 180 |
+| 9 Pool into Speed | Zerg | 180 |
+| 9/9 Gate | Protoss | 180 |
 | BBS | Terran | 120 |
 | Bunker Rush | Terran | end of replay |
 | CC First | Terran | 200 |
+| Cannon Rush Expand | Protoss | end of replay |
+| Early Hatch | Zerg | 180 |
+| FFE (Cannon first) | Protoss | 260 |
+| FFE (Nexus first) | Protoss | 260 |
 | Forge Cannon (no expa) | Protoss | 320 |
 | Forge Cannon Gate before expa | Protoss | 320 |
-| Forge Cannon Nexus | Protoss | 260 |
 | Forge Gate Cannon before expa | Protoss | 320 |
-| Forge Nexus Cannon | Protoss | 260 |
 | Gate Core Expand | Protoss | 330 |
 | Gate Core Gate | Protoss | 330 |
 | Gate Expand | Protoss | 220 |
 | Gate Forge Cannon before expa | Protoss | 320 |
 | Nexus First | Protoss | 200 |
 | Nexus Forge | Protoss | 200 |
-| Rax CC | Terran | 600 |
-| Rax CC Academy | Terran | 600 |
-| Rax CC Fact | Terran | 600 |
-| Rax CC Rax | Terran | 600 |
+| Overpool | Zerg | 180 |
 
 ## Absence-marker game-length thresholds
 
@@ -856,79 +1061,119 @@ The fixed left-to-right order of chips in the games-list "Featuring" strip — a
 | 22 | bo_7_pool |
 | 23 | bo_8_pool |
 | 24 | bo_9_pool |
-| 25 | bo_9_overpool |
-| 26 | bo_10_pool |
-| 27 | bo_11_pool |
-| 28 | bo_12_pool |
-| 29 | bo_13_pool |
-| 30 | bo_9_gas_8_pool |
-| 31 | bo_9_gas_9_pool |
-| 32 | bo_9_gas_10_pool |
-| 33 | bo_9_gas_11_pool |
-| 34 | bo_10_gas_9_pool |
-| 35 | bo_9_pool_hatch |
-| 36 | bo_4_hatch |
-| 37 | bo_5_hatch |
-| 38 | bo_6_hatch |
-| 39 | bo_7_hatch |
-| 40 | bo_8_hatch |
-| 41 | bo_9_hatch |
-| 42 | bo_10_hatch |
-| 43 | bo_11_hatch |
-| 44 | bo_12_hatch |
-| 45 | bo_13_hatch |
-| 46 | bo_14_hatch |
-| 47 | nhatch_hydra |
-| 48 | nhatch_muta |
-| 49 | nhatch_lurker |
-| 50 | bo_2_gate |
+| 25 | bo_9_pool_speed |
+| 26 | bo_9_pool_then_hatch |
+| 27 | bo_9_overpool |
+| 28 | bo_10_pool |
+| 29 | bo_11_pool |
+| 30 | bo_12_pool |
+| 31 | bo_13_pool |
+| 32 | bo_9_gas_8_pool |
+| 33 | bo_9_gas_9_pool |
+| 34 | bo_9_gas_10_pool |
+| 35 | bo_9_gas_11_pool |
+| 36 | bo_10_gas_9_pool |
+| 37 | bo_9_pool_hatch |
+| 38 | bo_early_hatch |
+| 39 | bo_9_hatch |
+| 40 | bo_10_hatch |
+| 41 | bo_11_hatch |
+| 42 | bo_12_hatch |
+| 43 | bo_13_hatch |
+| 44 | bo_14_hatch |
+| 45 | nhatch_hydra |
+| 46 | nhatch_muta |
+| 47 | nhatch_lurker |
+| 48 | bo_2_gate |
+| 49 | bo_9_9_gate |
+| 50 | bo_10_12_gate |
 | 51 | bo_1_gate_core |
 | 52 | bo_gate_core_expand |
-| 53 | bo_1_gate_robo |
-| 54 | bo_1_gate_citadel |
-| 55 | bo_1_gate_stargate |
-| 56 | bo_gate_core_gate |
-| 57 | bo_nexus_first |
-| 58 | bo_nexus_forge |
-| 59 | bo_gate_expand |
-| 60 | bo_forge_nexus_cannon |
-| 61 | bo_forge_cannon_nexus |
-| 62 | bo_p_1gate_reaver |
-| 63 | bo_p_1gate_expand_reaver |
-| 64 | bo_p_gate_forge_cannon |
-| 65 | bo_p_forge_cannon_gate |
-| 66 | bo_p_forge_gate_cannon |
-| 67 | bo_bbs |
-| 68 | bo_cc_first |
-| 69 | bo_t_1fact |
-| 70 | bo_t_2fact |
-| 71 | bo_t_fact_expand_1 |
-| 72 | bo_t_fact_expand_2 |
-| 73 | bo_t_fact_expand_3 |
-| 74 | bo_t_fact_expand_4 |
-| 75 | bo_t_fact_expand_5 |
-| 76 | bo_t_fact_expand_6plus |
-| 77 | bo_t_111 |
-| 78 | bo_t_rax_cc |
-| 79 | bo_t_rax_cc_fact |
-| 80 | bo_t_rax_cc_academy |
-| 81 | bo_t_rax_cc_rax |
-| 82 | bo_t_2rax |
-| 83 | t_comp_mech |
-| 84 | t_comp_tankless |
-| 85 | t_comp_goliath |
-| 86 | t_comp_bio |
-| 87 | bo_t_2starport_wraith |
-| 88 | bo_t_2starport_valk |
-| 89 | bo_t_3starport_wraith |
-| 90 | bo_t_3starport_valk |
-| 91 | double_stargate |
-| 92 | crazy_zerg |
-| 93 | guardians |
-| 94 | carriers |
-| 95 | battlecruisers |
-| 96 | ten_plus_scouts |
-| 97 | cliff_drop |
+| 53 | bo_17_nexus |
+| 54 | bo_18_nexus |
+| 55 | bo_19_nexus |
+| 56 | bo_20_nexus |
+| 57 | bo_21_nexus |
+| 58 | bo_22_nexus |
+| 59 | bo_23_nexus |
+| 60 | bo_1_gate_robo |
+| 61 | bo_1_gate_citadel |
+| 62 | bo_1_gate_stargate |
+| 63 | bo_gate_core_gate |
+| 64 | bo_nexus_first |
+| 65 | bo_11_nexus |
+| 66 | bo_12_nexus |
+| 67 | bo_13_nexus |
+| 68 | bo_nexus_forge |
+| 69 | bo_11_nexus_forge |
+| 70 | bo_12_nexus_forge |
+| 71 | bo_13_nexus_forge |
+| 72 | bo_gate_expand |
+| 73 | bo_forge_nexus_cannon |
+| 74 | bo_forge_cannon_nexus |
+| 75 | bo_p_cannon_rush_expand |
+| 76 | bo_p_1gate_reaver |
+| 77 | bo_p_1gate_expand_reaver |
+| 78 | bo_p_gate_forge_cannon |
+| 79 | bo_p_forge_cannon_gate |
+| 80 | bo_p_forge_gate_cannon |
+| 81 | bo_bbs |
+| 82 | bo_cc_first |
+| 83 | bo_13_cc |
+| 84 | bo_14_cc |
+| 85 | bo_t_1fact |
+| 86 | bo_t_2fact |
+| 87 | bo_t_fact_expand_1 |
+| 88 | bo_t_fact_expand_2 |
+| 89 | bo_t_fact_expand_3 |
+| 90 | bo_t_fact_expand_4 |
+| 91 | bo_t_fact_expand_5 |
+| 92 | bo_t_fact_expand_6plus |
+| 93 | bo_t_111 |
+| 94 | bo_t_rax_cc |
+| 95 | bo_15_cc |
+| 96 | bo_16_cc |
+| 97 | bo_17_cc |
+| 98 | bo_18_cc |
+| 99 | bo_19_cc |
+| 100 | bo_20_cc |
+| 101 | bo_t_rax_cc_fact |
+| 102 | bo_15_cc_fact |
+| 103 | bo_16_cc_fact |
+| 104 | bo_17_cc_fact |
+| 105 | bo_18_cc_fact |
+| 106 | bo_19_cc_fact |
+| 107 | bo_20_cc_fact |
+| 108 | bo_t_rax_cc_academy |
+| 109 | bo_15_cc_academy |
+| 110 | bo_16_cc_academy |
+| 111 | bo_17_cc_academy |
+| 112 | bo_18_cc_academy |
+| 113 | bo_19_cc_academy |
+| 114 | bo_20_cc_academy |
+| 115 | bo_t_rax_cc_rax |
+| 116 | bo_15_cc_rax |
+| 117 | bo_16_cc_rax |
+| 118 | bo_17_cc_rax |
+| 119 | bo_18_cc_rax |
+| 120 | bo_19_cc_rax |
+| 121 | bo_20_cc_rax |
+| 122 | bo_t_2rax |
+| 123 | t_comp_mech |
+| 124 | t_comp_tankless |
+| 125 | t_comp_goliath |
+| 126 | t_comp_bio |
+| 127 | bo_t_2starport_wraith |
+| 128 | bo_t_2starport_valk |
+| 129 | bo_t_3starport_wraith |
+| 130 | bo_t_3starport_valk |
+| 131 | double_stargate |
+| 132 | crazy_zerg |
+| 133 | guardians |
+| 134 | carriers |
+| 135 | battlecruisers |
+| 136 | ten_plus_scouts |
+| 137 | cliff_drop |
 
 ## Game-event featuring chips
 

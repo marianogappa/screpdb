@@ -686,7 +686,6 @@ func expertStepEvent(idx int, expert markers.ExpertEvent, actuals []markers.Expe
 		TargetSecond:          int64(expert.TargetSecond),
 		ToleranceEarlySeconds: int64(expert.Tolerance.EarlySeconds),
 		ToleranceLateSeconds:  int64(expert.Tolerance.LateSeconds),
-		expertSlot:            idx + 1,
 	}
 	if idx < len(actuals) && actuals[idx].Found {
 		event.Found = true
@@ -815,9 +814,7 @@ func (d *Dashboard) populateMarkersForGameDetail(detail *workflowGameDetail) err
 					events[i].BuildTimeSeconds = int64(buildSecondsOf(events[i].Subject))
 				}
 			}
-			if history, err := d.dbStore.ListPlayerBuildOrderPayloads(d.ctx, player.PlayerKey, bo.FeatureKey, detail.ReplayID); err == nil {
-				applyUsualTimings(events, history, detail.ReplayID)
-			}
+			applyUsualTimings(events, d.usualOpenings(bo, player.PlayerKey, detail.ReplayID))
 			made[player.PlayerID].dateEvents(events)
 			detail.Markers = append(detail.Markers, workflowMarkerPlayer{
 				PlayerID:   player.PlayerID,

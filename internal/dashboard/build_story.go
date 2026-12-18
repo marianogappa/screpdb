@@ -7,6 +7,7 @@ import (
 	"github.com/marianogappa/screpdb/internal/buildstory"
 	"github.com/marianogappa/screpdb/internal/engine"
 	"github.com/marianogappa/screpdb/internal/library"
+	"github.com/marianogappa/screpdb/internal/patterns/markers"
 )
 
 // buildingsUntilSecond is as far as the timeline goes, with room for what starts on it to finish.
@@ -54,7 +55,8 @@ func (d *Dashboard) tellBuildStories(detail *workflowGameDetail) {
 		side := buildstory.NewSide(dg, int8(p.Slot), enemies, p.Race.String()[0], rival, money)
 		builds := make([]buildstory.Build, len(groups))
 		for i, g := range groups {
-			builds[i] = buildstory.Build{Feature: g.FeatureKey, Steps: eventItems(g.Events)}
+			bo := markers.ByFeatureKey(g.FeatureKey)
+			builds[i] = buildstory.Build{Feature: g.FeatureKey, Family: bo.Family(), OwnSteps: bo.OwnTimings, Steps: eventItems(g.Events)}
 		}
 		stories := side.Tell(library.Strings.Name(rec.Map), matchup, builds, later)
 		made := buildingsMade(dg, int8(p.Slot))

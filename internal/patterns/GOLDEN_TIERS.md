@@ -54,7 +54,7 @@ assertion:
 
 | Player (idx) | Must NOT classify as | Why |
 | --- | --- | --- |
-| P3 | `Build Order: Bunker Rush` | Defensive sim-city Bunker walled at the player's own base, not a rush. On a Money map the no-expansion topology is meaningless (nobody takes a second CC), so topology alone misread it; the offensive `bunker_rush` spatial gate now keeps it out. Classifies as `Build Order: Rax CC Fact` + `Bio`. |
+| P3 | `Build Order: Bunker Rush` | Defensive sim-city Bunker walled at the player's own base, not a rush. On a Money map the no-expansion topology is meaningless (nobody takes a second CC), so topology alone misread it; the offensive `bunker_rush` spatial gate now keeps it out. Classifies as `Build Order: 1 Rax FE Fact` + `Bio`. |
 
 A change that classifies P3 as Bunker Rush breaks this premise → regression.
 (The other players' BOs in this fixture are tier-2.)
@@ -89,7 +89,7 @@ build order (and, where noted, a modifier):
 | `bo_factory_expand_sst`, `bo_factory_expand_dsfsd`, `bo_factory_expand_ncs` | `Build Order: 1 Fact Expand` (1 Rax → Factory + vultures → natural CC; no siege research — this is why "Siege Expand" was renamed) |
 | `bo_ccfirst_111113`, `bo_ccfirst_ilill`, `bo_ccfirst_illill` | `Build Order: CC First` (canonical: Depot then CC, no Barracks or 2nd Depot before the CC) |
 | `bo_1base_bio_sst` | `Build Order: 2 Rax` + `Bio` (bio all-in, no natural CC in the opening) |
-| `bo_2base_bio_cabeiri` | `Build Order: Rax CC Rax` + `Bio` (bio that takes a natural CC in the opening) |
+| `bo_2base_bio_cabeiri` | `Build Order: 1 Rax FE Rax` + `Bio` (bio that takes a natural CC in the opening) |
 | `bo_2hatch_hydra_mbushine`, `bo_2hatch_hydra_lilli`, `bo_2hatch_hydra_mentalgap` | `2 Hatch Hydra` marker (issue #245: now a composition marker on top of the supply opener, not a BO opener — two town halls at the hydra transition) |
 | `bo_1gate_reaver_flashrilla` | `Build Order: 1 Gate Reaver` (Nexus only after the Reaver) |
 | `bo_1gate_reaver_minimaxii` | `Build Order: 1 Gate Expand Reaver` (Nexus before the first Reaver) |
@@ -111,8 +111,8 @@ where noted, a modifier):
 | `bo_2gate_pvt_proxy_iiii` | `Build Order: 2 Gate` **with** `proxy` modifier (gateways near the enemy) |
 | `bo_nexusfirst_pvt_bbbukae`, `bo_nexusfirst_pvt_bysnow`, `bo_nexusfirst_pvt_kong` | `Build Order: Nexus First` |
 | `bo_gateexpand_pvt_horang2` | `Build Order: Gate Expand` |
-| `bo_forgeexpand_pvz_jgquickly`, `bo_forgeexpand_pvz_femaleval` | `Build Order: Forge Nexus Cannon` |
-| `bo_forgeexpand_pvz_llilil` | `Build Order: Forge Cannon Nexus` |
+| `bo_forgeexpand_pvz_jgquickly`, `bo_forgeexpand_pvz_femaleval` | `Build Order: FFE (Nexus first)` |
+| `bo_forgeexpand_pvz_llilil` | `Build Order: Cannon Rush Expand` |
 
 `bo_1gatecore_pvt_paralyze` specifically guards the early-filter tech-prerequisite
 backstop: it is a 1 Gate Core → Dragoon opener whose Cybernetics Core the mineral
@@ -124,7 +124,8 @@ backstop broke. The opponent's BO in each fixture is tier-2.
 These fixtures were watched as `1 Gate Core` and `Forge Expand`. Both were later
 split by a deterministic ordering over the watched opener: 1 Gate Core by the
 first building after the Core (Nexus, Robotics Facility, Citadel or a 2nd
-Gateway), Forge Expand by whether the Nexus or the Cannon came first. The watched
+Gateway), Forge Expand by whether the Nexus or the Cannon came first, and by whether
+the Cannon went to the enemy (`Cannon Rush Expand`). The watched
 premise carries over to the split names.
 
 Protoss opener batch (round 5, issue #225). Tech/contain openers, each watched
@@ -140,7 +141,7 @@ opening) — those replays fall to their true opener below.
 | `bo_gate_forge_cannon_pvz_horang2`, `bo_gate_forge_cannon_pvz_lyx2008` | `Build Order: Gate Forge Cannon before expa` |
 | `bo_forge_cannon_gate_pvz_231314` | `Build Order: Forge Cannon Gate before expa` |
 | `bo_gateexpand_pvz_asdzzz` | `Build Order: Gate Expand` (1 Gate FE; former "Sair/Speedlot") |
-| `bo_forgeexpand_pvz_dkdlt` | `Build Order: Forge Nexus Cannon` (FFE; former "Sair/Speedlot", only 1 Corsair so not a Sair build) |
+| `bo_forgeexpand_pvz_dkdlt` | `Build Order: FFE (Nexus first)` (FFE; former "Sair/Speedlot", only 1 Corsair so not a Sair build) |
 
 The cannon-contain fixtures guard the {Gate, Forge, Cannon}-before-core-and-expa
 build-order permutations. The opponent's BO in each fixture is tier-2.
@@ -164,11 +165,11 @@ premise is the named player's opener (and, where noted, a modifier):
 
 | Fixtures | Player must classify as |
 | --- | --- |
-| `bo_2port_wraith_tvz_qwejlkqwen`, `bo_2port_wraith_tvz_hanatan`, `bo_2port_wraith_tvz_lllii` | `Build Order: 2 Starport Wraith` (TvZ — round-9 rename of "2 Port Wraith") |
-| `bo_2port_wraith_tvt_kuri`, `bo_2port_wraith_tvt_boogeeyoon` | `Build Order: 2 Starport Wraith` (TvT) |
+| `bo_2port_wraith_tvz_qwejlkqwen`, `bo_2port_wraith_tvz_hanatan`, `bo_2port_wraith_tvz_lllii` | `Build Order: 2 Port Wraith` (TvZ — round-9 rename of "2 Port Wraith") |
+| `bo_2port_wraith_tvt_kuri`, `bo_2port_wraith_tvt_boogeeyoon` | `Build Order: 2 Port Wraith` (TvT) |
 | `bo_goliath_tvz_iilliii1`, `bo_goliath_tvz_lilliill` | `Build Order: 1 Fact Expand` + `Goliath` (round-9: Goliath folded into the mech composition flavor) |
 | `bo_goliath_tvz_f1ssasad` | `Build Order: CC First` (round-10 #244: the natural CC@2:01 was being dropped by builddedup, so the count ran against a later CC and over-read "3 Fact Expa"; with the produced CC kept, no Factory precedes the expansion — a CC-first opening) |
-| `bo_2fact_expa_tvt_c9flash` (opponent `IlllllllIlIIIll`, P1) | `Build Order: 2 Starport Wraith` **with** `proxy` modifier |
+| `bo_2fact_expa_tvt_c9flash` (opponent `IlllllllIlIIIll`, P1) | `Build Order: 2 Port Wraith` **with** `proxy` modifier |
 
 | `bo_bbs_tvp_chocobo12`, `bo_bbs_tvp_standordie`, `bo_bbs_tvp_sstjumja` | `Build Order: BBS` **with** `proxy` modifier (Barracks planted forward at the enemy) |
 
@@ -206,11 +207,11 @@ premise is the named (Terran) player's BO:
 | Fixtures | Player must classify as |
 | --- | --- |
 | `bo_mech_expa_1fac_tvp_IlIIlIlIlIIllI`, `bo_mech_expa_1fac_tvp_yijkeyikyekery`, `bo_mech_expa_1fac_tvz_IIIllll51`, `bo_mech_expa_1fac_tvp_terran3` | `Build Order: 1 Fact Expand` + `Mech` |
-| `bo_mech_tvp_WicoBlack`, `bo_mech_tvp_SSTJumJaJungJi`, `bo_mech_tvp_PlaytheLavi`, `bo_mech_tvp_ehdbgus`, `bo_mech_tvp_llllIlbv`, `bo_mech_tvz_MrLuchs` | `Build Order: Rax CC Fact` + `Mech` (expand-first) |
+| `bo_mech_tvp_WicoBlack`, `bo_mech_tvp_SSTJumJaJungJi`, `bo_mech_tvp_PlaytheLavi`, `bo_mech_tvp_ehdbgus`, `bo_mech_tvp_llllIlbv`, `bo_mech_tvz_MrLuchs` | `Build Order: 1 Rax FE Fact` + `Mech` (expand-first) |
 | `bo_goliath_expa_1fac_tvz_*` (40minGAME, 7477473242, C9FlaSh, FantaSyWannabe, Zzangdol2, llIIlll1lllIIl, ss619, wadadfafd) | `Build Order: 1 Fact Expand` + `Goliath` |
-| `bo_goliath_tvz_EunhaLegend`, `bo_goliath_tvz_IIIIIlllllIIII`, `bo_goliath_tvz_IlIllllllIIl`, `bo_goliath_tvz_lilili1ililill` | `Build Order: Rax CC Fact` + `Goliath` (expand-first) |
-| `bo_2starport_valk_tvz_4023b` | `Build Order: 2 Starport Valkyrie` |
-| `bo_3starport_wraith_tvz_NamuBulldozer` | `Build Order: 3 Starport Wraith` |
+| `bo_goliath_tvz_EunhaLegend`, `bo_goliath_tvz_IIIIIlllllIIII`, `bo_goliath_tvz_IlIllllllIIl`, `bo_goliath_tvz_lilili1ililill` | `Build Order: 1 Rax FE Fact` + `Goliath` (expand-first) |
+| `bo_2starport_valk_tvz_4023b` | `Build Order: 2 Port Valkyrie` |
+| `bo_3starport_wraith_tvz_NamuBulldozer` | `Build Order: 3 Port Wraith` |
 | `bo_bunker_rush_tvp_lllllIIllIlIlI` | `Build Order: Bunker Rush` (2 forward bunkers into 1-Fact-Expa mech) |
 | `bo_cc_first_tvp_58BoJi4485` | `Build Order: CC First` |
 | `bo_111_tvz_IloveMinzi` | `Build Order: 1-1-1` |
@@ -224,7 +225,7 @@ from the v51 corpus re-ingest. The verified premise is the named player's BO:
 | `bo_1gatenoexpa_pvz_566`, `bo_1gatenoexpa_pvt_broodwarisbest` | `Build Order: 1 Gate (no expa)` |
 | `bo_7pool_zvt_3050sdsd`, `bo_7pool_zvp_herwater` | `Build Order: 7 Pool` |
 | `bo_8pool_zvt_coffeegene`, `bo_8pool_zvt_loveaddio` | `Build Order: 8 Pool` |
-| `bo_3starport_valk_tvz_as2qs` | `Build Order: 3 Starport Valkyrie` |
+| `bo_3starport_valk_tvz_as2qs` | `Build Order: 3 Port Valkyrie` |
 | `bo_forgecannon_noexpa_pvz_lyx2008`, `bo_forgecannon_noexpa_pvz_liiliil` | `Build Order: Forge Cannon (no expa)` |
 | `bo_forgegatecannon_pvz_lllilliii` | `Build Order: Forge Gate Cannon before expa` |
 | `bo_mech_expa_2fac_tvp_f1ssasad` | `Build Order: 2 Fact Expand` + `Mech` |
@@ -283,7 +284,7 @@ rung.
 | Fixture | Zerg player must classify as |
 | --- | --- |
 | `bo_z_9pool_gaemalline` | `9 Pool` |
-| `bo_z_9overpool_mentalgap`, `bo_z_9overpool_utataneleina` | `9 Overpool` (5 Drones + Overlord before Pool; utataneleina guards the dedup-ordering fix — a 6th Drone 2s after the Pool used to inflate it to 10 Pool) |
+| `bo_z_9overpool_mentalgap`, `bo_z_9overpool_utataneleina` | `Overpool` (5 Drones + Overlord before Pool; utataneleina guards the dedup-ordering fix — a 6th Drone 2s after the Pool used to inflate it to 10 Pool) |
 | `bo_z_12pool_hommage88` | `12 Pool` |
 | `bo_z_4pool_iiilil` | `4 Pool` |
 | `bo_z_5pool_eulsann` | `5 Pool` |
@@ -301,7 +302,7 @@ the premise:
 
 | Fixture | Premise |
 | --- | --- |
-| `bo_z_fuzzy_overpool_bbbuuu` | `9 Overpool` |
+| `bo_z_fuzzy_overpool_bbbuuu` | `Overpool` |
 | `bo_z_fuzzy_lllji` | `12 Hatch` (watched: 12-13 Hatch) |
 | `bo_z_fuzzy_foreigner70` | `13 Hatch` |
 
@@ -437,7 +438,7 @@ User watched each replay and confirmed the detection. Promoted to tier-1
 | `pvz_corsair_no_speedlot_gameend.rep` | P1 | `First Corsair` @5:14; `Speedlot timing` must **NOT** fire — research starts 6:15 but the game ends at 6:22, so speed never completes and no faster Zealots exist |
 | `tvz_muta_turret_timing.rep` | P0 / P1 | `Mutalisk timing` (Zerg, first Muta burst); `Turret timing` (Terran anti-Muta missile turrets) |
 | `bo_10hatch_money_dmarov.rep` | P5 (Dmarov) | `Build Order: 10 Hatch` |
-| `bo_9pool9hatch_money_vortex.rep` | P4 (_The_Vortex) | `Build Order: 9 Pool into Hatchery` — displayed **"9 Pool 9 Hatch"** (a Drone after the Pool takes supply back to 9 before the expansion Hatchery) |
+| `bo_9pool9hatch_money_vortex.rep` | P4 (_The_Vortex) | `Build Order: 9 Pool 9 Hatch` (a Drone after the Pool takes supply back to 9 before the expansion Hatchery) |
 | `money_ten_plus_scouts_denver94.rep` | P1 (Denver94) | `10+ Scouts` (Money-map signature) |
 
 The `Speedlot timing` pair encodes the round-11 semantics change: the marker
@@ -453,7 +454,7 @@ User watched each replay and confirmed the detection. Promoted to tier-1
 | Fixture | Player (idx) | Verified premise |
 | --- | --- | --- |
 | `bo_10pool_zvz_mentalgap.rep` | P0 (mentalgap) | `Build Order: 10 Gas 9 Pool` (watched as 10 Pool: six Drones, Extractor at 10 supply, Pool at 9 after the Extractor Drone) |
-| `bo_tankless_expand_tvt_bisu.rep` | P1 (Bisu_chongchong) | `Build Order: Rax CC Fact` + `Tankless Mech` (mech, no siege tanks, Command Center before any Factory) |
+| `bo_tankless_expand_tvt_bisu.rep` | P1 (Bisu_chongchong) | `Build Order: 1 Rax FE Fact` + `Tankless Mech` (mech, no siege tanks, Command Center before any Factory) |
 | `bo_tankless_1base_proxy_tvt_lil.rep` | P1 (lIllllllllIl1) | `Build Order: 2 Fact` + `Tankless Mech` with `proxy` modifier (a forward/mid-map proxy Factory pumping Vultures, no expansion, no tanks — the `proxy_factory` worldstate event drives the modifier) |
 
 Round 13b/13c — corpus rescan (all corpora) for the remaining beta Terran
@@ -472,7 +473,7 @@ regime). A change breaking one of these is a regression.
 | `bo_goliath_noexpa_bgh_emoplugged.rep` | EMOPlugged (T) | `Build Order: 2 Fact` + `Goliath` (money map; no expansion, Goliath-heavy) |
 
 Still beta after this round (no clean fixture): `bo_5_hatch` (only candidate
-used cheated Drones). The 4-8 Hatch rungs remain blocked on #272. (The Terran
+used cheated Drones). The 4-8 Hatch rungs are now one `Early Hatch`, still beta. (The Terran
 flavor buckets listed here before were folded into the sequence openers plus
 composition markers.)
 
@@ -484,7 +485,7 @@ same-player Hydra fixtures `bo_3hatch_hydra_pvz_2jd` and `_pingcojerry` therefor
 now read `10 Hatch` (previously the buggy `4 Hatch` / `6 Hatch`); their tier-1
 premise remains the `N Hatch Hydra` composition, unaffected. The greedy-opener
 variant of the same drop bug (fast 2nd Hatchery, Overpool) is tracked in #272 and
-NOT fixed here — `9 Hatch` / `9 Overpool` gas-free openers may still undercount.
+NOT fixed here — `9 Hatch` / `Overpool` gas-free openers may still undercount.
 
 ## Additional human-verified ground truth (not yet fixtured)
 

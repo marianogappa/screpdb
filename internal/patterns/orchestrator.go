@@ -1,6 +1,8 @@
 package patterns
 
 import (
+	"strings"
+
 	"github.com/marianogappa/screpdb/internal/models"
 	"github.com/marianogappa/screpdb/internal/patterns/core"
 	"github.com/marianogappa/screpdb/internal/patterns/detectors"
@@ -37,6 +39,9 @@ var (
 // internal/patterns/markers/definitions.go.
 func init() {
 	for _, m := range markers.Markers() {
+		if m.Rule == nil && m.Refines != "" {
+			continue
+		}
 		m := m // capture for closure
 		playerLevelDetectors = append(playerLevelDetectors, func(replayPlayerID byte) core.Detector {
 			detector := detectors.NewMarkerPlayerDetector(m)
@@ -53,6 +58,7 @@ type Orchestrator struct {
 	replay     *models.Replay
 	players    []*models.Player
 	worldState *worldstate.Engine
+	zergPlans  map[byte]*markers.ZergPlan
 }
 
 // NewOrchestrator creates a new pattern detection orchestrator
@@ -69,6 +75,7 @@ func (o *Orchestrator) Initialize(replay *models.Replay, players []*models.Playe
 	o.replay = replay
 	o.players = players
 	o.worldState = worldstate.NewEngine(replay, players, mapContext)
+	o.zergPlans = map[byte]*markers.ZergPlan{}
 
 	for _, factory := range replayLevelDetectors {
 		o.detectors = append(o.detectors, factory())
@@ -77,6 +84,9 @@ func (o *Orchestrator) Initialize(replay *models.Replay, players []*models.Playe
 	for _, player := range players {
 		if player.IsObserver {
 			continue
+		}
+		if strings.EqualFold(player.Race, string(markers.RaceZerg)) {
+			o.zergPlans[player.PlayerID] = &markers.ZergPlan{}
 		}
 		for _, factory := range playerLevelDetectors {
 			o.detectors = append(o.detectors, factory(player.PlayerID))
@@ -95,6 +105,12 @@ func (o *Orchestrator) Initialize(replay *models.Replay, players []*models.Playe
 func (o *Orchestrator) ProcessCommand(command *models.Command) {
 	if o.worldState != nil {
 		o.worldState.ProcessCommand(command)
+	}
+
+	if command.Player != nil {
+		if plan := o.zergPlans[command.Player.PlayerID]; plan != nil {
+			plan.ObserveCommand(command)
+		}
 	}
 
 	for _, detector := range o.detectors {
@@ -149,7 +165,19 @@ func (o *Orchestrator) GetResults() []*core.PatternResult {
 		}
 	}
 	o.results = selectBestTierOpeners(o.results)
+	o.nameZergPlans()
 	return o.results
+}
+
+func (o *Orchestrator) nameZergPlans() {
+	for _, r := range o.results {
+		m := markers.ByPatternName(r.PatternName)
+		if m == nil || r.ReplayPlayerID == nil || o.zergPlans[*r.ReplayPlayerID] == nil {
+			continue
+		}
+		plan := o.zergPlans[*r.ReplayPlayerID].Name(o.replay.Matchup, o.worldState.TownHallBuildSeconds(*r.ReplayPlayerID))
+		r.Payload = m.WithPlanCount(m.WithPlan(r.Payload, plan), plan)
+	}
 }
 
 // selectBestTierOpeners enforces "one opener per player, best tier wins".

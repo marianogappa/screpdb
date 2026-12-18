@@ -28,6 +28,32 @@ const moveBand = (band, seconds) => band && { ...band, lo: band.lo + seconds, hi
 
 const bandOf = (own) => ({ lo: own.low, hi: own.high, mid: own.mid });
 
+const REPEATED_SHARE = 0.5;
+const aboutOf = (e) => e.kind + (e.name || '');
+const weightOf = (e) => (e.units ? e.units.reduce((n, u) => n + u.count, 0) : Math.max(1, e.end - e.second));
+const sharedOf = (e, told) => {
+  if (e.units) return told.units && told.second === e.second ? weightOf(e) : 0;
+  return Math.max(0, Math.min(e.end, told.end) - Math.max(e.second, told.second));
+};
+
+// explainOnce keeps a reason on the first step it delayed. Steps held up by the same thing, or by a building whose
+// own delay already has a reason, keep only their seconds.
+const explainOnce = (steps) => {
+  const told = [];
+  const explained = [];
+  const silent = new Set();
+  [...steps].sort((a, b) => doneOf(a) - doneOf(b)).filter((s) => s.why && s.off >= NAMED_MISS_SECONDS).forEach((s) => {
+    const knockOn = (e) => e.kind === 'building' && explained.some((o) => o.subject === e.name && o.off >= s.off * REPEATED_SHARE);
+    const repeated = (e) => (knockOn(e) ? weightOf(e) : Math.max(0, ...told.filter((o) => aboutOf(o) === aboutOf(e)).map((o) => sharedOf(e, o))));
+    const { events } = s.why;
+    const sum = (f) => events.reduce((n, e) => n + f(e), 0);
+    if (events.length && sum(repeated) >= sum(weightOf) * REPEATED_SHARE) silent.add(s.id);
+    else told.push(...events);
+    explained.push(s);
+  });
+  return steps.map((s) => (silent.has(s.id) ? { ...s, why: null } : s));
+};
+
 // buildSteps is every item on the timeline. The server sends a range of its own for this very game, and the reason an
 // item came late, once the engine has played the game through; until then the fixed range stands.
 export const buildSteps = (t, group, milestones, reference) => {
@@ -52,12 +78,12 @@ export const buildSteps = (t, group, milestones, reference) => {
       why: pro ? own.why : own.usual_why,
     };
   }).filter((m) => !opening.some((o) => o.subject === m.subject && Math.abs(o.second - m.second) < SAME_THING_SECONDS));
-  return [...opening, ...afterwards]
+  return explainOnce([...opening, ...afterwards]
     .sort((a, b) => a.second - b.second)
     .map((s) => {
       const off = !s.band ? 0 : Math.max(0, s.second - s.band.hi) - Math.max(0, s.band.lo - s.second);
       return { ...s, off, why: off > 0 ? s.why || null : null, verdict: !s.band ? 'none' : off ? 'off' : 'in' };
-    });
+    }));
 };
 
 export const clump = (items, gap = 18) => {

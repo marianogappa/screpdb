@@ -43,3 +43,29 @@ test('the map marks buildings with the times of the timeline', () => {
   const marks = placedSteps(steps, [{ building: 'Forge', second: 80, build_seconds: 25 }, { building: 'Nexus', second: 90 }]);
   assert.deepEqual(marks.map((m) => [m.id, doneOf(m)]), [['bo-Forge', 112]]);
 });
+
+const lateItem = (name, second, off, events) => ({ key: name, subject: name, found: true, actual_second: second, build_time_seconds: 20, timing: { start: second, low: second - off - 4, mid: second - off - 2, high: second - off, why: { kind: events[0].kind, events } } });
+const span = (kind, second, end, name) => ({ kind, second, done: end, end, name });
+const lostScvs = (second, count) => ({ kind: 'lost', second, done: second, end: second, units: [{ name: 'SCV', count }] });
+const explainedOf = (...events) => buildSteps(t, { events }, null, 'pro').map((s) => [s.subject, s.off, Boolean(s.why)]);
+
+test('one cause is explained on the first step it delays', () => {
+  assert.deepEqual(explainedOf(
+    lateItem('Starport', 220, 13, [lostScvs(184, 4)]),
+    lateItem('Wraith', 260, 10, [lostScvs(184, 4)]),
+    lateItem('Engineering Bay', 300, 24, [lostScvs(184, 4), lostScvs(270, 1)]),
+    lateItem('Academy', 340, 30, [lostScvs(184, 4), lostScvs(310, 9)]),
+  ), [['Starport', 13, true], ['Wraith', 10, false], ['Engineering Bay', 24, false], ['Academy', 30, true]]);
+});
+
+test('a step held up by a late building keeps only its seconds once that building is explained', () => {
+  const core = [span('building', 280, 335, 'Cybernetics Core')];
+  const steps = (gateway) => explainedOf(gateway, lateItem('Stargate', 336, 60, core), lateItem('Corsair', 384, 62, [...core, span('building', 335, 382, 'Stargate')]));
+  assert.deepEqual(steps(lateItem('Forge', 100, 8, [span('minerals', 92, 100)])).map((s) => s[2]), [true, true, false]);
+  assert.deepEqual(explainedOf(lateItem('Factory', 180, 6, [span('gasShort', 170, 180)]), lateItem('Starport', 300, 90, [span('building', 210, 300, 'Factory')])).map((s) => s[2]), [true, true]);
+  assert.deepEqual(explainedOf(lateItem('Factory', 180, 50, [span('gasShort', 130, 180)]), lateItem('Starport', 240, 45, [span('building', 195, 240, 'Factory')])).map((s) => s[2]), [true, false]);
+});
+
+test('a miss too small to name does not count as explained, and separate stretches of the same trouble do', () => {
+  assert.deepEqual(explainedOf(lateItem('Depot', 60, 3, [span('minerals', 50, 60)]), lateItem('Barracks', 64, 9, [span('minerals', 50, 64)]), lateItem('Refinery', 120, 9, [span('minerals', 110, 120)])).map((s) => s[2]), [true, true, true]);
+});

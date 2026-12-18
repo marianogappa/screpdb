@@ -62,7 +62,13 @@ vocabulary of both with their labels.
   whose feature keys are prefixed "bo_", describing the first ~2 minutes of
   macro — e.g. bo_9_pool, bo_12_hatch, bo_2_gate, bo_gate_expand,
   bo_1_gate_core, bo_t_111 (Terran 1-1-1), bo_t_fact_expand_2, bo_cc_first,
-  bo_forge_nexus_cannon. A player with no named opener has no bo_ marker, or
+  bo_forge_nexus_cannon. Protoss gateway and expansion builds and Terran
+  expansions before the Factory are named by supply once the engine has played the
+  game (bo_12_nexus, bo_21_nexus, bo_9_9_gate, bo_13_cc, bo_18_cc_academy); before
+  that they keep the broad key (bo_nexus_first, bo_gate_core_expand, bo_2_gate,
+  bo_cc_first, bo_t_rax_cc_academy), so count both. A Zerg opener's payload
+  may carry a "label" with what it led to ("Overpool into 3 Hatch Spire"): Hatcheries are
+  counted when Lair (Spire, Mutas, Lurkers) or the Den (Hydras) is started. A player with no named opener has no bo_ marker, or
   opener_unresolved; treat those as "unknown", not as a build. Terran army
   composition at 10:00 is a separate marker (t_comp_mech, t_comp_tankless,
   t_comp_goliath, t_comp_bio), shown only when unusual for the matchup: no

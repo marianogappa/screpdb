@@ -75,6 +75,8 @@ const resolveSubject = (subjectDef, payload) => {
   return '';
 };
 
+const FULL_NAME = { kind: 'payload_field', field: 'label' };
+
 const minuteFromSecond = (second) => {
   if (!Number.isFinite(Number(second))) return null;
   return Math.floor(Number(second) / 60);
@@ -98,7 +100,8 @@ export const renderPillText = (definition, surface, row) => {
   const minute    = minuteFromSecond(row?.detected_second);
   const timestamp = timestampFromSecond(row?.detected_second);
 
-  const label   = interpolatePlaceholders(pillText(definition, surface, 'label'), { subject, minute, timestamp });
+  const fullName = definition.kind === 'initial_build_order' ? resolveSubject(FULL_NAME, row?.payload) : '';
+  const label   = fullName || interpolatePlaceholders(pillText(definition, surface, 'label'), { subject, minute, timestamp });
   const iconKey = interpolatePlaceholders(pill.icon_key, { subject, minute, timestamp });
   const timeless = interpolatePlaceholders(stripTemporalPlaceholders(pillText(definition, surface, 'label')), { subject });
 

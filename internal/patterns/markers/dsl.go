@@ -286,6 +286,25 @@ func (s *upgradeExistsState) Observe(f cmdenrich.EnrichedCommand) {
 func (s *upgradeExistsState) Decision(int) TriState { return s.done }
 func (s *upgradeExistsState) Finalize() TriState    { return s.finalizeDefaultRejected() }
 
+// UpgradeStarted matches once the player starts the named upgrade.
+func UpgradeStarted(name string) Predicate {
+	return func() PredicateState { return &upgradeStartedState{name: name} }
+}
+
+type upgradeStartedState struct {
+	commitState
+	name string
+}
+
+func (s *upgradeStartedState) Observe(f cmdenrich.EnrichedCommand) {
+	if s.done == Pending && f.Kind == cmdenrich.KindUpgrade && f.Subject == s.name {
+		s.done = Matched
+	}
+}
+
+func (s *upgradeStartedState) Decision(int) TriState { return s.done }
+func (s *upgradeStartedState) Finalize() TriState    { return s.finalizeDefaultRejected() }
+
 // Used via Not() for the Never-Researched marker.
 func TechExists() Predicate {
 	return func() PredicateState { return &techExistsState{} }

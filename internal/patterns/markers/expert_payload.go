@@ -25,6 +25,8 @@ type ExpertPayload struct {
 	// "all-in", "proxy"). Omitted when none hold so existing payloads are
 	// byte-identical.
 	Modifiers []string `json:"modifiers,omitempty"`
+	// Label is the build order's full name when what followed is part of it.
+	Label string `json:"label,omitempty"`
 }
 
 // EncodeExpertActuals collapses a list of ExpertResolution (one per

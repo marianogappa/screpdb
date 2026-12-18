@@ -19,14 +19,16 @@ var curatedFeatureKeys = map[string]bool{
 	"nhatch_lurker": true,
 	// Round 8 (Zerg pool/hatch openers, issues #222/#223/#224) — fixtures
 	// bo_z_*pool_*/bo_z_*hatch_* watched & confirmed.
-	"bo_9_pool":     true,
-	"bo_9_overpool": true,
-	"bo_12_pool":    true,
-	"bo_4_pool":     true,
-	"bo_5_pool":     true,
-	"bo_11_pool":    true,
-	"bo_9_hatch":    true,
-	"bo_13_hatch":   true, // fixture bo_z_13hatch_llllII (clean, unambiguous)
+	"bo_9_pool":            true,
+	"bo_9_pool_speed":      true,
+	"bo_9_pool_then_hatch": true,
+	"bo_9_overpool":        true,
+	"bo_12_pool":           true,
+	"bo_4_pool":            true,
+	"bo_5_pool":            true,
+	"bo_11_pool":           true,
+	"bo_9_hatch":           true,
+	"bo_13_hatch":          true, // fixture bo_z_13hatch_llllII (clean, unambiguous)
 
 	// Round 3 (Protoss/Terran).
 	"bo_cc_first":              true,
@@ -45,6 +47,42 @@ var curatedFeatureKeys = map[string]bool{
 	"bo_1_gate_citadel":     true,
 	"bo_forge_nexus_cannon": true,
 	"bo_forge_cannon_nexus": true,
+	// Supply rungs: the watched opener with the supply counter read off the engine.
+	"bo_9_9_gate":       true,
+	"bo_10_12_gate":     true,
+	"bo_11_nexus":       true,
+	"bo_12_nexus":       true,
+	"bo_13_nexus":       true,
+	"bo_11_nexus_forge": true,
+	"bo_12_nexus_forge": true,
+	"bo_13_nexus_forge": true,
+	"bo_17_nexus":       true,
+	"bo_18_nexus":       true,
+	"bo_19_nexus":       true,
+	"bo_20_nexus":       true,
+	"bo_21_nexus":       true,
+	"bo_22_nexus":       true,
+	"bo_23_nexus":       true,
+	"bo_13_cc":          true,
+	"bo_14_cc":          true,
+	"bo_15_cc_fact":     true,
+	"bo_16_cc_fact":     true,
+	"bo_17_cc_fact":     true,
+	"bo_18_cc_fact":     true,
+	"bo_19_cc_fact":     true,
+	"bo_20_cc_fact":     true,
+	"bo_15_cc_academy":  true,
+	"bo_16_cc_academy":  true,
+	"bo_17_cc_academy":  true,
+	"bo_18_cc_academy":  true,
+	"bo_19_cc_academy":  true,
+	"bo_20_cc_academy":  true,
+	"bo_15_cc_rax":      true,
+	"bo_16_cc_rax":      true,
+	"bo_17_cc_rax":      true,
+	"bo_18_cc_rax":      true,
+	"bo_19_cc_rax":      true,
+	"bo_20_cc_rax":      true,
 	// Round 5 (Protoss cannon-contain) — only the two permutations with fixtures.
 	"bo_p_gate_forge_cannon": true,
 	"bo_p_forge_cannon_gate": true,
@@ -78,10 +116,9 @@ var curatedFeatureKeys = map[string]bool{
 	"t_comp_bio":          true,
 
 	// Round 10 (remove-betas pass) — watched & confirmed ladder replays.
-	"bo_1_gate_no_expa":   true, // bo_1gatenoexpa_pvz_566 / _pvt_broodwarisbest
-	"bo_7_pool":           true, // bo_7pool_zvt_3050sdsd / _zvp_herwater
-	"bo_8_pool":           true, // bo_8pool_zvt_coffeegene / _zvt_loveaddio
-	"bo_t_3starport_valk": true, // bo_3starport_valk_tvz_as2qs
+	"bo_1_gate_no_expa": true, // bo_1gatenoexpa_pvz_566 / _pvt_broodwarisbest
+	"bo_7_pool":         true, // bo_7pool_zvt_3050sdsd / _zvp_herwater
+	"bo_8_pool":         true, // bo_8pool_zvt_coffeegene / _zvt_loveaddio
 	// Round 10 batch 2.
 	"carriers":                true, // bo_carriers_pvt_vncgsncs
 	"battlecruisers":          true, // bo_bcs_tvz_1246768854333 / _lIIIlIllIlIll

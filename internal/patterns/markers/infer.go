@@ -20,6 +20,8 @@ type OpeningGame struct {
 	MapKind    string
 	Duration   int
 	HasEvent   func(eventType string) bool
+	// SupplyAt is the supply at the player's nth subject.
+	SupplyAt func(subject string, nth int) (int, bool)
 }
 
 type Opening struct {
@@ -36,7 +38,7 @@ func InferOpenings(made, ordered []cmdenrich.EnrichedCommand, game OpeningGame) 
 	best := TierBackup
 	for i := range markerList {
 		m := &markerList[i]
-		if !m.IsOpening() || !m.admits(game) {
+		if !m.IsOpening() || m.isRung() || !m.admits(game) {
 			continue
 		}
 		n := len(made)
@@ -47,6 +49,7 @@ func InferOpenings(made, ordered []cmdenrich.EnrichedCommand, game OpeningGame) 
 		if !ok {
 			continue
 		}
+		m = m.rungFor(game)
 		o := Opening{Marker: m, Second: second}
 		modifiers := m.heldModifiers(made[:n], game)
 		if len(m.Expert) > 0 || len(modifiers) > 0 {

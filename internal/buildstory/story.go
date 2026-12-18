@@ -27,9 +27,12 @@ type Item struct {
 
 type Range struct{ Low, Mid, High int }
 
+// Build is a detected build order. Family is the build whose progamer games its model was learned from, and
+// OwnSteps says its opening steps came with ranges of their own.
 type Build struct {
-	Feature string
-	Steps   []Item
+	Feature, Family string
+	OwnSteps        bool
+	Steps           []Item
 }
 
 type Moved struct {
@@ -137,10 +140,10 @@ func (s *Side) Tell(mapName, matchup string, builds []Build, later []Item) map[s
 			}
 		}
 		for _, i := range b.Steps {
-			keep(story.Steps, i, t.step(b.Feature, i))
+			keep(story.Steps, i, t.step(b, i))
 		}
 		for _, i := range later {
-			keep(story.Later, i, t.later(b.Feature, i))
+			keep(story.Later, i, t.later(b.Family, i))
 		}
 		out[b.Feature] = story
 	}
@@ -154,14 +157,14 @@ func (t *teller) lateFor(i Item, kind uint16, by *Range) *Why {
 	return t.whyFromFacts(item{kind: kind, due: float64(by.Mid + i.Lag), placed: float64(i.Second + i.Lag)})
 }
 
-func (t *teller) step(build string, i Item) *Timing {
+func (t *teller) step(b Build, i Item) *Timing {
 	m := learned()
-	key := strings.Join([]string{build, t.matchup, i.Key}, "|")
+	key := strings.Join([]string{b.Family, t.matchup, i.Key}, "|")
 	kind := m.types[i.Subject]
 	if t.matchup == "" {
 		return &Timing{}
 	}
-	if !m.known[key] {
+	if b.OwnSteps || !m.known[key] {
 		return &Timing{Why: t.lateFor(i, kind, i.Pro)}
 	}
 	start, ok := t.placed(kind, ordinal(i.Key))

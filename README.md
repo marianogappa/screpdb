@@ -293,18 +293,18 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 
 <!-- IO-AUDIT:START -->
 ```
-2026-12-17  OK. Unit composition columns open army units in the Timings tab, over the per-game timings already served. The update notice moves to the top bar and keeps the dismissed version in the browser's local storage. Frontend only, no new I/O.
+2026-12-17  OK. Protoss and Terran openers are named by supply from the engine results already stored, and several build orders are renamed, and N Port builds need their Starports before a second Barracks or Factory; computed in memory, no new I/O.
 ```
 
 <details>
 <summary>Older I/O safety audit entries (click to expand, five most recent)</summary>
 
 ```
+2026-12-17  OK. Unit composition columns open army units in the Timings tab, over the per-game timings already served. The update notice moves to the top bar and keeps the dismissed version in the browser's local storage. Frontend only, no new I/O.
 2026-12-17  OK. The Build Orders reasons show the game's own mineral and gas icons, served from images embedded in scmapanalyzer; no new I/O.
 2026-12-16  OK. The app's footer and release notes links to the website carry utm tags, so the website's analytics can tell visitors coming from the app; plain links the user clicks, the app makes no new request, no new I/O.
 2026-12-16  OK. Build Orders ranges and reasons are computed in memory from the engine results already stored, with one more embedded data file; no new I/O.
 2026-12-16  OK. Removes the old Build Orders layout and the switch between the two designs; only deletes and moves frontend code, no new I/O.
-2026-12-16  OK. The Build Orders tab gets a timeline design and the Carrier timing eyes become a shared icon; frontend drawing only, reading the endpoints the tab already used, no new I/O.
 ```
 
 </details>

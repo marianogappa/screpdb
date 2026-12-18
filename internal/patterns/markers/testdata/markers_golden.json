@@ -4,7 +4,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: 12 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":99,\"found\":true},{\"second\":117,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":99,\"found\":true},{\"second\":117,\"found\":true}],\"label\":\"12 Hatch into 2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 0,
@@ -19,7 +19,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "N Hatch Muta",
-        "value": "{\"label\":\"3 Hatch Muta\"}"
+        "value": "{\"label\":\"2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 0,
@@ -33,7 +33,7 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Rax CC Academy",
+        "pattern_name": "Build Order: 1 Rax FE Academy",
         "value": "{\"expert_actuals\":[{\"second\":55,\"found\":true},{\"second\":85,\"found\":true},{\"second\":161,\"found\":true},{\"second\":238,\"found\":true}]}"
       },
       {
@@ -87,7 +87,7 @@
       },
       {
         "replay_player_id": 2,
-        "pattern_name": "Build Order: Forge Cannon Nexus",
+        "pattern_name": "Build Order: FFE (Cannon first)",
         "value": "{\"expert_actuals\":[{\"second\":46,\"found\":true},{\"second\":73,\"found\":true},{\"second\":108,\"found\":true},{\"second\":241,\"found\":true}]}"
       },
       {
@@ -138,7 +138,7 @@
       {
         "replay_player_id": 5,
         "pattern_name": "Build Order: 10 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":106,\"found\":true},{\"second\":128,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":106,\"found\":true},{\"second\":128,\"found\":true}],\"label\":\"10 Hatch into Hydra\"}"
       },
       {
         "replay_player_id": 5,
@@ -153,7 +153,7 @@
       {
         "replay_player_id": 7,
         "pattern_name": "Build Order: 9 Pool",
-        "value": "{\"expert_actuals\":[{\"second\":76,\"found\":true},{\"second\":131,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":76,\"found\":true},{\"second\":131,\"found\":true}],\"label\":\"9 Pool into Hydra\"}"
       },
       {
         "replay_player_id": 7,
@@ -172,7 +172,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: 10 Gas 9 Pool",
-        "value": "{\"expert_actuals\":[{\"second\":83,\"found\":true},{\"second\":86,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":83,\"found\":true},{\"second\":86,\"found\":true}],\"label\":\"10 Gas 9 Pool into 1 Hatch Muta\"}"
       },
       {
         "replay_player_id": 0,
@@ -187,7 +187,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "Build Order: 12 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":99,\"found\":true},{\"second\":118,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":99,\"found\":true},{\"second\":118,\"found\":true}],\"label\":\"12 Hatch into 2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 1,
@@ -220,8 +220,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 9 Overpool",
-        "value": "{\"expert_actuals\":[{\"second\":77,\"found\":true},{\"second\":130,\"found\":true}]}"
+        "pattern_name": "Build Order: Overpool",
+        "value": "{\"expert_actuals\":[{\"second\":77,\"found\":true},{\"second\":130,\"found\":true}],\"label\":\"Overpool into Hydra\"}"
       },
       {
         "replay_player_id": 1,
@@ -235,7 +235,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: 11 Pool",
-        "value": "{\"expert_actuals\":[{\"second\":83,\"found\":true},{\"second\":138,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":83,\"found\":true},{\"second\":138,\"found\":true}],\"label\":\"11 Pool into 2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 0,
@@ -268,7 +268,7 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Forge Cannon Nexus",
+        "pattern_name": "Build Order: FFE (Cannon first)",
         "value": "{\"expert_actuals\":[{\"second\":48,\"found\":true},{\"second\":89,\"found\":true},{\"second\":172,\"found\":true},{\"second\":215,\"found\":true}]}"
       },
       {
@@ -292,7 +292,7 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Rax CC",
+        "pattern_name": "Build Order: 1 Rax FE",
         "value": "{\"expert_actuals\":[{\"second\":80,\"found\":true},{\"second\":57,\"found\":true},{\"second\":202,\"found\":true}]}"
       },
       {
@@ -365,7 +365,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: 11 Pool",
-        "value": "{\"expert_actuals\":[{\"second\":82,\"found\":true},{\"second\":134,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":82,\"found\":true},{\"second\":134,\"found\":true}],\"label\":\"11 Pool into 2 Hatch Spire\"}"
       },
       {
         "replay_player_id": 1,
@@ -403,7 +403,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: 12 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":99,\"found\":true},{\"second\":117,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":99,\"found\":true},{\"second\":117,\"found\":true}],\"label\":\"12 Hatch into 2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 0,
@@ -422,7 +422,7 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Rax CC Fact",
+        "pattern_name": "Build Order: 1 Rax FE Fact",
         "value": "{\"expert_actuals\":[{\"second\":58,\"found\":true},{\"second\":87,\"found\":true},{\"second\":174,\"found\":true},{\"second\":225,\"found\":true},{\"second\":171,\"found\":true}]}"
       },
       {
@@ -475,7 +475,7 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Rax CC",
+        "pattern_name": "Build Order: 1 Rax FE",
         "value": "{\"expert_actuals\":[{\"second\":75,\"found\":true},{\"second\":50,\"found\":true},{\"second\":239,\"found\":true}]}"
       },
       {
@@ -533,8 +533,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 9 Pool",
-        "value": "{\"expert_actuals\":[{\"second\":61,\"found\":true},{\"second\":113,\"found\":true}]}"
+        "pattern_name": "Build Order: 9 Pool into Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":61,\"found\":true},{\"second\":113,\"found\":true},{\"second\":126,\"found\":true}],\"label\":\"9 Pool into 2 Hatch Spire\"}"
       }
     ]
   },
@@ -630,7 +630,7 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Rax CC Fact",
+        "pattern_name": "Build Order: 1 Rax FE Fact",
         "value": "{\"expert_actuals\":[{\"second\":59,\"found\":true},{\"second\":91,\"found\":true},{\"second\":198,\"found\":true},{\"second\":372,\"found\":true},{\"second\":147,\"found\":true}]}"
       },
       {
@@ -869,7 +869,7 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Rax CC Fact",
+        "pattern_name": "Build Order: 1 Rax FE Fact",
         "value": "{\"expert_actuals\":[{\"second\":139,\"found\":true},{\"second\":86,\"found\":true},{\"second\":179,\"found\":true},{\"second\":231,\"found\":true},{\"second\":165,\"found\":true}]}"
       },
       {
@@ -957,7 +957,7 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Rax CC Fact",
+        "pattern_name": "Build Order: 1 Rax FE Fact",
         "value": "{\"expert_actuals\":[{\"second\":54,\"found\":true},{\"second\":84,\"found\":true},{\"second\":167,\"found\":true},{\"second\":225,\"found\":true},{\"second\":143,\"found\":true}]}"
       },
       {
@@ -1048,8 +1048,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 9 Overpool",
-        "value": "{\"expert_actuals\":[{\"second\":74,\"found\":true},{\"second\":174,\"found\":true}]}"
+        "pattern_name": "Build Order: Overpool",
+        "value": "{\"expert_actuals\":[{\"second\":74,\"found\":true},{\"second\":174,\"found\":true}],\"label\":\"Overpool into 2 Hatch Hydra\"}"
       },
       {
         "replay_player_id": 0,
@@ -1058,7 +1058,7 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Rax CC Rax",
+        "pattern_name": "Build Order: 1 Rax FE Rax",
         "value": "{\"expert_actuals\":[{\"second\":50,\"found\":true},{\"second\":79,\"found\":true},{\"second\":188,\"found\":true},{\"second\":222,\"found\":true}]}"
       }
     ]
@@ -1082,7 +1082,7 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 2 Starport Wraith",
+        "pattern_name": "Build Order: 2 Port Wraith",
         "value": "{\"expert_actuals\":[{\"second\":197,\"found\":true},{\"second\":210,\"found\":true},{\"second\":244,\"found\":true}],\"modifiers\":[\"proxy\"]}"
       },
       {
@@ -1273,7 +1273,7 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Rax CC Fact",
+        "pattern_name": "Build Order: 1 Rax FE Fact",
         "value": "{\"expert_actuals\":[{\"second\":56,\"found\":true},{\"second\":87,\"found\":true},{\"second\":246,\"found\":true},{\"second\":303,\"found\":true},{\"second\":160,\"found\":true}]}"
       },
       {
@@ -1292,8 +1292,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 9 Pool",
-        "value": "{\"expert_actuals\":[{\"second\":62,\"found\":true},{\"second\":115,\"found\":true}]}"
+        "pattern_name": "Build Order: 9 Pool into Speed",
+        "value": "{\"expert_actuals\":[{\"second\":62,\"found\":true},{\"second\":76,\"found\":true},{\"second\":115,\"found\":true}],\"label\":\"9 Pool into 2 Hatch Hydra\"}"
       },
       {
         "replay_player_id": 0,
@@ -1331,7 +1331,7 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Forge Cannon Nexus",
+        "pattern_name": "Build Order: FFE (Cannon first)",
         "value": "{\"expert_actuals\":[{\"second\":48,\"found\":true},{\"second\":87,\"found\":true},{\"second\":118,\"found\":true},{\"second\":161,\"found\":true}]}"
       },
       {
@@ -1346,8 +1346,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 9 Pool",
-        "value": "{\"expert_actuals\":[{\"second\":62,\"found\":true},{\"second\":115,\"found\":true}]}"
+        "pattern_name": "Build Order: 9 Pool into Speed",
+        "value": "{\"expert_actuals\":[{\"second\":62,\"found\":true},{\"second\":75,\"found\":true},{\"second\":115,\"found\":true}],\"label\":\"9 Pool into 2 Hatch Hydra\"}"
       },
       {
         "replay_player_id": 1,
@@ -1380,8 +1380,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 9 Pool",
-        "value": "{\"expert_actuals\":[{\"second\":62,\"found\":true},{\"second\":114,\"found\":true}]}"
+        "pattern_name": "Build Order: 9 Pool into Speed",
+        "value": "{\"expert_actuals\":[{\"second\":62,\"found\":true},{\"second\":75,\"found\":true},{\"second\":114,\"found\":true}],\"label\":\"9 Pool into 2 Hatch Hydra\"}"
       },
       {
         "replay_player_id": 1,
@@ -1410,7 +1410,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "Build Order: 11 Pool",
-        "value": "{\"expert_actuals\":[{\"second\":81,\"found\":true},{\"second\":133,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":81,\"found\":true},{\"second\":133,\"found\":true}],\"label\":\"11 Pool into 2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 1,
@@ -1433,7 +1433,7 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Rax CC Rax",
+        "pattern_name": "Build Order: 1 Rax FE Rax",
         "value": "{\"expert_actuals\":[{\"second\":56,\"found\":true},{\"second\":84,\"found\":true},{\"second\":166,\"found\":true},{\"second\":182,\"found\":true}]}"
       },
       {
@@ -1444,7 +1444,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "Build Order: 11 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":94,\"found\":true},{\"second\":112,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":94,\"found\":true},{\"second\":112,\"found\":true}],\"label\":\"11 Hatch into 2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 1,
@@ -1477,8 +1477,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 9 Overpool",
-        "value": "{\"expert_actuals\":[{\"second\":73,\"found\":true},{\"second\":130,\"found\":true}]}"
+        "pattern_name": "Build Order: Overpool",
+        "value": "{\"expert_actuals\":[{\"second\":73,\"found\":true},{\"second\":130,\"found\":true}],\"label\":\"Overpool into 2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 1,
@@ -1511,7 +1511,7 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 2 Starport Wraith",
+        "pattern_name": "Build Order: 2 Port Wraith",
         "value": "{\"expert_actuals\":[{\"second\":201,\"found\":true},{\"second\":206,\"found\":true},{\"second\":247,\"found\":true}]}"
       },
       {
@@ -1535,7 +1535,7 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 2 Starport Wraith",
+        "pattern_name": "Build Order: 2 Port Wraith",
         "value": "{\"expert_actuals\":[{\"second\":207,\"found\":true},{\"second\":208,\"found\":true},{\"second\":255,\"found\":true}]}"
       },
       {
@@ -1555,7 +1555,7 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Rax CC Fact",
+        "pattern_name": "Build Order: 1 Rax FE Fact",
         "value": "{\"expert_actuals\":[{\"second\":55,\"found\":true},{\"second\":108,\"found\":true},{\"second\":153,\"found\":true},{\"second\":203,\"found\":true},{\"second\":140,\"found\":true}]}"
       },
       {
@@ -1570,7 +1570,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: 11 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":92,\"found\":true},{\"second\":110,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":92,\"found\":true},{\"second\":110,\"found\":true}],\"label\":\"11 Hatch into 3 Hatch Hydra\"}"
       },
       {
         "replay_player_id": 0,
@@ -1584,7 +1584,7 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 2 Starport Wraith",
+        "pattern_name": "Build Order: 2 Port Wraith",
         "value": "{\"expert_actuals\":[{\"second\":235,\"found\":true},{\"second\":237,\"found\":true},{\"second\":281,\"found\":true}]}"
       },
       {
@@ -1609,7 +1609,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: 12 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":99,\"found\":true},{\"second\":116,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":99,\"found\":true},{\"second\":116,\"found\":true}],\"label\":\"12 Hatch into 2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 0,
@@ -1624,7 +1624,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "N Hatch Muta",
-        "value": "{\"label\":\"3 Hatch Muta\"}"
+        "value": "{\"label\":\"2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 0,
@@ -1633,7 +1633,7 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 2 Starport Wraith",
+        "pattern_name": "Build Order: 2 Port Wraith",
         "value": "{\"expert_actuals\":[{\"second\":200,\"found\":true},{\"second\":205,\"found\":true},{\"second\":250,\"found\":true}]}"
       },
       {
@@ -1667,7 +1667,7 @@
       },
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 2 Starport Wraith",
+        "pattern_name": "Build Order: 2 Port Wraith",
         "value": "{\"expert_actuals\":[{\"second\":270,\"found\":true},{\"second\":271,\"found\":true},{\"second\":318,\"found\":true}],\"modifiers\":[\"expand\"]}"
       },
       {
@@ -1688,7 +1688,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "Build Order: 12 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":98,\"found\":true},{\"second\":117,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":98,\"found\":true},{\"second\":117,\"found\":true}],\"label\":\"12 Hatch into 2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 1,
@@ -1698,7 +1698,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "N Hatch Muta",
-        "value": "{\"label\":\"3 Hatch Muta\"}"
+        "value": "{\"label\":\"2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 1,
@@ -1712,7 +1712,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: 12 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":102,\"found\":true},{\"second\":132,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":102,\"found\":true},{\"second\":132,\"found\":true}],\"label\":\"12 Hatch into 3 Hatch Hydra\"}"
       },
       {
         "replay_player_id": 0,
@@ -1726,7 +1726,7 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 2 Starport Valkyrie",
+        "pattern_name": "Build Order: 2 Port Valkyrie",
         "value": "{\"expert_actuals\":[{\"second\":263,\"found\":true},{\"second\":284,\"found\":true},{\"second\":358,\"found\":true}],\"modifiers\":[\"expand\"]}"
       },
       {
@@ -1751,12 +1751,12 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: 10 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":81,\"found\":true},{\"second\":109,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":81,\"found\":true},{\"second\":109,\"found\":true}],\"label\":\"10 Hatch into 3 Hatch Hydra\"}"
       },
       {
         "replay_player_id": 0,
         "pattern_name": "N Hatch Hydra",
-        "value": "{\"label\":\"4 Hatch Hydra\"}"
+        "value": "{\"label\":\"3 Hatch Hydra\"}"
       },
       {
         "replay_player_id": 0,
@@ -1805,7 +1805,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "Build Order: 10 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":79,\"found\":true},{\"second\":98,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":79,\"found\":true},{\"second\":98,\"found\":true}],\"label\":\"10 Hatch into 3 Hatch Hydra\"}"
       },
       {
         "replay_player_id": 1,
@@ -1824,7 +1824,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: 4 Pool",
-        "value": "{\"expert_actuals\":[{\"second\":36,\"found\":true},{\"found\":false}]}"
+        "value": "{\"expert_actuals\":[{\"second\":36,\"found\":true},{\"found\":false}],\"label\":\"4 Pool into 3 Hatch Muta\"}"
       },
       {
         "replay_player_id": 0,
@@ -1867,7 +1867,7 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Rax CC Rax",
+        "pattern_name": "Build Order: 1 Rax FE Rax",
         "value": "{\"expert_actuals\":[{\"second\":131,\"found\":true},{\"second\":78,\"found\":true},{\"second\":167,\"found\":true},{\"second\":190,\"found\":true}]}"
       },
       {
@@ -1878,12 +1878,12 @@
       {
         "replay_player_id": 1,
         "pattern_name": "Build Order: 12 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":97,\"found\":true},{\"second\":112,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":97,\"found\":true},{\"second\":112,\"found\":true}],\"label\":\"12 Hatch into 2 Hatch Lurker\"}"
       },
       {
         "replay_player_id": 1,
         "pattern_name": "N Hatch Lurker",
-        "value": "{\"label\":\"4 Hatch Lurker\"}"
+        "value": "{\"label\":\"2 Hatch Lurker\"}"
       },
       {
         "replay_player_id": 1,
@@ -1896,7 +1896,7 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Rax CC Fact",
+        "pattern_name": "Build Order: 1 Rax FE Fact",
         "value": "{\"expert_actuals\":[{\"second\":56,\"found\":true},{\"second\":83,\"found\":true},{\"second\":194,\"found\":true},{\"second\":245,\"found\":true},{\"second\":173,\"found\":true}]}"
       },
       {
@@ -1911,8 +1911,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 9 Overpool",
-        "value": "{\"expert_actuals\":[{\"second\":76,\"found\":true},{\"second\":133,\"found\":true}]}"
+        "pattern_name": "Build Order: Overpool",
+        "value": "{\"expert_actuals\":[{\"second\":76,\"found\":true},{\"second\":133,\"found\":true}],\"label\":\"Overpool into 3 Hatch Lurker\"}"
       },
       {
         "replay_player_id": 1,
@@ -1936,7 +1936,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: 11 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":95,\"found\":true},{\"second\":157,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":95,\"found\":true},{\"second\":157,\"found\":true}],\"label\":\"11 Hatch into 3 Hatch Lurker\"}"
       },
       {
         "replay_player_id": 0,
@@ -1969,8 +1969,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 3 Starport Valkyrie",
-        "value": "{\"expert_actuals\":[{\"second\":401,\"found\":true},{\"second\":479,\"found\":true},{\"second\":507,\"found\":true}],\"modifiers\":[\"expand\"]}"
+        "pattern_name": "Build Order: 1 Rax FE Rax",
+        "value": "{\"expert_actuals\":[{\"second\":51,\"found\":true},{\"second\":79,\"found\":true},{\"second\":165,\"found\":true},{\"second\":204,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -2000,7 +2000,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "N Hatch Muta",
-        "value": "{\"label\":\"3 Hatch Muta\"}"
+        "value": "{\"label\":\"2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 1,
@@ -2013,8 +2013,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 3 Starport Wraith",
-        "value": "{\"expert_actuals\":[{\"second\":215,\"found\":true},{\"second\":218,\"found\":true},{\"second\":263,\"found\":true}]}"
+        "pattern_name": "Build Order: 3 Port Wraith",
+        "value": "{\"expert_actuals\":[{\"second\":215,\"found\":true},{\"second\":217,\"found\":true},{\"second\":218,\"found\":true},{\"second\":263,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -2034,7 +2034,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "Build Order: 11 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":92,\"found\":true},{\"second\":112,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":92,\"found\":true},{\"second\":112,\"found\":true}],\"label\":\"11 Hatch into 2 Hatch Hydra\"}"
       },
       {
         "replay_player_id": 1,
@@ -2057,7 +2057,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: 10 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":81,\"found\":true},{\"second\":120,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":81,\"found\":true},{\"second\":120,\"found\":true}],\"label\":\"10 Hatch into 4 Hatch Hydra\"}"
       },
       {
         "replay_player_id": 0,
@@ -2130,13 +2130,13 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 9 Overpool",
-        "value": "{\"expert_actuals\":[{\"second\":74,\"found\":true},{\"second\":127,\"found\":true}]}"
+        "pattern_name": "Build Order: Overpool",
+        "value": "{\"expert_actuals\":[{\"second\":74,\"found\":true},{\"second\":127,\"found\":true}],\"label\":\"Overpool into Hydra\"}"
       },
       {
         "replay_player_id": 1,
         "pattern_name": "N Hatch Hydra",
-        "value": "{\"label\":\"5 Hatch Hydra\"}"
+        "value": "{\"label\":\"Hydra\"}"
       },
       {
         "replay_player_id": 1,
@@ -2149,7 +2149,7 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Rax CC Academy",
+        "pattern_name": "Build Order: 1 Rax FE Academy",
         "value": "{\"expert_actuals\":[{\"second\":57,\"found\":true},{\"second\":89,\"found\":true},{\"second\":145,\"found\":true},{\"second\":365,\"found\":true}]}"
       },
       {
@@ -2165,7 +2165,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "Build Order: 6 Pool",
-        "value": "{\"expert_actuals\":[{\"second\":50,\"found\":true},{\"second\":103,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":50,\"found\":true},{\"second\":103,\"found\":true}],\"label\":\"6 Pool into 3 Hatch Lurker\"}"
       },
       {
         "replay_player_id": 1,
@@ -2183,7 +2183,7 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Forge Nexus Cannon",
+        "pattern_name": "Build Order: FFE (Nexus first)",
         "value": "{\"expert_actuals\":[{\"second\":48,\"found\":true},{\"second\":91,\"found\":true},{\"second\":131,\"found\":true},{\"second\":150,\"found\":true}]}"
       },
       {
@@ -2208,8 +2208,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 9 Overpool",
-        "value": "{\"expert_actuals\":[{\"second\":71,\"found\":true},{\"second\":125,\"found\":true}]}"
+        "pattern_name": "Build Order: Overpool",
+        "value": "{\"expert_actuals\":[{\"second\":71,\"found\":true},{\"second\":125,\"found\":true}],\"label\":\"Overpool into 3 Hatch Spire\"}"
       },
       {
         "replay_player_id": 1,
@@ -2251,7 +2251,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: 8 Pool",
-        "value": "{\"expert_actuals\":[{\"second\":63,\"found\":true},{\"second\":116,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":63,\"found\":true},{\"second\":116,\"found\":true}],\"label\":\"8 Pool into 2 Hatch Lurker\"}"
       },
       {
         "replay_player_id": 0,
@@ -2319,7 +2319,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "Build Order: 9 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":74,\"found\":true},{\"second\":109,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":74,\"found\":true},{\"second\":109,\"found\":true}],\"label\":\"9 Hatch into 3 Hatch Hydra\"}"
       },
       {
         "replay_player_id": 1,
@@ -2342,8 +2342,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 9 Pool",
-        "value": "{\"expert_actuals\":[{\"second\":72,\"found\":true},{\"second\":127,\"found\":true}]}"
+        "pattern_name": "Build Order: 9 Pool into Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":72,\"found\":true},{\"second\":127,\"found\":true},{\"second\":138,\"found\":true}],\"label\":\"9 Pool into 4 Hatch Hydra\"}"
       },
       {
         "replay_player_id": 1,
@@ -2372,7 +2372,7 @@
       },
       {
         "replay_player_id": 4,
-        "pattern_name": "Build Order: 9 Pool into Hatchery",
+        "pattern_name": "Build Order: 9 Pool 9 Hatch",
         "value": "{\"expert_actuals\":[{\"second\":74,\"found\":true},{\"second\":109,\"found\":true},{\"found\":false}]}"
       },
       {
@@ -2494,7 +2494,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: 11 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":97,\"found\":true},{\"second\":116,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":97,\"found\":true},{\"second\":116,\"found\":true}],\"label\":\"11 Hatch into 3 Hatch Muta\"}"
       },
       {
         "replay_player_id": 0,
@@ -2513,7 +2513,7 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Rax CC Academy",
+        "pattern_name": "Build Order: 1 Rax FE Academy",
         "value": "{\"expert_actuals\":[{\"second\":134,\"found\":true},{\"second\":86,\"found\":true},{\"second\":166,\"found\":true},{\"second\":250,\"found\":true}]}"
       },
       {
@@ -2548,7 +2548,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "Build Order: 11 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":92,\"found\":true},{\"second\":110,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":92,\"found\":true},{\"second\":110,\"found\":true}],\"label\":\"11 Hatch into 2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 1,
@@ -2670,7 +2670,7 @@
       },
       {
         "replay_player_id": 3,
-        "pattern_name": "Build Order: Rax CC Fact",
+        "pattern_name": "Build Order: 1 Rax FE Fact",
         "value": "{\"expert_actuals\":[{\"second\":99,\"found\":true},{\"second\":90,\"found\":true},{\"second\":370,\"found\":true},{\"second\":469,\"found\":true},{\"second\":362,\"found\":true}]}"
       },
       {
@@ -2726,7 +2726,7 @@
       {
         "replay_player_id": 6,
         "pattern_name": "Build Order: 10 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":84,\"found\":true},{\"second\":164,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":84,\"found\":true},{\"second\":164,\"found\":true}],\"label\":\"10 Hatch into 3 Hatch Muta\"}"
       },
       {
         "replay_player_id": 6,
@@ -2735,8 +2735,8 @@
       },
       {
         "replay_player_id": 7,
-        "pattern_name": "Build Order: 9 Overpool",
-        "value": "{\"expert_actuals\":[{\"second\":86,\"found\":true},{\"second\":178,\"found\":true}]}"
+        "pattern_name": "Build Order: Overpool",
+        "value": "{\"expert_actuals\":[{\"second\":86,\"found\":true},{\"second\":178,\"found\":true}],\"label\":\"Overpool into 3 Hatch Hydra\"}"
       },
       {
         "replay_player_id": 7,
@@ -2871,7 +2871,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: 13 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":102,\"found\":true},{\"second\":121,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":102,\"found\":true},{\"second\":121,\"found\":true}],\"label\":\"13 Hatch into 2 Hatch Spire\"}"
       },
       {
         "replay_player_id": 0,
@@ -3005,7 +3005,7 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Forge Nexus Cannon",
+        "pattern_name": "Build Order: FFE (Nexus first)",
         "value": "{\"expert_actuals\":[{\"second\":52,\"found\":true},{\"second\":84,\"found\":true},{\"second\":130,\"found\":true},{\"second\":142,\"found\":true}]}"
       },
       {
@@ -3025,8 +3025,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 9 Overpool",
-        "value": "{\"expert_actuals\":[{\"second\":73,\"found\":true},{\"second\":125,\"found\":true}]}"
+        "pattern_name": "Build Order: Overpool",
+        "value": "{\"expert_actuals\":[{\"second\":73,\"found\":true},{\"second\":125,\"found\":true}],\"label\":\"Overpool into 3 Hatch Hydra\"}"
       },
       {
         "replay_player_id": 1,
@@ -3077,8 +3077,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 9 Overpool",
-        "value": "{\"expert_actuals\":[{\"second\":72,\"found\":true},{\"second\":125,\"found\":true}]}"
+        "pattern_name": "Build Order: Overpool",
+        "value": "{\"expert_actuals\":[{\"second\":72,\"found\":true},{\"second\":125,\"found\":true}],\"label\":\"Overpool into 3 Hatch Spire\"}"
       },
       {
         "replay_player_id": 0,
@@ -3097,7 +3097,7 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Forge Nexus Cannon",
+        "pattern_name": "Build Order: FFE (Nexus first)",
         "value": "{\"expert_actuals\":[{\"second\":48,\"found\":true},{\"second\":95,\"found\":true},{\"second\":131,\"found\":true},{\"second\":142,\"found\":true}]}"
       },
       {
@@ -3116,8 +3116,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 9 Overpool",
-        "value": "{\"expert_actuals\":[{\"second\":73,\"found\":true},{\"second\":127,\"found\":true}]}"
+        "pattern_name": "Build Order: Overpool",
+        "value": "{\"expert_actuals\":[{\"second\":73,\"found\":true},{\"second\":127,\"found\":true}],\"label\":\"Overpool into 3 Hatch Spire\"}"
       },
       {
         "replay_player_id": 0,
@@ -3126,7 +3126,7 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Forge Nexus Cannon",
+        "pattern_name": "Build Order: FFE (Nexus first)",
         "value": "{\"expert_actuals\":[{\"second\":48,\"found\":true},{\"second\":87,\"found\":true},{\"second\":129,\"found\":true},{\"second\":142,\"found\":true}]}"
       },
       {
@@ -3155,8 +3155,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 9 Overpool",
-        "value": "{\"expert_actuals\":[{\"second\":72,\"found\":true},{\"second\":124,\"found\":true}]}"
+        "pattern_name": "Build Order: Overpool",
+        "value": "{\"expert_actuals\":[{\"second\":72,\"found\":true},{\"second\":124,\"found\":true}],\"label\":\"Overpool into 3 Hatch Spire\"}"
       },
       {
         "replay_player_id": 0,
@@ -3170,7 +3170,7 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Forge Nexus Cannon",
+        "pattern_name": "Build Order: FFE (Nexus first)",
         "value": "{\"expert_actuals\":[{\"second\":47,\"found\":true},{\"second\":88,\"found\":true},{\"second\":132,\"found\":true},{\"second\":142,\"found\":true}]}"
       },
       {
@@ -3199,7 +3199,7 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Forge Cannon Nexus",
+        "pattern_name": "Build Order: Cannon Rush Expand",
         "value": "{\"expert_actuals\":[{\"second\":49,\"found\":true},{\"second\":87,\"found\":true},{\"second\":148,\"found\":true},{\"second\":219,\"found\":true}]}"
       },
       {
@@ -3225,7 +3225,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "Build Order: 11 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":92,\"found\":true},{\"second\":110,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":92,\"found\":true},{\"second\":110,\"found\":true}],\"label\":\"11 Hatch into 4 Hatch Hydra\"}"
       },
       {
         "replay_player_id": 1,
@@ -3235,7 +3235,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "N Hatch Hydra",
-        "value": "{\"label\":\"5 Hatch Hydra\"}"
+        "value": "{\"label\":\"4 Hatch Hydra\"}"
       },
       {
         "replay_player_id": 1,
@@ -3248,8 +3248,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 9 Pool",
-        "value": "{\"expert_actuals\":[{\"second\":62,\"found\":true},{\"second\":115,\"found\":true}]}"
+        "pattern_name": "Build Order: 9 Pool into Speed",
+        "value": "{\"expert_actuals\":[{\"second\":62,\"found\":true},{\"second\":74,\"found\":true},{\"second\":115,\"found\":true}]}"
       },
       {
         "replay_player_id": 0,
@@ -3292,8 +3292,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 9 Pool",
-        "value": "{\"expert_actuals\":[{\"second\":61,\"found\":true},{\"second\":113,\"found\":true}]}"
+        "pattern_name": "Build Order: 9 Pool into Speed",
+        "value": "{\"expert_actuals\":[{\"second\":61,\"found\":true},{\"second\":75,\"found\":true},{\"second\":113,\"found\":true}],\"label\":\"9 Pool into 3 Hatch Hydra\"}"
       },
       {
         "replay_player_id": 0,
@@ -3336,8 +3336,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 9 Pool",
-        "value": "{\"expert_actuals\":[{\"second\":65,\"found\":true},{\"second\":117,\"found\":true}]}"
+        "pattern_name": "Build Order: 9 Pool into Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":65,\"found\":true},{\"second\":117,\"found\":true},{\"second\":145,\"found\":true}],\"label\":\"9 Pool into 3 Hatch Hydra\"}"
       },
       {
         "replay_player_id": 0,
@@ -3360,7 +3360,7 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Rax CC Fact",
+        "pattern_name": "Build Order: 1 Rax FE Fact",
         "value": "{\"expert_actuals\":[{\"second\":75,\"found\":true},{\"second\":53,\"found\":true},{\"second\":239,\"found\":true},{\"second\":289,\"found\":true},{\"second\":226,\"found\":true}]}"
       },
       {
@@ -3430,7 +3430,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "Build Order: 12 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":99,\"found\":true},{\"second\":118,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":99,\"found\":true},{\"second\":118,\"found\":true}],\"label\":\"12 Hatch into 2 Hatch Hydra\"}"
       },
       {
         "replay_player_id": 1,
@@ -3448,8 +3448,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 9 Overpool",
-        "value": "{\"expert_actuals\":[{\"second\":73,\"found\":true},{\"second\":127,\"found\":true}]}"
+        "pattern_name": "Build Order: Overpool",
+        "value": "{\"expert_actuals\":[{\"second\":73,\"found\":true},{\"second\":127,\"found\":true}],\"label\":\"Overpool into 2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 0,
@@ -3464,7 +3464,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "N Hatch Muta",
-        "value": "{\"label\":\"3 Hatch Muta\"}"
+        "value": "{\"label\":\"2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 0,
@@ -3518,7 +3518,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "Build Order: 11 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":94,\"found\":true},{\"second\":119,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":94,\"found\":true},{\"second\":119,\"found\":true}],\"label\":\"11 Hatch into 2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 1,
@@ -3528,7 +3528,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "N Hatch Muta",
-        "value": "{\"label\":\"3 Hatch Muta\"}"
+        "value": "{\"label\":\"2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 1,
@@ -3552,12 +3552,12 @@
       {
         "replay_player_id": 1,
         "pattern_name": "Build Order: 9 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":75,\"found\":true},{\"second\":112,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":75,\"found\":true},{\"second\":112,\"found\":true}],\"label\":\"9 Hatch into 2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 1,
         "pattern_name": "N Hatch Muta",
-        "value": "{\"label\":\"3 Hatch Muta\"}"
+        "value": "{\"label\":\"2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 1,
@@ -3570,8 +3570,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 9 Overpool",
-        "value": "{\"expert_actuals\":[{\"second\":73,\"found\":true},{\"second\":125,\"found\":true}]}"
+        "pattern_name": "Build Order: Overpool",
+        "value": "{\"expert_actuals\":[{\"second\":73,\"found\":true},{\"second\":125,\"found\":true}],\"label\":\"Overpool into 2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 0,
@@ -3581,7 +3581,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "N Hatch Muta",
-        "value": "{\"label\":\"3 Hatch Muta\"}"
+        "value": "{\"label\":\"2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 0,
@@ -3615,7 +3615,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: 11 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":93,\"found\":true},{\"second\":111,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":93,\"found\":true},{\"second\":111,\"found\":true}],\"label\":\"11 Hatch into 2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 0,
@@ -3625,7 +3625,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "N Hatch Muta",
-        "value": "{\"label\":\"3 Hatch Muta\"}"
+        "value": "{\"label\":\"2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 0,
@@ -3673,8 +3673,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 9 Overpool",
-        "value": "{\"expert_actuals\":[{\"second\":73,\"found\":true},{\"second\":126,\"found\":true}]}"
+        "pattern_name": "Build Order: Overpool",
+        "value": "{\"expert_actuals\":[{\"second\":73,\"found\":true},{\"second\":126,\"found\":true}],\"label\":\"Overpool into 2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 1,
@@ -3689,7 +3689,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "N Hatch Muta",
-        "value": "{\"label\":\"3 Hatch Muta\"}"
+        "value": "{\"label\":\"2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 1,
@@ -3723,7 +3723,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "Build Order: 12 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":98,\"found\":true},{\"second\":128,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":98,\"found\":true},{\"second\":128,\"found\":true}],\"label\":\"12 Hatch into 2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 1,
@@ -3733,7 +3733,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "N Hatch Muta",
-        "value": "{\"label\":\"3 Hatch Muta\"}"
+        "value": "{\"label\":\"2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 1,
@@ -3762,7 +3762,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "Build Order: 12 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":98,\"found\":true},{\"second\":120,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":98,\"found\":true},{\"second\":120,\"found\":true}],\"label\":\"12 Hatch into 2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 1,
@@ -3930,7 +3930,7 @@
       {
         "replay_player_id": 4,
         "pattern_name": "Build Order: 7 Pool",
-        "value": "{\"expert_actuals\":[{\"second\":75,\"found\":true},{\"second\":130,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":75,\"found\":true},{\"second\":130,\"found\":true}],\"label\":\"7 Pool into 7 Hatch Hydra\"}"
       },
       {
         "replay_player_id": 4,
@@ -3950,7 +3950,7 @@
       {
         "replay_player_id": 5,
         "pattern_name": "Build Order: 12 Pool",
-        "value": "{\"expert_actuals\":[{\"second\":96,\"found\":true},{\"second\":150,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":96,\"found\":true},{\"second\":150,\"found\":true}],\"label\":\"12 Pool into 3 Hatch Muta\"}"
       },
       {
         "replay_player_id": 5,
@@ -3964,7 +3964,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: 12 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":98,\"found\":true},{\"second\":119,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":98,\"found\":true},{\"second\":119,\"found\":true}],\"label\":\"12 Hatch into 2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 0,
@@ -3979,7 +3979,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "N Hatch Muta",
-        "value": "{\"label\":\"3 Hatch Muta\"}"
+        "value": "{\"label\":\"2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 0,
@@ -3988,7 +3988,7 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Rax CC Fact",
+        "pattern_name": "Build Order: 1 Rax FE Fact",
         "value": "{\"expert_actuals\":[{\"second\":56,\"found\":true},{\"second\":84,\"found\":true},{\"second\":166,\"found\":true},{\"second\":217,\"found\":true},{\"second\":142,\"found\":true}]}"
       },
       {
@@ -4007,8 +4007,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 9 Overpool",
-        "value": "{\"expert_actuals\":[{\"second\":74,\"found\":true},{\"second\":129,\"found\":true}]}"
+        "pattern_name": "Build Order: Overpool",
+        "value": "{\"expert_actuals\":[{\"second\":74,\"found\":true},{\"second\":129,\"found\":true}],\"label\":\"Overpool into 2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 0,
@@ -4023,7 +4023,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "N Hatch Muta",
-        "value": "{\"label\":\"3 Hatch Muta\"}"
+        "value": "{\"label\":\"2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 0,
@@ -4032,7 +4032,7 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Rax CC Fact",
+        "pattern_name": "Build Order: 1 Rax FE Fact",
         "value": "{\"expert_actuals\":[{\"second\":57,\"found\":true},{\"second\":87,\"found\":true},{\"second\":183,\"found\":true},{\"second\":235,\"found\":true},{\"second\":171,\"found\":true}]}"
       },
       {
@@ -4056,8 +4056,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 9 Overpool",
-        "value": "{\"expert_actuals\":[{\"second\":72,\"found\":true},{\"second\":124,\"found\":true}]}"
+        "pattern_name": "Build Order: Overpool",
+        "value": "{\"expert_actuals\":[{\"second\":72,\"found\":true},{\"second\":124,\"found\":true}],\"label\":\"Overpool into 3 Hatch Muta\"}"
       },
       {
         "replay_player_id": 0,
@@ -4076,7 +4076,7 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Rax CC Fact",
+        "pattern_name": "Build Order: 1 Rax FE Fact",
         "value": "{\"expert_actuals\":[{\"second\":53,\"found\":true},{\"second\":82,\"found\":true},{\"second\":173,\"found\":true},{\"second\":227,\"found\":true},{\"second\":166,\"found\":true}]}"
       },
       {
@@ -4116,7 +4116,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "Build Order: 12 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":106,\"found\":true},{\"second\":122,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":106,\"found\":true},{\"second\":122,\"found\":true}],\"label\":\"12 Hatch into 4 Hatch Hydra\"}"
       },
       {
         "replay_player_id": 1,
@@ -4135,7 +4135,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: 11 Pool",
-        "value": "{\"expert_actuals\":[{\"second\":83,\"found\":true},{\"second\":160,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":83,\"found\":true},{\"second\":160,\"found\":true}],\"label\":\"11 Pool into 2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 0,
@@ -4178,7 +4178,7 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Rax CC Fact",
+        "pattern_name": "Build Order: 1 Rax FE Fact",
         "value": "{\"expert_actuals\":[{\"second\":78,\"found\":true},{\"second\":57,\"found\":true},{\"second\":188,\"found\":true},{\"second\":238,\"found\":true},{\"second\":181,\"found\":true}]}"
       },
       {
@@ -4199,7 +4199,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "Build Order: 11 Pool",
-        "value": "{\"expert_actuals\":[{\"second\":82,\"found\":true},{\"second\":135,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":82,\"found\":true},{\"second\":135,\"found\":true}],\"label\":\"11 Pool into 2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 1,
@@ -4243,7 +4243,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "Build Order: 12 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":98,\"found\":true},{\"second\":115,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":98,\"found\":true},{\"second\":115,\"found\":true}],\"label\":\"12 Hatch into 2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 1,
@@ -4253,7 +4253,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "N Hatch Muta",
-        "value": "{\"label\":\"3 Hatch Muta\"}"
+        "value": "{\"label\":\"2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 1,
@@ -4389,7 +4389,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: 12 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":101,\"found\":true},{\"second\":116,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":101,\"found\":true},{\"second\":116,\"found\":true}],\"label\":\"12 Hatch into 2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 0,
@@ -4399,7 +4399,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "N Hatch Muta",
-        "value": "{\"label\":\"3 Hatch Muta\"}"
+        "value": "{\"label\":\"2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 0,
@@ -4486,8 +4486,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 9 Overpool",
-        "value": "{\"expert_actuals\":[{\"second\":78,\"found\":true},{\"second\":132,\"found\":true}]}"
+        "pattern_name": "Build Order: Overpool",
+        "value": "{\"expert_actuals\":[{\"second\":78,\"found\":true},{\"second\":132,\"found\":true}],\"label\":\"Overpool into 2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 1,
@@ -4532,7 +4532,7 @@
       {
         "replay_player_id": 3,
         "pattern_name": "Build Order: 12 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":107,\"found\":true},{\"second\":126,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":107,\"found\":true},{\"second\":126,\"found\":true}],\"label\":\"12 Hatch into 2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 3,
@@ -4565,8 +4565,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 9 Pool",
-        "value": "{\"expert_actuals\":[{\"second\":68,\"found\":true},{\"second\":120,\"found\":true}]}"
+        "pattern_name": "Build Order: 9 Pool into Speed",
+        "value": "{\"expert_actuals\":[{\"second\":68,\"found\":true},{\"second\":80,\"found\":true},{\"second\":120,\"found\":true}],\"label\":\"9 Pool into 1 Hatch Muta\"}"
       },
       {
         "replay_player_id": 1,
@@ -4640,7 +4640,7 @@
       {
         "replay_player_id": 2,
         "pattern_name": "Build Order: 12 Pool",
-        "value": "{\"expert_actuals\":[{\"second\":97,\"found\":true},{\"second\":151,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":97,\"found\":true},{\"second\":151,\"found\":true}],\"label\":\"12 Pool into 3 Hatch Muta\"}"
       },
       {
         "replay_player_id": 2,
@@ -4660,7 +4660,7 @@
       {
         "replay_player_id": 4,
         "pattern_name": "Build Order: 9 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":84,\"found\":true},{\"second\":115,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":84,\"found\":true},{\"second\":115,\"found\":true}],\"label\":\"9 Hatch into 2 Hatch Spire\"}"
       },
       {
         "replay_player_id": 4,
@@ -4670,7 +4670,7 @@
       {
         "replay_player_id": 5,
         "pattern_name": "Build Order: 11 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":104,\"found\":true},{\"second\":121,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":104,\"found\":true},{\"second\":121,\"found\":true}],\"label\":\"11 Hatch into 3 Hatch Spire\"}"
       },
       {
         "replay_player_id": 5,
@@ -4683,7 +4683,7 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Rax CC Fact",
+        "pattern_name": "Build Order: 1 Rax FE Fact",
         "value": "{\"expert_actuals\":[{\"second\":55,\"found\":true},{\"second\":85,\"found\":true},{\"second\":174,\"found\":true},{\"second\":225,\"found\":true},{\"second\":166,\"found\":true}]}"
       },
       {
@@ -4732,7 +4732,7 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Rax CC Fact",
+        "pattern_name": "Build Order: 1 Rax FE Fact",
         "value": "{\"expert_actuals\":[{\"second\":56,\"found\":true},{\"second\":86,\"found\":true},{\"second\":165,\"found\":true},{\"second\":214,\"found\":true},{\"second\":142,\"found\":true}]}"
       },
       {
@@ -4781,7 +4781,7 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Rax CC Fact",
+        "pattern_name": "Build Order: 1 Rax FE Fact",
         "value": "{\"expert_actuals\":[{\"second\":54,\"found\":true},{\"second\":74,\"found\":true},{\"second\":203,\"found\":true},{\"second\":255,\"found\":true},{\"second\":175,\"found\":true}]}"
       },
       {
@@ -4805,7 +4805,7 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Rax CC Fact",
+        "pattern_name": "Build Order: 1 Rax FE Fact",
         "value": "{\"expert_actuals\":[{\"second\":155,\"found\":true},{\"second\":87,\"found\":true},{\"second\":168,\"found\":true},{\"second\":219,\"found\":true},{\"second\":144,\"found\":true}]}"
       },
       {
@@ -4869,7 +4869,7 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Rax CC Fact",
+        "pattern_name": "Build Order: 1 Rax FE Fact",
         "value": "{\"expert_actuals\":[{\"second\":54,\"found\":true},{\"second\":83,\"found\":true},{\"second\":160,\"found\":true},{\"second\":248,\"found\":true},{\"second\":232,\"found\":true}]}"
       },
       {
@@ -4883,7 +4883,7 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Rax CC Fact",
+        "pattern_name": "Build Order: 1 Rax FE Fact",
         "value": "{\"expert_actuals\":[{\"second\":62,\"found\":true},{\"second\":91,\"found\":true},{\"second\":131,\"found\":true},{\"second\":287,\"found\":true},{\"second\":167,\"found\":true}]}"
       },
       {
@@ -4904,7 +4904,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "Build Order: 12 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":99,\"found\":true},{\"second\":122,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":99,\"found\":true},{\"second\":122,\"found\":true}],\"label\":\"12 Hatch into 3 Hatch Muta\"}"
       },
       {
         "replay_player_id": 1,
@@ -4928,7 +4928,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: 11 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":92,\"found\":true},{\"second\":120,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":92,\"found\":true},{\"second\":120,\"found\":true}],\"label\":\"11 Hatch into 2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 0,
@@ -4943,7 +4943,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "N Hatch Muta",
-        "value": "{\"label\":\"3 Hatch Muta\"}"
+        "value": "{\"label\":\"2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 0,
@@ -4952,7 +4952,7 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Rax CC Fact",
+        "pattern_name": "Build Order: 1 Rax FE Fact",
         "value": "{\"expert_actuals\":[{\"second\":58,\"found\":true},{\"second\":88,\"found\":true},{\"second\":165,\"found\":true},{\"second\":221,\"found\":true},{\"second\":145,\"found\":true}]}"
       },
       {
@@ -5153,7 +5153,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: 12 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":99,\"found\":true},{\"second\":117,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":99,\"found\":true},{\"second\":117,\"found\":true}],\"label\":\"12 Hatch into 2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 0,
@@ -5168,7 +5168,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "N Hatch Muta",
-        "value": "{\"label\":\"3 Hatch Muta\"}"
+        "value": "{\"label\":\"2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 0,
@@ -5182,7 +5182,7 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Rax CC Academy",
+        "pattern_name": "Build Order: 1 Rax FE Academy",
         "value": "{\"expert_actuals\":[{\"second\":55,\"found\":true},{\"second\":85,\"found\":true},{\"second\":161,\"found\":true},{\"second\":238,\"found\":true}]}"
       },
       {
@@ -5207,7 +5207,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: 11 Pool",
-        "value": "{\"expert_actuals\":[{\"second\":82,\"found\":true},{\"second\":160,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":82,\"found\":true},{\"second\":160,\"found\":true}],\"label\":\"11 Pool into 3 Hatch Hydra\"}"
       },
       {
         "replay_player_id": 0,
@@ -5221,7 +5221,7 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Forge Nexus Cannon",
+        "pattern_name": "Build Order: FFE (Nexus first)",
         "value": "{\"expert_actuals\":[{\"second\":52,\"found\":true},{\"second\":95,\"found\":true},{\"second\":128,\"found\":true},{\"second\":142,\"found\":true}]}"
       },
       {
@@ -5250,8 +5250,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 9 Overpool",
-        "value": "{\"expert_actuals\":[{\"second\":73,\"found\":true},{\"second\":127,\"found\":true}]}"
+        "pattern_name": "Build Order: Overpool",
+        "value": "{\"expert_actuals\":[{\"second\":73,\"found\":true},{\"second\":127,\"found\":true}],\"label\":\"Overpool into 2 Hatch Hydra\"}"
       },
       {
         "replay_player_id": 0,
@@ -5382,8 +5382,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 9 Overpool",
-        "value": "{\"expert_actuals\":[{\"second\":72,\"found\":true},{\"second\":127,\"found\":true}]}"
+        "pattern_name": "Build Order: Overpool",
+        "value": "{\"expert_actuals\":[{\"second\":72,\"found\":true},{\"second\":127,\"found\":true}],\"label\":\"Overpool into 2 Hatch Spire\"}"
       },
       {
         "replay_player_id": 1,
@@ -5421,8 +5421,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 9 Pool",
-        "value": "{\"expert_actuals\":[{\"second\":66,\"found\":true},{\"second\":119,\"found\":true}]}"
+        "pattern_name": "Build Order: 9 Pool into Speed",
+        "value": "{\"expert_actuals\":[{\"second\":66,\"found\":true},{\"second\":78,\"found\":true},{\"second\":119,\"found\":true}],\"label\":\"9 Pool into 1 Hatch Muta\"}"
       },
       {
         "replay_player_id": 2,
@@ -5432,7 +5432,7 @@
       {
         "replay_player_id": 3,
         "pattern_name": "Build Order: 11 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":101,\"found\":true},{\"second\":121,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":101,\"found\":true},{\"second\":121,\"found\":true}],\"label\":\"11 Hatch into 2 Hatch Muta\"}"
       }
     ]
   },
@@ -5455,7 +5455,7 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Rax CC Fact",
+        "pattern_name": "Build Order: 1 Rax FE Fact",
         "value": "{\"expert_actuals\":[{\"second\":57,\"found\":true},{\"second\":88,\"found\":true},{\"second\":147,\"found\":true},{\"second\":217,\"found\":true},{\"second\":135,\"found\":true}]}"
       },
       {
@@ -5570,7 +5570,7 @@
       {
         "replay_player_id": 7,
         "pattern_name": "Build Order: 12 Pool",
-        "value": "{\"expert_actuals\":[{\"second\":94,\"found\":true},{\"second\":177,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":94,\"found\":true},{\"second\":177,\"found\":true}],\"label\":\"12 Pool into 3 Hatch Muta\"}"
       },
       {
         "replay_player_id": 7,
@@ -5583,7 +5583,7 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Rax CC Academy",
+        "pattern_name": "Build Order: 1 Rax FE Academy",
         "value": "{\"expert_actuals\":[{\"second\":51,\"found\":true},{\"second\":83,\"found\":true},{\"second\":162,\"found\":true},{\"second\":194,\"found\":true}]}"
       },
       {
@@ -5609,7 +5609,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "Build Order: 11 Pool",
-        "value": "{\"expert_actuals\":[{\"second\":81,\"found\":true},{\"second\":135,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":81,\"found\":true},{\"second\":135,\"found\":true}],\"label\":\"11 Pool into 2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 1,
@@ -5629,7 +5629,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "N Hatch Muta",
-        "value": "{\"label\":\"3 Hatch Muta\"}"
+        "value": "{\"label\":\"2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 1,
@@ -5643,7 +5643,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: 11 Pool",
-        "value": "{\"expert_actuals\":[{\"second\":82,\"found\":true},{\"second\":134,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":82,\"found\":true},{\"second\":134,\"found\":true}],\"label\":\"11 Pool into 2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 0,
@@ -5663,7 +5663,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "N Hatch Muta",
-        "value": "{\"label\":\"3 Hatch Muta\"}"
+        "value": "{\"label\":\"2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 0,
@@ -5672,7 +5672,7 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Rax CC Rax",
+        "pattern_name": "Build Order: 1 Rax FE Rax",
         "value": "{\"expert_actuals\":[{\"second\":54,\"found\":true},{\"second\":86,\"found\":true},{\"second\":171,\"found\":true},{\"second\":186,\"found\":true}]}"
       },
       {
@@ -5701,7 +5701,7 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Rax CC Academy",
+        "pattern_name": "Build Order: 1 Rax FE Academy",
         "value": "{\"expert_actuals\":[{\"second\":51,\"found\":true},{\"second\":83,\"found\":true},{\"second\":162,\"found\":true},{\"second\":194,\"found\":true}]}"
       },
       {
@@ -5727,7 +5727,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "Build Order: 11 Pool",
-        "value": "{\"expert_actuals\":[{\"second\":81,\"found\":true},{\"second\":135,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":81,\"found\":true},{\"second\":135,\"found\":true}],\"label\":\"11 Pool into 2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 1,
@@ -5747,7 +5747,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "N Hatch Muta",
-        "value": "{\"label\":\"3 Hatch Muta\"}"
+        "value": "{\"label\":\"2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 1,
@@ -5761,7 +5761,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: 11 Pool",
-        "value": "{\"expert_actuals\":[{\"second\":82,\"found\":true},{\"second\":135,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":82,\"found\":true},{\"second\":135,\"found\":true}],\"label\":\"11 Pool into 2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 0,
@@ -5781,7 +5781,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "N Hatch Muta",
-        "value": "{\"label\":\"3 Hatch Muta\"}"
+        "value": "{\"label\":\"2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 0,
@@ -5790,8 +5790,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 3 Starport Wraith",
-        "value": "{\"expert_actuals\":[{\"second\":515,\"found\":true},{\"second\":538,\"found\":true},{\"second\":566,\"found\":true}],\"modifiers\":[\"expand\"]}"
+        "pattern_name": "Build Order: 1 Rax FE Academy",
+        "value": "{\"expert_actuals\":[{\"second\":53,\"found\":true},{\"second\":83,\"found\":true},{\"second\":165,\"found\":true},{\"second\":208,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -5814,7 +5814,7 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Forge Cannon Nexus",
+        "pattern_name": "Build Order: FFE (Cannon first)",
         "value": "{\"expert_actuals\":[{\"second\":51,\"found\":true},{\"second\":95,\"found\":true},{\"second\":126,\"found\":true},{\"second\":148,\"found\":true}]}"
       },
       {
@@ -5850,7 +5850,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "Build Order: 11 Pool",
-        "value": "{\"expert_actuals\":[{\"second\":88,\"found\":true},{\"found\":false}]}"
+        "value": "{\"expert_actuals\":[{\"second\":88,\"found\":true},{\"found\":false}],\"label\":\"11 Pool into 3 Hatch Lurker\"}"
       },
       {
         "replay_player_id": 1,
@@ -5904,12 +5904,12 @@
       {
         "replay_player_id": 1,
         "pattern_name": "Build Order: 12 Pool",
-        "value": "{\"expert_actuals\":[{\"second\":93,\"found\":true},{\"second\":146,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":93,\"found\":true},{\"second\":146,\"found\":true}],\"label\":\"12 Pool into Hydra\"}"
       },
       {
         "replay_player_id": 1,
         "pattern_name": "N Hatch Hydra",
-        "value": "{\"label\":\"4 Hatch Hydra\"}"
+        "value": "{\"label\":\"Hydra\"}"
       },
       {
         "replay_player_id": 1,
@@ -5953,7 +5953,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "Build Order: 13 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":131,\"found\":true},{\"found\":false}]}"
+        "value": "{\"expert_actuals\":[{\"second\":131,\"found\":true},{\"found\":false}],\"label\":\"13 Hatch into 3 Hatch Spire\"}"
       },
       {
         "replay_player_id": 1,
@@ -5971,7 +5971,7 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Rax CC Rax",
+        "pattern_name": "Build Order: 1 Rax FE Rax",
         "value": "{\"expert_actuals\":[{\"second\":57,\"found\":true},{\"second\":86,\"found\":true},{\"second\":158,\"found\":true},{\"second\":177,\"found\":true}]}"
       },
       {
@@ -5992,7 +5992,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "Build Order: 12 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":96,\"found\":true},{\"second\":115,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":96,\"found\":true},{\"second\":115,\"found\":true}],\"label\":\"12 Hatch into 2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 1,
@@ -6007,7 +6007,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "N Hatch Muta",
-        "value": "{\"label\":\"3 Hatch Muta\"}"
+        "value": "{\"label\":\"2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 1,
@@ -6021,7 +6021,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: 11 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":92,\"found\":true},{\"second\":111,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":92,\"found\":true},{\"second\":111,\"found\":true}],\"label\":\"11 Hatch into 2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 0,
@@ -6031,7 +6031,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "N Hatch Muta",
-        "value": "{\"label\":\"3 Hatch Muta\"}"
+        "value": "{\"label\":\"2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 0,
@@ -6119,7 +6119,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "Build Order: 5 Pool",
-        "value": "{\"expert_actuals\":[{\"second\":41,\"found\":true},{\"second\":94,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":41,\"found\":true},{\"second\":94,\"found\":true}],\"label\":\"5 Pool into 3 Hatch Hydra\"}"
       },
       {
         "replay_player_id": 1,
@@ -6137,7 +6137,7 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Forge Cannon Nexus",
+        "pattern_name": "Build Order: FFE (Cannon first)",
         "value": "{\"expert_actuals\":[{\"second\":54,\"found\":true},{\"second\":77,\"found\":true},{\"second\":107,\"found\":true},{\"second\":150,\"found\":true}]}"
       },
       {
@@ -6158,7 +6158,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "Build Order: 9 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":76,\"found\":true},{\"second\":110,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":76,\"found\":true},{\"second\":110,\"found\":true}],\"label\":\"9 Hatch into 3 Hatch Hydra\"}"
       },
       {
         "replay_player_id": 1,
@@ -6191,8 +6191,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 9 Overpool",
-        "value": "{\"expert_actuals\":[{\"second\":73,\"found\":true},{\"second\":126,\"found\":true}]}"
+        "pattern_name": "Build Order: Overpool",
+        "value": "{\"expert_actuals\":[{\"second\":73,\"found\":true},{\"second\":126,\"found\":true}],\"label\":\"Overpool into 2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 1,
@@ -6210,8 +6210,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 9 Overpool",
-        "value": "{\"expert_actuals\":[{\"second\":73,\"found\":true},{\"second\":127,\"found\":true}]}"
+        "pattern_name": "Build Order: Overpool",
+        "value": "{\"expert_actuals\":[{\"second\":73,\"found\":true},{\"second\":127,\"found\":true}],\"label\":\"Overpool into 2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 0,
@@ -6264,8 +6264,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 9 Pool",
-        "value": "{\"expert_actuals\":[{\"second\":65,\"found\":true},{\"second\":119,\"found\":true}]}"
+        "pattern_name": "Build Order: 9 Pool into Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":65,\"found\":true},{\"second\":119,\"found\":true},{\"second\":135,\"found\":true}]}"
       },
       {
         "replay_player_id": 1,
@@ -6304,12 +6304,12 @@
       {
         "replay_player_id": 1,
         "pattern_name": "Build Order: 13 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":116,\"found\":true},{\"second\":128,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":116,\"found\":true},{\"second\":128,\"found\":true}],\"label\":\"13 Hatch into Hydra\"}"
       },
       {
         "replay_player_id": 1,
         "pattern_name": "N Hatch Hydra",
-        "value": "{\"label\":\"5 Hatch Hydra\"}"
+        "value": "{\"label\":\"Hydra\"}"
       },
       {
         "replay_player_id": 1,
@@ -6358,7 +6358,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "Build Order: 13 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":109,\"found\":true},{\"second\":133,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":109,\"found\":true},{\"second\":133,\"found\":true}],\"label\":\"13 Hatch into 3 Hatch Hydra\"}"
       },
       {
         "replay_player_id": 1,
@@ -6376,7 +6376,7 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Forge Nexus Cannon",
+        "pattern_name": "Build Order: FFE (Nexus first)",
         "value": "{\"expert_actuals\":[{\"second\":47,\"found\":true},{\"second\":97,\"found\":true},{\"second\":129,\"found\":true},{\"second\":145,\"found\":true}]}"
       },
       {
@@ -6401,8 +6401,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 9 Overpool",
-        "value": "{\"expert_actuals\":[{\"second\":73,\"found\":true},{\"second\":128,\"found\":true}]}"
+        "pattern_name": "Build Order: Overpool",
+        "value": "{\"expert_actuals\":[{\"second\":73,\"found\":true},{\"second\":128,\"found\":true}],\"label\":\"Overpool into 3 Hatch Hydra\"}"
       },
       {
         "replay_player_id": 1,
@@ -6474,7 +6474,7 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Rax CC Rax",
+        "pattern_name": "Build Order: 1 Rax FE Rax",
         "value": "{\"expert_actuals\":[{\"second\":155,\"found\":true},{\"second\":90,\"found\":true},{\"second\":146,\"found\":true},{\"second\":179,\"found\":true}]}"
       },
       {
@@ -6495,7 +6495,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "Build Order: 11 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":103,\"found\":true},{\"second\":116,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":103,\"found\":true},{\"second\":116,\"found\":true}],\"label\":\"11 Hatch into 3 Hatch Muta\"}"
       },
       {
         "replay_player_id": 1,
@@ -6596,7 +6596,7 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Rax CC Fact",
+        "pattern_name": "Build Order: 1 Rax FE Fact",
         "value": "{\"expert_actuals\":[{\"second\":50,\"found\":true},{\"second\":83,\"found\":true},{\"second\":183,\"found\":true},{\"second\":238,\"found\":true},{\"second\":144,\"found\":true}]}"
       }
     ]
@@ -6605,7 +6605,7 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Forge Nexus Cannon",
+        "pattern_name": "Build Order: FFE (Nexus first)",
         "value": "{\"expert_actuals\":[{\"second\":47,\"found\":true},{\"second\":103,\"found\":true},{\"second\":118,\"found\":true},{\"second\":149,\"found\":true}]}"
       },
       {
@@ -6625,8 +6625,8 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: 9 Overpool",
-        "value": "{\"expert_actuals\":[{\"second\":75,\"found\":true},{\"second\":145,\"found\":true}]}"
+        "pattern_name": "Build Order: Overpool",
+        "value": "{\"expert_actuals\":[{\"second\":75,\"found\":true},{\"second\":145,\"found\":true}],\"label\":\"Overpool into 3 Hatch Hydra\"}"
       },
       {
         "replay_player_id": 1,
@@ -6698,7 +6698,7 @@
       },
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: Rax CC Academy",
+        "pattern_name": "Build Order: 1 Rax FE Academy",
         "value": "{\"expert_actuals\":[{\"second\":60,\"found\":true},{\"second\":88,\"found\":true},{\"second\":170,\"found\":true},{\"second\":367,\"found\":true}]}"
       },
       {
@@ -6713,7 +6713,7 @@
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Forge Cannon Nexus",
+        "pattern_name": "Build Order: FFE (Cannon first)",
         "value": "{\"expert_actuals\":[{\"second\":67,\"found\":true},{\"second\":99,\"found\":true},{\"second\":136,\"found\":true},{\"second\":196,\"found\":true}]}"
       },
       {
@@ -6728,8 +6728,8 @@
       },
       {
         "replay_player_id": 3,
-        "pattern_name": "Build Order: 8 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":86,\"found\":true},{\"second\":155,\"found\":true}]}"
+        "pattern_name": "Build Order: Early Hatch",
+        "value": "{\"expert_actuals\":[],\"label\":\"Early Hatch into 3 Hatch Hydra\"}"
       },
       {
         "replay_player_id": 3,
@@ -6759,7 +6759,7 @@
       {
         "replay_player_id": 5,
         "pattern_name": "Build Order: 10 Pool",
-        "value": "{\"expert_actuals\":[{\"second\":76,\"found\":true},{\"second\":142,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":76,\"found\":true},{\"second\":142,\"found\":true}],\"label\":\"10 Pool into 1 Hatch Muta\"}"
       },
       {
         "replay_player_id": 5,
@@ -6789,7 +6789,7 @@
       {
         "replay_player_id": 7,
         "pattern_name": "Build Order: 5 Pool",
-        "value": "{\"expert_actuals\":[{\"second\":41,\"found\":true},{\"second\":94,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":41,\"found\":true},{\"second\":94,\"found\":true}],\"label\":\"5 Pool into Hydra\"}"
       },
       {
         "replay_player_id": 7,
@@ -6808,7 +6808,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "Build Order: 12 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":98,\"found\":true},{\"second\":115,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":98,\"found\":true},{\"second\":115,\"found\":true}],\"label\":\"12 Hatch into 3 Hatch Muta\"}"
       },
       {
         "replay_player_id": 1,
@@ -6821,8 +6821,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 9 Overpool",
-        "value": "{\"expert_actuals\":[{\"second\":72,\"found\":true},{\"second\":125,\"found\":true}]}"
+        "pattern_name": "Build Order: Overpool",
+        "value": "{\"expert_actuals\":[{\"second\":72,\"found\":true},{\"second\":125,\"found\":true}],\"label\":\"Overpool into 3 Hatch Spire\"}"
       },
       {
         "replay_player_id": 0,
@@ -6850,8 +6850,8 @@
     "detections": [
       {
         "replay_player_id": 0,
-        "pattern_name": "Build Order: 9 Pool",
-        "value": "{\"expert_actuals\":[{\"second\":64,\"found\":true},{\"second\":116,\"found\":true}]}"
+        "pattern_name": "Build Order: 9 Pool into Hatch",
+        "value": "{\"expert_actuals\":[{\"second\":64,\"found\":true},{\"second\":116,\"found\":true},{\"second\":128,\"found\":true}],\"label\":\"9 Pool into 3 Hatch Spire\"}"
       },
       {
         "replay_player_id": 1,
@@ -6934,7 +6934,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: 11 Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":92,\"found\":true},{\"second\":109,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":92,\"found\":true},{\"second\":109,\"found\":true}],\"label\":\"11 Hatch into 2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 0,
@@ -6949,11 +6949,11 @@
       {
         "replay_player_id": 0,
         "pattern_name": "N Hatch Muta",
-        "value": "{\"label\":\"3 Hatch Muta\"}"
+        "value": "{\"label\":\"2 Hatch Muta\"}"
       },
       {
         "replay_player_id": 1,
-        "pattern_name": "Build Order: Rax CC Rax",
+        "pattern_name": "Build Order: 1 Rax FE Rax",
         "value": "{\"expert_actuals\":[{\"second\":53,\"found\":true},{\"second\":84,\"found\":true},{\"second\":156,\"found\":true},{\"second\":186,\"found\":true}]}"
       },
       {

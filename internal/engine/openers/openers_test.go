@@ -159,3 +159,133 @@ func TestNothingBuiltIsUnresolved(t *testing.T) {
 		t.Fatalf("got %v", got)
 	}
 }
+
+func supplied(d *engine.Digest, steps ...[2]int) *engine.Digest {
+	for _, s := range steps {
+		d.Economy = append(d.Economy, engine.EconomySample{Owner: 0, Frame: engine.FrameAt(s[0]), SupplyUsed: int32(s[1] * supplyUnit)})
+	}
+	return d
+}
+
+func protossGame(matchup string, opponent library.Race, opts ...librarytest.Option) *library.Replay {
+	return librarytest.Replay(append([]librarytest.Option{
+		librarytest.WithPlayer("p", librarytest.Race(library.RaceProtoss)),
+		librarytest.WithPlayer("o", librarytest.Race(opponent)),
+		librarytest.WithMatchup(matchup),
+	}, opts...)...)
+}
+
+func TestProtossOpenersAreNamedBySupply(t *testing.T) {
+	nexusFirst := []built{{name: "Pylon", sec: 47}, {name: "Nexus", sec: 106}, {name: "Gateway", sec: 125}}
+	coreExpand := []built{{name: "Pylon", sec: 47}, {name: "Gateway", sec: 75}, {name: "Cybernetics Core", sec: 118}, {name: "Nexus", sec: 200}}
+	twoGate := []built{{name: "Pylon", sec: 47}, {name: "Gateway", sec: 73}, {name: "Gateway", sec: 98}}
+	terran, zerg := library.RaceTerran, library.RaceZerg
+	for _, c := range []struct {
+		want     string
+		built    []built
+		supplies [][2]int
+		matchup  string
+		opponent library.Race
+	}{
+		{"bo_12_nexus", nexusFirst, [][2]int{{100, 11}, {105, 12}, {107, 13}}, "PvT", terran},
+		{"bo_13_nexus", nexusFirst, [][2]int{{105, 13}}, "PvT", terran},
+		{"bo_nexus_first", nexusFirst, [][2]int{{105, 15}}, "PvT", terran},
+		{"bo_nexus_first", nexusFirst, nil, "PvT", terran},
+		{"bo_21_nexus", coreExpand, [][2]int{{199, 21}}, "PvT", terran},
+		{"bo_gate_core_expand", coreExpand, [][2]int{{199, 24}}, "PvT", terran},
+		{"bo_gate_core_expand", coreExpand, [][2]int{{199, 21}}, "PvP", library.RaceProtoss},
+		{"bo_9_9_gate", twoGate, [][2]int{{72, 9}}, "PvZ", zerg},
+		{"bo_10_12_gate", twoGate, [][2]int{{72, 10}, {97, 12}}, "PvZ", zerg},
+		{"bo_2_gate", twoGate, [][2]int{{72, 10}, {97, 11}}, "PvZ", zerg},
+	} {
+		if got := named(Markers(supplied(digest(t, 900, c.built...), c.supplies...), protossGame(c.matchup, c.opponent)), 0); !slices.Equal(got, []string{c.want}) {
+			t.Errorf("%v in %s: got %v, want %s", c.supplies, c.matchup, got, c.want)
+		}
+	}
+}
+
+func TestAFastExpandBehindACannonRushIsItsOwnBuild(t *testing.T) {
+	d := digest(t, 900, built{name: "Pylon", sec: 47}, built{name: "Forge", sec: 93}, built{name: "Photon Cannon", sec: 146}, built{name: "Nexus", sec: 209}, built{name: "Gateway", sec: 230})
+	if got := named(Markers(d, protossGame("PvZ", library.RaceZerg)), 0); !slices.Equal(got, []string{"bo_forge_cannon_nexus"}) {
+		t.Fatalf("got %v", got)
+	}
+	if got := named(Markers(d, protossGame("PvZ", library.RaceZerg, librarytest.WithEvent("cannon_rush", 146, 0, 1))), 0); !slices.Equal(got, []string{"bo_p_cannon_rush_expand"}) {
+		t.Fatalf("got %v", got)
+	}
+}
+
+func TestTerranExpansionsAreNamedBySupply(t *testing.T) {
+	ccFirst := []built{{name: "Supply Depot", sec: 55}, {name: "Command Center", sec: 117}, {name: "Barracks", sec: 136}}
+	academy := []built{{name: "Supply Depot", sec: 55}, {name: "Barracks", sec: 85}, {name: "Supply Depot", sec: 130}, {name: "Command Center", sec: 163}, {name: "Academy", sec: 220}}
+	factFirst := []built{{name: "Supply Depot", sec: 55}, {name: "Barracks", sec: 85}, {name: "Refinery", sec: 98}, {name: "Factory", sec: 149}, {name: "Command Center", sec: 200}}
+	for _, c := range []struct {
+		want   string
+		built  []built
+		at     int
+		supply int
+	}{
+		{"bo_13_cc", ccFirst, 116, 13},
+		{"bo_14_cc", ccFirst, 116, 14},
+		{"bo_cc_first", ccFirst, 116, 12},
+		{"bo_18_cc_academy", academy, 162, 18},
+		{"bo_t_rax_cc_academy", academy, 162, 21},
+		{"bo_t_fact_expand_1", factFirst, 199, 20},
+	} {
+		r := librarytest.Replay(librarytest.WithPlayer("t", librarytest.Race(library.RaceTerran)), librarytest.WithPlayer("o", librarytest.Race(library.RaceZerg)), librarytest.WithMatchup("TvZ"))
+		if got := named(Markers(supplied(digest(t, 900, c.built...), [2]int{c.at, c.supply}), r), 0); !slices.Equal(got, []string{c.want}) {
+			t.Errorf("supply %d: got %v, want %s", c.supply, got, c.want)
+		}
+	}
+}
+
+func TestZergOpenersSayWhatTheyLedTo(t *testing.T) {
+	overpool := func(rest ...built) []built {
+		return append([]built{{name: "Overlord", sec: 40}, {name: "Drone", sec: 5}, {name: "Drone", sec: 12}, {name: "Drone", sec: 20}, {name: "Drone", sec: 30}, {name: "Drone", sec: 45},
+			{name: "Spawning Pool", sec: 75}, {name: "Hatchery", sec: 120}}, rest...)
+	}
+	label := func(d *engine.Digest) string {
+		for _, m := range Markers(d, zergGame()) {
+			if m.Player == 0 && library.Features.Name(m.Feature) == "bo_9_overpool" {
+				var p struct{ Label string }
+				if err := json.Unmarshal(m.Payload, &p); err != nil {
+					t.Fatal(err)
+				}
+				return p.Label
+			}
+		}
+		t.Fatal("not an Overpool")
+		return ""
+	}
+	tech := []built{{name: "Lair", sec: 210}, {name: "Spire", sec: 285}, {name: "Mutalisk", sec: 400}, {name: "Hatchery", sec: 230}}
+	if got := label(digest(t, 900, overpool(append(tech, built{name: "Hatchery", sec: 170})...)...)); got != "Overpool into 3 Hatch Spire" {
+		t.Errorf("got %q", got)
+	}
+	if got := label(digest(t, 900, overpool(append(tech, built{name: "Hatchery", sec: 170, cancel: 200})...)...)); got != "Overpool into 2 Hatch Muta" {
+		t.Errorf("a cancelled Hatchery was counted: %q", got)
+	}
+	if got := label(digest(t, 900, overpool()...)); got != "" {
+		t.Errorf("no tech: %q", got)
+	}
+	lost := digest(t, 900, overpool(append(tech, built{name: "Hatchery", sec: 170})...)...)
+	lost.Drift.DesyncFrame = engine.FrameAt(200)
+	for _, m := range Markers(lost, zergGame()) {
+		if m.Player == 0 && len(m.Payload) > 0 && slices.Contains([]string{"bo_9_overpool"}, library.Features.Name(m.Feature)) {
+			var p struct{ Label string }
+			if json.Unmarshal(m.Payload, &p); p.Label != "" {
+				t.Errorf("named from a part the engine got wrong: %q", p.Label)
+			}
+		}
+	}
+}
+
+func TestNinePoolIntoSpeedNeedsTheSpeed(t *testing.T) {
+	pool := []built{{name: "Drone", sec: 5}, {name: "Drone", sec: 12}, {name: "Drone", sec: 20}, {name: "Drone", sec: 30}, {name: "Drone", sec: 45}, {name: "Spawning Pool", sec: 62}, {name: "Extractor", sec: 74}}
+	d := digest(t, 900, pool...)
+	if got := named(Markers(d, zergGame()), 0); !slices.Contains(got, "bo_9_pool") {
+		t.Fatalf("gas alone: %v", got)
+	}
+	d.Research = append(d.Research, engine.Research{Owner: 0, Upgrade: true, ID: 0x1b, Start: engine.FrameAt(150), Cancel: engine.NoFrame})
+	if got := named(Markers(d, zergGame()), 0); !slices.Contains(got, "bo_9_pool_speed") {
+		t.Fatalf("gas and speed: %v", got)
+	}
+}

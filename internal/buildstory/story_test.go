@@ -95,3 +95,21 @@ func TestMisclickIsNeverPlaced(t *testing.T) {
 		t.Fatalf("got %d %v", at, ok)
 	}
 }
+
+func TestABuildNamedBySupplyIsTimedWithItsFamilyUnlessItsStepsAreItsOwn(t *testing.T) {
+	const nexus = 154
+	d := richDigest(produced(me, nexus, 116, 190))
+	d.EndFrame, d.LastFrame = frame(900), frame(900)
+	d.Drift.DesyncFrame, d.Drift.ErrorFrame = engine.NoFrame, engine.NoFrame
+	r := &Range{Low: 109, Mid: 116, High: 123}
+	tell := func(own bool) *Timing {
+		b := Build{Feature: "bo_test", Family: "bo_nexus_first", OwnSteps: own, Steps: []Item{{Key: "Nexus", Subject: "Nexus", Second: 116, Pro: r}}}
+		return NewSide(d, me, []int8{foe}, 'P', 'T', false).Tell("Fighting Spirit", "PvT", []Build{b}, nil)["bo_test"].Steps["Nexus"]
+	}
+	if got := tell(false); got == nil || got.Mid != 106 {
+		t.Errorf("want the family's range, around 106: %+v", got)
+	}
+	if got := tell(true); got != nil {
+		t.Errorf("want the build's own range left alone: %+v", got)
+	}
+}
