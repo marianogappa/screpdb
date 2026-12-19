@@ -82,7 +82,11 @@
   var storyManifest = {};
 
   function applyVersion() {
-    if (releaseTag) document.getElementById("version-fact").textContent = t("fact.version", { v: releaseTag });
+    if (!releaseTag) return;
+    document.getElementById("version-fact").textContent = t("fact.version", { v: releaseTag });
+    document.querySelectorAll("[data-i18n-v]").forEach(function (el) {
+      el.textContent = t(el.getAttribute("data-i18n-v"), { v: releaseTag });
+    });
   }
 
   function placeRings() {

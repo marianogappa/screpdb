@@ -13,6 +13,7 @@ type Localized struct {
 	Items   []string `json:"items,omitempty"`
 	Summary string   `json:"summary,omitempty"`
 	URL     string   `json:"url,omitempty"`
+	Image   string   `json:"image,omitempty"`
 }
 
 type Entry struct {
@@ -23,6 +24,7 @@ type Entry struct {
 	Items   []string   `json:"items,omitempty"`
 	Summary string     `json:"summary,omitempty"`
 	URL     string     `json:"url,omitempty"`
+	Image   string     `json:"image,omitempty"`
 	Ko      *Localized `json:"ko,omitempty"`
 }
 
@@ -79,6 +81,11 @@ func validate(entries []Entry) []string {
 			if e.Ko != nil && e.Ko.URL != "" && !strings.HasPrefix(e.Ko.URL, "https://") {
 				add(i, "%s needs an https Korean url", e.Kind)
 			}
+			for _, image := range []string{e.Image, e.Ko.image()} {
+				if strings.HasPrefix(image, "/") || strings.HasPrefix(image, "http:") {
+					add(i, "image %q must be relative to the site or https, since the site is served from /screpdb/", image)
+				}
+			}
 		default:
 			add(i, "kind %q is not release, video or article", e.Kind)
 		}
@@ -92,6 +99,13 @@ func validate(entries []Entry) []string {
 		}
 	}
 	return problems
+}
+
+func (l *Localized) image() string {
+	if l == nil {
+		return ""
+	}
+	return l.Image
 }
 
 func texts(e Entry) []string {

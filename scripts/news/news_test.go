@@ -28,9 +28,10 @@ func TestValidateCatchesStyleProblems(t *testing.T) {
 		{Date: "2026-01-01", Kind: "video", Title: "No url"},
 		{Date: "2026-01-01", Kind: "podcast", Title: "Unknown"},
 		{Date: "2026-01-01", Kind: "article", Title: "Plain http", URL: "https://x", Ko: &Localized{URL: "http://x"}},
+		{Date: "2026-01-01", Kind: "article", Title: "Rooted image", URL: "https://x", Image: "/articles/x/og.png", Ko: &Localized{Image: "articles/x/ko/og.png"}},
 	}
 	got := strings.Join(validate(entries), "\n")
-	for _, want := range []string{"newer than the entry above", "appears twice", "dash", `"ingest"`, `"earlyfilter"`, "https url", "podcast", "Korean url"} {
+	for _, want := range []string{"newer than the entry above", "appears twice", "dash", `"ingest"`, `"earlyfilter"`, "https url", "podcast", "Korean url", "relative to the site"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("expected a problem mentioning %s, got:\n%s", want, got)
 		}
