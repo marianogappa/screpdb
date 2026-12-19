@@ -1,0 +1,106 @@
+{
+  "session": {
+    "width": 2880,
+    "height": 1450,
+    "loop": false,
+    "highlight": null
+  },
+  "summary": {
+    "width": 2880,
+    "height": 1450,
+    "loop": false,
+    "highlight": null
+  },
+  "build-orders": {
+    "width": 2880,
+    "height": 1450,
+    "loop": false,
+    "highlight": null
+  },
+  "muta": {
+    "width": 2880,
+    "height": 1450,
+    "loop": false,
+    "highlight": {
+      "x": 0.6034,
+      "y": 0.758,
+      "w": 0.1304,
+      "h": 0.1225
+    }
+  },
+  "hotkeys": {
+    "width": 2880,
+    "height": 1450,
+    "loop": false,
+    "highlight": null
+  },
+  "you": {
+    "width": 2880,
+    "height": 1450,
+    "loop": false,
+    "highlight": null
+  },
+  "player": {
+    "width": 2880,
+    "height": 1450,
+    "loop": false,
+    "highlight": {
+      "x": 0.1435,
+      "y": 0.0786,
+      "w": 0.0447,
+      "h": 0.0552
+    }
+  },
+  "session.ko": {
+    "width": 2880,
+    "height": 1450,
+    "loop": false,
+    "highlight": null
+  },
+  "summary.ko": {
+    "width": 2880,
+    "height": 1450,
+    "loop": false,
+    "highlight": null
+  },
+  "build-orders.ko": {
+    "width": 2880,
+    "height": 1450,
+    "loop": false,
+    "highlight": null
+  },
+  "muta.ko": {
+    "width": 2880,
+    "height": 1450,
+    "loop": false,
+    "highlight": {
+      "x": 0.6034,
+      "y": 0.7608,
+      "w": 0.1304,
+      "h": 0.1225
+    }
+  },
+  "hotkeys.ko": {
+    "width": 2880,
+    "height": 1450,
+    "loop": false,
+    "highlight": null
+  },
+  "you.ko": {
+    "width": 2880,
+    "height": 1450,
+    "loop": false,
+    "highlight": null
+  },
+  "player.ko": {
+    "width": 2880,
+    "height": 1450,
+    "loop": false,
+    "highlight": {
+      "x": 0.1435,
+      "y": 0.0786,
+      "w": 0.1028,
+      "h": 0.0552
+    }
+  }
+}

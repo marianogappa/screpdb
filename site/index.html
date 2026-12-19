@@ -12,9 +12,14 @@
   <meta property="og:type" content="website">
   <meta property="og:title" content="screpdb · Replay analysis for StarCraft: Remastered">
   <meta property="og:description" content="Free and open source. Build orders, game events on the map, skill, hotkeys and player identity, all on your own computer.">
-  <meta property="og:image" content="https://marianogappa.github.io/screpdb/og.png">
+  <meta property="og:image" content="https://marianogappa.github.io/screpdb/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="screpdb: free, open source, no ads replay analysis for StarCraft: Remastered, with Game Events showing a drop into a Zerg main on the map">
   <meta property="og:url" content="https://marianogappa.github.io/screpdb/">
+  <meta property="og:site_name" content="screpdb">
   <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://marianogappa.github.io/screpdb/og.jpg">
   <link rel="preload" href="fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
@@ -37,8 +42,7 @@
       <a class="logo" href="./" aria-label="screpdb">screp<b>db</b></a>
       <nav class="nav-links" aria-label="Sections">
         <a href="#learn" data-i18n="nav.learn">Learn</a>
-        <a href="#news" data-i18n="nav.news">News</a>
-        <a href="articles/" data-i18n="nav.articles">Articles</a>
+        <a href="#news" data-i18n="nav.news">What's new</a>
         <a href="#author" data-i18n="nav.about">About</a>
         <a href="https://github.com/marianogappa/screpdb">GitHub</a>
       </nav>
@@ -51,11 +55,12 @@
     <section class="hero">
       <div class="grid-bg" aria-hidden="true"></div>
       <div class="wrap hero-copy">
+        <a class="news-pill" id="news-pill" href="#news" hidden></a>
         <h1 data-i18n="hero.title">Keep playing.<br><span class="accent">screpdb keeps track.</span></h1>
         <p class="lede" data-i18n="hero.lede">A quiet companion to your StarCraft: Remastered sessions.</p>
         <div class="cta-row">
           <a class="btn btn-primary" href="#learn" data-i18n="cta.how">See how it works</a>
-          <a class="btn btn-ghost" href="#tour" data-i18n="cta.tour">Watch the tour</a>
+          <a class="btn btn-ghost" href="https://www.youtube.com/watch?v=7V2Onut1z-M" data-i18n="cta.tour">Watch a live demo</a>
         </div>
         <ul class="facts">
           <li data-i18n="fact.free">Free and open source</li>
@@ -66,9 +71,45 @@
         </ul>
       </div>
       <div class="wrap">
-        <figure class="shot shot-hero">
-          <div class="shot-bar" aria-hidden="true"><i></i><i></i><i></i><span data-i18n="hero.bar">localhost · Game Events</span></div>
-          <video class="shot-video" autoplay muted loop playsinline preload="auto" width="2840" height="1802" poster="images/game-events-glow.webp" src="images/game-events-glow.mp4" data-i18n-aria="alt.events" aria-label="Game Events: a drop into a Zerg main, the dropships glowing on the map, next to a timeline of the game's key moments"></video>
+        <figure class="shot shot-hero slides" aria-roledescription="carousel" data-i18n-aria="slides.label" aria-label="screpdb features">
+          <div class="shot-bar" aria-hidden="true"><i></i><i></i><i></i><span>localhost</span></div>
+          <div class="slides-stage">
+            <div class="slide is-active" data-slide="events" role="group" aria-roledescription="slide">
+              <div class="slide-media"><video class="shot-video" autoplay muted loop playsinline preload="auto" width="2840" height="1802" poster="images/game-events-glow.webp" src="images/game-events-glow.mp4" data-i18n-aria="alt.events" aria-label="Game Events: a drop into a Zerg main, the dropships glowing on the map, next to a timeline of the game's key moments"></video></div>
+              <p class="slide-cap"><span class="slide-kicker" data-i18n="slide.events.k">Game events</span><span class="slide-head" data-i18n="slide.events.h">Every key moment, lit up on the map</span></p>
+            </div>
+            <div class="slide" data-slide="session" data-shot="session" role="group" aria-roledescription="slide">
+              <div class="slide-media"><img loading="lazy" src="images/slides/session.webp" width="2880" height="1450" alt=""></div>
+              <p class="slide-cap"><span class="slide-kicker" data-i18n="slide.session.k">Last session</span><span class="slide-head" data-i18n="slide.session.h">Your session, updated as each game ends</span></p>
+            </div>
+            <div class="slide" data-slide="summary" data-shot="summary" role="group" aria-roledescription="slide">
+              <div class="slide-media"><img loading="lazy" src="images/slides/summary.webp" width="2880" height="1450" alt=""></div>
+              <p class="slide-cap"><span class="slide-kicker" data-i18n="slide.summary.k">Summary</span><span class="slide-head" data-i18n="slide.summary.h">Every game, and where it turned</span></p>
+            </div>
+            <div class="slide" data-slide="bo" data-shot="build-orders" role="group" aria-roledescription="slide">
+              <div class="slide-media"><img loading="lazy" src="images/slides/build-orders.webp" width="2880" height="1450" alt=""></div>
+              <p class="slide-cap"><span class="slide-kicker" data-i18n="slide.bo.k">Build orders</span><span class="slide-head" data-i18n="slide.bo.h">Progamer timings, and why each step came late</span></p>
+            </div>
+            <div class="slide" data-slide="muta" data-shot="muta" role="group" aria-roledescription="slide">
+              <div class="slide-media"><img loading="lazy" src="images/slides/muta.webp" width="2880" height="1450" alt=""></div>
+              <p class="slide-cap"><span class="slide-kicker" data-i18n="slide.muta.k">Timing charts</span><span class="slide-head" data-i18n="slide.muta.h">Did the Mutas beat the Turrets?</span></p>
+            </div>
+            <div class="slide" data-slide="hotkeys" data-shot="hotkeys" role="group" aria-roledescription="slide">
+              <div class="slide-media"><img loading="lazy" src="images/slides/hotkeys.webp" width="2880" height="1450" alt=""></div>
+              <p class="slide-cap"><span class="slide-kicker" data-i18n="slide.hotkeys.k">Hotkeys</span><span class="slide-head" data-i18n="slide.hotkeys.h">What was on every key, all game long</span></p>
+            </div>
+            <div class="slide" data-slide="you" data-shot="you" role="group" aria-roledescription="slide">
+              <div class="slide-media"><img loading="lazy" src="images/slides/you.webp" width="2880" height="1450" alt=""></div>
+              <p class="slide-cap"><span class="slide-kicker" data-i18n="slide.you.k">You</span><span class="slide-head" data-i18n="slide.you.h">All your games, across all your accounts</span></p>
+            </div>
+            <div class="slide" data-slide="player" data-shot="player" role="group" aria-roledescription="slide">
+              <div class="slide-media"><img loading="lazy" src="images/slides/player.webp" width="2880" height="1450" alt=""></div>
+              <p class="slide-cap"><span class="slide-kicker" data-i18n="slide.player.k">Player identity</span><span class="slide-head" data-i18n="slide.player.h">Who is behind the barcode? Light.</span></p>
+            </div>
+            <button class="slide-arrow slide-prev" type="button" data-i18n-aria="slides.prev" aria-label="Previous"><span aria-hidden="true">‹</span></button>
+            <button class="slide-arrow slide-next" type="button" data-i18n-aria="slides.next" aria-label="Next"><span aria-hidden="true">›</span></button>
+          </div>
+          <div class="slide-dots" role="tablist"></div>
         </figure>
       </div>
     </section>
@@ -134,23 +175,23 @@
               <h3 data-i18n="story.summary.title">One look at the game</h3>
               <p data-i18n="story.summary.body">Both openers and what stood out. Your Mutalisks were out at 6:34. Did they do any damage?</p>
             </div>
-            <figure class="shot path-shot" data-step="summary"><img loading="lazy" src="images/story/summary.webp" width="2880" height="1336" data-i18n-alt="story.summary.title" alt="One look tells the story"></figure>
+            <figure class="shot path-shot" data-step="summary"><img loading="lazy" src="images/story/summary.webp" width="2880" height="1332" data-i18n-alt="story.summary.title" alt="One look tells the story"></figure>
           </li>
           <li class="path-step">
             <span class="path-n" aria-hidden="true">3</span>
             <div class="path-copy">
               <p class="eyebrow" data-i18n="story.muta.eyebrow">Mutalisk timing</p>
               <h3 data-i18n="story.muta.title">The Mutas got there first</h3>
-              <p data-i18n="story.muta.body">Six Mutalisks reach the Terran base at 7:09, and the first turret finishes 22 seconds later. The window was there.</p>
+              <p data-i18n="story.muta.body">Six Mutalisks reach the Terran base at 7:09, against four Goliaths and no finished Turret. Progamers usually have 7 to 13 anti-air units up by then. The window was there.</p>
             </div>
-            <figure class="shot path-shot" data-step="muta"><img loading="lazy" src="images/story/muta.webp" width="2880" height="1280" data-i18n-alt="story.muta.title" alt="Two seconds too late"></figure>
+            <figure class="shot path-shot" data-step="muta"><img loading="lazy" src="images/story/muta.webp" width="2880" height="2070" data-i18n-alt="story.muta.title" alt="Two seconds too late"></figure>
           </li>
           <li class="path-step">
             <span class="path-n" aria-hidden="true">4</span>
             <div class="path-copy">
               <p class="eyebrow" data-i18n="story.turning.eyebrow">Game events</p>
               <h3 data-i18n="story.turning.title">Where it ended</h3>
-              <p data-i18n="story.turning.body">At 10:01 the Terran army walks into your natural. screpdb ran the game through the StarCraft engine, so every unit in that push lights up on the map.</p>
+              <p data-i18n="story.turning.body">At 10:05 the Terran army walks into your natural. screpdb ran the game through the StarCraft engine, so every unit in that push lights up on the map.</p>
             </div>
             <figure class="shot path-shot" data-step="turning"><video class="story-video" muted loop playsinline preload="none" width="2840" height="1800" poster="images/story/turning.webp" src="images/story/turning.mp4" data-i18n-aria="story.turning.title" aria-label="Where the game was decided"></video></figure>
           </li>
@@ -159,9 +200,9 @@
             <div class="path-copy">
               <p class="eyebrow" data-i18n="story.bo.eyebrow">Build orders</p>
               <h3 data-i18n="story.bo.title">Was the opening on time?</h3>
-              <p data-i18n="story.bo.body">CC First against your ~11 Hatch, each charted against the timings progamers usually hit.</p>
+              <p data-i18n="story.bo.body">13 CC against your 3 Hatch before Pool, each step charted against the timings progamers usually hit, and the late ones say why.</p>
             </div>
-            <figure class="shot path-shot" data-step="build-orders"><img loading="lazy" src="images/story/build-orders.webp" width="2880" height="1280" data-i18n-alt="story.bo.title" alt="Was the rush on time?"></figure>
+            <figure class="shot path-shot" data-step="build-orders"><img loading="lazy" src="images/story/build-orders.webp" width="2880" height="1224" data-i18n-alt="story.bo.title" alt="Was the rush on time?"></figure>
           </li>
           <li class="path-step">
             <span class="path-n" aria-hidden="true">6</span>
@@ -193,13 +234,13 @@
           <li class="path-step path-end" id="tour">
             <span class="path-n" aria-hidden="true">▶</span>
             <div class="path-copy">
-              <p class="eyebrow" data-i18n="tour.eyebrow">Video tour</p>
+              <p class="eyebrow" data-i18n="tour.eyebrow">Live demo</p>
               <h3 data-i18n="tour.title">Prefer to watch?</h3>
-              <p data-i18n="tour.more">There is a ten minute tour, and more videos on <a href="https://www.youtube.com/@screpdb">YouTube @screpdb</a>.</p>
+              <p data-i18n="tour.more">Watch the latest live demo. There are more videos on <a href="https://www.youtube.com/@screpdb">YouTube @screpdb</a>.</p>
             </div>
             <div class="video" id="video">
-              <button class="video-facade" type="button" data-i18n-aria="tour.play" aria-label="Play the screpdb video tour">
-                <img loading="lazy" src="https://i.ytimg.com/vi/p2KgiVLyyZE/maxresdefault.jpg" alt="">
+              <button class="video-facade" type="button" data-i18n-aria="tour.play" aria-label="Play the screpdb live demo">
+                <img loading="lazy" src="https://i.ytimg.com/vi/7V2Onut1z-M/maxresdefault.jpg" alt="">
                 <span class="play" aria-hidden="true"></span>
               </button>
             </div>
@@ -256,7 +297,7 @@ scoop install screpdb</code></pre>
     <section id="news" class="news">
       <div class="wrap">
         <header class="section-head">
-          <p class="eyebrow" data-i18n="news.eyebrow">News</p>
+          <p class="eyebrow" data-i18n="news.eyebrow">Changelog</p>
           <h2 data-i18n="news.title">What's new</h2>
           <p class="section-sub" data-i18n="news.sub">New releases, videos and articles about screpdb.</p>
         </header>

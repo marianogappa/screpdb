@@ -5,12 +5,31 @@ window.SCREPDB_KO = {
 
   "hero.title": "플레이는 계속,<br><span class=\"accent\">기록은 screpdb가.</span>",
   "hero.lede": "스타크래프트 리마스터 세션 옆의 조용한 동반자.",
-  "hero.bar": "localhost · 게임 이벤트",
+  "slides.label": "screpdb 기능",
+  "slides.next": "다음",
+  "slides.prev": "이전",
+  "slide.you.h": "내 모든 계정의 모든 게임을 한곳에",
+  "slide.you.k": "나",
+  "slide.session.h": "게임이 끝날 때마다 갱신되는 내 세션",
+  "slide.session.k": "지난 세션",
+  "slide.events.k": "게임 이벤트",
+  "slide.events.h": "모든 핵심 순간이 맵 위에서 빛납니다",
+  "slide.bo.k": "빌드 오더",
+  "slide.bo.h": "프로게이머 타이밍과 비교하고, 늦은 이유까지",
+  "slide.muta.k": "타이밍 차트",
+  "slide.muta.h": "뮤탈이 터렛보다 먼저 도착했을까?",
+  "slide.hotkeys.k": "단축키",
+  "slide.hotkeys.h": "게임 내내 모든 키에 무엇이 있었는지",
+  "slide.summary.k": "요약",
+  "slide.summary.h": "모든 게임, 그리고 승부가 갈린 순간",
+  "slide.player.k": "플레이어 식별",
+  "slide.player.h": "바코드 뒤의 선수는? 이재호(Light).",
+  "news.pill": "v{v} 새 기능",
 
   "copy": "복사",
   "copied": "복사됨",
   "cta.windows": "Windows용 다운로드",
-  "cta.tour": "영상 투어 보기",
+  "cta.tour": "라이브 데모 보기",
 
 
   "strip.giants": "screpdb를 가능하게 한 프로젝트",
@@ -24,10 +43,10 @@ window.SCREPDB_KO = {
 
 
 
-  "tour.eyebrow": "영상 투어",
+  "tour.eyebrow": "라이브 데모",
   "tour.title": "영상으로 보고 싶다면",
-  "tour.play": "screpdb 영상 투어 재생",
-  "tour.more": "10분짜리 투어가 있고, 더 많은 영상은 <a href=\"https://www.youtube.com/@screpdb\">YouTube @screpdb</a>에 있습니다.",
+  "tour.play": "screpdb 라이브 데모 재생",
+  "tour.more": "최신 라이브 데모를 보세요. 더 많은 영상은 <a href=\"https://www.youtube.com/@screpdb\">YouTube @screpdb</a>에 있습니다.",
 
   "install.eyebrow": "설치",
   "install.title": "설치하기",
@@ -47,8 +66,8 @@ window.SCREPDB_KO = {
 
   "footer.changelog": "변경 기록",
 
-  "nav.news": "소식",
-  "news.eyebrow": "소식",
+  "nav.news": "새 소식",
+  "news.eyebrow": "변경 기록",
   "news.title": "새로운 소식",
   "news.sub": "screpdb의 새 릴리스, 영상, 글을 모았습니다.",
   "news.more": "모두 보기",
@@ -60,7 +79,6 @@ window.SCREPDB_KO = {
   "footer.legal": "MIT 라이선스. 제작: Mariano Gappa. StarCraft는 Blizzard Entertainment의 상표이며, screpdb는 Blizzard와 관련이 없습니다.",
 
   "nav.about": "소개",
-  "nav.articles": "글",
   "step1.t": "설치",
   "step1.b": "Windows는 다운로드 한 번, macOS와 Linux는 명령어 한 줄이면 됩니다.",
   "step2.t": "리플레이 자동 인식",
@@ -106,10 +124,10 @@ window.SCREPDB_KO = {
   "story.summary.body": "양쪽 오프닝과 눈에 띈 장면들. 6:34에 뮤탈리스크가 나왔습니다. 피해를 줬을까요?",
   "story.turning.eyebrow": "게임 이벤트",
   "story.turning.title": "게임이 끝난 곳",
-  "story.turning.body": "10:01, 테란 병력이 앞마당으로 들어옵니다. screpdb는 게임을 스타크래프트 엔진으로 다시 돌렸기 때문에, 그 공격의 모든 유닛이 맵 위에서 빛납니다.",
+  "story.turning.body": "10:05, 테란 병력이 앞마당으로 들어옵니다. screpdb는 게임을 스타크래프트 엔진으로 다시 돌렸기 때문에, 그 공격의 모든 유닛이 맵 위에서 빛납니다.",
   "story.bo.eyebrow": "빌드 오더",
   "story.bo.title": "오프닝 타이밍은 맞았을까?",
-  "story.bo.body": "상대의 CC First와 나의 ~11 Hatch를 프로게이머들의 평균 타이밍과 함께 차트로 보여줍니다.",
+  "story.bo.body": "상대의 13 CC와 나의 3 Hatch before Pool을 프로게이머들의 평균 타이밍과 함께 차트로 보여주고, 늦은 단계는 이유까지 알려줍니다.",
   "story.skill.eyebrow": "실력",
   "story.skill.title": "누가 더 잘했을까?",
   "story.skill.body": "둘 다 프로 등급입니다. 지표별로 누가 어디서 더 날카로웠는지 볼 수 있습니다.",
@@ -121,7 +139,7 @@ window.SCREPDB_KO = {
   "story.player.body": "같은 계정에게 두 번 졌습니다. screpdb는 이 계정을 이영호의 것으로 알아봅니다.",
   "story.muta.eyebrow": "뮤탈리스크 타이밍",
   "story.muta.title": "뮤탈이 먼저 도착했다",
-  "story.muta.body": "뮤탈리스크 여섯 기가 7:09에 테란 기지에 도착하고, 첫 터렛은 22초 뒤에 완성됩니다. 기회는 있었습니다.",
+  "story.muta.body": "뮤탈리스크 여섯 기가 7:09에 테란 기지에 도착합니다. 상대는 골리앗 네 기뿐이고 완성된 터렛은 없습니다. 프로게이머라면 보통 이때 대공 유닛이 7~13기 있습니다. 기회는 있었습니다.",
   "fact.free": "무료 오픈 소스",
   "fact.noads": "광고 없음",
   "fact.account": "계정 없음, 업로드 없음",
@@ -146,5 +164,6 @@ window.SCREPDB_EN = {
   "cta.windows": "Download for Windows",
   "news.kind.video": "Video",
   "news.kind.article": "Article",
-  "news.videos.n": "{n} new videos"
+  "news.videos.n": "{n} new videos",
+  "news.pill": "New in v{v}"
 };
