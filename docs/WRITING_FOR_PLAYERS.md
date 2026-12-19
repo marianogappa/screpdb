@@ -51,7 +51,7 @@ Articles and videos go in the same file.
 ```
 
 - `kind` is `release`, `video` or `article`. Videos and articles need a `url`; releases need a `version` and `items`.
-- An optional `"ko": { "title": "...", "items": [...], "summary": "..." }` gives the Korean version. Without it, Korean visitors see the English text.
+- An optional `"ko": { "title": "...", "items": [...], "summary": "...", "url": "..." }` gives the Korean version; `url` points Korean visitors at a Korean article or video. Without it, Korean visitors see the English text.
 - Newest first. `go test ./scripts/news` checks the shape, order and wording.
 - CI keeps it in sync with releases: the newest release in `CHANGELOG.md` must have an entry, and every release entry's version and date must match `CHANGELOG.md`. So the release PR fails CI until its entry is added.
 

@@ -12,6 +12,7 @@ type Localized struct {
 	Title   string   `json:"title,omitempty"`
 	Items   []string `json:"items,omitempty"`
 	Summary string   `json:"summary,omitempty"`
+	URL     string   `json:"url,omitempty"`
 }
 
 type Entry struct {
@@ -74,6 +75,9 @@ func validate(entries []Entry) []string {
 		case "video", "article":
 			if !strings.HasPrefix(e.URL, "https://") {
 				add(i, "%s needs an https url", e.Kind)
+			}
+			if e.Ko != nil && e.Ko.URL != "" && !strings.HasPrefix(e.Ko.URL, "https://") {
+				add(i, "%s needs an https Korean url", e.Kind)
 			}
 		default:
 			add(i, "kind %q is not release, video or article", e.Kind)

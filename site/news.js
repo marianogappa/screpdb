@@ -101,7 +101,7 @@
     } else {
       var h3 = el("h3");
       var link = el("a", null, local(group, "title"));
-      link.href = group.url;
+      link.href = local(group, "url");
       h3.appendChild(link);
       body.appendChild(h3);
       if (group.summary) body.appendChild(el("p", null, local(group, "summary")));

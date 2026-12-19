@@ -1,6 +1,18 @@
 [
   {
     "date": "2026-12-19",
+    "kind": "article",
+    "title": "Build order analysis and visualisation in screpdb",
+    "summary": "Tighter progamer timings, better build names, and a reason for each step that came late.",
+    "url": "https://marianogappa.github.io/screpdb/articles/build-order-analysis/",
+    "ko": {
+      "title": "screpdb의 빌드 오더 분석과 시각화",
+      "summary": "더 좁아진 프로게이머 타이밍, 더 정확한 빌드 이름, 그리고 늦은 단계마다 붙는 이유.",
+      "url": "https://marianogappa.github.io/screpdb/articles/build-order-analysis/ko/"
+    }
+  },
+  {
+    "date": "2026-12-19",
     "kind": "release",
     "version": "2.9.0",
     "title": "Build orders that say why a step came late",
