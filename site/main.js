@@ -215,15 +215,107 @@
 
   var facade = document.querySelector(".video-facade");
   facade.addEventListener("click", function () {
-    track("video_play", { video: "tour" });
+    track("video_play", { video: "live-demo" });
     var iframe = document.createElement("iframe");
     var captions = locale === "ko" ? "&cc_load_policy=1&cc_lang_pref=ko&hl=ko" : "";
-    iframe.src = "https://www.youtube-nocookie.com/embed/p2KgiVLyyZE?autoplay=1&rel=0" + captions;
+    iframe.src = "https://www.youtube-nocookie.com/embed/7V2Onut1z-M?autoplay=1&rel=0" + captions;
     iframe.title = "screpdb";
     iframe.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
     iframe.allowFullscreen = true;
     facade.replaceWith(iframe);
   });
+
+  (function slideshow() {
+    var root = document.querySelector(".slides");
+    if (!root) return;
+    var slides = Array.prototype.slice.call(root.querySelectorAll(".slide"));
+    var dots = root.querySelector(".slide-dots");
+    var current = 0;
+    var manifest = {};
+
+    var buttons = slides.map(function (slide, i) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.setAttribute("role", "tab");
+      b.addEventListener("click", function () { go(i, i > current ? 1 : -1); });
+      dots.appendChild(b);
+      return b;
+    });
+
+    function relabel() {
+      buttons.forEach(function (b, i) { b.setAttribute("aria-label", slides[i].querySelector(".slide-kicker").textContent); });
+      slides.forEach(function (slide) {
+        var old = slide.querySelector(".hl");
+        if (old) old.remove();
+        var shot = slide.getAttribute("data-shot");
+        var entry = shot && (manifest[locale === "ko" ? shot + ".ko" : shot] || manifest[shot]);
+        var hl = entry && entry.highlight;
+        if (!hl) return;
+        var ring = document.createElement("span");
+        ring.className = "hl";
+        ring.setAttribute("aria-hidden", "true");
+        ring.style.left = hl.x * 100 + "%";
+        ring.style.top = hl.y * 100 + "%";
+        ring.style.width = hl.w * 100 + "%";
+        ring.style.height = hl.h * 100 + "%";
+        slide.querySelector(".slide-media").appendChild(ring);
+      });
+    }
+
+    function render() {
+      slides.forEach(function (slide, k) {
+        slide.setAttribute("aria-hidden", k === current ? "false" : "true");
+        var video = slide.querySelector("video");
+        if (video && !reducedMotion) { if (k === current) video.play().catch(function () {}); else video.pause(); }
+      });
+      buttons.forEach(function (b, k) { b.setAttribute("aria-selected", k === current ? "true" : "false"); });
+      [current - 1, current + 1].forEach(function (k) {
+        var img = slides[(k + slides.length) % slides.length].querySelector("img");
+        if (img) img.loading = "eager";
+      });
+    }
+
+    function go(next, dir) {
+      next = (next + slides.length) % slides.length;
+      if (next === current) return;
+      var from = slides[current];
+      var to = slides[next];
+      to.classList.add("no-anim");
+      to.classList.toggle("is-before", dir < 0);
+      void to.offsetWidth;
+      to.classList.remove("no-anim", "is-before");
+      to.classList.add("is-active");
+      from.classList.remove("is-active");
+      from.classList.toggle("is-before", dir > 0);
+      current = next;
+      render();
+      track("hero_slide", { slide: to.getAttribute("data-slide") });
+    }
+
+    root.querySelector(".slide-prev").addEventListener("click", function () { go(current - 1, -1); });
+    root.querySelector(".slide-next").addEventListener("click", function () { go(current + 1, 1); });
+    root.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowLeft") go(current - 1, -1);
+      if (e.key === "ArrowRight") go(current + 1, 1);
+    });
+    var startX = null;
+    root.addEventListener("pointerdown", function (e) { if (e.pointerType !== "mouse") startX = e.clientX; });
+    root.addEventListener("pointerup", function (e) {
+      if (startX === null) return;
+      var dx = e.clientX - startX;
+      startX = null;
+      if (Math.abs(dx) > 40) go(current + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
+    });
+    document.addEventListener("screpdb:locale", relabel);
+
+    fetch("images/slides/slides.json")
+      .then(function (r) { return r.ok ? r.json() : {}; })
+      .then(function (m) { manifest = m; relabel(); })
+      .catch(function () {});
+
+    relabel();
+    render();
+  })();
 
   var storyVideos = new IntersectionObserver(function (entries) {
     entries.forEach(function (entry) {

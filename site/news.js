@@ -145,6 +145,17 @@
     if (typeof window.gtag === "function") window.gtag("event", "news_permalink", { item: id });
   }
 
+  function renderPill() {
+    var pill = document.getElementById("news-pill");
+    var latest = groups.find(function (g) { return g.kind === "release"; });
+    if (!pill || !latest) return;
+    pill.textContent = "";
+    pill.href = "#" + latest.id;
+    pill.appendChild(el("b", null, t("news.pill", { v: latest.version })));
+    pill.appendChild(el("span", null, local(latest, "title")));
+    pill.hidden = false;
+  }
+
   more.addEventListener("click", function () {
     expanded = true;
     render();
@@ -152,13 +163,14 @@
 
   window.addEventListener("hashchange", function () { if (groups.length) showLinkedItem(); });
 
-  document.addEventListener("screpdb:locale", function () { if (groups.length) render(); });
+  document.addEventListener("screpdb:locale", function () { if (groups.length) { render(); renderPill(); } });
 
   fetch("news.json")
     .then(function (r) { return r.ok ? r.json() : []; })
     .then(function (list) {
       groups = groupEntries(list);
       showLinkedItem();
+      renderPill();
     })
     .catch(function () {});
 })();

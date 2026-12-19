@@ -12,13 +12,13 @@
   },
   "summary": {
     "width": 2880,
-    "height": 1336,
+    "height": 1332,
     "loop": false,
     "highlight": {
-      "x": 0.4345,
-      "y": 0.8411,
+      "x": 0.4237,
+      "y": 0.8406,
       "w": 0.1184,
-      "h": 0.0928
+      "h": 0.0931
     }
   },
   "player": {
@@ -45,13 +45,13 @@
   },
   "summary.ko": {
     "width": 2880,
-    "height": 1344,
+    "height": 1342,
     "loop": false,
     "highlight": {
-      "x": 0.437,
-      "y": 0.8406,
+      "x": 0.4426,
+      "y": 0.8403,
       "w": 0.0965,
-      "h": 0.0923
+      "h": 0.0924
     }
   },
   "player.ko": {
@@ -61,30 +61,30 @@
     "highlight": {
       "x": 0.1435,
       "y": 0.1213,
-      "w": 0.0447,
+      "w": 0.1028,
       "h": 0.0851
     }
   },
   "muta": {
     "width": 2880,
-    "height": 1280,
+    "height": 2070,
     "loop": false,
     "highlight": {
-      "x": 0.8331,
-      "y": 0.5857,
-      "w": 0.1421,
-      "h": 0.0469
+      "x": 0.6034,
+      "y": 0.531,
+      "w": 0.1304,
+      "h": 0.0858
     }
   },
   "muta.ko": {
     "width": 2880,
-    "height": 1280,
+    "height": 2074,
     "loop": false,
     "highlight": {
-      "x": 0.8381,
-      "y": 0.5873,
-      "w": 0.1322,
-      "h": 0.0469
+      "x": 0.6034,
+      "y": 0.5319,
+      "w": 0.1304,
+      "h": 0.0856
     }
   },
   "turning": {
@@ -95,7 +95,7 @@
   },
   "build-orders": {
     "width": 2880,
-    "height": 1280,
+    "height": 1224,
     "loop": false,
     "highlight": null
   },
@@ -109,12 +109,7 @@
     "width": 2880,
     "height": 1520,
     "loop": false,
-    "highlight": {
-      "x": 0.4719,
-      "y": 0.1182,
-      "w": 0.0633,
-      "h": 0.0553
-    }
+    "highlight": null
   },
   "turning.ko": {
     "width": 2840,
@@ -124,7 +119,7 @@
   },
   "build-orders.ko": {
     "width": 2880,
-    "height": 1280,
+    "height": 1224,
     "loop": false,
     "highlight": null
   },
@@ -138,11 +133,6 @@
     "width": 2880,
     "height": 1520,
     "loop": false,
-    "highlight": {
-      "x": 0.3817,
-      "y": 0.1182,
-      "w": 0.0537,
-      "h": 0.0566
-    }
+    "highlight": null
   }
 }
