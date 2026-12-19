@@ -1,5 +1,38 @@
 # Changelog
 
+## [2.9.0](https://github.com/marianogappa/screpdb/compare/v2.8.0...v2.9.0) (2026-12-19)
+
+
+### New
+
+* build orders are named the way players say them, and each delay is explained once ([#613](https://github.com/marianogappa/screpdb/issues/613)) ([d37c563](https://github.com/marianogappa/screpdb/commit/d37c5637ca8317c9d373323a827e54819ed7497a))
+* Build Orders tab compares each 1v1 player's milestone timings with progamer ranges and explains the first late one ([#597](https://github.com/marianogappa/screpdb/issues/597)) ([f6e2426](https://github.com/marianogappa/screpdb/commit/f6e2426f342aba5ed3f46848bfa51fab0543f4f8))
+* Hold Lurkers surprise attacks are a game event, pill and turning point ([#598](https://github.com/marianogappa/screpdb/issues/598)) ([93a67e4](https://github.com/marianogappa/screpdb/commit/93a67e42bdcb9ad70db0ceaf60335f53d7d6e866))
+* Korean names are part of each pro, so the Korean dashboard finds pros by them and shows both names ([#593](https://github.com/marianogappa/screpdb/issues/593)) ([a09bc6b](https://github.com/marianogappa/screpdb/commit/a09bc6ba669f9da5e331ee8785ee30ea7c68bb10))
+* steps lost to a rush give the rush as their reason, and Zergling rush gets a summary pill ([#614](https://github.com/marianogappa/screpdb/issues/614)) ([3d500f5](https://github.com/marianogappa/screpdb/commit/3d500f534ba589ed8e614f15fcf2a169db194fd8))
+* the Build Orders reasons show StarCraft's own mineral and gas icons ([#610](https://github.com/marianogappa/screpdb/issues/610)) ([80c45b6](https://github.com/marianogappa/screpdb/commit/80c45b6a38649bfbb1f761e7ce9bdc9c18decded))
+* the Build Orders tab is one timeline that says why each step came late ([#607](https://github.com/marianogappa/screpdb/issues/607)) ([9f0f7e4](https://github.com/marianogappa/screpdb/commit/9f0f7e4edc6cad2e2fc52def2d46dbc340a0d711))
+* the Korean dashboard shows progamers under their Korean names ([#592](https://github.com/marianogappa/screpdb/issues/592)) ([b5ea9c8](https://github.com/marianogappa/screpdb/commit/b5ea9c849f09f2496c3642a14401da0dfb90798c))
+* unit composition opens army units in a more precise Timings tab, and updates show as a small top-bar pill ([#611](https://github.com/marianogappa/screpdb/issues/611)) ([0ed025e](https://github.com/marianogappa/screpdb/commit/0ed025e7ed993d07e482086e27f9dac3c87b2c63))
+
+
+### Fixed
+
+* a team game's open field fight is won against an enemy, not the winner's ally ([#588](https://github.com/marianogappa/screpdb/issues/588)) ([70790f9](https://github.com/marianogappa/screpdb/commit/70790f97ddb43eea528de716a373a730922a902b))
+* a teammate inheriting an ally's base is no longer reported as a takeover ([#589](https://github.com/marianogappa/screpdb/issues/589)) ([7055547](https://github.com/marianogappa/screpdb/commit/705554787651ebda82178987585fde4eef8bbd5b))
+* against Protoss a Zerg opener whose Mutas came before any Hydras is named after its Mutas, even when the Spire made Scourge first ([#617](https://github.com/marianogappa/screpdb/issues/617)) ([9cccba4](https://github.com/marianogappa/screpdb/commit/9cccba48018ddd22cd8b2849557723ded05740f4))
+* Build Orders time a first gas or unit the replay's orders date late by when the engine saw it, and PvP Gate Expands with an early Gateway get their own progamer timings ([#616](https://github.com/marianogappa/screpdb/issues/616)) ([51baf8f](https://github.com/marianogappa/screpdb/commit/51baf8ff395ce01a3e370c8497bd4326976da0f3))
+* **dashboard:** pro pages check every toon of the pro's accounts, open pages first ([#594](https://github.com/marianogappa/screpdb/issues/594)) ([d093460](https://github.com/marianogappa/screpdb/commit/d09346045083495e0bc20bf1de7b36dad69b6dd9))
+* Game Events snap and arrow keys stop when leaving the game page ([#596](https://github.com/marianogappa/screpdb/issues/596)) ([a81b9b7](https://github.com/marianogappa/screpdb/commit/a81b9b735bd2ea39a10424aa455ad4af5b055084))
+* game events, map snapshots and the Skill tab use the same game clock as the rest of the game page ([#601](https://github.com/marianogappa/screpdb/issues/601)) ([14ee07f](https://github.com/marianogappa/screpdb/commit/14ee07fbd0f141689e0c5e11308ba30dae16e199))
+* insight card footers say "1 week" instead of a bare "week" ([#595](https://github.com/marianogappa/screpdb/issues/595)) ([d40f0ed](https://github.com/marianogappa/screpdb/commit/d40f0ed7735acd446ac0feb0c1bbb1ac878ee811))
+* older games are only updated when you ask, and Stop ends the update right away ([#606](https://github.com/marianogappa/screpdb/issues/606)) ([57bae5e](https://github.com/marianogappa/screpdb/commit/57bae5ea6ae84b8483e22373f95ced1a56da90f4))
+* progamer badges only name a pro when players outside the catalog rarely score that high, and bots get none ([#599](https://github.com/marianogappa/screpdb/issues/599)) ([178e64e](https://github.com/marianogappa/screpdb/commit/178e64ef4afdd7626e3cf94b5dfca9deef2d087d))
+* the Korean dashboard's footer and feedback dialog show the KakaoTalk ID instead of Discord ([#603](https://github.com/marianogappa/screpdb/issues/603)) ([50f1ca1](https://github.com/marianogappa/screpdb/commit/50f1ca156e0dee650788e50c3d15ac359305076d))
+* Timings tab shows where every unit started, not only slow builds ([#591](https://github.com/marianogappa/screpdb/issues/591)) ([0a23a4d](https://github.com/marianogappa/screpdb/commit/0a23a4d9a44ab1de90278e95a5bf9521fbe1dc91))
+* unit counts on the game page include every Zergling and Scourge, and leave out units and buildings killed before they finished ([#600](https://github.com/marianogappa/screpdb/issues/600)) ([080d564](https://github.com/marianogappa/screpdb/commit/080d564ca7a2a695886bf7191762c7286d5c2087))
+* Update older games shows how many games are left while they are being updated, instead of a button that does nothing ([#605](https://github.com/marianogappa/screpdb/issues/605)) ([43754c1](https://github.com/marianogappa/screpdb/commit/43754c1b3e1be55336d2ad8822ddb72102db27c9))
+
 ## [2.8.0](https://github.com/marianogappa/screpdb/compare/v2.7.1...v2.8.0) (2026-12-09)
 
 
