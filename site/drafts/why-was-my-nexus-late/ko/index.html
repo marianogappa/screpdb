@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>screpdb의 빌드 오더 분석과 시각화 · screpdb 연구</title>
+  <meta name="description" content="더 좁아진 프로게이머 타이밍, 더 정확한 빌드 이름, 그리고 늦은 단계마다 붙는 이유.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#090911">
+  <link rel="icon" type="image/png" href="../../../icon.png">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="screpdb의 빌드 오더 분석과 시각화">
+  <meta property="og:description" content="더 좁아진 프로게이머 타이밍, 더 정확한 빌드 이름, 그리고 늦은 단계마다 붙는 이유.">
+  <meta property="og:image" content="https://marianogappa.github.io/screpdb/articles/why-was-my-nexus-late/ko/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="screpdb v2.9.0: 빌드 오더 분석과 시각화 개선. 새 빌드 오더 탭에서 가스 러시를 당해 리파이너리가 늦은 모습">
+  <meta property="og:url" content="https://marianogappa.github.io/screpdb/articles/why-was-my-nexus-late/ko/">
+  <meta property="og:locale" content="ko_KR">
+  <link rel="alternate" hreflang="en" href="https://marianogappa.github.io/screpdb/articles/why-was-my-nexus-late/">
+  <link rel="alternate" hreflang="ko" href="https://marianogappa.github.io/screpdb/articles/why-was-my-nexus-late/ko/">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://marianogappa.github.io/screpdb/articles/why-was-my-nexus-late/ko/og.png">
+  <link rel="stylesheet" href="../../../style.css">
+  <link rel="stylesheet" href="../../../article.css">
+  <style>.article { font-family: "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", var(--body), sans-serif; word-break: keep-all; } .article h1, .article h2 { font-family: "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif; font-weight: 800; letter-spacing: -.02em; }</style>
+  <script>
+    if (location.hostname === "marianogappa.github.io") {
+      var ga = document.createElement("script");
+      ga.async = true;
+      ga.src = "https://www.googletagmanager.com/gtag/js?id=G-FWF642V3PP";
+      document.head.appendChild(ga);
+      window.dataLayer = window.dataLayer || [];
+      window.gtag = function () { dataLayer.push(arguments); };
+      gtag("js", new Date());
+      gtag("config", "G-FWF642V3PP");
+    }
+  </script>
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-row">
+      <a class="logo" href="../../../?lang=ko" aria-label="screpdb">screp<b>db</b></a>
+      <nav class="nav-links" aria-label="Sections">
+        <a href="../../../?lang=ko#learn">알아보기</a>
+        <a href="../../../?lang=ko#news">소식</a>
+        <a href="../../../articles/">글</a>
+        <a href="../../../?lang=ko#author">소개</a>
+        <a href="https://github.com/marianogappa/screpdb">GitHub</a>
+      </nav>
+      <a class="btn btn-sm btn-primary" href="../../../?lang=ko#install">설치</a>
+    </div>
+  </header>
+
+  <main class="article">
+    <header>
+      <p class="eyebrow">screpdb 연구</p>
+      <h1>screpdb의 빌드 오더 분석과 시각화</h1>
+      <p class="byline">Mariano Gappa · 2026년 12월 · 4분 분량 · <a href="../">English</a></p>
+    </header>
+
+    <p>screpdb에 피드백을 주시는 분들은 대부분 실력을 늘릴 방법을 찾고 계십니다.</p>
+    <p>🇰🇷 펨코의 yupi님이 처음 몇 단계만이 아니라 빌드 전체를 프로게이머와 비교해 달라고 하셨습니다.</p>
+    <p>그래서 다른 도구들은 어떻게 하는지 살펴봤고, screpdb의 빌드 오더 분석이 얼마나 원시적이었는지 깨달았습니다 💩</p>
+
+    <h2>다른 도구에서 정말 좋았던 점</h2>
+    <p>Moataz가 만든 <b><a href="https://gitea.com/Moataz/CoachAI" target="_blank" rel="noopener">CoachAI</a></b>는 게임하는 동안 코칭해 줍니다. 여기서는 넥서스가 프로브 생산을 멈춘 순간과 그 시간을 하나하나 보여줍니다.</p>
+    <figure><img src="../coachai.webp" alt="게임 화면 위의 CoachAI. 일꾼 생산이 3초, 3초, 4초 멈춘 세 순간을 보여준다." loading="lazy"></figure>
+    <p>Grast가 만든 <b><a href="https://starkraftika.com/repalyzer" target="_blank" rel="noopener">Repalyzer</a></b>는 오프닝별 승률을 보여주고, 게임마다 고칠 점을 하나씩 알려줍니다.</p>
+    <figure><img width="720" src="../repalyzer.webp" alt="오프닝별 게임 수와 승률을 보여주는 Repalyzer 목록." loading="lazy"><img width="720" src="../repalyzer-fix.webp" alt="Repalyzer: 고칠 점 하나, 일꾼이 논 시간 4.2%." loading="lazy"></figure>
+    <p>Champian이 만든 <b><a href="https://sagi.gg/launcher/1-2" target="_blank" rel="noopener">Sagi</a></b>에는 정찰한 내용에 따라 갈라지는 빌드가 있습니다. 연습 게임을 시작하면 다음 할 일이 플레이 중에 화면에 뜹니다.</p>
+    <figure><img src="../sagi.webp" alt="Sagi 빌드 편집기: 4풀에서 6풀, 9풀, 오버풀, 12앞마당에 따라 다른 계획으로 갈라지는 포지 더블." loading="lazy"></figure>
+    <p>영감을 주신 모든 분께 감사드립니다 🤝 screpdb도 조금이나마 보답이 되면 좋겠습니다.</p>
+
+    <h2>screpdb의 예전 모습 💩</h2>
+    <div class="pair">
+      <figure><img src="../old.webp" alt="예전 빌드 오더 탭: 게이트 코어 더블. 넥서스의 금색 구간이 아주 길다." loading="lazy"><figcaption>v2.8.0에서 본 제 게임.</figcaption></figure>
+      <div>
+        <p>screpdb는 단계마다 프로게이머가 보통 언제 하는지 금색 막대로 보여줍니다. 제때면 초록, 늦거나 이르면 빨강입니다.</p>
+        <p><b>빌드 이름이 알려주는 게 거의 없었습니다.</b> PvT 게임의 절반이 "게이트 코어 더블"이었습니다.</p>
+        <p><b>금색 막대가 너무 넓어서 쓸모가 없었습니다.</b> 76초 구간 안에만 들면 어떤 넥서스든 제때로 쳤습니다.</p>
+      </div>
+    </div>
+
+    <h2>네 가지 기둥</h2>
+    <p>좋은 빌드 오더 분석은 네 가지 기둥 위에 선다고 생각합니다:</p>
+    <div class="habits two">
+      <div class="habit" style="--c:#5aa6cc"><b>추론</b><span>실제로 무엇을 지었나?</span></div>
+      <div class="habit" style="--c:#e0a04a"><b>이름</b><span>플레이어라면 뭐라고 부를까?</span></div>
+      <div class="habit" style="--c:#e07a72"><b>인사이트</b><span>무엇을 다르게 해야 하나?</span></div>
+      <div class="habit" style="--c:#7cc08a"><b>시각화</b><span>한눈에 보이나?</span></div>
+    </div>
+    <p>피해야 할 실수 몇 가지:</p>
+    <ul class="mistakes">
+      <li>추론은 어렵습니다! <span class="icos"><img class="ico" src="../ic/P_Forge.webp" alt="포지"><img class="ico" src="../ic/P_Photon_Cannon.webp" alt="포톤 캐논"><img class="ico" src="../ic/P_Nexus.webp" alt="넥서스"></span> 포지 더블? 아닙니다. 첫 캐논이 상대 본진에 지어졌습니다. 캐논 러시 더블입니다.</li>
+      <li>데이터에 패턴이 있다고 다 인사이트는 아닙니다. 인사이트에는 예외가 가득하고, 틀린 인사이트 하나하나가 도구의 신뢰를 깎습니다.</li>
+      <li>데이터는 많은데 가치는 적은 경우. 게임에서 내린 모든 명령을 표로 보여주지 마세요.</li>
+    </ul>
+    <p>그래서 일주일 동안 이 네 가지를 R&amp;D했습니다. 그 과정을 소개합니다. 전부 screpdb v2.9.0에 들어갑니다.</p>
+
+    <h2>프로게이머도 흔들립니다</h2>
+    <p>금색 막대는 프로게이머 게임에서 나옵니다. 하지만 프로게이머도 게임에 반응하고, 이상해 보이는 순간이 다 실수는 아닙니다:</p>
+    <ul>
+      <li>히드라 압박이 오는 걸 보고 포톤 캐논을 추가합니다.</li>
+      <li>저글링이 난입해 프로브를 잡으면 다시 뽑습니다.</li>
+      <li>저그는 스파이어가 완성될 때까지 자원을 모았다가 뮤탈을 한 번에 뽑습니다. 낭비가 아닙니다.</li>
+    </ul>
+    <p>그래서 이제 screpdb는 단계를 판단하기 전에 이런 변수 대부분을 감안합니다.</p>
+    <p>예를 들어 추가로 뽑은 것마다 비용을 잽니다. PvT 게이트 코어 더블에서 넥서스 전에 이 중 하나를 더 뽑으면 넥서스가 이만큼 늦어집니다:</p>
+    <figure>
+      <svg viewBox="0 0 720 210" role="img" aria-label="PvT 게이트 코어 더블에서 넥서스 전에 하나를 더 뽑을 때 넥서스가 늦어지는 시간: 프로브 3초, 질럿 12초, 파일런 14초, 드라군 16초.">
+<image href="../ic/P_Probe.webp" x="20" y="9" width="39" height="42"/><text x="80" y="35" font-size="15" font-weight="600">프로브</text><rect x="170" y="19" width="75" height="22" rx="3" fill="#e0a04a"/><text x="255" y="35" font-size="15">+3초</text>
+<image href="../ic/P_Zealot.webp" x="28" y="59" width="25" height="42"/><text x="80" y="85" font-size="15" font-weight="600">질럿</text><rect x="170" y="69" width="307" height="22" rx="3" fill="#e0a04a"/><text x="487" y="85" font-size="15">+12초</text>
+<image href="../ic/P_Pylon.webp" x="23" y="109" width="34" height="42"/><text x="80" y="135" font-size="15" font-weight="600">파일런</text><rect x="170" y="119" width="367" height="22" rx="3" fill="#e0a04a"/><text x="547" y="135" font-size="15">+14초</text>
+<image href="../ic/P_Dragoon.webp" x="24" y="159" width="32" height="42"/><text x="80" y="185" font-size="15" font-weight="600">드라군</text><rect x="170" y="169" width="411" height="22" rx="3" fill="#e0a04a"/><text x="591" y="185" font-size="15">+16초</text>
+</svg>
+    </figure>
+    <p>이 비용을 빼면 프로게이머 구간이 훨씬 좁아집니다:</p>
+    <figure>
+      <svg viewBox="0 0 720 334" role="img" aria-label="프로게이머 구간 폭, 이전과 이후: 배럭 더블 TvZ의 아카데미 206초에서 33초, 게이트 코어 게이트 PvP의 두 번째 게이트웨이 93초에서 32초, 원게이트 더블 리버 PvT의 넥서스 82초에서 20초, 게이트 코어 더블 PvT의 넥서스 76초에서 25초, 원팩 더블 TvP의 커맨드 센터 76초에서 17초, 포지 넥서스 캐논 PvZ의 캐논 43초에서 8초.">
+<text x="190" y="19" text-anchor="end" font-size="14" font-weight="600">아카데미</text><text class="quiet" x="190" y="36" text-anchor="end" font-size="12">배럭 더블, TvZ</text>
+<rect x="200" y="6" width="464" height="14" rx="3" fill="#8b93a3"/><text x="670" y="18" font-size="12">206초</text>
+<rect x="200" y="23" width="74" height="14" rx="3" fill="#e0a04a"/><text x="281" y="35" font-size="12">33초</text>
+<text x="190" y="69" text-anchor="end" font-size="14" font-weight="600">두 번째 게이트웨이</text><text class="quiet" x="190" y="86" text-anchor="end" font-size="12">게이트 코어 게이트, PvP</text>
+<rect x="200" y="56" width="209" height="14" rx="3" fill="#8b93a3"/><text x="416" y="68" font-size="12">93초</text>
+<rect x="200" y="73" width="72" height="14" rx="3" fill="#e0a04a"/><text x="279" y="85" font-size="12">32초</text>
+<text x="190" y="119" text-anchor="end" font-size="14" font-weight="600">넥서스</text><text class="quiet" x="190" y="136" text-anchor="end" font-size="12">원게이트 더블 리버, PvT</text>
+<rect x="200" y="106" width="184" height="14" rx="3" fill="#8b93a3"/><text x="392" y="118" font-size="12">82초</text>
+<rect x="200" y="123" width="45" height="14" rx="3" fill="#e0a04a"/><text x="252" y="135" font-size="12">20초</text>
+<text x="190" y="169" text-anchor="end" font-size="14" font-weight="600">넥서스</text><text class="quiet" x="190" y="186" text-anchor="end" font-size="12">게이트 코어 더블, PvT</text>
+<rect x="200" y="156" width="171" height="14" rx="3" fill="#8b93a3"/><text x="378" y="168" font-size="12">76초</text>
+<rect x="200" y="173" width="56" height="14" rx="3" fill="#e0a04a"/><text x="263" y="185" font-size="12">25초</text>
+<text x="190" y="219" text-anchor="end" font-size="14" font-weight="600">커맨드 센터</text><text class="quiet" x="190" y="236" text-anchor="end" font-size="12">원팩 더블, TvP</text>
+<rect x="200" y="206" width="171" height="14" rx="3" fill="#8b93a3"/><text x="378" y="218" font-size="12">76초</text>
+<rect x="200" y="223" width="38" height="14" rx="3" fill="#e0a04a"/><text x="245" y="235" font-size="12">17초</text>
+<text x="190" y="269" text-anchor="end" font-size="14" font-weight="600">캐논</text><text class="quiet" x="190" y="286" text-anchor="end" font-size="12">포지 넥서스 캐논, PvZ</text>
+<rect x="200" y="256" width="97" height="14" rx="3" fill="#8b93a3"/><text x="304" y="268" font-size="12">43초</text>
+<rect x="200" y="273" width="18" height="14" rx="3" fill="#e0a04a"/><text x="225" y="285" font-size="12">8초</text>
+<rect x="200" y="314" width="12" height="12" rx="2" fill="#8b93a3"/><text x="218" y="325" font-size="13">이전</text><rect x="290" y="314" width="12" height="12" rx="2" fill="#e0a04a"/><text x="308" y="325" font-size="13">v2.9.0</text></svg>
+      <figcaption>여섯 단계의 프로게이머 구간 폭. 넓었던 53개 단계 전체로 보면 평균이 67초에서 18초로 줄었고, 구간 안에 드는 프로게이머 수는 거의 그대로입니다.</figcaption>
+    </figure>
+    <p>이득이 두 가지입니다. 좁은 구간은 어떤 단계가 늦었는지 알려줄 수 있습니다. 그리고 모든 지연에 값이 매겨지면 <b>screpdb가 원인을 알려줄 수 있습니다.</b></p>
+
+    <h2>더 나은 이름</h2>
+    <p>어떤 이름은 너무 많은 게임을 덮고 있었습니다. "9 오버풀" 하나가 저그 게임의 4분의 1이었습니다. 그래서 다음에 무엇을 지었는지로 나눴습니다:</p>
+    <figure>
+      <svg viewBox="0 0 720 530" role="img" aria-label="9 오버풀 3,258게임을 다음에 지은 것으로 나눈 결과. 가스 다음 스파이어: 1해처리 뮤탈 241게임. 해처리 다음 스파이어: 2해처리 뮤탈 221게임. 세 번째 해처리 다음 스파이어: 3해처리 뮤탈 799게임. 세 번째 해처리 다음 히드라 덴: 3해처리 히드라 606게임. 히드라 전에 해처리 추가: 4해처리 히드라 124게임, 5해처리 히드라 419게임. 나머지 848게임은 드문 갈래이거나 계획이 보이지 않아 오버풀로 남는다.">
+<path d="M90 200 C125.0 200 125.0 40 160 40" fill="none" stroke="#8b93a3" stroke-width="2"/>
+<path d="M90 200 C125.0 200 125.0 200 160 200" fill="none" stroke="#8b93a3" stroke-width="2"/>
+<path d="M220 40 C255.0 40 255.0 40 290 40" fill="none" stroke="#8b93a3" stroke-width="2"/>
+<path d="M220 200 C255.0 200 255.0 120 290 120" fill="none" stroke="#8b93a3" stroke-width="2"/>
+<path d="M220 200 C255.0 200 255.0 320 290 320" fill="none" stroke="#8b93a3" stroke-width="2"/>
+<path d="M350 320 C385.0 320 385.0 200 420 200" fill="none" stroke="#8b93a3" stroke-width="2"/>
+<path d="M350 320 C385.0 320 385.0 280 420 280" fill="none" stroke="#8b93a3" stroke-width="2"/>
+<path d="M350 320 C385.0 320 385.0 395 420 395" fill="none" stroke="#8b93a3" stroke-width="2"/>
+<path d="M350 40 C441.0 40 441.0 40 532 40" fill="none" stroke="#8b93a3" stroke-width="2"/>
+<path d="M350 120 C441.0 120 441.0 120 532 120" fill="none" stroke="#8b93a3" stroke-width="2"/>
+<path d="M480 200 C506.0 200 506.0 200 532 200" fill="none" stroke="#8b93a3" stroke-width="2"/>
+<path d="M480 280 C506.0 280 506.0 280 532 280" fill="none" stroke="#8b93a3" stroke-width="2"/>
+<path d="M480 395 C506.0 395 506.0 360 532 360" fill="none" stroke="#8b93a3" stroke-width="2"/>
+<path d="M480 395 C506.0 395 506.0 430 532 430" fill="none" stroke="#8b93a3" stroke-width="2"/>
+<path d="M90 200 C311.0 200 311.0 495 532 495" fill="none" stroke="#3a4152" stroke-width="2" stroke-dasharray="4 5"/>
+<image href="../ic/Z_Extractor.webp" x="169" y="16" width="42" height="40"/><text class="quiet" x="190" y="70" text-anchor="middle" font-size="12">가스</text>
+<image href="../ic/Z_Hatchery.webp" x="162" y="176" width="56" height="40"/><text class="quiet" x="190" y="230" text-anchor="middle" font-size="12">해처리</text>
+<image href="../ic/Z_Spire.webp" x="306" y="16" width="27" height="40"/><text class="quiet" x="320" y="70" text-anchor="middle" font-size="12">스파이어</text>
+<image href="../ic/Z_Spire.webp" x="306" y="96" width="27" height="40"/><text class="quiet" x="320" y="150" text-anchor="middle" font-size="12">스파이어</text>
+<image href="../ic/Z_Hatchery.webp" x="292" y="296" width="56" height="40"/><text class="quiet" x="320" y="350" text-anchor="middle" font-size="12">세 번째 해처리</text>
+<image href="../ic/Z_Spire.webp" x="436" y="176" width="27" height="40"/><text class="quiet" x="450" y="230" text-anchor="middle" font-size="12">스파이어</text>
+<image href="../ic/Z_Hydralisk_Den.webp" x="427" y="256" width="45" height="40"/><text class="quiet" x="450" y="310" text-anchor="middle" font-size="12">히드라 덴</text>
+<image href="../ic/Z_Hatchery.webp" x="422" y="371" width="56" height="40"/><text class="quiet" x="450" y="425" text-anchor="middle" font-size="12">해처리 추가</text>
+<image href="../ic/Z_Spawning_Pool.webp" x="24" y="161" width="71" height="50"/><text x="60" y="230" text-anchor="middle" font-size="15" font-weight="700">9 오버풀</text><text class="quiet" x="60" y="248" text-anchor="middle" font-size="12">3,258게임</text>
+<text x="540" y="36" font-size="15" font-weight="700">1해처리 뮤탈</text><rect x="540" y="45" width="19" height="9" rx="2" fill="#e0a04a"/><text class="quiet" x="565" y="54" font-size="12">241</text>
+<text x="540" y="116" font-size="15" font-weight="700">2해처리 뮤탈</text><rect x="540" y="125" width="18" height="9" rx="2" fill="#e0a04a"/><text class="quiet" x="564" y="134" font-size="12">221</text>
+<text x="540" y="196" font-size="15" font-weight="700">3해처리 뮤탈</text><rect x="540" y="205" width="64" height="9" rx="2" fill="#e0a04a"/><text class="quiet" x="610" y="214" font-size="12">799</text>
+<text x="540" y="276" font-size="15" font-weight="700">3해처리 히드라</text><rect x="540" y="285" width="48" height="9" rx="2" fill="#e0a04a"/><text class="quiet" x="594" y="294" font-size="12">606</text>
+<text x="540" y="356" font-size="15" font-weight="700">4해처리 히드라</text><rect x="540" y="365" width="10" height="9" rx="2" fill="#e0a04a"/><text class="quiet" x="556" y="374" font-size="12">124</text>
+<text x="540" y="426" font-size="15" font-weight="700">5해처리 히드라</text><rect x="540" y="435" width="34" height="9" rx="2" fill="#e0a04a"/><text class="quiet" x="580" y="444" font-size="12">419</text>
+<text x="540" y="491" font-size="15" font-weight="700" class="quiet">오버풀</text><rect x="540" y="500" width="68" height="9" rx="2" fill="#3a4152"/><text class="quiet" x="614" y="509" font-size="12">848</text>
+<text class="quiet" x="540" y="525" font-size="12">드문 갈래 또는 계획 없음</text>
+</svg>
+      <figcaption>9 오버풀로 시작한 래더 저그 게임을 다음에 지은 것으로 나눴습니다.</figcaption>
+    </figure>
+    <p>그다음 플레이어들이 각 갈래를 이미 뭐라고 부르는지 찾아보고 그 말을 그대로 썼습니다. 이름에 든 숫자는 약속입니다. 19 넥서스는 인구 19에 넥서스를 지었다는 뜻입니다.</p>
+    <table class="renames">
+      <thead><tr><th>이전</th><th>지금</th></tr></thead>
+      <tbody>
+        <tr><td>9 오버풀</td><td><span class="bo">오버풀 후 3해처리 뮤탈</span><span class="bo">오버풀 후 3해처리 히드라</span><span class="more">…</span></td></tr>
+        <tr><td>게이트 코어 더블</td><td><span class="bo">17 넥서스</span><span class="bo">18 넥서스</span><span class="more">…</span><span class="bo">23 넥서스</span></td></tr>
+        <tr><td>커맨드 먼저</td><td><span class="bo">13 커맨드</span><span class="bo">14 커맨드</span></td></tr>
+        <tr><td>배럭 더블 아카데미</td><td><span class="bo">15 커맨드 아카데미</span><span class="more">…</span><span class="bo">20 커맨드 아카데미</span></td></tr>
+        <tr><td>투게이트</td><td><span class="bo">9/9 게이트</span><span class="bo">10/12 게이트</span></td></tr>
+      </tbody>
+    </table>
+
+    <h2>왜 늦었을까?</h2>
+    <p>이제 늦은 단계 대부분에 이유가 붙습니다:</p>
+    <div class="whys">
+      <figure><img src="why-minerals.webp" alt="스포닝 풀 8초 늦음, 미네랄 240 남음" loading="lazy"></figure>
+      <figure><img src="why-workers.webp" alt="넥서스 16초 늦음, 일꾼 2기 부족" loading="lazy"></figure>
+      <figure><img src="why-gas.webp" alt="레어 19초 늦음, 33초 동안 가스 부족" loading="lazy"></figure>
+      <figure><img src="why-extra.webp" alt="넥서스 16초 늦음, 드라군 추가" loading="lazy"></figure>
+      <figure><img src="why-steal.webp" alt="리파이너리 11초 늦음, 가스 러시 당함" loading="lazy"></figure>
+      <figure><img src="why-lost.webp" alt="탱크 37초 늦음, SCV 5기 잃음" loading="lazy"></figure>
+    </div>
+    <p>이 이유들이 의미가 있을까요? 남은 미네랄과 부족한 일꾼은 MMR이 오를수록 줄어듭니다. 유닛을 잃는 건 그렇지 않습니다:</p>
+    <figure>
+      <svg viewBox="0 0 720 388" role="img" aria-label="래더 MMR과 이유별로 늦은 오프닝 단계의 비율. 남은 미네랄은 MMR 1000 미만의 13%에서 2400 이상의 0.5%로, 채취 부족은 9.1%에서 0.2%로 줄고, 손실은 1% 안팎에 머문다.">
+<line x1="40" x2="710" y1="270" y2="270" stroke="#262a35"/><text class="quiet" x="32" y="274" text-anchor="end" font-size="12">0%</text>
+<line x1="40" x2="710" y1="190" y2="190" stroke="#262a35"/><text class="quiet" x="32" y="194" text-anchor="end" font-size="12">5%</text>
+<line x1="40" x2="710" y1="110" y2="110" stroke="#262a35"/><text class="quiet" x="32" y="114" text-anchor="end" font-size="12">10%</text>
+<line x1="40" x2="710" y1="30" y2="30" stroke="#262a35"/><text class="quiet" x="32" y="34" text-anchor="end" font-size="12">15%</text>
+<rect x="49.9" y="62.0" width="24" height="208.0" rx="2" fill="#5aa6cc"/><text x="61.9" y="56.0" text-anchor="middle" font-size="11">13</text>
+<rect x="75.9" y="124.4" width="24" height="145.6" rx="2" fill="#e0a04a"/><text x="87.9" y="118.4" text-anchor="middle" font-size="11">9.1</text>
+<rect x="101.9" y="262.0" width="24" height="8.0" rx="2" fill="#e07a72"/><text x="113.9" y="256.0" text-anchor="middle" font-size="11">0.5</text>
+<text class="quiet" x="87.9" y="290" text-anchor="middle" font-size="13">1000 미만</text>
+<rect x="145.6" y="130.8" width="24" height="139.2" rx="2" fill="#5aa6cc"/><text x="157.6" y="124.8" text-anchor="middle" font-size="11">8.7</text>
+<rect x="171.6" y="158.0" width="24" height="112.0" rx="2" fill="#e0a04a"/><text x="183.6" y="152.0" text-anchor="middle" font-size="11">7</text>
+<rect x="197.6" y="255.6" width="24" height="14.4" rx="2" fill="#e07a72"/><text x="209.6" y="249.6" text-anchor="middle" font-size="11">0.9</text>
+<text class="quiet" x="183.6" y="290" text-anchor="middle" font-size="13">1000대</text>
+<rect x="241.3" y="196.4" width="24" height="73.6" rx="2" fill="#5aa6cc"/><text x="253.3" y="190.4" text-anchor="middle" font-size="11">4.6</text>
+<rect x="267.3" y="217.2" width="24" height="52.8" rx="2" fill="#e0a04a"/><text x="279.3" y="211.2" text-anchor="middle" font-size="11">3.3</text>
+<rect x="293.3" y="249.2" width="24" height="20.8" rx="2" fill="#e07a72"/><text x="305.3" y="243.2" text-anchor="middle" font-size="11">1.3</text>
+<text class="quiet" x="279.3" y="290" text-anchor="middle" font-size="13">1400대</text>
+<rect x="337.0" y="233.2" width="24" height="36.8" rx="2" fill="#5aa6cc"/><text x="349.0" y="227.2" text-anchor="middle" font-size="11">2.3</text>
+<rect x="363.0" y="250.8" width="24" height="19.2" rx="2" fill="#e0a04a"/><text x="375.0" y="244.8" text-anchor="middle" font-size="11">1.2</text>
+<rect x="389.0" y="254.0" width="24" height="16.0" rx="2" fill="#e07a72"/><text x="401.0" y="248.0" text-anchor="middle" font-size="11">1</text>
+<text class="quiet" x="375.0" y="290" text-anchor="middle" font-size="13">1800대</text>
+<rect x="432.7" y="246.0" width="24" height="24.0" rx="2" fill="#5aa6cc"/><text x="444.7" y="240.0" text-anchor="middle" font-size="11">1.5</text>
+<rect x="458.7" y="255.6" width="24" height="14.4" rx="2" fill="#e0a04a"/><text x="470.7" y="249.6" text-anchor="middle" font-size="11">0.9</text>
+<rect x="484.7" y="257.2" width="24" height="12.8" rx="2" fill="#e07a72"/><text x="496.7" y="251.2" text-anchor="middle" font-size="11">0.8</text>
+<text class="quiet" x="470.7" y="290" text-anchor="middle" font-size="13">2000대</text>
+<rect x="528.4" y="252.4" width="24" height="17.6" rx="2" fill="#5aa6cc"/><text x="540.4" y="246.4" text-anchor="middle" font-size="11">1.1</text>
+<rect x="554.4" y="262.0" width="24" height="8.0" rx="2" fill="#e0a04a"/><text x="566.4" y="256.0" text-anchor="middle" font-size="11">0.5</text>
+<rect x="580.4" y="262.0" width="24" height="8.0" rx="2" fill="#e07a72"/><text x="592.4" y="256.0" text-anchor="middle" font-size="11">0.5</text>
+<text class="quiet" x="566.4" y="290" text-anchor="middle" font-size="13">2200대</text>
+<rect x="624.1" y="262.0" width="24" height="8.0" rx="2" fill="#5aa6cc"/><text x="636.1" y="256.0" text-anchor="middle" font-size="11">0.5</text>
+<rect x="650.1" y="266.8" width="24" height="3.2" rx="2" fill="#e0a04a"/><text x="662.1" y="260.8" text-anchor="middle" font-size="11">0.2</text>
+<rect x="676.1" y="262.0" width="24" height="8.0" rx="2" fill="#e07a72"/><text x="688.1" y="256.0" text-anchor="middle" font-size="11">0.5</text>
+<text class="quiet" x="662.1" y="290" text-anchor="middle" font-size="13">2400+</text>
+<text class="quiet" x="375" y="310" text-anchor="middle" font-size="13">래더 MMR</text>
+<rect x="40" y="322" width="12" height="12" rx="2" fill="#5aa6cc"/><text x="58" y="332" font-size="13">미네랄이 남은 채 늦음</text>
+<rect x="40" y="344" width="12" height="12" rx="2" fill="#e0a04a"/><text x="58" y="354" font-size="13">채취량이나 일꾼이 부족해서 늦음</text>
+<rect x="40" y="366" width="12" height="12" rx="2" fill="#e07a72"/><text x="58" y="376" font-size="13">유닛을 잃거나 공격받은 뒤 늦음</text>
+</svg>
+      <figcaption>오프닝 단계 100개 중 이유별로 5초 이상 늦은 단계 수. 래더 1대1 11,110판.</figcaption>
+    </figure>
+
+    <h2>새 빌드 오더 탭</h2>
+    <p>래더 게임 하나로 단계별로 보여드리겠습니다:</p>
+    <div class="gal" data-gal>
+      <div class="gal-bar"><span class="gal-count"><b>1</b> / 5</span><div class="gal-dots"><button type="button" aria-label="1단계"></button><button type="button" aria-label="2단계"></button><button type="button" aria-label="3단계"></button><button type="button" aria-label="4단계"></button><button type="button" aria-label="5단계"></button></div><span class="gal-nav"><button type="button" class="gal-prev" aria-label="이전 단계" disabled>←</button><button type="button" class="gal-next">다음 →</button></span></div>
+      <div class="gal-track" tabindex="0" aria-label="새 빌드 오더 탭, 단계별 안내">
+        <figure class="gal-slide"><figcaption><b>1</b>래더 게임 하나를 프로게이머와 비교합니다. 빨간 단계는 늦은 단계입니다.</figcaption><img src="tab-1.webp" alt="래더 게임 하나를 프로게이머와 비교합니다. 빨간 단계는 늦은 단계입니다."></figure>
+        <figure class="gal-slide"><figcaption><b>2</b>늦은 단계를 누르면 이유가 보입니다. 스포닝 풀은 미네랄 240이 남은 채로 늦었습니다.</figcaption><img src="tab-2.webp" alt="늦은 단계를 누르면 이유가 보입니다. 스포닝 풀은 미네랄 240이 남은 채로 늦었습니다." loading="lazy"></figure>
+        <figure class="gal-slide"><figcaption><b>3</b>내 평소 타이밍으로 바꾸면 내 게임들과 비교합니다.</figcaption><img src="tab-3.webp" alt="내 평소 타이밍으로 바꾸면 내 게임들과 비교합니다." loading="lazy"></figure>
+        <figure class="gal-slide"><figcaption><b>4</b>이제 첫 뮤탈이 평소보다 7초 늦습니다. 그 전에 저글링 8기와 오버로드를 잃었습니다.</figcaption><img src="tab-4.webp" alt="이제 첫 뮤탈이 평소보다 7초 늦습니다. 그 전에 저글링 8기와 오버로드를 잃었습니다." loading="lazy"></figure>
+        <figure class="gal-slide"><figcaption><b>5</b>아래는 상대의 대응입니다. 마우스를 올리면 무엇에 대한 대응인지 보입니다. 이 미사일 터렛은 5:51부터 6:10까지 지어졌고, 내 뮤탈에 대한 대응입니다.</figcaption><img src="tab-5.webp" alt="아래는 상대의 대응입니다. 마우스를 올리면 무엇에 대한 대응인지 보입니다. 이 미사일 터렛은 5:51부터 6:10까지 지어졌고, 내 뮤탈에 대한 대응입니다." loading="lazy"></figure>
+      </div>
+    </div>
+    <script>
+    document.querySelectorAll('[data-gal]').forEach(g=>{
+      const t=g.querySelector('.gal-track'),n=t.children.length,dots=[...g.querySelectorAll('.gal-dots button')],prev=g.querySelector('.gal-prev'),next=g.querySelector('.gal-next'),count=g.querySelector('.gal-count b');
+      let cur=0,tm;
+      const show=()=>{count.textContent=cur+1;prev.disabled=cur===0;next.disabled=cur===n-1;dots.forEach((d,k)=>d.classList.toggle('is-on',k===cur))};
+      const go=i=>{cur=Math.max(0,Math.min(n-1,i));t.scrollTo({left:cur*t.clientWidth,behavior:'smooth'});show()};
+      prev.onclick=()=>go(cur-1);next.onclick=()=>go(cur+1);dots.forEach((d,k)=>d.onclick=()=>go(k));
+      t.addEventListener('scroll',()=>{clearTimeout(tm);tm=setTimeout(()=>{cur=Math.round(t.scrollLeft/t.clientWidth);show()},120)});
+      t.addEventListener('keydown',e=>{if(e.key==='ArrowRight')go(cur+1);if(e.key==='ArrowLeft')go(cur-1)});show();
+    });
+    </script>
+
+    <h2>솔직하게 말씀드리면</h2>
+    <ul>
+      <li>아직 베타이고, 주로 1대1용입니다.</li>
+      <li>늦은 단계 5개 중 1개 정도는 이유가 없고, 틀린 이유도 있을 겁니다.</li>
+      <li>드문 빌드는 아직 프로게이머 구간이 없습니다.</li>
+    </ul>
+    <p>개선은 계속되지만 여러분의 피드백이 필요합니다. 이상해 보이는 게 있으면 리플레이를 보내 주세요.</p>
+    <p>그리고 시작하게 해 주신 yupi님, 감사합니다 👍</p>
+
+    <section class="look-first" aria-labelledby="look-first">
+      <h2 id="look-first">설치 전에 먼저 둘러보세요</h2>
+      <p>가입할 것은 없습니다. 먼저 보고 싶다면:</p>
+      <div class="look-cards">
+        <a class="look-card" href="../../../?lang=ko#learn"><b>어떻게 쓰는지 보기</b><span>게임이 끝난 뒤 무엇을 보여주는지 짧게 소개합니다.</span></a>
+        <a class="look-card" href="../../../?lang=ko#tour"><b>영상 투어 보기</b><span>10분짜리 영상 투어와 유튜브의 다른 영상.</span></a>
+        <a class="look-card" href="https://www.youtube.com/watch?v=p5fUvRRv-Rc"><b>설치해도 안전한가요?</b><span>screpdb가 컴퓨터에서 무엇을 하는지 설명하는 짧은 영상.</span></a>
+        <a class="look-card" href="../../../?lang=ko#news"><b>새 소식</b><span>모든 릴리스, 영상, 글을 최신순으로.</span></a>
+      </div>
+      <div class="cta">
+        <a class="btn btn-primary" href="../../../?lang=ko#install">screpdb 설치</a>
+        <a class="btn btn-ghost" href="https://github.com/marianogappa/screpdb">코드 보기</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-row">
+      <a class="logo logo-sm" href="../../../?lang=ko">screp<b>db</b></a>
+      <nav aria-label="Links">
+        <a href="https://github.com/marianogappa/screpdb">GitHub</a>
+        <a href="https://www.youtube.com/@screpdb">YouTube</a>
+        <a href="../../../?lang=ko#contact">카카오톡 ID: screpdb</a>
+        <a href="../../../?lang=ko#news">변경 기록</a>
+        <a href="https://tl.net/forum/brood-war/645718-screpdb-new-starcraft-reporting-tool">TL.net 스레드</a>
+        <a href="https://github.com/marianogappa/screpdb/issues">문제 신고</a>
+      </nav>
+      <p class="footer-k">MIT 라이선스. 제작: Mariano Gappa. StarCraft는 Blizzard Entertainment의 상표이며, screpdb는 Blizzard와 관련이 없습니다.</p>
+    </div>
+  </footer>
+</body>
+</html>
