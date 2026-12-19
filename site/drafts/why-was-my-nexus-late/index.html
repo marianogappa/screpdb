@@ -3,19 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Why was my Nexus late? · screpdb research</title>
-  <meta name="description" content="Tighter progamer timings, and a reason for each step that came late. What 11,000 ladder games say about which reasons go with MMR.">
+  <title>Build order analysis and visualisation in screpdb · screpdb research</title>
+  <meta name="description" content="Tighter progamer timings, better build names, and a reason for each step that came late.">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#090911">
   <link rel="icon" type="image/png" href="../../icon.png">
   <meta property="og:type" content="article">
-  <meta property="og:title" content="Why was my Nexus late?">
-  <meta property="og:description" content="screpdb can now tell you. Some of the reasons line up with MMR almost step by step.">
+  <meta property="og:title" content="Build order analysis and visualisation in screpdb">
+  <meta property="og:description" content="Tighter progamer timings, better build names, and a reason for each step that came late.">
   <meta property="og:image" content="https://marianogappa.github.io/screpdb/articles/why-was-my-nexus-late/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Late opening steps with unspent minerals, by ladder MMR">
+  <meta property="og:image:alt" content="screpdb v2.9.0: build order analysis and visualisation improvements, with the new Build Orders tab showing a Refinery late because the gas was stolen">
   <meta property="og:url" content="https://marianogappa.github.io/screpdb/articles/why-was-my-nexus-late/">
+  <link rel="alternate" hreflang="en" href="https://marianogappa.github.io/screpdb/articles/why-was-my-nexus-late/">
+  <link rel="alternate" hreflang="ko" href="https://marianogappa.github.io/screpdb/articles/why-was-my-nexus-late/ko/">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="https://marianogappa.github.io/screpdb/articles/why-was-my-nexus-late/og.png">
   <link rel="stylesheet" href="../../style.css">
@@ -51,139 +53,231 @@
   <main class="article">
     <header>
       <p class="eyebrow">screpdb research</p>
-      <h1>Why was my Nexus late?</h1>
-      <p class="dek">screpdb can now tell you. Some of the reasons line up with MMR almost step by step.</p>
-      <p class="byline">Mariano Gappa · December 2026 · 2 minute read</p>
+      <h1>Build order analysis and visualisation in screpdb</h1>
+      <p class="byline">Mariano Gappa · December 2026 · 4 minute read · <a href="ko/" lang="ko">한국어</a></p>
     </header>
 
-    <p>I didn't build screpdb to make anyone better at StarCraft. I just wanted to look at my replays. But the new Build Orders tab is the first part of it that tells me what to fix.</p>
-    <p>This is one of my games. Every step of my opening was late, and each one says why:</p>
-    <figure>
-      <img src="nexus.webp" alt="The new Build Orders tab: Pylon 7 seconds late, mined less. Gateway 10 seconds late, 180 minerals unspent. Core 8 seconds late, waiting for Gateway. Assimilator 37 seconds late, mined less. Nexus 16 seconds late, 2 fewer workers." loading="lazy">
-      <figcaption>Yellow is when progamers finish each building. Red is me.</figcaption>
-    </figure>
+    <p>Most people who give me feedback for screpdb are looking for ways to improve their game.</p>
+    <p>🇰🇷 yupi, from fmkorea, asked me to compare the whole build with progamers, not just the first few steps.</p>
+    <p>So I looked at what others have come up with, and realised how primitive screpdb's build order analysis was 💩</p>
 
-    <h2>The old version said my Nexus was fine</h2>
+    <h2>Things I loved in other tools</h2>
+    <p><b><a href="https://gitea.com/Moataz/CoachAI" target="_blank" rel="noopener">CoachAI</a></b>, by Moataz, coaches you while you play. Here it lists every time the Nexus stopped making Probes, and for how long.</p>
+    <figure><img src="coachai.webp" alt="CoachAI over a live game, listing three moments when worker production stopped, for 3, 3 and 4 seconds." loading="lazy"></figure>
+    <p><b><a href="https://starkraftika.com/repalyzer" target="_blank" rel="noopener">Repalyzer</a></b>, by Grast, shows how often you win with each opening, and gives you one thing to fix after each game.</p>
+    <figure><img width="720" src="repalyzer.webp" alt="Repalyzer's list of openings with games played and win rate for each." loading="lazy"><img width="720" src="repalyzer-fix.webp" alt="Repalyzer: one thing to fix, idle workers 4.2% of worker time." loading="lazy"></figure>
+    <p><b><a href="https://sagi.gg/launcher/1-2" target="_blank" rel="noopener">Sagi</a></b>, by Champian, has builds that branch on what you scout. Start a practice game and your next steps show up on screen as you play.</p>
+    <figure><img src="sagi.webp" alt="Sagi's build editor: a Forge Fast Expand that branches into different plans against 4 to 6 Pool, 9 Pool, Overpool and 12 Hatch." loading="lazy"></figure>
+    <p>Thank you all for the inspiration 🤝 I hope screpdb gives you some back.</p>
+
+    <h2>Where screpdb was 💩</h2>
+    <div class="pair">
+      <figure><img src="old.webp" alt="The old Build Orders tab: Gate Core Expand, with a very long golden range for the Nexus." loading="lazy"><figcaption>One of my games in v2.8.0.</figcaption></figure>
+      <div>
+        <p>For each step, screpdb shows when progamers usually take it: the golden bar. On time is green, late or early is red.</p>
+        <p><b>The BO name says little.</b> Half of all PvT games were a "Gate Core Expand".</p>
+        <p><b>The golden bars were too wide to be useful.</b> Any Nexus inside a 76 second window counted as on time.</p>
+      </div>
+    </div>
+
+    <h2>Four pillars</h2>
+    <p>I think good build order analysis stands on four pillars:</p>
+    <div class="habits two">
+      <div class="habit" style="--c:#5aa6cc"><b>Inference</b><span>What did the player really build?</span></div>
+      <div class="habit" style="--c:#e0a04a"><b>Naming</b><span>What would a player call it?</span></div>
+      <div class="habit" style="--c:#e07a72"><b>Insights</b><span>What should I do differently?</span></div>
+      <div class="habit" style="--c:#7cc08a"><b>Visualisation</b><span>Can I see it at a glance?</span></div>
+    </div>
+    <p>Some mistakes to avoid:</p>
+    <ul class="mistakes">
+      <li>Inference is hard! <span class="icos"><img class="ico" src="ic/P_Forge.webp" alt="Forge"><img class="ico" src="ic/P_Photon_Cannon.webp" alt="Photon Cannon"><img class="ico" src="ic/P_Nexus.webp" alt="Nexus"></span> FFE? Nope: the first Cannon went up at the enemy's base. It's a Cannon Rush Expand.</li>
+      <li>A pattern in the data isn't always an insight. Insights are full of exceptions, and every wrong one costs the tool some trust.</li>
+      <li>Too much data, too little value. Don't show me a table with every command issued in a game.</li>
+    </ul>
+    <p>So I spent a week of R&amp;D on them. This is how it went, and all of it ships in screpdb v2.9.0.</p>
+
+    <h2>Progamers get disrupted too</h2>
+    <p>The golden bars come from progamer games. But progamers react to the game, and not every odd moment is a mistake:</p>
+    <ul>
+      <li>They see a Hydralisk bust coming and add Photon Cannons.</li>
+      <li>Zerglings run by and kill Probes, so they make them again.</li>
+      <li>Zergs bank money while the Spire finishes, to make Mutalisks all at once. That isn't wasted money.</li>
+    </ul>
+    <p>So screpdb now accounts for most of these disruptions before it judges a step.</p>
+    <p>For example, it measures what each extra purchase costs. In a PvT Gate Core Expand, one extra of these before the Nexus pushes it back by:</p>
     <figure>
-      <svg viewBox="0 0 720 190" role="img" aria-label="Old range for the Nexus: 3:02 to 4:18. New range for this game: 2:53 to 3:18. My Nexus started at 3:34: inside the old range, 16 seconds after the new one.">
-<line x1="178" x2="178" y1="20" y2="150" stroke="#262a35"/><text class="quiet" x="178" y="172" text-anchor="middle" font-size="12">3:00</text><line x1="316" x2="316" y1="20" y2="150" stroke="#262a35"/><text class="quiet" x="316" y="172" text-anchor="middle" font-size="12">3:30</text><line x1="454" x2="454" y1="20" y2="150" stroke="#262a35"/><text class="quiet" x="454" y="172" text-anchor="middle" font-size="12">4:00</text><line x1="592" x2="592" y1="20" y2="150" stroke="#262a35"/><text class="quiet" x="592" y="172" text-anchor="middle" font-size="12">4:30</text>
-<text x="187" y="38" font-size="13">Old range: 3:02 to 4:18</text>
-<rect x="187" y="46" width="350" height="18" rx="9" fill="#8b93a3"/>
-<text x="146" y="100" font-size="13">New range: 2:53 to 3:18</text>
-<rect x="146" y="108" width="115" height="18" rx="9" fill="#e0a04a"/>
-<line x1="334" x2="334" y1="42" y2="132" stroke="#e07a72" stroke-width="3"/>
-<text x="344" y="122" font-size="13" font-weight="600">My Nexus: 3:34</text>
+      <svg viewBox="0 0 720 210" role="img" aria-label="How much one extra purchase before the Nexus delays it in Gate Core Expand PvT: Probe 3 seconds, Zealot 12, Pylon 14, Dragoon 16.">
+<image href="ic/P_Probe.webp" x="20" y="9" width="39" height="42"/><text x="80" y="35" font-size="15" font-weight="600">Probe</text><rect x="170" y="19" width="75" height="22" rx="3" fill="#e0a04a"/><text x="255" y="35" font-size="15">+3s</text>
+<image href="ic/P_Zealot.webp" x="28" y="59" width="25" height="42"/><text x="80" y="85" font-size="15" font-weight="600">Zealot</text><rect x="170" y="69" width="307" height="22" rx="3" fill="#e0a04a"/><text x="487" y="85" font-size="15">+12s</text>
+<image href="ic/P_Pylon.webp" x="23" y="109" width="34" height="42"/><text x="80" y="135" font-size="15" font-weight="600">Pylon</text><rect x="170" y="119" width="367" height="22" rx="3" fill="#e0a04a"/><text x="547" y="135" font-size="15">+14s</text>
+<image href="ic/P_Dragoon.webp" x="24" y="159" width="32" height="42"/><text x="80" y="185" font-size="15" font-weight="600">Dragoon</text><rect x="170" y="169" width="411" height="22" rx="3" fill="#e0a04a"/><text x="591" y="185" font-size="15">+16s</text>
 </svg>
     </figure>
-    <p>The old range was 76 seconds wide because it put every progamer game of that build together. One progamer makes an extra Dragoon first, another reacts to early pressure, and they all end up in the same range.</p>
-    <p>Now the range adjusts to what you made before that step. I skipped a Dragoon, so my Nexus should have been earlier. On the steps that used to have wide ranges, the average went from 67 seconds to 18, and about as many progamers still fit.</p>
-    <p>Those wide ranges couldn't tell a beginner from a progamer. The new ones can:</p>
+    <p>Take those costs out, and the progamer ranges get much tighter:</p>
     <figure>
-      <svg viewBox="0 0 720 366" role="img" aria-label="Steps inside the progamer range by ladder level. Old range: 83% under 1000 MMR and 80% for pros. New range: 37% and 83%.">
-<line x1="40" x2="710" y1="270.0" y2="270.0" stroke="#262a35"/><text class="quiet" x="32" y="274.0" text-anchor="end" font-size="12">0%</text>
-<line x1="40" x2="710" y1="210.0" y2="210.0" stroke="#262a35"/><text class="quiet" x="32" y="214.0" text-anchor="end" font-size="12">25%</text>
-<line x1="40" x2="710" y1="150.0" y2="150.0" stroke="#262a35"/><text class="quiet" x="32" y="154.0" text-anchor="end" font-size="12">50%</text>
-<line x1="40" x2="710" y1="90.0" y2="90.0" stroke="#262a35"/><text class="quiet" x="32" y="94.0" text-anchor="end" font-size="12">75%</text>
-<line x1="40" x2="710" y1="30.0" y2="30.0" stroke="#262a35"/><text class="quiet" x="32" y="34.0" text-anchor="end" font-size="12">100%</text>
-<rect x="48.0" y="70.8" width="31.9" height="199.2" rx="2" fill="#8b93a3"/><text x="63.9" y="64.8" text-anchor="middle" font-size="11">83</text>
-<rect x="81.9" y="181.2" width="31.9" height="88.8" rx="2" fill="#e0a04a"/><text x="97.8" y="175.2" text-anchor="middle" font-size="11">37</text>
-<text class="quiet" x="81.9" y="290" text-anchor="middle" font-size="13">Under 1000</text>
-<rect x="131.8" y="80.4" width="31.9" height="189.6" rx="2" fill="#8b93a3"/><text x="147.7" y="74.4" text-anchor="middle" font-size="11">79</text>
-<rect x="165.6" y="171.6" width="31.9" height="98.4" rx="2" fill="#e0a04a"/><text x="181.6" y="165.6" text-anchor="middle" font-size="11">41</text>
-<text class="quiet" x="165.6" y="290" text-anchor="middle" font-size="13">1000s</text>
-<rect x="215.5" y="78.0" width="31.9" height="192.0" rx="2" fill="#8b93a3"/><text x="231.4" y="72.0" text-anchor="middle" font-size="11">80</text>
-<rect x="249.4" y="121.2" width="31.9" height="148.8" rx="2" fill="#e0a04a"/><text x="265.3" y="115.2" text-anchor="middle" font-size="11">62</text>
-<text class="quiet" x="249.4" y="290" text-anchor="middle" font-size="13">1400s</text>
-<rect x="299.2" y="73.2" width="31.9" height="196.8" rx="2" fill="#8b93a3"/><text x="315.2" y="67.2" text-anchor="middle" font-size="11">82</text>
-<rect x="333.1" y="97.2" width="31.9" height="172.8" rx="2" fill="#e0a04a"/><text x="349.1" y="91.2" text-anchor="middle" font-size="11">72</text>
-<text class="quiet" x="333.1" y="290" text-anchor="middle" font-size="13">1800s</text>
-<rect x="383.0" y="70.8" width="31.9" height="199.2" rx="2" fill="#8b93a3"/><text x="398.9" y="64.8" text-anchor="middle" font-size="11">83</text>
-<rect x="416.9" y="82.8" width="31.9" height="187.2" rx="2" fill="#e0a04a"/><text x="432.8" y="76.8" text-anchor="middle" font-size="11">78</text>
-<text class="quiet" x="416.9" y="290" text-anchor="middle" font-size="13">2000s</text>
-<rect x="466.8" y="75.6" width="31.9" height="194.4" rx="2" fill="#8b93a3"/><text x="482.7" y="69.6" text-anchor="middle" font-size="11">81</text>
-<rect x="500.6" y="78.0" width="31.9" height="192.0" rx="2" fill="#e0a04a"/><text x="516.6" y="72.0" text-anchor="middle" font-size="11">80</text>
-<text class="quiet" x="500.6" y="290" text-anchor="middle" font-size="13">2200s</text>
-<rect x="550.5" y="78.0" width="31.9" height="192.0" rx="2" fill="#8b93a3"/><text x="566.4" y="72.0" text-anchor="middle" font-size="11">80</text>
-<rect x="584.4" y="70.8" width="31.9" height="199.2" rx="2" fill="#e0a04a"/><text x="600.3" y="64.8" text-anchor="middle" font-size="11">83</text>
-<text class="quiet" x="584.4" y="290" text-anchor="middle" font-size="13">2400+</text>
-<rect x="634.2" y="78.0" width="31.9" height="192.0" rx="2" fill="#8b93a3"/><text x="650.2" y="72.0" text-anchor="middle" font-size="11">80</text>
-<rect x="668.1" y="70.8" width="31.9" height="199.2" rx="2" fill="#e0a04a"/><text x="684.1" y="64.8" text-anchor="middle" font-size="11">83</text>
-<text class="quiet" x="668.1" y="290" text-anchor="middle" font-size="13">Pro</text>
-<text class="quiet" x="375" y="310" text-anchor="middle" font-size="13">ladder MMR</text>
-<rect x="40" y="322" width="12" height="12" rx="2" fill="#8b93a3"/><text x="58" y="332" font-size="13">In the old range</text>
-<rect x="40" y="344" width="12" height="12" rx="2" fill="#e0a04a"/><text x="58" y="354" font-size="13">In the new range</text>
-</svg>
-      <figcaption>Steps inside the progamer range, for steps whose old range was 20 seconds or wider.</figcaption>
+      <svg viewBox="0 0 720 334" role="img" aria-label="Width of the progamer range before and after: Academy in 1 Rax FE, TvZ 206 to 33 seconds, 2nd Gateway in Gate Core Gate, PvP 93 to 32 seconds, Nexus in 1 Gate Expand Reaver, PvT 82 to 20 seconds, Nexus in Gate Core Expand, PvT 76 to 25 seconds, Command Center in 1 Fact Expand, TvP 76 to 17 seconds, Cannon in Forge Nexus Cannon, PvZ 43 to 8 seconds.">
+<text x="190" y="19" text-anchor="end" font-size="14" font-weight="600">Academy</text><text class="quiet" x="190" y="36" text-anchor="end" font-size="12">1 Rax FE, TvZ</text>
+<rect x="200" y="6" width="464" height="14" rx="3" fill="#8b93a3"/><text x="670" y="18" font-size="12">206s</text>
+<rect x="200" y="23" width="74" height="14" rx="3" fill="#e0a04a"/><text x="281" y="35" font-size="12">33s</text>
+<text x="190" y="69" text-anchor="end" font-size="14" font-weight="600">2nd Gateway</text><text class="quiet" x="190" y="86" text-anchor="end" font-size="12">Gate Core Gate, PvP</text>
+<rect x="200" y="56" width="209" height="14" rx="3" fill="#8b93a3"/><text x="416" y="68" font-size="12">93s</text>
+<rect x="200" y="73" width="72" height="14" rx="3" fill="#e0a04a"/><text x="279" y="85" font-size="12">32s</text>
+<text x="190" y="119" text-anchor="end" font-size="14" font-weight="600">Nexus</text><text class="quiet" x="190" y="136" text-anchor="end" font-size="12">1 Gate Expand Reaver, PvT</text>
+<rect x="200" y="106" width="184" height="14" rx="3" fill="#8b93a3"/><text x="392" y="118" font-size="12">82s</text>
+<rect x="200" y="123" width="45" height="14" rx="3" fill="#e0a04a"/><text x="252" y="135" font-size="12">20s</text>
+<text x="190" y="169" text-anchor="end" font-size="14" font-weight="600">Nexus</text><text class="quiet" x="190" y="186" text-anchor="end" font-size="12">Gate Core Expand, PvT</text>
+<rect x="200" y="156" width="171" height="14" rx="3" fill="#8b93a3"/><text x="378" y="168" font-size="12">76s</text>
+<rect x="200" y="173" width="56" height="14" rx="3" fill="#e0a04a"/><text x="263" y="185" font-size="12">25s</text>
+<text x="190" y="219" text-anchor="end" font-size="14" font-weight="600">Command Center</text><text class="quiet" x="190" y="236" text-anchor="end" font-size="12">1 Fact Expand, TvP</text>
+<rect x="200" y="206" width="171" height="14" rx="3" fill="#8b93a3"/><text x="378" y="218" font-size="12">76s</text>
+<rect x="200" y="223" width="38" height="14" rx="3" fill="#e0a04a"/><text x="245" y="235" font-size="12">17s</text>
+<text x="190" y="269" text-anchor="end" font-size="14" font-weight="600">Cannon</text><text class="quiet" x="190" y="286" text-anchor="end" font-size="12">Forge Nexus Cannon, PvZ</text>
+<rect x="200" y="256" width="97" height="14" rx="3" fill="#8b93a3"/><text x="304" y="268" font-size="12">43s</text>
+<rect x="200" y="273" width="18" height="14" rx="3" fill="#e0a04a"/><text x="225" y="285" font-size="12">8s</text>
+<rect x="200" y="314" width="12" height="12" rx="2" fill="#8b93a3"/><text x="218" y="325" font-size="13">Before</text><rect x="290" y="314" width="12" height="12" rx="2" fill="#e0a04a"/><text x="308" y="325" font-size="13">v2.9.0</text></svg>
+      <figcaption>Width of the progamer range for six steps. Across all 53 wide ones, the average went from 67 to 18 seconds, and about as many progamers still fit.</figcaption>
     </figure>
+    <p>That pays off twice. A tight range can tell you a step was late. And once every delay has a price, <b>screpdb can tell you what caused it.</b></p>
 
-    <h2>The reasons that go with MMR</h2>
-    <p>Then I counted why opening steps came late at each level:</p>
+    <h2>Better names</h2>
+    <p>Some names covered far too many games. "9 Overpool" alone was 1 in 4 Zerg games. So I split them by what was built next:</p>
     <figure>
-      <svg viewBox="0 0 720 388" role="img" aria-label="Share of opening steps that came late, by reason and ladder level. Unspent minerals falls from 13.0% under 1000 MMR to 1.0% for pros, mining less from 9.1% to 0.4%, and losses stay near 1% or below.">
-<line x1="40" x2="710" y1="270.0" y2="270.0" stroke="#262a35"/><text class="quiet" x="32" y="274.0" text-anchor="end" font-size="12">0%</text>
-<line x1="40" x2="710" y1="190.0" y2="190.0" stroke="#262a35"/><text class="quiet" x="32" y="194.0" text-anchor="end" font-size="12">5%</text>
-<line x1="40" x2="710" y1="110.0" y2="110.0" stroke="#262a35"/><text class="quiet" x="32" y="114.0" text-anchor="end" font-size="12">10%</text>
-<line x1="40" x2="710" y1="30.0" y2="30.0" stroke="#262a35"/><text class="quiet" x="32" y="34.0" text-anchor="end" font-size="12">15%</text>
-<rect x="48.0" y="62.0" width="20.6" height="208.0" rx="2" fill="#5aa6cc"/><text x="58.3" y="56.0" text-anchor="middle" font-size="11">13</text>
-<rect x="70.6" y="124.4" width="20.6" height="145.6" rx="2" fill="#e0a04a"/><text x="80.9" y="118.4" text-anchor="middle" font-size="11">9.1</text>
-<rect x="93.2" y="262.0" width="20.6" height="8.0" rx="2" fill="#e07a72"/><text x="103.5" y="256.0" text-anchor="middle" font-size="11">0.5</text>
-<text class="quiet" x="81.9" y="290" text-anchor="middle" font-size="13">Under 1000</text>
-<rect x="131.8" y="130.8" width="20.6" height="139.2" rx="2" fill="#5aa6cc"/><text x="142.0" y="124.8" text-anchor="middle" font-size="11">8.7</text>
-<rect x="154.3" y="158.0" width="20.6" height="112.0" rx="2" fill="#e0a04a"/><text x="164.6" y="152.0" text-anchor="middle" font-size="11">7.0</text>
-<rect x="176.9" y="255.6" width="20.6" height="14.4" rx="2" fill="#e07a72"/><text x="187.2" y="249.6" text-anchor="middle" font-size="11">0.9</text>
-<text class="quiet" x="165.6" y="290" text-anchor="middle" font-size="13">1000s</text>
-<rect x="215.5" y="196.4" width="20.6" height="73.6" rx="2" fill="#5aa6cc"/><text x="225.8" y="190.4" text-anchor="middle" font-size="11">4.6</text>
-<rect x="238.1" y="217.2" width="20.6" height="52.8" rx="2" fill="#e0a04a"/><text x="248.4" y="211.2" text-anchor="middle" font-size="11">3.3</text>
-<rect x="260.7" y="249.2" width="20.6" height="20.8" rx="2" fill="#e07a72"/><text x="271.0" y="243.2" text-anchor="middle" font-size="11">1.3</text>
-<text class="quiet" x="249.4" y="290" text-anchor="middle" font-size="13">1400s</text>
-<rect x="299.2" y="233.2" width="20.6" height="36.8" rx="2" fill="#5aa6cc"/><text x="309.5" y="227.2" text-anchor="middle" font-size="11">2.3</text>
-<rect x="321.8" y="250.8" width="20.6" height="19.2" rx="2" fill="#e0a04a"/><text x="332.1" y="244.8" text-anchor="middle" font-size="11">1.2</text>
-<rect x="344.4" y="254.0" width="20.6" height="16.0" rx="2" fill="#e07a72"/><text x="354.7" y="248.0" text-anchor="middle" font-size="11">1.0</text>
-<text class="quiet" x="333.1" y="290" text-anchor="middle" font-size="13">1800s</text>
-<rect x="383.0" y="246.0" width="20.6" height="24.0" rx="2" fill="#5aa6cc"/><text x="393.3" y="240.0" text-anchor="middle" font-size="11">1.5</text>
-<rect x="405.6" y="255.6" width="20.6" height="14.4" rx="2" fill="#e0a04a"/><text x="415.9" y="249.6" text-anchor="middle" font-size="11">0.9</text>
-<rect x="428.2" y="257.2" width="20.6" height="12.8" rx="2" fill="#e07a72"/><text x="438.5" y="251.2" text-anchor="middle" font-size="11">0.8</text>
-<text class="quiet" x="416.9" y="290" text-anchor="middle" font-size="13">2000s</text>
-<rect x="466.8" y="252.4" width="20.6" height="17.6" rx="2" fill="#5aa6cc"/><text x="477.0" y="246.4" text-anchor="middle" font-size="11">1.1</text>
-<rect x="489.3" y="262.0" width="20.6" height="8.0" rx="2" fill="#e0a04a"/><text x="499.6" y="256.0" text-anchor="middle" font-size="11">0.5</text>
-<rect x="511.9" y="262.0" width="20.6" height="8.0" rx="2" fill="#e07a72"/><text x="522.2" y="256.0" text-anchor="middle" font-size="11">0.5</text>
-<text class="quiet" x="500.6" y="290" text-anchor="middle" font-size="13">2200s</text>
-<rect x="550.5" y="262.0" width="20.6" height="8.0" rx="2" fill="#5aa6cc"/><text x="560.8" y="256.0" text-anchor="middle" font-size="11">0.5</text>
-<rect x="573.1" y="266.8" width="20.6" height="3.2" rx="2" fill="#e0a04a"/><text x="583.4" y="260.8" text-anchor="middle" font-size="11">0.2</text>
-<rect x="595.7" y="262.0" width="20.6" height="8.0" rx="2" fill="#e07a72"/><text x="606.0" y="256.0" text-anchor="middle" font-size="11">0.5</text>
-<text class="quiet" x="584.4" y="290" text-anchor="middle" font-size="13">2400+</text>
-<rect x="634.2" y="254.0" width="20.6" height="16.0" rx="2" fill="#5aa6cc"/><text x="644.5" y="248.0" text-anchor="middle" font-size="11">1.0</text>
-<rect x="656.8" y="263.6" width="20.6" height="6.4" rx="2" fill="#e0a04a"/><text x="667.1" y="257.6" text-anchor="middle" font-size="11">0.4</text>
-<rect x="679.4" y="263.6" width="20.6" height="6.4" rx="2" fill="#e07a72"/><text x="689.7" y="257.6" text-anchor="middle" font-size="11">0.4</text>
-<text class="quiet" x="668.1" y="290" text-anchor="middle" font-size="13">Pro</text>
+      <svg viewBox="0 0 720 530" role="img" aria-label="9 Overpool, 3,258 games, split by what came next. Gas first, then a Spire: 1 Hatch Muta, 241 games. A Hatchery, then a Spire: 2 Hatch Muta, 221. A 3rd Hatchery, then a Spire: 3 Hatch Muta, 799. A 3rd Hatchery, then a Hydralisk Den: 3 Hatch Hydra, 606. More Hatcheries before Hydralisks: 4 Hatch Hydra, 124, and 5 Hatch Hydra, 419. 848 games are in rare branches or show no plan, and stay Overpool.">
+<path d="M90 200 C125.0 200 125.0 40 160 40" fill="none" stroke="#8b93a3" stroke-width="2"/>
+<path d="M90 200 C125.0 200 125.0 200 160 200" fill="none" stroke="#8b93a3" stroke-width="2"/>
+<path d="M220 40 C255.0 40 255.0 40 290 40" fill="none" stroke="#8b93a3" stroke-width="2"/>
+<path d="M220 200 C255.0 200 255.0 120 290 120" fill="none" stroke="#8b93a3" stroke-width="2"/>
+<path d="M220 200 C255.0 200 255.0 320 290 320" fill="none" stroke="#8b93a3" stroke-width="2"/>
+<path d="M350 320 C385.0 320 385.0 200 420 200" fill="none" stroke="#8b93a3" stroke-width="2"/>
+<path d="M350 320 C385.0 320 385.0 280 420 280" fill="none" stroke="#8b93a3" stroke-width="2"/>
+<path d="M350 320 C385.0 320 385.0 395 420 395" fill="none" stroke="#8b93a3" stroke-width="2"/>
+<path d="M350 40 C441.0 40 441.0 40 532 40" fill="none" stroke="#8b93a3" stroke-width="2"/>
+<path d="M350 120 C441.0 120 441.0 120 532 120" fill="none" stroke="#8b93a3" stroke-width="2"/>
+<path d="M480 200 C506.0 200 506.0 200 532 200" fill="none" stroke="#8b93a3" stroke-width="2"/>
+<path d="M480 280 C506.0 280 506.0 280 532 280" fill="none" stroke="#8b93a3" stroke-width="2"/>
+<path d="M480 395 C506.0 395 506.0 360 532 360" fill="none" stroke="#8b93a3" stroke-width="2"/>
+<path d="M480 395 C506.0 395 506.0 430 532 430" fill="none" stroke="#8b93a3" stroke-width="2"/>
+<path d="M90 200 C311.0 200 311.0 495 532 495" fill="none" stroke="#3a4152" stroke-width="2" stroke-dasharray="4 5"/>
+<image href="ic/Z_Extractor.webp" x="169" y="16" width="42" height="40"/><text class="quiet" x="190" y="70" text-anchor="middle" font-size="12">Gas</text>
+<image href="ic/Z_Hatchery.webp" x="162" y="176" width="56" height="40"/><text class="quiet" x="190" y="230" text-anchor="middle" font-size="12">Hatchery</text>
+<image href="ic/Z_Spire.webp" x="306" y="16" width="27" height="40"/><text class="quiet" x="320" y="70" text-anchor="middle" font-size="12">Spire</text>
+<image href="ic/Z_Spire.webp" x="306" y="96" width="27" height="40"/><text class="quiet" x="320" y="150" text-anchor="middle" font-size="12">Spire</text>
+<image href="ic/Z_Hatchery.webp" x="292" y="296" width="56" height="40"/><text class="quiet" x="320" y="350" text-anchor="middle" font-size="12">3rd Hatchery</text>
+<image href="ic/Z_Spire.webp" x="436" y="176" width="27" height="40"/><text class="quiet" x="450" y="230" text-anchor="middle" font-size="12">Spire</text>
+<image href="ic/Z_Hydralisk_Den.webp" x="427" y="256" width="45" height="40"/><text class="quiet" x="450" y="310" text-anchor="middle" font-size="12">Hydra Den</text>
+<image href="ic/Z_Hatchery.webp" x="422" y="371" width="56" height="40"/><text class="quiet" x="450" y="425" text-anchor="middle" font-size="12">More Hatcheries</text>
+<image href="ic/Z_Spawning_Pool.webp" x="24" y="161" width="71" height="50"/><text x="60" y="230" text-anchor="middle" font-size="15" font-weight="700">9 Overpool</text><text class="quiet" x="60" y="248" text-anchor="middle" font-size="12">3,258 games</text>
+<text x="540" y="36" font-size="15" font-weight="700">1 Hatch Muta</text><rect x="540" y="45" width="19" height="9" rx="2" fill="#e0a04a"/><text class="quiet" x="565" y="54" font-size="12">241</text>
+<text x="540" y="116" font-size="15" font-weight="700">2 Hatch Muta</text><rect x="540" y="125" width="18" height="9" rx="2" fill="#e0a04a"/><text class="quiet" x="564" y="134" font-size="12">221</text>
+<text x="540" y="196" font-size="15" font-weight="700">3 Hatch Muta</text><rect x="540" y="205" width="64" height="9" rx="2" fill="#e0a04a"/><text class="quiet" x="610" y="214" font-size="12">799</text>
+<text x="540" y="276" font-size="15" font-weight="700">3 Hatch Hydra</text><rect x="540" y="285" width="48" height="9" rx="2" fill="#e0a04a"/><text class="quiet" x="594" y="294" font-size="12">606</text>
+<text x="540" y="356" font-size="15" font-weight="700">4 Hatch Hydra</text><rect x="540" y="365" width="10" height="9" rx="2" fill="#e0a04a"/><text class="quiet" x="556" y="374" font-size="12">124</text>
+<text x="540" y="426" font-size="15" font-weight="700">5 Hatch Hydra</text><rect x="540" y="435" width="34" height="9" rx="2" fill="#e0a04a"/><text class="quiet" x="580" y="444" font-size="12">419</text>
+<text x="540" y="491" font-size="15" font-weight="700" class="quiet">Overpool</text><rect x="540" y="500" width="68" height="9" rx="2" fill="#3a4152"/><text class="quiet" x="614" y="509" font-size="12">848</text>
+<text class="quiet" x="540" y="525" font-size="12">rare branches or no plan</text>
+</svg>
+      <figcaption>Zerg ladder games that opened with 9 Overpool, split by what came next.</figcaption>
+    </figure>
+    <p>Then I checked what players already call each branch, and used their words. A number in a name is a promise: 19 Nexus means the Nexus went down at 19 supply.</p>
+    <table class="renames">
+      <thead><tr><th>Before</th><th>Now</th></tr></thead>
+      <tbody>
+        <tr><td>9 Overpool</td><td><span class="bo">Overpool into 3 Hatch Muta</span><span class="bo">Overpool into 3 Hatch Hydra</span><span class="more">…</span></td></tr>
+        <tr><td>Gate Core Expand</td><td><span class="bo">17 Nexus</span><span class="bo">18 Nexus</span><span class="more">…</span><span class="bo">23 Nexus</span></td></tr>
+        <tr><td>CC First</td><td><span class="bo">13 CC</span><span class="bo">14 CC</span></td></tr>
+        <tr><td>Rax CC Academy</td><td><span class="bo">15 CC Academy</span><span class="more">…</span><span class="bo">20 CC Academy</span></td></tr>
+        <tr><td>2 Gate</td><td><span class="bo">9/9 Gate</span><span class="bo">10/12 Gate</span></td></tr>
+        <tr><td>Forge Nexus Cannon</td><td><span class="bo">FFE (Nexus first)</span></td></tr>
+        <tr><td>2 Starport Wraith</td><td><span class="bo">2 Port Wraith</span></td></tr>
+      </tbody>
+    </table>
+
+    <h2>Why was it late?</h2>
+    <p>Most late steps now come with a reason:</p>
+    <div class="whys">
+      <figure><img src="why-minerals.webp" alt="Spawning Pool 8 seconds late, 240 minerals unspent" loading="lazy"></figure>
+      <figure><img src="why-workers.webp" alt="Nexus 16 seconds late, 2 fewer workers" loading="lazy"></figure>
+      <figure><img src="why-gas.webp" alt="Lair 19 seconds late, short of gas for 33 seconds" loading="lazy"></figure>
+      <figure><img src="why-extra.webp" alt="Nexus 16 seconds late, extra Dragoon" loading="lazy"></figure>
+      <figure><img src="why-steal.webp" alt="Refinery 11 seconds late, gas stolen" loading="lazy"></figure>
+      <figure><img src="why-lost.webp" alt="Tank 37 seconds late, 5 SCVs lost" loading="lazy"></figure>
+    </div>
+    <p>Do these reasons mean anything? Unspent minerals and missing workers fade as MMR goes up. Losing units doesn't:</p>
+    <figure>
+      <svg viewBox="0 0 720 388" role="img" aria-label="Share of opening steps that came late, by reason and ladder MMR. Unspent minerals falls from 13% under 1000 MMR to 0.5% at 2400 and up, mining less from 9.1% to 0.2%, and losses stay near 1% or below.">
+<line x1="40" x2="710" y1="270" y2="270" stroke="#262a35"/><text class="quiet" x="32" y="274" text-anchor="end" font-size="12">0%</text>
+<line x1="40" x2="710" y1="190" y2="190" stroke="#262a35"/><text class="quiet" x="32" y="194" text-anchor="end" font-size="12">5%</text>
+<line x1="40" x2="710" y1="110" y2="110" stroke="#262a35"/><text class="quiet" x="32" y="114" text-anchor="end" font-size="12">10%</text>
+<line x1="40" x2="710" y1="30" y2="30" stroke="#262a35"/><text class="quiet" x="32" y="34" text-anchor="end" font-size="12">15%</text>
+<rect x="49.9" y="62.0" width="24" height="208.0" rx="2" fill="#5aa6cc"/><text x="61.9" y="56.0" text-anchor="middle" font-size="11">13</text>
+<rect x="75.9" y="124.4" width="24" height="145.6" rx="2" fill="#e0a04a"/><text x="87.9" y="118.4" text-anchor="middle" font-size="11">9.1</text>
+<rect x="101.9" y="262.0" width="24" height="8.0" rx="2" fill="#e07a72"/><text x="113.9" y="256.0" text-anchor="middle" font-size="11">0.5</text>
+<text class="quiet" x="87.9" y="290" text-anchor="middle" font-size="13">Under 1000</text>
+<rect x="145.6" y="130.8" width="24" height="139.2" rx="2" fill="#5aa6cc"/><text x="157.6" y="124.8" text-anchor="middle" font-size="11">8.7</text>
+<rect x="171.6" y="158.0" width="24" height="112.0" rx="2" fill="#e0a04a"/><text x="183.6" y="152.0" text-anchor="middle" font-size="11">7</text>
+<rect x="197.6" y="255.6" width="24" height="14.4" rx="2" fill="#e07a72"/><text x="209.6" y="249.6" text-anchor="middle" font-size="11">0.9</text>
+<text class="quiet" x="183.6" y="290" text-anchor="middle" font-size="13">1000s</text>
+<rect x="241.3" y="196.4" width="24" height="73.6" rx="2" fill="#5aa6cc"/><text x="253.3" y="190.4" text-anchor="middle" font-size="11">4.6</text>
+<rect x="267.3" y="217.2" width="24" height="52.8" rx="2" fill="#e0a04a"/><text x="279.3" y="211.2" text-anchor="middle" font-size="11">3.3</text>
+<rect x="293.3" y="249.2" width="24" height="20.8" rx="2" fill="#e07a72"/><text x="305.3" y="243.2" text-anchor="middle" font-size="11">1.3</text>
+<text class="quiet" x="279.3" y="290" text-anchor="middle" font-size="13">1400s</text>
+<rect x="337.0" y="233.2" width="24" height="36.8" rx="2" fill="#5aa6cc"/><text x="349.0" y="227.2" text-anchor="middle" font-size="11">2.3</text>
+<rect x="363.0" y="250.8" width="24" height="19.2" rx="2" fill="#e0a04a"/><text x="375.0" y="244.8" text-anchor="middle" font-size="11">1.2</text>
+<rect x="389.0" y="254.0" width="24" height="16.0" rx="2" fill="#e07a72"/><text x="401.0" y="248.0" text-anchor="middle" font-size="11">1</text>
+<text class="quiet" x="375.0" y="290" text-anchor="middle" font-size="13">1800s</text>
+<rect x="432.7" y="246.0" width="24" height="24.0" rx="2" fill="#5aa6cc"/><text x="444.7" y="240.0" text-anchor="middle" font-size="11">1.5</text>
+<rect x="458.7" y="255.6" width="24" height="14.4" rx="2" fill="#e0a04a"/><text x="470.7" y="249.6" text-anchor="middle" font-size="11">0.9</text>
+<rect x="484.7" y="257.2" width="24" height="12.8" rx="2" fill="#e07a72"/><text x="496.7" y="251.2" text-anchor="middle" font-size="11">0.8</text>
+<text class="quiet" x="470.7" y="290" text-anchor="middle" font-size="13">2000s</text>
+<rect x="528.4" y="252.4" width="24" height="17.6" rx="2" fill="#5aa6cc"/><text x="540.4" y="246.4" text-anchor="middle" font-size="11">1.1</text>
+<rect x="554.4" y="262.0" width="24" height="8.0" rx="2" fill="#e0a04a"/><text x="566.4" y="256.0" text-anchor="middle" font-size="11">0.5</text>
+<rect x="580.4" y="262.0" width="24" height="8.0" rx="2" fill="#e07a72"/><text x="592.4" y="256.0" text-anchor="middle" font-size="11">0.5</text>
+<text class="quiet" x="566.4" y="290" text-anchor="middle" font-size="13">2200s</text>
+<rect x="624.1" y="262.0" width="24" height="8.0" rx="2" fill="#5aa6cc"/><text x="636.1" y="256.0" text-anchor="middle" font-size="11">0.5</text>
+<rect x="650.1" y="266.8" width="24" height="3.2" rx="2" fill="#e0a04a"/><text x="662.1" y="260.8" text-anchor="middle" font-size="11">0.2</text>
+<rect x="676.1" y="262.0" width="24" height="8.0" rx="2" fill="#e07a72"/><text x="688.1" y="256.0" text-anchor="middle" font-size="11">0.5</text>
+<text class="quiet" x="662.1" y="290" text-anchor="middle" font-size="13">2400+</text>
 <text class="quiet" x="375" y="310" text-anchor="middle" font-size="13">ladder MMR</text>
 <rect x="40" y="322" width="12" height="12" rx="2" fill="#5aa6cc"/><text x="58" y="332" font-size="13">Late with unspent minerals</text>
 <rect x="40" y="344" width="12" height="12" rx="2" fill="#e0a04a"/><text x="58" y="354" font-size="13">Late from mining less or having fewer workers</text>
 <rect x="40" y="366" width="12" height="12" rx="2" fill="#e07a72"/><text x="58" y="376" font-size="13">Late after losing units or being attacked</text>
 </svg>
-      <figcaption>Out of every 100 opening steps, how many came 5 or more seconds late for each reason.</figcaption>
+      <figcaption>Out of every 100 opening steps, how many came 5 or more seconds late for each reason. 11,110 ladder 1v1s.</figcaption>
     </figure>
+
+    <h2>The new Build Orders tab</h2>
+    <p>Here it is on a ladder game, step by step:</p>
+    <div class="gal" data-gal>
+      <div class="gal-bar"><span class="gal-count">Step <b>1</b> of 5</span><div class="gal-dots"><button type="button" aria-label="Step 1"></button><button type="button" aria-label="Step 2"></button><button type="button" aria-label="Step 3"></button><button type="button" aria-label="Step 4"></button><button type="button" aria-label="Step 5"></button></div><span class="gal-nav"><button type="button" class="gal-prev" aria-label="Previous step" disabled>←</button><button type="button" class="gal-next">Next step →</button></span></div>
+      <div class="gal-track" tabindex="0" aria-label="The new Build Orders tab, step by step">
+        <figure class="gal-slide"><figcaption><b>1</b>One ladder game, compared with progamers. Red steps came late.</figcaption><img src="tab-1.webp" alt="One ladder game, compared with progamers. Red steps came late."></figure>
+        <figure class="gal-slide"><figcaption><b>2</b>Click a late step to see why. The Spawning Pool came late with 240 minerals unspent.</figcaption><img src="tab-2.webp" alt="Click a late step to see why. The Spawning Pool came late with 240 minerals unspent." loading="lazy"></figure>
+        <figure class="gal-slide"><figcaption><b>3</b>Switch to your usual timings to compare with your own games instead.</figcaption><img src="tab-3.webp" alt="Switch to your usual timings to compare with your own games instead." loading="lazy"></figure>
+        <figure class="gal-slide"><figcaption><b>4</b>Now the first Mutalisk is 7 seconds later than usual, after losing 8 Zerglings and an Overlord.</figcaption><img src="tab-4.webp" alt="Now the first Mutalisk is 7 seconds later than usual, after losing 8 Zerglings and an Overlord." loading="lazy"></figure>
+        <figure class="gal-slide"><figcaption><b>5</b>Below are your opponent's answers. Hover one to see what it answered: this Missile Turret went up from 5:51 to 6:10, against your Mutalisks.</figcaption><img src="tab-5.webp" alt="Below are your opponent's answers. Hover one to see what it answered: this Missile Turret went up from 5:51 to 6:10, against your Mutalisks." loading="lazy"></figure>
+      </div>
+    </div>
+    <script>
+    document.querySelectorAll('[data-gal]').forEach(g=>{
+      const t=g.querySelector('.gal-track'),n=t.children.length,dots=[...g.querySelectorAll('.gal-dots button')],prev=g.querySelector('.gal-prev'),next=g.querySelector('.gal-next'),count=g.querySelector('.gal-count b');
+      let cur=0,tm;
+      const show=()=>{count.textContent=cur+1;prev.disabled=cur===0;next.disabled=cur===n-1;dots.forEach((d,k)=>d.classList.toggle('is-on',k===cur))};
+      const go=i=>{cur=Math.max(0,Math.min(n-1,i));t.scrollTo({left:cur*t.clientWidth,behavior:'smooth'});show()};
+      prev.onclick=()=>go(cur-1);next.onclick=()=>go(cur+1);dots.forEach((d,k)=>d.onclick=()=>go(k));
+      t.addEventListener('scroll',()=>{clearTimeout(tm);tm=setTimeout(()=>{cur=Math.round(t.scrollLeft/t.clientWidth);show()},120)});
+      t.addEventListener('keydown',e=>{if(e.key==='ArrowRight')go(cur+1);if(e.key==='ArrowLeft')go(cur-1)});show();
+    });
+    </script>
+
+    <h2>Humility caveats</h2>
     <ul>
-      <li><b>Unspent minerals drop at almost every level.</b> Under 1000 MMR, 13 in 100 steps are late while the money sits there. For progamers it's 1.</li>
-      <li><b>So does mining less.</b> Usually that's missing workers, or workers that weren't mining.</li>
-      <li><b>Losing units doesn't.</b> It stays at around 1 step in 100 or less, whatever the level.</li>
+      <li>It's still beta, and mostly for 1v1.</li>
+      <li>About 1 in 5 late steps gets no reason, and some reasons will be wrong.</li>
+      <li>Rare builds don't have a progamer range yet.</li>
     </ul>
-    <p>So if your build is late, it's probably not your opponent's fault. Mine wasn't.</p>
+    <p>More improvements are coming, but I need your feedback. If something looks off, please send me the replay.</p>
+    <p>And thank you, yupi, for getting me started 👍</p>
 
-    <h2>What I don't know</h2>
-    <ul>
-      <li><b>It's beta.</b> About 1 in 5 late steps gets no reason, and some reasons will be wrong.</li>
-      <li><b>It's mostly for 1v1.</b> Team games and money maps have no progamer ranges, so you're only compared with yourself.</li>
-      <li><b>It needs StarCraft: Remastered installed.</b> screpdb plays your replay through the game's engine to see your money, workers and losses.</li>
-      <li><b>Going together isn't proof.</b> I can't promise that spending faster will raise your MMR by some amount.</li>
-    </ul>
-    <p class="note"><b>The data.</b> 11,110 ladder 1v1s from August to October 2026, about 73,000 opening steps. Only 474 of those games have a player under 1400 MMR, so trust the left side of the charts a bit less. The ranges were learned from progamer games, many of them probably in these charts. In a separate test on progamers the ranges hadn't seen, 83% of steps still fit.</p>
-
-    <h2>Thank you, yupi</h2>
-    <p>This started with yupi, from the Korean community, who wanted to see how the rest of the build compares with progamers, not just the first few steps: the natural, the third base, the first Reaver, Corsair or Observer. Thank you for the feedback and the ideas.</p>
-
-    <h2>Out now in screpdb v2.9.0</h2>
-    <p>Free, open source, and it runs on your own computer. If it gives you a reason that makes no sense, please send me the replay. That's how it gets better.</p>
     <section class="look-first" aria-labelledby="look-first">
       <h2 id="look-first">Have a look before you install</h2>
       <p>Nothing to sign up for. If you would rather see it first:</p>
