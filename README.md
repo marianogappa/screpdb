@@ -293,18 +293,18 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 
 <!-- IO-AUDIT:START -->
 ```
-2026-12-18  OK. The Build Orders tab names its first steps in the reader's language; text only, no new I/O.
+2026-12-18  OK. Build Orders milestone timings take the StarCraft engine's time for a first building or unit the replay's orders date late or miss, PvP Gate Expands with an early Gateway are timed against their own progamer games, and the progamer ranges are measured over more of the harvested games; computed in memory from engine results already stored, no new I/O.
 ```
 
 <details>
 <summary>Older I/O safety audit entries (click to expand, five most recent)</summary>
 
 ```
+2026-12-18  OK. The Build Orders tab names its first steps in the reader's language; text only, no new I/O.
 2026-12-18  OK. 3 and 4 Hatch before Pool are Zerg openers, Zerg plans count Hatcheries up to the Spire and time each one against embedded ladder ranges, losses to a rush are told as the rush, rush events say how many workers died, a Zergling rush into an empty natural counts, and timing ranges wider than a minute are not shown; computed in memory from data already loaded, no new I/O.
 2026-12-17  OK. Protoss and Terran openers are named by supply from the engine results already stored, and several build orders are renamed, and N Port builds need their Starports before a second Barracks or Factory, and 9 Pool into Speed times the Speed research; computed in memory, no new I/O.
 2026-12-17  OK. Unit composition columns open army units in the Timings tab, over the per-game timings already served. The update notice moves to the top bar and keeps the dismissed version in the browser's local storage. Frontend only, no new I/O.
 2026-12-17  OK. The Build Orders reasons show the game's own mineral and gas icons, served from images embedded in scmapanalyzer; no new I/O.
-2026-12-16  OK. The app's footer and release notes links to the website carry utm tags, so the website's analytics can tell visitors coming from the app; plain links the user clicks, the app makes no new request, no new I/O.
 ```
 
 </details>

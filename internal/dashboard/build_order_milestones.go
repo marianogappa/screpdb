@@ -11,7 +11,7 @@ import (
 )
 
 func (d *Dashboard) populateMilestonesForGameDetail(detail *workflowGameDetail) error {
-	players, err := d.dbStore.ListGameMilestones(d.ctx, detail.ReplayID, engineBases(detail.GameEvents))
+	players, err := d.dbStore.ListGameMilestones(d.ctx, detail.ReplayID, engineBases(detail.GameEvents), d.engineFirsts(detail.ReplayID))
 	if err != nil {
 		return err
 	}
@@ -165,6 +165,19 @@ func engineBases(events []workflowGameEvent) map[int64][]int {
 	}
 	for _, b := range out {
 		slices.Sort(b)
+	}
+	return out
+}
+
+// engineFirsts is when the engine saw each player's first of everything, where it ran.
+func (d *Dashboard) engineFirsts(replayID int64) map[int64]map[string]int {
+	dg, rec := d.engineDigest(replayID)
+	if dg == nil {
+		return nil
+	}
+	out := map[int64]map[string]int{}
+	for ordinal := range rec.Players {
+		out[library.PlayerID(rec.ID, uint8(ordinal))] = milestones.SeenFirsts(rec, uint8(ordinal), dg)
 	}
 	return out
 }

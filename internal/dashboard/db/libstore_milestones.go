@@ -44,8 +44,9 @@ var townHallByRace = map[library.Race]string{
 
 // ListGameMilestones times each player's matchup milestones in a 1v1, beside the progamer range, the
 // player's usual timing over their other games of the matchup, and the opponent's paired timing. bases,
-// by player, replaces the replay's own expansion times where the engine saw them.
-func (s *LibStore) ListGameMilestones(_ context.Context, replayID int64, bases map[int64][]int) ([]PlayerMilestones, error) {
+// by player, replaces the replay's own expansion times where the engine saw them, and firsts, by player, the
+// first time each thing was made.
+func (s *LibStore) ListGameMilestones(_ context.Context, replayID int64, bases map[int64][]int, firsts map[int64]map[string]int) ([]PlayerMilestones, error) {
 	r, err := s.replay(replayID)
 	if err != nil {
 		return nil, err
@@ -64,7 +65,7 @@ func (s *LibStore) ListGameMilestones(_ context.Context, replayID int64, bases m
 			defs = plan.WithHatcheries(defs)
 		}
 		comparable := line != "" || pro.Comparable(matchup, milestones.Opener(r, ordinal))
-		timings := milestones.MeasureBases(r, ordinal, defs, basesOf(r, ordinal, bases))
+		timings := milestones.MeasureSeen(r, ordinal, defs, basesOf(r, ordinal, bases), firstsOf(r, ordinal, firsts))
 		usual := s.usualMilestones(r.Players[i].Key, replayID, matchup, line, defs, timings)
 		pm := PlayerMilestones{PlayerID: r.PlayerID(ordinal), Matchup: matchup, Line: line}
 		seconds := map[string]int{}
@@ -119,6 +120,13 @@ func basesOf(r *library.Replay, ordinal uint8, bases map[int64][]int) []int {
 		return b
 	}
 	return milestones.ExpansionSeconds(r, ordinal)
+}
+
+func firstsOf(r *library.Replay, ordinal uint8, firsts map[int64]map[string]int) map[string]int {
+	if f, ok := firsts[r.PlayerID(ordinal)]; ok {
+		return f
+	}
+	return milestones.FirstSeconds(r, ordinal)
 }
 
 type usualMilestone struct {

@@ -38,7 +38,7 @@ func TestListGameMilestonesTimesBothPlayersBesideUsualAndOpponent(t *testing.T) 
 	)
 	s := newTestLibStore(t, game, tvp(250), tvp(270), tvp(290))
 
-	got, err := s.ListGameMilestones(context.Background(), game.ID, map[int64][]int{game.PlayerID(1): {230}})
+	got, err := s.ListGameMilestones(context.Background(), game.ID, map[int64][]int{game.PlayerID(1): {230}}, nil)
 	if err != nil || len(got) != 2 {
 		t.Fatalf("ListGameMilestones = %+v, %v", got, err)
 	}
@@ -69,11 +69,11 @@ func TestListGameMilestonesTimesBothPlayersBesideUsualAndOpponent(t *testing.T) 
 func TestListGameMilestonesSkipsGamesThatAreNotOneVsOne(t *testing.T) {
 	game := melee("team")
 	s := newTestLibStore(t, game)
-	got, err := s.ListGameMilestones(context.Background(), game.ID, nil)
+	got, err := s.ListGameMilestones(context.Background(), game.ID, nil, nil)
 	if err != nil || len(got) != 0 {
 		t.Errorf("ListGameMilestones = %+v, %v", got, err)
 	}
-	if _, err := s.ListGameMilestones(context.Background(), 12345, nil); err == nil {
+	if _, err := s.ListGameMilestones(context.Background(), 12345, nil, nil); err == nil {
 		t.Error("an unknown replay is an error")
 	}
 }

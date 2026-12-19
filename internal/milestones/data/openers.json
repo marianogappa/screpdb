@@ -4,6 +4,7 @@
   "bo_gate_core_expand": [{"key": "Robotics Facility"}, {"key": "Reaver", "opp": "Reaver"}, {"key": "Shuttle"}, {"key": "Forge"}, {"key": "base:3"}],
   "bo_gate_core_gate": [{"key": "Robotics Facility"}, {"key": "base:2"}, {"key": "Observer", "opp": "Dark Templar"}, {"key": "Reaver", "opp": "Reaver"}],
   "bo_gate_expand": [{"key": "Assimilator"}, {"key": "Dragoon", "opp": "Dragoon"}, {"key": "Singularity Charge (Dragoon Range)"}, {"key": "Templar Archives", "opp": "Observer"}, {"key": "base:3"}],
+  "bo_gate_expand@early Gateway": [{"key": "Assimilator"}, {"key": "Dragoon", "opp": "Dragoon"}, {"key": "Singularity Charge (Dragoon Range)"}, {"key": "Templar Archives", "opp": "Observer"}, {"key": "base:3"}],
   "bo_nexus_first": [{"key": "Forge"}, {"key": "Dragoon", "opp": "Dragoon"}, {"key": "Singularity Charge (Dragoon Range)"}, {"key": "Robotics Facility"}, {"key": "Protoss Ground Weapons"}]
  },
  "PvT": {
