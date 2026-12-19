@@ -60,13 +60,14 @@ func (p *ZergPlan) Name(matchup string, hatcheries []int) string {
 	if hasSpire && (!hasDen || spire < den) {
 		muta, madeMutas := p.first[subjMutalisk]
 		hydra, madeHydras := p.first[subjHydralisk]
-		// Against Protoss a Spire behind three or more Hatcheries is for Scourge first, so its Mutas do not name the plan.
-		scourgeFirst := before(spire) >= 3 && MatchupAdmits([]string{"PvZ"}, matchup, "1v1")
+		hydrasFirst := madeHydras && (!madeMutas || hydra < muta)
+		// Against Protoss the Spire often makes Scourge first while the Zerg drones, and its Mutas come later. They
+		// still name the plan, unless Hydras came before them: then the Spire only answered air.
+		scourgeForHydras := hydrasFirst && MatchupAdmits([]string{"PvZ"}, matchup, "1v1")
 		switch {
-		case madeMutas && !scourgeFirst:
+		case madeMutas && !scourgeForHydras:
 			return fmt.Sprintf("%d Hatch Muta", before(spire))
-		// A Spire that made no Mutalisks before the Hydras answered air, and the army it led to is Hydras.
-		case madeHydras && (!madeMutas || hydra < muta):
+		case hydrasFirst:
 			return fmt.Sprintf("%d Hatch Hydra", before(hydra))
 		}
 		// Until Mutas or Hydras show, the Spire alone does not say which plan it was.

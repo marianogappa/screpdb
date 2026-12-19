@@ -2209,7 +2209,7 @@
       {
         "replay_player_id": 1,
         "pattern_name": "Build Order: Overpool",
-        "value": "{\"expert_actuals\":[{\"second\":71,\"found\":true},{\"second\":125,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":71,\"found\":true},{\"second\":125,\"found\":true}],\"label\":\"Overpool into 3 Hatch Muta\"}"
       },
       {
         "replay_player_id": 1,
@@ -3078,7 +3078,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: Overpool",
-        "value": "{\"expert_actuals\":[{\"second\":72,\"found\":true},{\"second\":125,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":72,\"found\":true},{\"second\":125,\"found\":true}],\"label\":\"Overpool into 3 Hatch Muta\"}"
       },
       {
         "replay_player_id": 0,
@@ -3117,7 +3117,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: Overpool",
-        "value": "{\"expert_actuals\":[{\"second\":73,\"found\":true},{\"second\":127,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":73,\"found\":true},{\"second\":127,\"found\":true}],\"label\":\"Overpool into 3 Hatch Muta\"}"
       },
       {
         "replay_player_id": 0,
@@ -3156,7 +3156,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: Overpool",
-        "value": "{\"expert_actuals\":[{\"second\":72,\"found\":true},{\"second\":124,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":72,\"found\":true},{\"second\":124,\"found\":true}],\"label\":\"Overpool into 3 Hatch Muta\"}"
       },
       {
         "replay_player_id": 0,
@@ -6851,7 +6851,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: 9 Pool into Hatch",
-        "value": "{\"expert_actuals\":[{\"second\":64,\"found\":true},{\"second\":116,\"found\":true},{\"second\":128,\"found\":true}]}"
+        "value": "{\"expert_actuals\":[{\"second\":64,\"found\":true},{\"second\":116,\"found\":true},{\"second\":128,\"found\":true}],\"label\":\"9 Pool into 3 Hatch Muta\"}"
       },
       {
         "replay_player_id": 1,
