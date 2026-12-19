@@ -63,9 +63,9 @@
       var img = el("img");
       img.loading = "lazy";
       img.alt = "";
-      img.width = 320;
-      img.height = 180;
-      img.src = "https://i.ytimg.com/vi/" + id + "/mqdefault.jpg";
+      img.width = 480;
+      img.height = 270;
+      img.src = "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg";
       a.appendChild(img);
     }
     a.appendChild(el("span", null, local(video, "title")));
@@ -95,10 +95,23 @@
       body.appendChild(ul);
     } else if (group.kind === "video") {
       if (group.videos.length > 1) body.appendChild(el("h3", null, t("news.videos.n", { n: group.videos.length })));
-      var grid = el("div", "news-videos");
+      var grid = el("div", group.videos.length === 1 ? "news-videos is-single" : "news-videos");
       group.videos.forEach(function (video) { grid.appendChild(videoCard(video)); });
       body.appendChild(grid);
     } else {
+      var image = local(group, "image");
+      if (image) {
+        var cover = el("a", "news-cover");
+        cover.href = local(group, "url");
+        var img = el("img");
+        img.loading = "lazy";
+        img.alt = "";
+        img.width = 1200;
+        img.height = 630;
+        img.src = image;
+        cover.appendChild(img);
+        body.appendChild(cover);
+      }
       var h3 = el("h3");
       var link = el("a", null, local(group, "title"));
       link.href = local(group, "url");
@@ -118,7 +131,7 @@
     feed.querySelectorAll('a[href^="http"]').forEach(function (a) {
       a.target = "_blank";
       a.rel = "noopener";
-      if (!a.classList.contains("news-video")) a.classList.add("ext");
+      if (!a.classList.contains("news-video") && !a.classList.contains("news-cover")) a.classList.add("ext");
     });
   }
 

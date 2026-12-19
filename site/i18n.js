@@ -128,11 +128,19 @@ window.SCREPDB_KO = {
   "fact.local": "리플레이는 내 컴퓨터에만",
   "fact.platforms": "Windows, macOS, Linux",
   "fact.version": "{v} · Windows, macOS, Linux 지원",
+  "nav.install.v": "{v} 설치",
+  "install.title.v": "{v} 설치하기",
+  "cta.windows.v": "Windows용 {v} 다운로드",
+  "cta.install.v": "screpdb {v} 설치",
   "alt.events": "게임 이벤트: 저그 본진에 떨어지는 드랍쉽이 맵 위에서 빛나고, 옆에는 게임의 핵심 순간이 타임라인으로 정리"
 };
 
 window.SCREPDB_EN = {
   "fact.version": "{v} for Windows, macOS, Linux",
+  "nav.install.v": "Install {v}",
+  "install.title.v": "Installing {v}",
+  "cta.windows.v": "Download {v} for Windows",
+  "cta.install.v": "Install screpdb {v}",
   "copy": "Copy",
   "copied": "Copied",
   "cta.windows": "Download for Windows",
