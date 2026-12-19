@@ -50,7 +50,7 @@ window.SCREPDB_KO = {
   "nav.news": "소식",
   "news.eyebrow": "소식",
   "news.title": "새로운 소식",
-  "news.sub": "screpdb의 새 릴리스, 영상, 글을 모았습니다. 릴리스 내용은 영어로만 제공됩니다.",
+  "news.sub": "screpdb의 새 릴리스, 영상, 글을 모았습니다.",
   "news.more": "모두 보기",
   "news.foot": "개발자용 전체 변경 기록은 <a href=\"https://github.com/marianogappa/screpdb/blob/main/CHANGELOG.md\">GitHub</a>에 있습니다.",
   "news.kind.video": "영상",

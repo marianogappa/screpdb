@@ -1,5 +1,28 @@
 [
   {
+    "date": "2026-12-19",
+    "kind": "release",
+    "version": "2.9.0",
+    "title": "Build orders that say why a step came late",
+    "items": [
+      "The Build Orders tab is one timeline per player, compared with progamer timings. Click a late step to see why it came late: unspent minerals, fewer workers, units lost, or a rush.",
+      "Build orders are named the way players say them, like 17 Nexus, 3 Hatch Muta or 9/9 Gate. Progamer timings are much tighter, because extra Probes, Zealots or lost units no longer count against a step.",
+      "Game Events catch Lurkers waiting on Hold Position for a surprise attack, and the games list marks Zergling rushes.",
+      "The Korean dashboard shows progamers under their Korean names, and you can search for them by those names.",
+      "Unit counts include every Zergling and Scourge, and older games are only updated when you ask."
+    ],
+    "ko": {
+      "title": "늦은 단계마다 이유를 알려주는 빌드 오더",
+      "items": [
+        "빌드 오더 탭이 플레이어마다 하나의 타임라인으로 바뀌고, 프로게이머 타이밍과 비교해 보여줍니다. 늦은 단계를 누르면 왜 늦었는지 알려줍니다: 쓰지 않은 미네랄, 부족한 일꾼, 잃은 유닛, 또는 러시.",
+        "빌드 오더 이름을 플레이어들이 실제로 부르는 대로 바꿨습니다. 예: 17 넥서스, 3해처리 뮤탈, 9/9 게이트. 추가로 뽑은 프로브나 질럿, 잃은 유닛을 감안하기 때문에 프로게이머 타이밍 구간이 훨씬 좁아졌습니다.",
+        "게임 이벤트가 홀드로 기다렸다가 기습하는 럴커를 잡아내고, 게임 목록에 저글링 러시가 표시됩니다.",
+        "한국어 대시보드에서 프로게이머가 한국 이름으로 표시되고, 한국 이름으로 검색할 수도 있습니다.",
+        "유닛 수에 모든 저글링과 스커지가 포함되고, 예전 게임은 요청할 때만 업데이트됩니다."
+      ]
+    }
+  },
+  {
     "date": "2026-12-09",
     "kind": "release",
     "version": "2.8.0",
