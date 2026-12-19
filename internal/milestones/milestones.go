@@ -166,10 +166,14 @@ func MeasureDefs(r *library.Replay, ordinal uint8, defs []Milestone) map[string]
 
 // MeasureBases times the milestones with the expansions given, in order, in place of the replay's own.
 func MeasureBases(r *library.Replay, ordinal uint8, defs []Milestone, bases []int) map[string]Timing {
+	return MeasureSeen(r, ordinal, defs, bases, FirstSeconds(r, ordinal))
+}
+
+// MeasureSeen times the milestones with the expansions and first timings given in place of the replay's own.
+func MeasureSeen(r *library.Replay, ordinal uint8, defs []Milestone, bases []int, firsts map[string]int) map[string]Timing {
 	if len(defs) == 0 {
 		return nil
 	}
-	firsts := FirstSeconds(r, ordinal)
 	var hatcheries []int
 	if slices.ContainsFunc(defs, func(m Milestone) bool { return m.Kind == KindHatchery }) {
 		hatcheries = HatcherySeconds(r, ordinal)

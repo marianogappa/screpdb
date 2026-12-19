@@ -1,11 +1,13 @@
 // pro-milestones measures internal/milestones over the aurora-ID-labelled progamer corpus and writes the
 // progamer ranges the Build Orders tab compares milestones against. It loads the corpus with the
 // production loader and measures with milestones.Measure, so pros are timed exactly as players are.
+// Leave out harvests picked by game length or theme, such as harvest-2026-11-long: they skew every range.
+// harvest-pvp-early-gate holds only PvP Gate Expands with an early Gateway, to give that line enough games.
 //
 // Usage:
 //
 //	go run ./scripts/pro-milestones \
-//	  -harvest ~/Code/go/src/github.com/marianogappa/screpharvest/harvest \
+//	  -harvest ~/Code/go/src/github.com/marianogappa/screpharvest/harvest,~/Code/go/src/github.com/marianogappa/screpharvest/harvest-2026-10,~/Code/go/src/github.com/marianogappa/screpharvest/harvest-pvp-early-gate \
 //	  -corpus  ~/Code/go/src/github.com/marianogappa/scfingerprint/corpus \
 //	  -workdir /tmp/pro-milestones \
 //	  -out internal/milestones/data/pro_ranges.json
@@ -20,7 +22,9 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -38,7 +42,7 @@ import (
 )
 
 func main() {
-	harvestDir := flag.String("harvest", "", "screpharvest harvest dir")
+	harvestDirs := flag.String("harvest", "", "screpharvest harvest dirs, comma separated")
 	corpusDir := flag.String("corpus", "", "scfingerprint corpus dir")
 	workdir := flag.String("workdir", "", "scratch dir for staged reps")
 	doStage := flag.Bool("stage", true, "copy pro .rep files into <workdir>/staged")
@@ -47,7 +51,7 @@ func main() {
 	bwdata := flag.String("bwdata", "", "extracted StarCraft data dir, for the engine pass behind the drift baselines")
 	digestsPath := flag.String("digests", procorpus.DefaultDigestsPath(), "engine digest cache, shared with the other corpus scripts")
 	flag.Parse()
-	if *harvestDir == "" || *corpusDir == "" || *workdir == "" {
+	if *harvestDirs == "" || *corpusDir == "" || *workdir == "" {
 		flag.Usage()
 		os.Exit(2)
 	}
@@ -55,19 +59,29 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	sides, err := procorpus.LabelCorpus(*harvestDir, registry, 240)
-	if err != nil {
-		log.Fatal(err)
-	}
-	byMatch := procorpus.GroupByMatch(sides)
 	stagedDir := filepath.Join(*workdir, "staged")
 	if err := os.MkdirAll(stagedDir, 0o755); err != nil {
 		log.Fatal(err)
 	}
-	if *doStage {
-		staged, missing := procorpus.Stage(*harvestDir, stagedDir, byMatch)
-		log.Printf("staged %d replay files (%d not on disk)", staged, missing)
+	var sides []procorpus.ProSide
+	seen := map[string]bool{}
+	for _, dir := range strings.Split(*harvestDirs, ",") {
+		dirSides, err := procorpus.LabelCorpus(dir, registry, 240)
+		if err != nil {
+			log.Fatal(err)
+		}
+		dirSides = slices.DeleteFunc(dirSides, func(s procorpus.ProSide) bool {
+			key := s.MatchID + ":" + strconv.FormatInt(s.AuroraID, 10)
+			defer func() { seen[key] = true }()
+			return seen[key]
+		})
+		sides = append(sides, dirSides...)
+		if *doStage {
+			staged, missing := procorpus.Stage(dir, stagedDir, procorpus.GroupByMatch(dirSides))
+			log.Printf("%s: staged %d replay files (%d not on disk)", dir, staged, missing)
+		}
 	}
+	byMatch := procorpus.GroupByMatch(sides)
 	snapshot, closeLib := loadCorpus(stagedDir)
 	defer closeLib()
 
@@ -127,7 +141,8 @@ func main() {
 			byslot := engineExpansions(dg, r)
 			bases, oppBases = byslot[int8(r.Players[ordinal].Slot)], byslot[int8(r.Players[opp].Slot)]
 		}
-		measured := milestones.MeasureBases(r, ordinal, milestones.ByMatchup[matchup], bases)
+		firsts := milestones.SeenFirsts(r, ordinal, digests[replayID])
+		measured := milestones.MeasureSeen(r, ordinal, milestones.ByMatchup[matchup], bases, firsts)
 		if dg := digests[replayID]; dg != nil && dg.Confidence() != engine.ConfidenceLow {
 			c := milestones.DigestCurves(dg, int8(r.Players[ordinal].Slot))
 			line := milestones.Line(r, ordinal, matchup)
@@ -146,7 +161,7 @@ func main() {
 		if opener := milestones.Line(r, ordinal, matchup); opener != "" {
 			sidesByOpener[[2]string{matchup, opener}]++
 			side := map[string]int{}
-			for key, t := range milestones.MeasureBases(r, ordinal, milestones.ForOpener(matchup, opener), bases) {
+			for key, t := range milestones.MeasureSeen(r, ordinal, milestones.ForOpener(matchup, opener), bases, firsts) {
 				if t.Reached {
 					c := openerCell{matchup, opener, key}
 					openerSeconds[c] = append(openerSeconds[c], t.Second)
@@ -156,7 +171,7 @@ func main() {
 			lineSides[[2]string{matchup, opener}] = append(lineSides[[2]string{matchup, opener}], side)
 		}
 		if *dump != "" {
-			dumpRows = append(dumpRows, newDumpRow(r, ordinal, opp, matchup, measured, bases, oppBases))
+			dumpRows = append(dumpRows, newDumpRow(r, ordinal, opp, matchup, measured, bases, oppBases, firsts))
 		}
 		side := map[string]int{}
 		for key, t := range measured {
@@ -282,16 +297,16 @@ func buildOrders(r *library.Replay, ordinal uint8) []string {
 	return out
 }
 
-func newDumpRow(r *library.Replay, ordinal, opp uint8, matchup string, measured map[string]milestones.Timing, bases, oppBases []int) dumpRow {
+func newDumpRow(r *library.Replay, ordinal, opp uint8, matchup string, measured map[string]milestones.Timing, bases, oppBases []int, firsts map[string]int) dumpRow {
 	row := dumpRow{
 		File: r.FileName(), Player: r.Players[ordinal].Name, Opponent: r.Players[opp].Name, Matchup: matchup,
 		Duration: int(r.Duration), Milestones: map[string]dumpMilestone{}, OppReached: map[string]int{},
-		BuildOrder: buildOrders(r, ordinal), Firsts: milestones.FirstSeconds(r, ordinal), Bases: bases,
+		BuildOrder: buildOrders(r, ordinal), Firsts: firsts, Bases: bases,
 		OppBO: buildOrders(r, opp), OppFirsts: milestones.FirstSeconds(r, opp), OppBases: oppBases,
 	}
 	if line := milestones.Line(r, ordinal, matchup); line != "" {
 		row.Line, row.LineM = line, map[string]int{}
-		for key, t := range milestones.MeasureBases(r, ordinal, milestones.ForOpener(matchup, line), bases) {
+		for key, t := range milestones.MeasureSeen(r, ordinal, milestones.ForOpener(matchup, line), bases, firsts) {
 			if t.Reached {
 				row.LineM[key] = t.Second
 			}

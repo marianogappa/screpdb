@@ -45,8 +45,8 @@ func TestOpenerBranchesHaveTheirOpener(t *testing.T) {
 			if _, ok := byBO[opener]; !ok {
 				t.Errorf("%s %s: no milestones for opener %q to fall back on", matchup, line, opener)
 			}
-			if !slices.Contains(branchBuildings[matchup[0]], branch) {
-				t.Errorf("%s %s: %q is not a branch building", matchup, line, branch)
+			if _, early := earlyBranches[opener][branch]; !early && !slices.Contains(branchBuildings[matchup[0]], branch) {
+				t.Errorf("%s %s: %q is not a branch building or an early branch", matchup, line, branch)
 			}
 		}
 	}
