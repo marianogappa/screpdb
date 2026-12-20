@@ -293,18 +293,18 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 
 <!-- IO-AUDIT:START -->
 ```
-2026-12-20  OK. Korean visitors to the website and the Korean dashboard get the KakaoTalk Open Chat link again instead of the Kakao ID; link targets and text only, no paths, network calls or allowlist changes.
+2026-12-20  OK. Map images stop showing garbled tiles on maps built from doodad pieces (e.g. KnockOut 1.4) via a newer scmapanalyzer, and the map cache version is bumped so old images re-render; reuses the existing cache dir and prune, no new paths, network calls or allowlist changes.
 ```
 
 <details>
 <summary>Older I/O safety audit entries (click to expand, five most recent)</summary>
 
 ```
+2026-12-20  OK. Korean visitors to the website and the Korean dashboard get the KakaoTalk Open Chat link again instead of the Kakao ID; link targets and text only, no paths, network calls or allowlist changes.
 2026-12-20  OK. A "3 Hatch before Pool" or "4 Hatch before Pool" Zerg opener no longer repeats its Hatchery count in the plan it led to ("3 Hatch before Pool into Muta"); text only, no new I/O.
 2026-12-19  OK. Website text only: the v2.9.0 News entry thanks yupi from fmkorea; no app code, paths, network calls or allowlist changes.
 2026-12-19  OK. Website only: News articles show a per-language thumbnail, video thumbnails are larger, and install buttons name the latest version already fetched from the GitHub releases API; no app code, paths, network calls or allowlist changes.
 2026-12-19  OK. Publishes the build order article on the website and lets a News entry point Korean visitors at a Korean url; site files and the news checker only, no app code, paths, network calls or allowlist changes.
-2026-12-18  OK. Against Protoss a Zerg opener that made Mutalisks before any Hydralisk is named after its Mutas, even when the Spire made Scourge first, with Hatchery ranges for the new plans in an embedded data file; naming only, no new I/O.
 ```
 
 </details>
