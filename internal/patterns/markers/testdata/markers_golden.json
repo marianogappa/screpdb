@@ -1936,7 +1936,7 @@
       {
         "replay_player_id": 0,
         "pattern_name": "Build Order: 3 Hatch before Pool",
-        "value": "{\"expert_actuals\":[{\"second\":95,\"found\":true},{\"second\":143,\"found\":true},{\"second\":157,\"found\":true}],\"label\":\"3 Hatch before Pool into 3 Hatch Lurker\"}"
+        "value": "{\"expert_actuals\":[{\"second\":95,\"found\":true},{\"second\":143,\"found\":true},{\"second\":157,\"found\":true}],\"label\":\"3 Hatch before Pool into Lurker\"}"
       },
       {
         "replay_player_id": 0,
