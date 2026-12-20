@@ -291,6 +291,13 @@ const p1GateCoreFollowUpDeadline = 330
 
 var defaultTol = Sym(5)
 
+func unmeasured(events []ExpertEvent) []ExpertEvent {
+	for i := range events {
+		events[i].Unmeasured = true
+	}
+	return events
+}
+
 // A func, not a var, so initialization order can't trip on cross-file refs.
 func allMarkers() []Marker {
 	// Shared opener rules. Each is declared once and referenced by both its BO
@@ -562,11 +569,21 @@ func allMarkers() []Marker {
 	tFactFirstExpert := func(extra ...ExpertEvent) []ExpertEvent {
 		return append(append([]ExpertEvent{}, tMechOpeningFactFirst...), extra...)
 	}
-	// The expansion CC lands ~110s later per extra Factory before it. n>=2 shares
-	// one table: n>=3 is below the sample floor.
+	// The expansion CC lands later per extra Factory before it. 5 and 6+ Factories pool to reach the sample floor.
+	// With 2 or 3 Factories progamers spread it so widely that its band is the middle half of their games.
 	tFactExpandCC := func(n int) ExpertEvent {
-		if n >= 2 {
-			return ExpertEvent{Key: "Command Center", Match: MatchBuild(subjCommandCenter), TargetSecond: 321, Tolerance: Asym(52, 99)} // n=35, p10/50/90 = 269/321/420
+		cc := func(target int, tol Tolerance) ExpertEvent {
+			return ExpertEvent{Key: "Command Center", Match: MatchBuild(subjCommandCenter), TargetSecond: target, Tolerance: tol}
+		}
+		switch {
+		case n >= 5:
+			return cc(414, Asym(67, 86)) // n=26, p10/50/90 = 347/414/500
+		case n == 4:
+			return cc(378, Asym(59, 77)) // n=21, p10/50/90 = 319/378/455
+		case n == 3:
+			return cc(302, Asym(20, 36)) // n=21, p25/50/75 = 282/302/338
+		case n == 2:
+			return cc(321, Asym(39, 57)) // n=103, p25/50/75 = 282/321/378
 		}
 		return ExpertEvent{Key: "Command Center", Match: MatchBuild(subjCommandCenter), TargetSecond: 211, Tolerance: Asym(14, 62)} // n=593, p10/50/90 = 197/211/273
 	}
@@ -660,7 +677,7 @@ func allMarkers() []Marker {
 			),
 			RuleDeadline: 600,
 			Expert: []ExpertEvent{
-				{Key: "Nexus", Match: MatchBuild(subjNexus), TargetSecond: 194, Tolerance: Asym(27, 55)},                        // n=135, p10/50/90 = 167/194/249
+				{Key: "Nexus", Match: MatchBuild(subjNexus), TargetSecond: 193, Tolerance: Asym(10, 23)},                        // n=123, p25/50/75 = 183/193/216
 				{Key: "Robotics Facility", Match: MatchBuild(subjRoboticsFacility), TargetSecond: 244, Tolerance: Asym(28, 38)}, // n=135, p10/50/90 = 216/244/282
 				{Key: "First Reaver", Match: MatchFirstProduce(subjReaver), TargetSecond: 345, Tolerance: Asym(34, 32)},         // n=135, p10/50/90 = 311/345/377
 			},
@@ -689,9 +706,9 @@ func allMarkers() []Marker {
 			),
 			RuleDeadline: 320,
 			Expert: []ExpertEvent{
-				{Key: "Gateway", Match: MatchBuild(subjGateway), TargetSecond: 73, Tolerance: Asym(2, 3)},                // n=27, p10/50/90 = 71/73/76
-				{Key: "Forge", Match: MatchBuild(subjForge), TargetSecond: 137, Tolerance: Asym(21, 117)},                // n=27, p10/50/90 = 116/137/254
-				{Key: "Photon Cannon", Match: MatchBuild(subjPhotonCannon), TargetSecond: 171, Tolerance: Asym(19, 117)}, // n=27, p10/50/90 = 152/171/288
+				{Key: "Gateway", Match: MatchBuild(subjGateway), TargetSecond: 73, Tolerance: Sym(3)},                   // n=41, p10/50/90 = 70/73/76
+				{Key: "Forge", Match: MatchBuild(subjForge), TargetSecond: 129, Tolerance: Asym(5, 24)},                 // n=41, p25/50/75 = 124/129/153
+				{Key: "Photon Cannon", Match: MatchBuild(subjPhotonCannon), TargetSecond: 166, Tolerance: Asym(17, 33)}, // n=41, p10/50/90 = 149/166/199
 			},
 			SummaryPlayer: mkPill("Gate Forge Cannon (before expa)", "photoncannon"), GamesList: mkPill("Gate Forge Cannon (before expa)", "photoncannon"),
 		},
@@ -706,11 +723,11 @@ func allMarkers() []Marker {
 				BuildBefore(subjGateway, subjNexus),
 			),
 			RuleDeadline: 320,
-			// unmeasured legacy (n=7)
+			// Progamer and ladder MMR≥2000 games together: neither alone reaches the sample floor.
 			Expert: []ExpertEvent{
-				{Key: "Forge", Match: MatchBuild(subjForge), TargetSecond: 96, Tolerance: Asym(30, 60)},
-				{Key: "Photon Cannon", Match: MatchBuild(subjPhotonCannon), TargetSecond: 126, Tolerance: Asym(30, 60)},
-				{Key: "Gateway", Match: MatchBuild(subjGateway), TargetSecond: 144, Tolerance: Asym(30, 80)},
+				{Key: "Forge", Match: MatchBuild(subjForge), TargetSecond: 89, Tolerance: Asym(6, 8)},                   // n=22, p10/50/90 = 83/89/97
+				{Key: "Photon Cannon", Match: MatchBuild(subjPhotonCannon), TargetSecond: 128, Tolerance: Asym(10, 16)}, // n=22, p10/50/90 = 118/128/144
+				{Key: "Gateway", Match: MatchBuild(subjGateway), TargetSecond: 155, Tolerance: Asym(14, 42)},            // n=22, p25/50/75 = 141/155/197
 			},
 			SummaryPlayer: mkPill("Forge Cannon Gate (before expa)", "photoncannon"), GamesList: mkPill("Forge Cannon Gate (before expa)", "photoncannon"),
 		},
@@ -726,11 +743,11 @@ func allMarkers() []Marker {
 			),
 			RuleDeadline: 320,
 			// unmeasured legacy (n=1)
-			Expert: []ExpertEvent{
+			Expert: unmeasured([]ExpertEvent{
 				{Key: "Forge", Match: MatchBuild(subjForge), TargetSecond: 96, Tolerance: Asym(30, 60)},
 				{Key: "Gateway", Match: MatchBuild(subjGateway), TargetSecond: 130, Tolerance: Asym(30, 70)},
 				{Key: "Photon Cannon", Match: MatchBuild(subjPhotonCannon), TargetSecond: 160, Tolerance: Asym(30, 80)},
-			},
+			}),
 			SummaryPlayer: mkPill("Forge Gate Cannon (before expa)", "photoncannon"), GamesList: mkPill("Forge Gate Cannon (before expa)", "photoncannon"),
 		},
 
@@ -762,14 +779,17 @@ func allMarkers() []Marker {
 				{Name: "expand", Rule: BuildBefore(subjCommandCenter, subjStarport)},
 				{Name: "proxy", WorldstateEvent: "proxy_starport"},
 			},
-			// The wide late sides are the "expand" variant, not a missing split: 1-base
-			// games sit tight while expand games land ~70s later, and already carry the
-			// modifier pill that explains it.
+			// TvT Starports land ~60s after TvZ's: one band over both would span both.
 			Expert: []ExpertEvent{
-				{Key: "1st Starport", Match: MatchBuild(subjStarport), TargetSecond: 201, Tolerance: Asym(12, 126)},       // n=77, p10/50/90 = 189/201/327
-				{Key: "2nd Starport", Match: MatchNthBuild(subjStarport, 2), TargetSecond: 210, Tolerance: Asym(20, 117)}, // n=77, p10/50/90 = 190/210/327
-				{Key: "First Wraith", Match: MatchFirstProduce(subjWraith), TargetSecond: 248, Tolerance: Asym(12, 131)},  // n=77, p10/50/90 = 236/248/379
+				{Key: "1st Starport", Match: MatchBuild(subjStarport), TargetSecond: 199, Tolerance: Asym(10, 19)},       // TvZ n=134, p10/50/90 = 189/199/218
+				{Key: "2nd Starport", Match: MatchNthBuild(subjStarport, 2), TargetSecond: 205, Tolerance: Asym(15, 57)}, // TvZ n=134, p10/50/90 = 190/205/262
+				{Key: "First Wraith", Match: MatchFirstProduce(subjWraith), TargetSecond: 246, Tolerance: Asym(10, 29)},  // TvZ n=134, p10/50/90 = 236/246/275
 			},
+			ExpertByMatchup: map[string][]ExpertEvent{"TvT": {
+				{Key: "1st Starport", Match: MatchBuild(subjStarport), TargetSecond: 261, Tolerance: Asym(63, 15)},       // TvT n=90, p10/50/90 = 198/261/276
+				{Key: "2nd Starport", Match: MatchNthBuild(subjStarport, 2), TargetSecond: 267, Tolerance: Asym(68, 29)}, // TvT n=90, p10/50/90 = 199/267/296
+				{Key: "First Wraith", Match: MatchFirstProduce(subjWraith), TargetSecond: 312, Tolerance: Asym(65, 16)},  // TvT n=90, p10/50/90 = 247/312/328
+			}},
 			SummaryPlayer: mkPill("2 Port Wraith", "wraith"), GamesList: mkPill("2 Port Wraith", "wraith"),
 		},
 		{
@@ -782,11 +802,11 @@ func allMarkers() []Marker {
 				{Name: "proxy", WorldstateEvent: "proxy_starport"},
 			},
 			// unmeasured legacy (n=8)
-			Expert: []ExpertEvent{
+			Expert: unmeasured([]ExpertEvent{
 				{Key: "1st Starport", Match: MatchBuild(subjStarport), TargetSecond: 205, Tolerance: Asym(40, 90)},
 				{Key: "2nd Starport", Match: MatchNthBuild(subjStarport, 2), TargetSecond: 212, Tolerance: Asym(40, 90)},
 				{Key: "First Valkyrie", Match: MatchFirstProduce(subjValkyrie), TargetSecond: 300, Tolerance: Asym(60, 120)},
-			},
+			}),
 			SummaryPlayer: mkPill("2 Port Valkyrie", "valkyrie"), GamesList: mkPill("2 Port Valkyrie", "valkyrie"),
 		},
 		{
@@ -800,12 +820,12 @@ func allMarkers() []Marker {
 				{Name: "proxy", WorldstateEvent: "proxy_starport"},
 			},
 			// unmeasured legacy (n=6)
-			Expert: []ExpertEvent{
+			Expert: unmeasured([]ExpertEvent{
 				{Key: "1st Starport", Match: MatchBuild(subjStarport), TargetSecond: 205, Tolerance: Asym(40, 90)},
 				{Key: "2nd Starport", Match: MatchNthBuild(subjStarport, 2), TargetSecond: 212, Tolerance: Asym(40, 90)},
 				{Key: "3rd Starport", Match: MatchNthBuild(subjStarport, 3), TargetSecond: 225, Tolerance: Asym(40, 90)},
 				{Key: "First Wraith", Match: MatchFirstProduce(subjWraith), TargetSecond: 253, Tolerance: Asym(40, 90)},
-			},
+			}),
 			SummaryPlayer: mkPill("3 Port Wraith", "wraith"), GamesList: mkPill("3 Port Wraith", "wraith"),
 		},
 		{
@@ -818,12 +838,12 @@ func allMarkers() []Marker {
 				{Name: "proxy", WorldstateEvent: "proxy_starport"},
 			},
 			// unmeasured legacy (n=1)
-			Expert: []ExpertEvent{
+			Expert: unmeasured([]ExpertEvent{
 				{Key: "1st Starport", Match: MatchBuild(subjStarport), TargetSecond: 205, Tolerance: Asym(40, 90)},
 				{Key: "2nd Starport", Match: MatchNthBuild(subjStarport, 2), TargetSecond: 212, Tolerance: Asym(40, 90)},
 				{Key: "3rd Starport", Match: MatchNthBuild(subjStarport, 3), TargetSecond: 225, Tolerance: Asym(40, 90)},
 				{Key: "First Valkyrie", Match: MatchFirstProduce(subjValkyrie), TargetSecond: 300, Tolerance: Asym(60, 120)},
-			},
+			}),
 			SummaryPlayer: mkPill("3 Port Valkyrie", "valkyrie"), GamesList: mkPill("3 Port Valkyrie", "valkyrie"),
 		},
 
@@ -1258,11 +1278,11 @@ func allMarkers() []Marker {
 		p1GateCoreBO("1 Gate Robo", "bo_1_gate_robo", "roboticsfacility", pRule1GateRobo,
 			ExpertEvent{Key: "Robotics Facility", Match: MatchBuild(subjRoboticsFacility), TargetSecond: 221, Tolerance: Asym(8, 16)}), // ladder MMR≥2000 n=358, p10/50/90 = 213/221/237
 		p1GateCoreBO("1 Gate Citadel", "bo_1_gate_citadel", "citadelofadun", pRule1GateCitadel,
-			ExpertEvent{Key: "Citadel of Adun", Match: MatchBuild(subjCitadelOfAdun), TargetSecond: 179, Tolerance: Asym(19, 66)}), // ladder MMR≥2000 n=155, p10/50/90 = 160/179/245
+			ExpertEvent{Key: "Citadel of Adun", Match: MatchBuild(subjCitadelOfAdun), TargetSecond: 176, Tolerance: Asym(10, 22)}), // n=84, p25/50/75 = 166/176/198
 		p1GateCoreBO("1 Gate Stargate", "bo_1_gate_stargate", "stargate", pRule1GateStargate,
-			ExpertEvent{Key: "Stargate", Match: MatchBuild(subjStargate), TargetSecond: 204, Tolerance: Asym(37, 81)}), // ladder MMR≥2000 n=24, p10/50/90 = 167/204/285
+			ExpertEvent{Key: "Stargate", Match: MatchBuild(subjStargate), TargetSecond: 174, Tolerance: Asym(13, 32)}), // n=20, p10/50/90 = 161/174/206
 		p1GateCoreBO("Gate Core Gate", "bo_gate_core_gate", "gateway", pRuleGateCoreGate,
-			ExpertEvent{Key: "2nd Gateway", Match: MatchNthBuild(subjGateway, 2), TargetSecond: 189, Tolerance: Asym(47, 46)}), // ladder MMR≥2000 n=352, p10/50/90 = 142/189/235
+			ExpertEvent{Key: "2nd Gateway", Match: MatchNthBuild(subjGateway, 2), TargetSecond: 186, Tolerance: Asym(7, 23)}), // n=237, p25/50/75 = 179/186/209
 		{
 			Name:         "2 Gate",
 			PatternName:  "Build Order: 2 Gate",
@@ -1355,11 +1375,11 @@ func allMarkers() []Marker {
 			Kind:         KindInitialBuildOrder,
 			Rule:         pRuleForgeCannonNoExpa,
 			RuleDeadline: 320,
-			// unmeasured legacy (n=0)
-			Expert: []ExpertEvent{
+			// unmeasured: 2 progamer and 1 ladder game
+			Expert: unmeasured([]ExpertEvent{
 				{Key: "Forge", Match: MatchBuild(subjForge), TargetSecond: 90, Tolerance: Sym(20)},
 				{Key: "Photon Cannon", Match: MatchBuild(subjPhotonCannon), TargetSecond: 130, Tolerance: Sym(30)},
-			},
+			}),
 			SummaryPlayer: &Pill{Label: "Forge Cannon (no expa)", IconKey: "photoncannon"},
 			GamesList:     &Pill{Label: "Forge Cannon (no expa)", IconKey: "photoncannon"},
 		},
@@ -1386,31 +1406,29 @@ func allMarkers() []Marker {
 
 		tOpener("1 Fact", "bo_t_1fact", "factory", tRule1Fact, "proxy_factory", tFactFirstExpert()),
 		tOpener("2 Fact", "bo_t_2fact", "factory", tRule2Fact, "proxy_factory", tFactFirstExpert(
-			ExpertEvent{Key: "2nd Factory", Match: MatchNthBuild(subjFactory, 2), TargetSecond: 200, Tolerance: Asym(30, 60)}, // unmeasured
+			ExpertEvent{Key: "2nd Factory", Match: MatchNthBuild(subjFactory, 2), TargetSecond: 189, Tolerance: Asym(10, 16)}, // n=62, p25/50/75 = 179/189/205
 		)),
-		// Pooled over the three former 1-1-1 composition buckets (n=129). TvT
-		// stretches its Starport to ~340s while TvZ lands ~218s, with no clean seam.
 		tOpener("1-1-1", "bo_t_111", "starport", tRuleOneOneOne, "", []ExpertEvent{
-			{Key: "Supply Depot", Match: MatchBuild(subjSupplyDepot), TargetSecond: 54, Tolerance: Asym(2, 22)}, // n=129, p10/50/90 = 53/54/76
-			{Key: "Barracks", Match: MatchBuild(subjBarracks), TargetSecond: 85, Tolerance: Asym(25, 3)},        // n=129, p10/50/90 = 60/85/88
-			{Key: "Refinery", Match: MatchBuild(subjRefinery), TargetSecond: 98, Tolerance: Asym(3, 62)},        // n=129, p10/50/90 = 95/98/160
-			{Key: "Factory", Match: MatchBuild(subjFactory), TargetSecond: 148, Tolerance: Asym(3, 58)},         // n=129, p10/50/90 = 145/148/206
-			{Key: "Starport", Match: MatchBuild(subjStarport), TargetSecond: 230, Tolerance: Asym(28, 89)},      // n=129, p10/50/90 = 202/230/319
+			{Key: "Supply Depot", Match: MatchBuild(subjSupplyDepot), TargetSecond: 54, Tolerance: Asym(2, 13)}, // n=197, p25/50/75 = 53/54/67
+			{Key: "Barracks", Match: MatchBuild(subjBarracks), TargetSecond: 83, Tolerance: Asym(27, 4)},        // n=200, p10/50/90 = 56/83/87
+			{Key: "Refinery", Match: MatchBuild(subjRefinery), TargetSecond: 99, Tolerance: Sym(7)},             // n=200, p10/50/90 = 92/99/106
+			{Key: "Factory", Match: MatchBuild(subjFactory), TargetSecond: 148, Tolerance: Asym(7, 11)},         // n=200, p10/50/90 = 141/148/159
+			{Key: "Starport", Match: MatchBuild(subjStarport), TargetSecond: 204, Tolerance: Asym(11, 22)},      // n=200, p10/50/90 = 193/204/226
 		}),
 		tOpener("1 Rax FE", "bo_t_rax_cc", "commandcenter", tRuleRaxCC, "", tBio2BaseExpert),
 		tOpener("1 Rax FE Fact", "bo_t_rax_cc_fact", "factory", tRuleRaxCCFact, "", append(append([]ExpertEvent{}, tMechOpeningExpandFirst...),
 			ExpertEvent{Key: "Command Center", Match: MatchBuild(subjCommandCenter), TargetSecond: 166, Tolerance: Asym(19, 41)}, // Rax CC Academy n=405
 		)),
 		tOpener("1 Rax FE Academy", "bo_t_rax_cc_academy", "marine", tRuleRaxCCAcademy, "", append(append([]ExpertEvent{}, tBio2BaseExpert...),
-			ExpertEvent{Key: "Academy", Match: MatchBuild(subjAcademy), TargetSecond: 230, Tolerance: Asym(23, 183)}, // n=388, p10/50/90 = 207/230/413
+			ExpertEvent{Key: "Academy", Match: MatchBuild(subjAcademy), TargetSecond: 218, Tolerance: Asym(15, 32)}, // n=652, p10/50/90 = 203/218/250
 		)),
 		tOpener("1 Rax FE Rax", "bo_t_rax_cc_rax", "barracks", tRuleRaxCCRax, "", append(append([]ExpertEvent{}, tBio2BaseExpert...),
-			ExpertEvent{Key: "2nd Barracks", Match: MatchNthBuild(subjBarracks, 2), TargetSecond: 200, Tolerance: Asym(30, 60)}, // unmeasured
+			ExpertEvent{Key: "2nd Barracks", Match: MatchNthBuild(subjBarracks, 2), TargetSecond: 188, Tolerance: Asym(12, 28)}, // n=327, p10/50/90 = 176/188/216
 		)),
 		tOpener("2 Rax", "bo_t_2rax", "barracks", All(tRule2Rax, Not(tRuleBBS)), "proxy_rax", []ExpertEvent{
-			{Key: "Supply Depot", Match: MatchBuild(subjSupplyDepot), TargetSecond: 55, Tolerance: Asym(8, 50)},      // 1-Base Bio n=40, p10/50/90 = 47/55/105
-			{Key: "Barracks", Match: MatchBuild(subjBarracks), TargetSecond: 77, Tolerance: Asym(23, 12)},            // 1-Base Bio n=40, p10/50/90 = 54/77/89
-			{Key: "2nd Barracks", Match: MatchNthBuild(subjBarracks, 2), TargetSecond: 110, Tolerance: Asym(30, 60)}, // unmeasured
+			{Key: "Supply Depot", Match: MatchBuild(subjSupplyDepot), TargetSecond: 54, Tolerance: Asym(4, 2)},       // n=62, p25/50/75 = 50/54/55
+			{Key: "Barracks", Match: MatchBuild(subjBarracks), TargetSecond: 83, Tolerance: Asym(26, 6)},             // n=64, p10/50/90 = 57/83/89
+			{Key: "2nd Barracks", Match: MatchNthBuild(subjBarracks, 2), TargetSecond: 134, Tolerance: Asym(26, 42)}, // n=64, p25/50/75 = 108/134/176
 		}),
 		tComposition("Mech", "t_comp_mech", "siegetank", []string{"TvZ", MatchupNon1v1}, All(tcMechPred, tcTank1)),
 		tComposition("Tankless Mech", "t_comp_tankless", "vulture", nil, All(tcMechPred, tcTank0, Not(tcGoliathDom))),
@@ -1468,8 +1486,8 @@ func allMarkers() []Marker {
 			RequireWorldstateEvent: "bunker_rush",
 			RuleDeadline:           endOfReplaySentinel,
 			Expert: []ExpertEvent{
-				{Key: "Barracks", Match: MatchBuild(subjBarracks), TargetSecond: 57, Tolerance: Asym(15, 27)}, // n=30, p10/50/90 = 42/57/84
-				{Key: "Bunker", Match: MatchBuild(subjBunker), TargetSecond: 164, Tolerance: Asym(26, 23)},    // n=30, p10/50/90 = 138/164/187
+				{Key: "Barracks", Match: MatchBuild(subjBarracks), TargetSecond: 57, Tolerance: Asym(4, 26)}, // n=68, p25/50/75 = 53/57/83
+				{Key: "Bunker", Match: MatchBuild(subjBunker), TargetSecond: 164, Tolerance: Asym(26, 23)},   // n=30, p10/50/90 = 138/164/187
 			},
 			SummaryPlayer: &Pill{Label: "Bunker Rush", IconKey: "bunker"},
 			GamesList:     &Pill{Label: "Bunker Rush", IconKey: "bunker"},

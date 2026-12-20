@@ -427,12 +427,12 @@ The openings screpdb recognizes and each milestone's "progamer ideal" timing. Th
 | 1 Gate Citadel | Protoss | Gateway | 73 | ±2 |
 | 1 Gate Citadel | Protoss | Assimilator | 93 | −5 / +27 |
 | 1 Gate Citadel | Protoss | Cybernetics Core | 116 | −2 / +29 |
-| 1 Gate Citadel | Protoss | Citadel of Adun | 179 | −19 / +66 |
+| 1 Gate Citadel | Protoss | Citadel of Adun | 176 | −10 / +22 |
 | 1 Gate Core | Protoss | Pylon | 46 | ±2 |
 | 1 Gate Core | Protoss | Gateway | 73 | ±2 |
 | 1 Gate Core | Protoss | Assimilator | 93 | −5 / +27 |
 | 1 Gate Core | Protoss | Cybernetics Core | 116 | −2 / +29 |
-| 1 Gate Expand Reaver | Protoss | Nexus | 194 | −27 / +55 |
+| 1 Gate Expand Reaver | Protoss | Nexus | 193 | −10 / +23 |
 | 1 Gate Expand Reaver | Protoss | Robotics Facility | 244 | −28 / +38 |
 | 1 Gate Expand Reaver | Protoss | First Reaver | 345 | −34 / +32 |
 | 1 Gate Reaver | Protoss | Robotics Facility | 199 | −16 / +30 |
@@ -446,14 +446,14 @@ The openings screpdb recognizes and each milestone's "progamer ideal" timing. Th
 | 1 Gate Stargate | Protoss | Gateway | 73 | ±2 |
 | 1 Gate Stargate | Protoss | Assimilator | 93 | −5 / +27 |
 | 1 Gate Stargate | Protoss | Cybernetics Core | 116 | −2 / +29 |
-| 1 Gate Stargate | Protoss | Stargate | 204 | −37 / +81 |
+| 1 Gate Stargate | Protoss | Stargate | 174 | −13 / +32 |
 | 1 Rax FE | Terran | Supply Depot | 55 | −6 / +7 |
 | 1 Rax FE | Terran | Barracks | 84 | −7 / +2 |
 | 1 Rax FE | Terran | Command Center | 166 | −19 / +41 |
 | 1 Rax FE Academy | Terran | Supply Depot | 55 | −6 / +7 |
 | 1 Rax FE Academy | Terran | Barracks | 84 | −7 / +2 |
 | 1 Rax FE Academy | Terran | Command Center | 166 | −19 / +41 |
-| 1 Rax FE Academy | Terran | Academy | 230 | −23 / +183 |
+| 1 Rax FE Academy | Terran | Academy | 218 | −15 / +32 |
 | 1 Rax FE Fact | Terran | Supply Depot | 54 | −2 / +3 |
 | 1 Rax FE Fact | Terran | Barracks | 85 | −2 / +10 |
 | 1 Rax FE Fact | Terran | Refinery | 164 | −6 / +9 |
@@ -462,12 +462,12 @@ The openings screpdb recognizes and each milestone's "progamer ideal" timing. Th
 | 1 Rax FE Rax | Terran | Supply Depot | 55 | −6 / +7 |
 | 1 Rax FE Rax | Terran | Barracks | 84 | −7 / +2 |
 | 1 Rax FE Rax | Terran | Command Center | 166 | −19 / +41 |
-| 1 Rax FE Rax | Terran | 2nd Barracks | 200 | −30 / +60 |
-| 1-1-1 | Terran | Supply Depot | 54 | −2 / +22 |
-| 1-1-1 | Terran | Barracks | 85 | −25 / +3 |
-| 1-1-1 | Terran | Refinery | 98 | −3 / +62 |
-| 1-1-1 | Terran | Factory | 148 | −3 / +58 |
-| 1-1-1 | Terran | Starport | 230 | −28 / +89 |
+| 1 Rax FE Rax | Terran | 2nd Barracks | 188 | −12 / +28 |
+| 1-1-1 | Terran | Supply Depot | 54 | −2 / +13 |
+| 1-1-1 | Terran | Barracks | 83 | −27 / +4 |
+| 1-1-1 | Terran | Refinery | 99 | ±7 |
+| 1-1-1 | Terran | Factory | 148 | −7 / +11 |
+| 1-1-1 | Terran | Starport | 204 | −11 / +22 |
 | 10 Gas 9 Pool | Zerg | Extractor | 72 | ±3 |
 | 10 Gas 9 Pool | Zerg | Spawning Pool | 86 | ±3 |
 | 10 Hatch | Zerg | Hatchery | 80 | ±5 |
@@ -522,7 +522,7 @@ The openings screpdb recognizes and each milestone's "progamer ideal" timing. Th
 | 15 CC Academy | Terran | Supply Depot | 55 | −6 / +7 |
 | 15 CC Academy | Terran | Barracks | 84 | −7 / +2 |
 | 15 CC Academy | Terran | Command Center | 166 | −19 / +41 |
-| 15 CC Academy | Terran | Academy | 230 | −23 / +183 |
+| 15 CC Academy | Terran | Academy | 218 | −15 / +32 |
 | 15 CC Fact | Terran | Supply Depot | 54 | −2 / +3 |
 | 15 CC Fact | Terran | Barracks | 85 | −2 / +10 |
 | 15 CC Fact | Terran | Refinery | 164 | −6 / +9 |
@@ -531,14 +531,14 @@ The openings screpdb recognizes and each milestone's "progamer ideal" timing. Th
 | 15 CC Rax | Terran | Supply Depot | 55 | −6 / +7 |
 | 15 CC Rax | Terran | Barracks | 84 | −7 / +2 |
 | 15 CC Rax | Terran | Command Center | 166 | −19 / +41 |
-| 15 CC Rax | Terran | 2nd Barracks | 200 | −30 / +60 |
+| 15 CC Rax | Terran | 2nd Barracks | 188 | −12 / +28 |
 | 16 CC | Terran | Supply Depot | 55 | −6 / +7 |
 | 16 CC | Terran | Barracks | 84 | −7 / +2 |
 | 16 CC | Terran | Command Center | 166 | −19 / +41 |
 | 16 CC Academy | Terran | Supply Depot | 55 | −6 / +7 |
 | 16 CC Academy | Terran | Barracks | 84 | −7 / +2 |
 | 16 CC Academy | Terran | Command Center | 166 | −19 / +41 |
-| 16 CC Academy | Terran | Academy | 230 | −23 / +183 |
+| 16 CC Academy | Terran | Academy | 218 | −15 / +32 |
 | 16 CC Fact | Terran | Supply Depot | 54 | −2 / +3 |
 | 16 CC Fact | Terran | Barracks | 85 | −2 / +10 |
 | 16 CC Fact | Terran | Refinery | 164 | −6 / +9 |
@@ -547,14 +547,14 @@ The openings screpdb recognizes and each milestone's "progamer ideal" timing. Th
 | 16 CC Rax | Terran | Supply Depot | 55 | −6 / +7 |
 | 16 CC Rax | Terran | Barracks | 84 | −7 / +2 |
 | 16 CC Rax | Terran | Command Center | 166 | −19 / +41 |
-| 16 CC Rax | Terran | 2nd Barracks | 200 | −30 / +60 |
+| 16 CC Rax | Terran | 2nd Barracks | 188 | −12 / +28 |
 | 17 CC | Terran | Supply Depot | 55 | −6 / +7 |
 | 17 CC | Terran | Barracks | 84 | −7 / +2 |
 | 17 CC | Terran | Command Center | 166 | −19 / +41 |
 | 17 CC Academy | Terran | Supply Depot | 55 | −6 / +7 |
 | 17 CC Academy | Terran | Barracks | 84 | −7 / +2 |
 | 17 CC Academy | Terran | Command Center | 166 | −19 / +41 |
-| 17 CC Academy | Terran | Academy | 230 | −23 / +183 |
+| 17 CC Academy | Terran | Academy | 218 | −15 / +32 |
 | 17 CC Fact | Terran | Supply Depot | 54 | −2 / +3 |
 | 17 CC Fact | Terran | Barracks | 85 | −2 / +10 |
 | 17 CC Fact | Terran | Refinery | 164 | −6 / +9 |
@@ -563,7 +563,7 @@ The openings screpdb recognizes and each milestone's "progamer ideal" timing. Th
 | 17 CC Rax | Terran | Supply Depot | 55 | −6 / +7 |
 | 17 CC Rax | Terran | Barracks | 84 | −7 / +2 |
 | 17 CC Rax | Terran | Command Center | 166 | −19 / +41 |
-| 17 CC Rax | Terran | 2nd Barracks | 200 | −30 / +60 |
+| 17 CC Rax | Terran | 2nd Barracks | 188 | −12 / +28 |
 | 17 Nexus | Protoss | Pylon | 46 | ±2 |
 | 17 Nexus | Protoss | Gateway | 73 | ±2 |
 | 17 Nexus | Protoss | Assimilator | 93 | −5 / +27 |
@@ -575,7 +575,7 @@ The openings screpdb recognizes and each milestone's "progamer ideal" timing. Th
 | 18 CC Academy | Terran | Supply Depot | 55 | −6 / +7 |
 | 18 CC Academy | Terran | Barracks | 84 | −7 / +2 |
 | 18 CC Academy | Terran | Command Center | 166 | −19 / +41 |
-| 18 CC Academy | Terran | Academy | 230 | −23 / +183 |
+| 18 CC Academy | Terran | Academy | 218 | −15 / +32 |
 | 18 CC Fact | Terran | Supply Depot | 54 | −2 / +3 |
 | 18 CC Fact | Terran | Barracks | 85 | −2 / +10 |
 | 18 CC Fact | Terran | Refinery | 164 | −6 / +9 |
@@ -584,7 +584,7 @@ The openings screpdb recognizes and each milestone's "progamer ideal" timing. Th
 | 18 CC Rax | Terran | Supply Depot | 55 | −6 / +7 |
 | 18 CC Rax | Terran | Barracks | 84 | −7 / +2 |
 | 18 CC Rax | Terran | Command Center | 166 | −19 / +41 |
-| 18 CC Rax | Terran | 2nd Barracks | 200 | −30 / +60 |
+| 18 CC Rax | Terran | 2nd Barracks | 188 | −12 / +28 |
 | 18 Nexus | Protoss | Pylon | 46 | ±2 |
 | 18 Nexus | Protoss | Gateway | 73 | ±2 |
 | 18 Nexus | Protoss | Assimilator | 93 | −5 / +27 |
@@ -596,7 +596,7 @@ The openings screpdb recognizes and each milestone's "progamer ideal" timing. Th
 | 19 CC Academy | Terran | Supply Depot | 55 | −6 / +7 |
 | 19 CC Academy | Terran | Barracks | 84 | −7 / +2 |
 | 19 CC Academy | Terran | Command Center | 166 | −19 / +41 |
-| 19 CC Academy | Terran | Academy | 230 | −23 / +183 |
+| 19 CC Academy | Terran | Academy | 218 | −15 / +32 |
 | 19 CC Fact | Terran | Supply Depot | 54 | −2 / +3 |
 | 19 CC Fact | Terran | Barracks | 85 | −2 / +10 |
 | 19 CC Fact | Terran | Refinery | 164 | −6 / +9 |
@@ -605,7 +605,7 @@ The openings screpdb recognizes and each milestone's "progamer ideal" timing. Th
 | 19 CC Rax | Terran | Supply Depot | 55 | −6 / +7 |
 | 19 CC Rax | Terran | Barracks | 84 | −7 / +2 |
 | 19 CC Rax | Terran | Command Center | 166 | −19 / +41 |
-| 19 CC Rax | Terran | 2nd Barracks | 200 | −30 / +60 |
+| 19 CC Rax | Terran | 2nd Barracks | 188 | −12 / +28 |
 | 19 Nexus | Protoss | Pylon | 46 | ±2 |
 | 19 Nexus | Protoss | Gateway | 73 | ±2 |
 | 19 Nexus | Protoss | Assimilator | 93 | −5 / +27 |
@@ -615,12 +615,12 @@ The openings screpdb recognizes and each milestone's "progamer ideal" timing. Th
 | 2 Fact | Terran | Barracks | 84 | −3 / +4 |
 | 2 Fact | Terran | Refinery | 97 | −2 / +4 |
 | 2 Fact | Terran | 1st Factory | 148 | −3 / +4 |
-| 2 Fact | Terran | 2nd Factory | 200 | −30 / +60 |
+| 2 Fact | Terran | 2nd Factory | 189 | −10 / +16 |
 | 2 Fact Expand | Terran | Supply Depot | 54 | −2 / +3 |
 | 2 Fact Expand | Terran | Barracks | 84 | −3 / +4 |
 | 2 Fact Expand | Terran | Refinery | 97 | −2 / +4 |
 | 2 Fact Expand | Terran | 1st Factory | 148 | −3 / +4 |
-| 2 Fact Expand | Terran | Command Center | 321 | −52 / +99 |
+| 2 Fact Expand | Terran | Command Center | 321 | −39 / +57 |
 | 2 Gate | Protoss | Pylon | 47 | −12 / +3 |
 | 2 Gate | Protoss | 1st Gateway | 73 | −7 / +3 |
 | 2 Gate | Protoss | 2nd Gateway | 90 | −15 / +12 |
@@ -628,19 +628,19 @@ The openings screpdb recognizes and each milestone's "progamer ideal" timing. Th
 | 2 Port Valkyrie | Terran | 1st Starport | 205 | −40 / +90 |
 | 2 Port Valkyrie | Terran | 2nd Starport | 212 | −40 / +90 |
 | 2 Port Valkyrie | Terran | First Valkyrie | 300 | −60 / +120 |
-| 2 Port Wraith | Terran | 1st Starport | 201 | −12 / +126 |
-| 2 Port Wraith | Terran | 2nd Starport | 210 | −20 / +117 |
-| 2 Port Wraith | Terran | First Wraith | 248 | −12 / +131 |
-| 2 Rax | Terran | Supply Depot | 55 | −8 / +50 |
-| 2 Rax | Terran | Barracks | 77 | −23 / +12 |
-| 2 Rax | Terran | 2nd Barracks | 110 | −30 / +60 |
+| 2 Port Wraith | Terran | 1st Starport | 199 | −10 / +19 |
+| 2 Port Wraith | Terran | 2nd Starport | 205 | −15 / +57 |
+| 2 Port Wraith | Terran | First Wraith | 246 | −10 / +29 |
+| 2 Rax | Terran | Supply Depot | 54 | −4 / +2 |
+| 2 Rax | Terran | Barracks | 83 | −26 / +6 |
+| 2 Rax | Terran | 2nd Barracks | 134 | −26 / +42 |
 | 20 CC | Terran | Supply Depot | 55 | −6 / +7 |
 | 20 CC | Terran | Barracks | 84 | −7 / +2 |
 | 20 CC | Terran | Command Center | 166 | −19 / +41 |
 | 20 CC Academy | Terran | Supply Depot | 55 | −6 / +7 |
 | 20 CC Academy | Terran | Barracks | 84 | −7 / +2 |
 | 20 CC Academy | Terran | Command Center | 166 | −19 / +41 |
-| 20 CC Academy | Terran | Academy | 230 | −23 / +183 |
+| 20 CC Academy | Terran | Academy | 218 | −15 / +32 |
 | 20 CC Fact | Terran | Supply Depot | 54 | −2 / +3 |
 | 20 CC Fact | Terran | Barracks | 85 | −2 / +10 |
 | 20 CC Fact | Terran | Refinery | 164 | −6 / +9 |
@@ -649,7 +649,7 @@ The openings screpdb recognizes and each milestone's "progamer ideal" timing. Th
 | 20 CC Rax | Terran | Supply Depot | 55 | −6 / +7 |
 | 20 CC Rax | Terran | Barracks | 84 | −7 / +2 |
 | 20 CC Rax | Terran | Command Center | 166 | −19 / +41 |
-| 20 CC Rax | Terran | 2nd Barracks | 200 | −30 / +60 |
+| 20 CC Rax | Terran | 2nd Barracks | 188 | −12 / +28 |
 | 20 Nexus | Protoss | Pylon | 46 | ±2 |
 | 20 Nexus | Protoss | Gateway | 73 | ±2 |
 | 20 Nexus | Protoss | Assimilator | 93 | −5 / +27 |
@@ -674,7 +674,7 @@ The openings screpdb recognizes and each milestone's "progamer ideal" timing. Th
 | 3 Fact Expand | Terran | Barracks | 84 | −3 / +4 |
 | 3 Fact Expand | Terran | Refinery | 97 | −2 / +4 |
 | 3 Fact Expand | Terran | 1st Factory | 148 | −3 / +4 |
-| 3 Fact Expand | Terran | Command Center | 321 | −52 / +99 |
+| 3 Fact Expand | Terran | Command Center | 302 | −20 / +36 |
 | 3 Hatch before Pool | Zerg | Hatchery | 99 | ±7 |
 | 3 Hatch before Pool | Zerg | Third Hatchery | 136 | −11 / +8 |
 | 3 Hatch before Pool | Zerg | Spawning Pool | 155 | −8 / +15 |
@@ -690,7 +690,7 @@ The openings screpdb recognizes and each milestone's "progamer ideal" timing. Th
 | 4 Fact Expand | Terran | Barracks | 84 | −3 / +4 |
 | 4 Fact Expand | Terran | Refinery | 97 | −2 / +4 |
 | 4 Fact Expand | Terran | 1st Factory | 148 | −3 / +4 |
-| 4 Fact Expand | Terran | Command Center | 321 | −52 / +99 |
+| 4 Fact Expand | Terran | Command Center | 378 | −59 / +77 |
 | 4 Hatch before Pool | Zerg | Hatchery | 95 | ±7 |
 | 4 Hatch before Pool | Zerg | Third Hatchery | 140 | −11 / +8 |
 | 4 Hatch before Pool | Zerg | Fourth Hatchery | 164 | −11 / +8 |
@@ -701,7 +701,7 @@ The openings screpdb recognizes and each milestone's "progamer ideal" timing. Th
 | 5 Fact Expand | Terran | Barracks | 84 | −3 / +4 |
 | 5 Fact Expand | Terran | Refinery | 97 | −2 / +4 |
 | 5 Fact Expand | Terran | 1st Factory | 148 | −3 / +4 |
-| 5 Fact Expand | Terran | Command Center | 321 | −52 / +99 |
+| 5 Fact Expand | Terran | Command Center | 414 | −67 / +86 |
 | 5 Pool | Zerg | Spawning Pool | 45 | ±5 |
 | 5 Pool | Zerg | First Zerglings | 95 | ±4 |
 | 6 Pool | Zerg | Spawning Pool | 52 | ±5 |
@@ -710,7 +710,7 @@ The openings screpdb recognizes and each milestone's "progamer ideal" timing. Th
 | 6+ Fact Expand | Terran | Barracks | 84 | −3 / +4 |
 | 6+ Fact Expand | Terran | Refinery | 97 | −2 / +4 |
 | 6+ Fact Expand | Terran | 1st Factory | 148 | −3 / +4 |
-| 6+ Fact Expand | Terran | Command Center | 321 | −52 / +99 |
+| 6+ Fact Expand | Terran | Command Center | 414 | −67 / +86 |
 | 7 Pool | Zerg | Spawning Pool | 60 | ±5 |
 | 7 Pool | Zerg | First Zerglings | 110 | ±4 |
 | 8 Pool | Zerg | Spawning Pool | 67 | ±5 |
@@ -744,7 +744,7 @@ The openings screpdb recognizes and each milestone's "progamer ideal" timing. Th
 | BBS | Terran | 1st Barracks | 60 | ±8 |
 | BBS | Terran | 2nd Barracks | 80 | ±8 |
 | BBS | Terran | Supply Depot | 100 | ±10 |
-| Bunker Rush | Terran | Barracks | 57 | −15 / +27 |
+| Bunker Rush | Terran | Barracks | 57 | −4 / +26 |
 | Bunker Rush | Terran | Bunker | 164 | −26 / +23 |
 | CC First | Terran | Supply Depot | 54 | ±2 |
 | CC First | Terran | Command Center | 115 | −2 / +5 |
@@ -763,9 +763,9 @@ The openings screpdb recognizes and each milestone's "progamer ideal" timing. Th
 | FFE (Nexus first) | Protoss | Photon Cannon | 144 | −5 / +38 |
 | Forge Cannon (no expa) | Protoss | Forge | 90 | ±20 |
 | Forge Cannon (no expa) | Protoss | Photon Cannon | 130 | ±30 |
-| Forge Cannon Gate before expa | Protoss | Forge | 96 | −30 / +60 |
-| Forge Cannon Gate before expa | Protoss | Photon Cannon | 126 | −30 / +60 |
-| Forge Cannon Gate before expa | Protoss | Gateway | 144 | −30 / +80 |
+| Forge Cannon Gate before expa | Protoss | Forge | 89 | −6 / +8 |
+| Forge Cannon Gate before expa | Protoss | Photon Cannon | 128 | −10 / +16 |
+| Forge Cannon Gate before expa | Protoss | Gateway | 155 | −14 / +42 |
 | Forge Gate Cannon before expa | Protoss | Forge | 96 | −30 / +60 |
 | Forge Gate Cannon before expa | Protoss | Gateway | 130 | −30 / +70 |
 | Forge Gate Cannon before expa | Protoss | Photon Cannon | 160 | −30 / +80 |
@@ -778,13 +778,13 @@ The openings screpdb recognizes and each milestone's "progamer ideal" timing. Th
 | Gate Core Gate | Protoss | Gateway | 73 | ±2 |
 | Gate Core Gate | Protoss | Assimilator | 93 | −5 / +27 |
 | Gate Core Gate | Protoss | Cybernetics Core | 116 | −2 / +29 |
-| Gate Core Gate | Protoss | 2nd Gateway | 189 | −47 / +46 |
+| Gate Core Gate | Protoss | 2nd Gateway | 186 | −7 / +23 |
 | Gate Expand | Protoss | Pylon | 47 | ±2 |
 | Gate Expand | Protoss | Gateway | 72 | ±4 |
 | Gate Expand | Protoss | Nexus | 164 | −43 / +12 |
-| Gate Forge Cannon before expa | Protoss | Gateway | 73 | −2 / +3 |
-| Gate Forge Cannon before expa | Protoss | Forge | 137 | −21 / +117 |
-| Gate Forge Cannon before expa | Protoss | Photon Cannon | 171 | −19 / +117 |
+| Gate Forge Cannon before expa | Protoss | Gateway | 73 | ±3 |
+| Gate Forge Cannon before expa | Protoss | Forge | 129 | −5 / +24 |
+| Gate Forge Cannon before expa | Protoss | Photon Cannon | 166 | −17 / +33 |
 | Nexus First | Protoss | Pylon | 47 | ±2 |
 | Nexus First | Protoss | Nexus | 105 | −2 / +6 |
 | Nexus First | Protoss | Gateway | 125 | −6 / +4 |

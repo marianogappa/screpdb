@@ -29,9 +29,10 @@ harvest's own `proName` field instead is **wrong**: 5,189 rows carry
 `auroraId == 0` and inherit a pro label, which alone accounts for 56% of the
 raw pro-labelled set.
 
-Restrict to `duration >= 240s` and 1v1 melee. Current size: **5,229 labelled
-player-games, 114 pro aurora IDs, 4,746 replay files, median MMR 2,275**
-(corpus hash and per-run tallies land in the tool's `meta.json`).
+Restrict to `duration >= 240s` and 1v1 melee. Pass every harvest
+(`-harvest a,b,c`: `harvest`, `harvest-2026-10`, `harvest-2026-11-long`); the
+2026-12 run labelled **15,076 player-games** across them, three times the first
+harvest alone (corpus hash and per-run tallies land in the tool's `meta.json`).
 
 ## Joining a label to a `(replay, player)` row
 
@@ -63,10 +64,16 @@ distribution the band scores.
 - `TargetSecond` = median.
 - `Tolerance` = `Asym(median - p10, p90 - median)`, floored at 2s per side so
   neither side degenerates to zero width.
-- By construction ~80% of progamer games land in band. A milestone sitting near
+- Bands widen with game time, and that is expected. But where p10 to p90
+  spans more than 40% of the target second, progamers spread that step so
+  widely that the band says nothing. Use the middle half instead:
+  `Asym(median - p25, p75 - median)`, commented `p25/50/75`. About half of
+  progamer games then land in band.
+- Otherwise, by construction ~80% of progamer games land in band. A milestone sitting near
   100% has a band too wide to say anything; near 0% is mis-centred.
 - **Do not bake a value with `n < 20`.** Fall back to the shared family table,
-  or leave the existing value with an "unmeasured" comment.
+  or wrap the events in `unmeasured(...)`: the Build Orders tab then draws no
+  progamer range for them and does not judge the player against them.
 - Never derive one milestone from another. `secAfter(pool, BuildTimeSpawningPool)`
   was 2s short of the observed pool→zergling gap, because building time does not
   include larva availability.
@@ -86,10 +93,19 @@ is not hiding a missing split.
 
 ## Ladder-measured bands
 
-The bands of the builds split out of Nexus First, Forge Expand and 1 Gate Core
-(2026-12) are marked `ladder MMR≥2000`: they come from ranked ladder games where
-both players are rated 2000 or more, not from the progamer corpus. Re-measure
-them with `scripts/expert-mine` before treating them as pro references.
+Bands marked `ladder MMR≥2000` come from ranked games where both players are
+rated 2000 or more, not from the progamer corpus:
+`go run ./scripts/expert-mine -harvest a,b,c -ladder-mmr 2000 -workdir …`.
+Prefer a progamer measurement once it reaches the sample floor. For a rare
+opener, the progamer and ladder samples may be pooled (deduplicated by game and
+player) when neither alone reaches the floor; its comment says so.
+
+## Matchup templates
+
+When progamers play an opener at a different pace per matchup, a band pooled
+over both spans both. Split it with `ExpertByMatchup` once each matchup reaches
+the sample floor: same milestones, same order. `actuals.tsv` carries the
+matchup for the split.
 
 ## Changing these values
 
