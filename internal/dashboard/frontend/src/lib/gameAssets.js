@@ -2,6 +2,10 @@
 // when icon renderer output changes (scmapanalyzer assets, mapping, etc.).
 export const GAME_ASSET_ICON_RENDER_VERSION = '6';
 
+// Bump together with gameAssetMapRenderVersion in internal/dashboard/game_asset_handlers.go
+// so browsers refetch map crops after the map renderer changes.
+export const GAME_ASSET_MAP_RENDER_VERSION = '2';
+
 // iconQuery adds the optional player color (the sprite's team-color areas take it, as in the game) and
 // variant ("burrowed"). Colors other than #rrggbb are ignored, leaving the sprite untinted.
 const iconQuery = (mapKey, { color, variant, shadow } = {}) => {

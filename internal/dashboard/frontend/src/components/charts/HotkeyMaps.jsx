@@ -3,7 +3,7 @@ import {
   EV_SEC, EV_TYPE, EV_GROUP, EV_TILE_X, TYPE_ASSIGN_UNITS, TYPE_ASSIGN_BUILDING,
 } from './HotkeyTimeline';
 import { useT } from '../../lib/i18nContext';
-import { getUnitIcon } from '../../lib/gameAssets';
+import { GAME_ASSET_MAP_RENDER_VERSION, getUnitIcon } from '../../lib/gameAssets';
 import GameMap from '../GameMap';
 
 // Per-player map crops: the slice of the map holding the player's hotkeyed buildings at a chosen moment.
@@ -19,7 +19,7 @@ const hotkeyMapDataURL = (replayId, playerId, second) =>
   `/api/custom/hotkeys/map-data?replay_id=${encodeURIComponent(replayId)}&player_id=${encodeURIComponent(playerId)}&second=${encodeURIComponent(second)}`;
 
 const terrainCropURL = (replayId, crop) =>
-  `/api/custom/game-assets/map-crop?replay_id=${encodeURIComponent(replayId)}&x=${crop.x / TILE}&y=${crop.y / TILE}&w=${crop.w / TILE}&h=${crop.h / TILE}`;
+  `/api/custom/game-assets/map-crop?replay_id=${encodeURIComponent(replayId)}&x=${crop.x / TILE}&y=${crop.y / TILE}&w=${crop.w / TILE}&h=${crop.h / TILE}&v=${GAME_ASSET_MAP_RENDER_VERSION}`;
 
 // locatedBuildingsAt counts the distinct groups whose latest assign at or
 // before the cutoff is a located building, mirroring the backend reducer.

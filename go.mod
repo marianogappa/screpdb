@@ -12,7 +12,7 @@ require (
 	github.com/icza/screp v1.13.8
 	github.com/marianogappa/openbw-go v0.0.0
 	github.com/marianogappa/scfingerprint v0.0.0-20261214234855-e264c88712fb
-	github.com/marianogappa/scmapanalyzer v0.0.0-20261217221925-12de9e9d2eaa
+	github.com/marianogappa/scmapanalyzer v0.0.0-20261220214017-5cc5c6392aeb
 	github.com/marianogappa/screpsim v0.0.0-20261018092744-6d34c91770f5
 	github.com/mark3labs/mcp-go v0.55.1
 	github.com/minio/selfupdate v0.6.0

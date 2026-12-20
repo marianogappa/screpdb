@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useT } from '../lib/i18nContext';
 import { api } from '../api';
-import { getUnitIcon, normalizeUnitName, spriteKeyOf } from '../lib/gameAssets';
+import { GAME_ASSET_MAP_RENDER_VERSION, getUnitIcon, normalizeUnitName, spriteKeyOf } from '../lib/gameAssets';
 import { formatDuration } from '../lib/formatters';
 import { placeLabels } from '../lib/labelPlacement';
 import { baseOutline } from '../lib/baseOutline';
@@ -188,7 +188,7 @@ const terrainCrop = (replayId, region, width, height) => {
   const w = Math.min(Math.ceil((region.x + region.w) / TILE), Math.floor(width / TILE)) - x;
   const h = Math.min(Math.ceil((region.y + region.h) / TILE), Math.floor(height / TILE)) - y;
   if (w <= 0 || h <= 0) return null;
-  const url = `/api/custom/game-assets/map-crop?replay_id=${encodeURIComponent(replayId)}&x=${x}&y=${y}&w=${w}&h=${h}`;
+  const url = `/api/custom/game-assets/map-crop?replay_id=${encodeURIComponent(replayId)}&x=${x}&y=${y}&w=${w}&h=${h}&v=${GAME_ASSET_MAP_RENDER_VERSION}`;
   return {
     url: `${url}&layer=terrain`,
     resourcesUrl: `${url}&layer=resources`,

@@ -26,7 +26,9 @@ const gameAssetIconRenderVersion = "6"
 // gameAssetMapRenderVersion segments the on-disk map cache under
 // game-assets/maps/v<N>/. Bump when the map render changes (scmapanalyzer or
 // our options); pruneGameAssetCache reclaims stale dirs on the next launch.
-const gameAssetMapRenderVersion = "1"
+// Bump GAME_ASSET_MAP_RENDER_VERSION in frontend/src/lib/gameAssets.js with it,
+// so browsers refetch map crops.
+const gameAssetMapRenderVersion = "2"
 
 func (d *Dashboard) gameAssetsCacheDir() (string, error) {
 	// The game-asset cache lives under the single app-data root (issue #237) so
