@@ -29,6 +29,7 @@ func (s *LibStore) GetReplaySummary(ctx context.Context, replayID int64) (*Repla
 		LobbyKind:          library.Strings.Name(r.LobbyKind),
 		DurationSeconds:    int64(r.Duration),
 		GameType:           library.Strings.Name(r.GameType),
+		Matchup:            library.Strings.Name(r.Matchup),
 		TeamStacking:       r.Flags.Has(library.FlagTeamStacking),
 		TeamInfoIncomplete: r.Flags.Has(library.FlagTeamInfoIncomplete),
 	}, nil

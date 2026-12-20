@@ -106,13 +106,33 @@ func LoadRegistry(corpusDir string) (*Registry, error) {
 // the game lasted at least minDuration seconds. Both sides of a row are
 // considered (pro-vs-pro games).
 func LabelCorpus(harvestDir string, reg *Registry, minDuration int) ([]ProSide, error) {
+	return labelSides(harvestDir, minDuration, func(_ HarvestRow, side *ProSide) bool {
+		name, ok := reg.ByAurora[side.AuroraID]
+		if side.AuroraID == 0 || !ok {
+			return false
+		}
+		side.ProName = name
+		return true
+	})
+}
+
+// LabelLadder returns both sides of every rated game where each player's MMR
+// is at least minMMR: the pool rare openers are measured on when the progamer
+// corpus holds too few of them.
+func LabelLadder(harvestDir string, minMMR, minDuration int) ([]ProSide, error) {
+	return labelSides(harvestDir, minDuration, func(row HarvestRow, _ *ProSide) bool {
+		return row.MMR >= minMMR && row.OppMMR >= minMMR
+	})
+}
+
+func labelSides(harvestDir string, minDuration int, keep func(HarvestRow, *ProSide) bool) ([]ProSide, error) {
 	f, err := os.Open(filepath.Join(harvestDir, "replays.jsonl"))
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
 
-	seen := map[string]bool{} // matchID:auroraID
+	seen := map[string]bool{}
 	var sides []ProSide
 	sc := bufio.NewScanner(f)
 	sc.Buffer(make([]byte, 0, 1<<20), 1<<20)
@@ -128,16 +148,14 @@ func LabelCorpus(harvestDir string, reg *Registry, minDuration int) ([]ProSide, 
 			{MatchID: r.MatchID, Timestamp: r.Timestamp, AuroraID: r.AuroraID, Toon: r.Toon, Gateway: r.Gateway, OppToon: r.OppToon, Race: RaceByLetter[r.Race], MMR: r.MMR},
 			{MatchID: r.MatchID, Timestamp: r.Timestamp, AuroraID: r.OppAuroraID, Toon: r.OppToon, Gateway: r.OppGateway, OppToon: r.Toon, Race: RaceByLetter[r.OppRace], MMR: r.OppMMR},
 		} {
-			name, ok := reg.ByAurora[cand.AuroraID]
-			if cand.AuroraID == 0 || !ok || cand.Race == "" {
+			if cand.Race == "" || !keep(r, &cand) {
 				continue
 			}
-			key := cand.MatchID + ":" + fmt.Sprint(cand.AuroraID)
+			key := fmt.Sprintf("%s:%d:%s", cand.MatchID, cand.AuroraID, cand.Toon)
 			if seen[key] {
 				continue
 			}
 			seen[key] = true
-			cand.ProName = name
 			sides = append(sides, cand)
 		}
 	}

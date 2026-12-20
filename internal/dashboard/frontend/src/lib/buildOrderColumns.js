@@ -37,7 +37,7 @@ export const referenceBand = (e, reference) => {
     if (!e.usual_second) return null;
     return { lo: e.usual_low_second || e.usual_second, hi: e.usual_high_second || e.usual_second, mid: e.usual_second };
   }
-  if (e.no_expert) return null;
+  if (e.no_expert || e.unmeasured) return null;
   const target = Number(e.target_second) || 0;
   const build = Number(e.build_time_seconds) || 0;
   return {

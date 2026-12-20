@@ -1078,3 +1078,28 @@ func TestBO_3HatchBeforePool(t *testing.T) {
 		t.Fatalf("a third Hatchery after the Pool is 13 Hatch")
 	}
 }
+
+// TestExpertByMatchupKeepsMilestones guards the stored actuals: they are indexed by Expert position, so a
+// matchup's template must name the same milestones in the same order.
+func TestExpertByMatchupKeepsMilestones(t *testing.T) {
+	for _, m := range Markers() {
+		for matchup, expert := range m.ExpertByMatchup {
+			if len(expert) != len(m.Expert) {
+				t.Fatalf("%s %s: %d milestones, Expert has %d", m.FeatureKey, matchup, len(expert), len(m.Expert))
+			}
+			for i := range expert {
+				if expert[i].Key != m.Expert[i].Key || expert[i].Match != m.Expert[i].Match {
+					t.Errorf("%s %s milestone %d is %q, Expert's is %q", m.FeatureKey, matchup, i, expert[i].Key, m.Expert[i].Key)
+				}
+			}
+		}
+	}
+}
+
+func TestTwoPortWraithTvTRunsLaterThanTvZ(t *testing.T) {
+	m := ByFeatureKey("bo_t_2starport_wraith")
+	tvz, tvt := m.ExpertFor("TvZ"), m.ExpertFor("TvT")
+	if tvt[0].TargetSecond-tvz[0].TargetSecond < 30 {
+		t.Errorf("TvT 2 Port Wraith Starport should trail TvZ's, got TvZ %d TvT %d", tvz[0].TargetSecond, tvt[0].TargetSecond)
+	}
+}

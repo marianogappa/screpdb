@@ -45,6 +45,14 @@ test('a step without the player history has no band in player mode', () => {
   assert.equal(columnVerdict({ step: step('Pylon', 60, 47) }, 'player'), 'unjudged');
 });
 
+test('an unmeasured progamer step is not judged against the pro window but still against the player', () => {
+  const e = step('Forge', 200, 96, { unmeasured: true, usual_second: 190, usual_low_second: 185, usual_high_second: 205 });
+
+  assert.equal(referenceBand(e, 'pro'), null);
+  assert.equal(columnVerdict({ step: e }, 'pro'), 'unjudged');
+  assert.equal(columnVerdict({ step: e }, 'player'), 'onPace');
+});
+
 test('the crop frames only the start and the buildings shown, inside the map', () => {
   const start = { x: 2016, y: 3744, w: 128, h: 96 };
   const shown = [{ footprint: { x: 1568, y: 3616, w: 128, h: 96 } }];

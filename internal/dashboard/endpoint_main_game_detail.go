@@ -49,6 +49,7 @@ func (d *Dashboard) buildWorkflowGameDetail(replayID int64) (workflowGameDetail,
 	detail.MapVisual = d.resolveWorkflowMapVisual(detail.ReplayID, summary.MapName, summary.FilePath, summary.FileChecksum)
 	detail.DurationSeconds = summary.DurationSeconds
 	detail.GameType = summary.GameType
+	detail.matchup = summary.Matchup
 	detail.TeamStacking = summary.TeamStacking
 	detail.TeamInfoIncomplete = summary.TeamInfoIncomplete
 
@@ -687,6 +688,7 @@ func expertStepEvent(idx int, expert markers.ExpertEvent, actuals []markers.Expe
 		TargetSecond:          int64(expert.TargetSecond),
 		ToleranceEarlySeconds: int64(expert.Tolerance.EarlySeconds),
 		ToleranceLateSeconds:  int64(expert.Tolerance.LateSeconds),
+		Unmeasured:            expert.Unmeasured,
 	}
 	if event.Research {
 		if u, ok := models.LookupUpgrade(expert.Match.Subject); ok {
@@ -696,9 +698,11 @@ func expertStepEvent(idx int, expert markers.ExpertEvent, actuals []markers.Expe
 	if idx < len(actuals) && actuals[idx].Found {
 		event.Found = true
 		event.ActualSecond = int64(actuals[idx].Second)
-		event.DeltaSeconds = event.ActualSecond - event.TargetSecond
-		event.WithinTolerance = (event.DeltaSeconds >= -event.ToleranceEarlySeconds) &&
-			(event.DeltaSeconds <= event.ToleranceLateSeconds)
+		if !event.Unmeasured {
+			event.DeltaSeconds = event.ActualSecond - event.TargetSecond
+			event.WithinTolerance = (event.DeltaSeconds >= -event.ToleranceEarlySeconds) &&
+				(event.DeltaSeconds <= event.ToleranceLateSeconds)
+		}
 	}
 	return event
 }
@@ -809,7 +813,7 @@ func (d *Dashboard) populateMarkersForGameDetail(detail *workflowGameDetail) err
 			}
 			actuals := markers.DecodeExpertActuals([]byte(row.Payload))
 			events := make([]workflowMarkerEvent, 0, len(bo.Expert)+1)
-			for idx, expert := range bo.Expert {
+			for idx, expert := range bo.ExpertFor(detail.matchup) {
 				events = append(events, expertStepEvent(idx, expert, actuals))
 			}
 			if bo.Race == markers.RaceZerg {

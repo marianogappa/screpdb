@@ -5,6 +5,7 @@ import (
 
 	db "github.com/marianogappa/screpdb/internal/dashboard/db"
 	"github.com/marianogappa/screpdb/internal/models"
+	"github.com/marianogappa/screpdb/internal/patterns/markers"
 )
 
 // TestOverlayBaseMetas_StampsNaturalOfClock ensures natural expansions in the
@@ -142,5 +143,19 @@ func TestAppendFirstOverlord(t *testing.T) {
 	timed := []workflowMarkerEvent{{Key: "Overlord", Subject: models.GeneralUnitOverlord}}
 	if got := appendFirstOverlord(timed, db.EarlyZergTimingsRow{FirstOverlordSec: &popped}); len(got) != 1 {
 		t.Fatalf("an opener that already times the Overlord should keep one, got %+v", got)
+	}
+}
+
+func TestExpertStepEvent_UnmeasuredIsNotJudged(t *testing.T) {
+	expert := markers.ExpertEvent{Key: "Forge", Match: markers.MatchBuild("Forge"), TargetSecond: 96, Tolerance: markers.Asym(30, 60), Unmeasured: true}
+	event := expertStepEvent(0, expert, []markers.ExpertActual{{Found: true, Second: 300}})
+	if !event.Unmeasured || !event.Found || event.ActualSecond != 300 {
+		t.Fatalf("unmeasured step should keep its actual and say it is unmeasured, got %+v", event)
+	}
+	if event.DeltaSeconds != 0 || event.WithinTolerance {
+		t.Fatalf("unmeasured step should not be judged, got delta=%d within=%v", event.DeltaSeconds, event.WithinTolerance)
+	}
+	if items := eventItems([]workflowMarkerEvent{event}); len(items) != 1 || items[0].Pro != nil {
+		t.Fatalf("unmeasured step should carry no progamer range, got %+v", items)
 	}
 }

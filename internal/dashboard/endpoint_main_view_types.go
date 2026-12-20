@@ -370,6 +370,7 @@ type workflowPatternValue struct {
 
 type workflowGameDetail struct {
 	SummaryVersion string `json:"summary_version"`
+	matchup        string
 	// EnginePending is true while the game waits for, or is in, its engine pass.
 	EnginePending bool `json:"engine_pending,omitempty"`
 	// EngineUnavailable is true once the engine pass gave up on the game: it failed, or drifted from the real game.
@@ -497,6 +498,7 @@ type workflowMarkerEvent struct {
 	DeltaSeconds          int64  `json:"delta_seconds"` // actual - target; + late, - early
 	WithinTolerance       bool   `json:"within_tolerance"`
 	NoExpert              bool   `json:"no_expert,omitempty"` // true = no golden range; render actual only
+	Unmeasured            bool   `json:"unmeasured,omitempty"`
 	UsualSecond           int64  `json:"usual_second,omitempty"`
 	UsualLowSecond        int64  `json:"usual_low_second,omitempty"`
 	UsualHighSecond       int64  `json:"usual_high_second,omitempty"`

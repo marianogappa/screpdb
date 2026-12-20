@@ -127,6 +127,8 @@ type ExpertEvent struct {
 	Match        FactMatcher
 	TargetSecond int
 	Tolerance    Tolerance
+	// Unmeasured marks a guessed target with too few progamer games behind it to draw a range or judge against.
+	Unmeasured bool
 }
 
 type FactMatcher struct {
@@ -319,6 +321,9 @@ type Marker struct {
 
 	// Expert is only populated for KindInitialBuildOrder markers.
 	Expert []ExpertEvent
+	// ExpertByMatchup replaces Expert in the matchups progamers play the opener at a different pace. Its
+	// milestones are Expert's, in the same order, so the stored actuals line up with either.
+	ExpertByMatchup map[string][]ExpertEvent
 
 	// A non-nil pill means "show on this surface"; nil means hide.
 	SummaryPlayer *Pill
@@ -339,4 +344,12 @@ type Modifier struct {
 	Name            string
 	Rule            Predicate
 	WorldstateEvent string
+}
+
+// ExpertFor is the progamer template a game of this matchup is compared against.
+func (m *Marker) ExpertFor(matchup string) []ExpertEvent {
+	if expert, ok := m.ExpertByMatchup[matchup]; ok {
+		return expert
+	}
+	return m.Expert
 }

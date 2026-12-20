@@ -16,6 +16,7 @@ type ReplaySummaryRow struct {
 	LobbyKind          string
 	DurationSeconds    int64
 	GameType           string
+	Matchup            string
 	TeamStacking       bool
 	TeamInfoIncomplete bool
 }

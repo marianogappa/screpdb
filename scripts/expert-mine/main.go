@@ -38,6 +38,9 @@
 //	  -corpus  ~/Code/go/src/github.com/marianogappa/scfingerprint/corpus \
 //	  -workdir /tmp/expert-mine
 //
+// With -ladder-mmr 2000 instead of -corpus, it measures every rated game where
+// both players have at least that MMR: the "ladder MMR≥2000" bands.
+//
 // Re-run with -stage=false to re-measure the already-staged folder (e.g. after
 // editing definitions.go, to recompute in-band% against the new bands). The
 // corpus is re-read on every run; there is no scratch database any more.
@@ -83,28 +86,42 @@ type playerRef struct {
 
 func main() {
 	log.SetFlags(log.LstdFlags)
-	harvestDir := flag.String("harvest", "", "screpharvest harvest dir (holds replays.jsonl + replays/)")
+	harvestDirs := flag.String("harvest", "", "screpharvest harvest dirs, comma separated (each holds replays.jsonl + replays/)")
 	corpusDir := flag.String("corpus", "", "scfingerprint corpus dir (holds pros_merged.json + pro_exclusions.json)")
 	workdir := flag.String("workdir", "", "scratch dir for staged reps and outputs")
 	doStage := flag.Bool("stage", true, "copy pro .rep files into <workdir>/staged")
 	minDuration := flag.Int("min-duration", 240, "minimum game duration in seconds")
 	minN := flag.Int("min-n", 20, "sample floor below which no value should be baked")
+	ladderMMR := flag.Int("ladder-mmr", 0, "measure every rated game where both players have at least this MMR, instead of the progamer corpus")
 	flag.Parse()
-	if *harvestDir == "" || *corpusDir == "" || *workdir == "" {
+	if *harvestDirs == "" || *workdir == "" || (*corpusDir == "" && *ladderMMR == 0) {
 		flag.Usage()
 		os.Exit(2)
 	}
 
-	registry, err := procorpus.LoadRegistry(*corpusDir)
-	if err != nil {
-		log.Fatalf("registry: %v", err)
-	}
-	sides, err := procorpus.LabelCorpus(*harvestDir, registry, *minDuration)
-	if err != nil {
-		log.Fatalf("label: %v", err)
+	dirs := strings.Split(*harvestDirs, ",")
+	var sides []procorpus.ProSide
+	sourceDir := map[string]string{}
+	seen := map[string]bool{}
+	for _, dir := range dirs {
+		got, err := labelSides(dir, *corpusDir, *ladderMMR, *minDuration)
+		if err != nil {
+			log.Fatalf("label %s: %v", dir, err)
+		}
+		for _, side := range got {
+			key := fmt.Sprintf("%s:%d:%s", side.MatchID, side.AuroraID, side.Toon)
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			if _, ok := sourceDir[side.MatchID]; !ok {
+				sourceDir[side.MatchID] = dir
+			}
+			sides = append(sides, side)
+		}
 	}
 	byMatch := procorpus.GroupByMatch(sides)
-	log.Printf("labelled %d pro player-games across %d matches", len(sides), len(byMatch))
+	log.Printf("labelled %d player-games across %d matches", len(sides), len(byMatch))
 
 	stagedDir := filepath.Join(*workdir, "staged")
 	outDir := filepath.Join(*workdir, "out")
@@ -115,8 +132,16 @@ func main() {
 	}
 
 	if *doStage {
-		staged, missing := procorpus.Stage(*harvestDir, stagedDir, byMatch)
-		log.Printf("staged %d replay files (%d not on disk)", staged, missing)
+		for _, dir := range dirs {
+			fromDir := map[string][]procorpus.ProSide{}
+			for matchID, matchSides := range byMatch {
+				if sourceDir[matchID] == dir {
+					fromDir[matchID] = matchSides
+				}
+			}
+			staged, missing := procorpus.Stage(dir, stagedDir, fromDir)
+			log.Printf("staged %d replay files from %s (%d not on disk)", staged, dir, missing)
+		}
 	}
 
 	c, closeCorpus, err := loadCorpus(stagedDir)
@@ -138,6 +163,17 @@ func main() {
 		log.Fatalf("meta: %v", err)
 	}
 	log.Printf("outputs in %s", outDir)
+}
+
+func labelSides(harvestDir, corpusDir string, ladderMMR, minDuration int) ([]procorpus.ProSide, error) {
+	if ladderMMR > 0 {
+		return procorpus.LabelLadder(harvestDir, ladderMMR, minDuration)
+	}
+	registry, err := procorpus.LoadRegistry(corpusDir)
+	if err != nil {
+		return nil, err
+	}
+	return procorpus.LabelCorpus(harvestDir, registry, minDuration)
 }
 
 // loadCorpus reads the staged folder with the production loader, so what is
