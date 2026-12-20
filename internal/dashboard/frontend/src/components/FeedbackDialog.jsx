@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useT, getLocale } from '../lib/i18nContext';
+import { chatUrl } from '../lib/contact';
 import { api } from '../api';
 import {
   MAX_ATTACHMENT_BYTES,
@@ -14,7 +15,6 @@ import {
   prepareScreenshot,
 } from '../lib/feedbackAttachments';
 
-const DISCORD_PROFILE_URL = 'https://discord.com/users/516408972652183576';
 const GITHUB_ISSUE_URL = 'https://github.com/marianogappa/screpdb/issues/new/choose';
 
 const formatKB = (bytes) => `${Math.max(1, Math.round(bytes / 1024))} KB`;
@@ -192,11 +192,7 @@ function FeedbackDialog({ onClose }) {
             {error ? <p className="feedback-error" role="alert">{error}</p> : null}
             <div className="feedback-actions">
               <span className="feedback-alternatives">
-                {getLocale() === 'ko' ? (
-                  <span>{t('feedback.discord')}</span>
-                ) : (
-                  <a href={DISCORD_PROFILE_URL} target="_blank" rel="noopener noreferrer">{t('feedback.discord')}</a>
-                )}
+                <a href={chatUrl()} target="_blank" rel="noopener noreferrer">{t('feedback.discord')}</a>
                 <span aria-hidden="true"> · </span>
                 <a href={GITHUB_ISSUE_URL} target="_blank" rel="noopener noreferrer">{t('feedback.github')}</a>
               </span>

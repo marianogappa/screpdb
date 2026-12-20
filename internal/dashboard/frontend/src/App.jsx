@@ -2,6 +2,7 @@ import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallba
 import { repeatsBuildName } from './lib/repeatedPills';
 import { api } from './api';
 import { useT, t, getLocale } from './lib/i18nContext';
+import { chatUrl } from './lib/contact';
 import { youTemplate } from './lib/youTemplate';
 import { slugKey } from './lib/i18n';
 import { turningPointSentence } from './lib/turningPoint';
@@ -7867,11 +7868,7 @@ function App() {
               <span className="workflow-meta-sep" aria-hidden="true"> · </span>
               <FeedbackLink />
               <span className="workflow-meta-sep" aria-hidden="true"> · </span>
-              {getLocale() === 'ko' ? (
-                <span>{t('footer.discord')}</span>
-              ) : (
-                <a href="https://discord.com/users/516408972652183576" target="_blank" rel="noopener noreferrer">{t('footer.discord')}</a>
-              )}
+              <a href={chatUrl()} target="_blank" rel="noopener noreferrer">{t('footer.discord')}</a>
             </>
           ) : (
             t('footer.loadingReplayCount')
