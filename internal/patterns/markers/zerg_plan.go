@@ -92,12 +92,18 @@ func (p *ZergPlan) Name(matchup string, hatcheries []int) string {
 	return fmt.Sprintf("%d Hatch Hydra", before(den))
 }
 
-// opensInto is what an opener is called in front of the plan it led to.
-func (m *Marker) opensInto() string {
+// intoPlan is the opener named in front of the plan it led to. An opener that already counts the Hatcheries
+// does not say the same count twice: "3 Hatch before Pool into Muta".
+func (m *Marker) intoPlan(plan string) string {
 	if m.Family() == featureNinePool {
-		return "9 Pool"
+		return "9 Pool into " + plan
 	}
-	return m.Name
+	if count, ok := strings.CutSuffix(m.Name, " before Pool"); ok {
+		if tech, same := strings.CutPrefix(plan, count+" "); same {
+			return m.Name + " into " + tech
+		}
+	}
+	return m.Name + " into " + plan
 }
 
 // WithPlan is a build order's payload with the name it takes from plan.
@@ -114,7 +120,7 @@ func (m *Marker) WithPlan(payload json.RawMessage, plan string) json.RawMessage 
 	if p.ExpertActuals == nil {
 		p.ExpertActuals = []ExpertActual{}
 	}
-	p.Label = m.opensInto() + " into " + plan
+	p.Label = m.intoPlan(plan)
 	out, err := json.Marshal(p)
 	if err != nil {
 		return payload

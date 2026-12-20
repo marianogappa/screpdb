@@ -70,6 +70,14 @@ func TestPlanNamesTheOpenerAndItsTag(t *testing.T) {
 	if label(early) != "Early Hatch into 2 Hatch Muta" || DecodeExpertActuals(early) == nil {
 		t.Errorf("without a payload: %s", early)
 	}
+	for key, want := range map[string]string{
+		"bo_3_hatch_before_pool": "3 Hatch before Pool into Muta", "bo_4_hatch_before_pool": "4 Hatch before Pool into 5 Hatch Muta",
+	} {
+		plan := map[string]string{"bo_3_hatch_before_pool": "3 Hatch Muta", "bo_4_hatch_before_pool": "5 Hatch Muta"}[key]
+		if got := label(ByFeatureKey(key).WithPlan(old, plan)); got != want {
+			t.Errorf("%s: got %q, want %q", key, got, want)
+		}
+	}
 	if got := ByFeatureKey("bo_12_hatch").WithPlan(old, ""); string(got) != string(old) {
 		t.Errorf("no plan changed the payload: %s", got)
 	}
