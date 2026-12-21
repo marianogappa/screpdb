@@ -2,8 +2,10 @@ package enginepass
 
 import (
 	"bytes"
+	"context"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -104,7 +106,7 @@ func TestOpenedPassStoresCheckpoints(t *testing.T) {
 	lib.Add(0, rec)
 	lib.Flush()
 	tmp := t.TempDir()
-	r := New(Options{Library: lib, CachePath: filepath.Join(tmp, "d.bin"), CheckpointPath: filepath.Join(tmp, "c.bin"), CheckpointTarget: time.Millisecond, Logf: t.Logf})
+	r := New(Options{Library: lib, CachePath: filepath.Join(tmp, "d.bin"), CheckpointPath: filepath.Join(tmp, "c.bin"), CheckpointTarget: 2 * time.Second, Logf: t.Logf})
 	t.Cleanup(r.Close)
 	var dataHash [32]byte
 	copy(dataHash[:], data.FilesHash())
@@ -115,10 +117,34 @@ func TestOpenedPassStoresCheckpoints(t *testing.T) {
 	if r.ckptCache, err = digestcache.Open(r.opts.CheckpointPath, func(digestcache.Key) bool { return true }); err != nil {
 		t.Fatal(err)
 	}
+	r.snapCache, r.snapLocks = nil, map[[32]byte]*sync.Mutex{}
+	r.snapMem, r.snapNone = map[[32]byte]map[int]engine.Snapshot{}, map[[32]byte]map[int]bool{}
+	if r.snapCache, err = digestcache.Open(filepath.Join(tmp, "s.bin"), func(digestcache.Key) bool { return true }); err != nil {
+		t.Fatal(err)
+	}
 	r.passJob(&job{checksum: rec.Checksum, id: rec.ID, path: rec.Path(), opened: true})
 	set := r.Checkpoints(rec.Checksum)
 	if set == nil || len(set.Checkpoints) == 0 {
 		t.Fatalf("no checkpoints stored: %+v", set)
+	}
+	late := []int{int(set.Checkpoints[len(set.Checkpoints)-1].Frame)/24 + 60}
+	snaps, err := r.Snapshots(context.Background(), rec.Checksum, rec.Path(), late)
+	if err != nil || len(snaps) != 1 {
+		t.Fatalf("snapshot from a checkpoint: %v, %d", err, len(snaps))
+	}
+	if r.Checkpoints(rec.Checksum) == nil {
+		t.Fatal("checkpoints dropped after they resumed")
+	}
+	if err := r.ckptCache.Put(r.checkpointKey(rec.Checksum), digestcache.Entry{Digest: (&engine.CheckpointSet{Checkpoints: []engine.Checkpoint{{Frame: 1, Data: []byte("x")}}}).Encode()}); err != nil {
+		t.Fatal(err)
+	}
+	r.snapMem = map[[32]byte]map[int]engine.Snapshot{}
+	r.snapCache.Delete(r.key(rec.Checksum))
+	if _, err := r.Snapshots(context.Background(), rec.Checksum, rec.Path(), []int{30}); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.Checkpoints(rec.Checksum); got != nil && got.Checkpoints[0].Frame == 1 {
+		t.Fatalf("checkpoints that did not resume were kept: %+v", got)
 	}
 	if _, ok := r.Digest(rec.Checksum); !ok {
 		t.Fatal("the pass stored no digest")

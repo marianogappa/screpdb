@@ -241,10 +241,15 @@ func (r *Runner) Snapshots(ctx context.Context, checksum [32]byte, path string, 
 		if sha256.Sum256(b) != checksum {
 			return nil, fmt.Errorf("enginepass: %s changed since it was loaded", path)
 		}
-		fresh, err := engine.Snapshots(ctx, b, data, missing)
+		res, err := engine.SnapshotsFrom(ctx, b, data, missing, r.storedCheckpoints(checksum), r.checkpointPolicyFor(checksum))
 		if err != nil {
 			return nil, err
 		}
+		fresh := res.Snapshots
+		if res.Refused {
+			r.dropCheckpoints(checksum)
+		}
+		r.storeCheckpoints(checksum, res.Checkpoints)
 		for s, snap := range fresh {
 			have[s] = snap
 		}
@@ -782,10 +787,33 @@ func (r *Runner) summarize(checksum [32]byte, d *engine.Digest) *library.EngineD
 // checkpointPolicy asks for checkpoints only in the pass of a game someone opened: a game nobody looks at
 // gains nothing from a faster next run, and its checkpoints would push out the ones of games people do open.
 func (r *Runner) checkpointPolicy(j *job) *engine.CheckpointPolicy {
-	if r.ckptCache == nil || !j.opened || r.ckptCache.Has(r.checkpointKey(j.checksum)) {
+	if !j.opened {
+		return nil
+	}
+	return r.checkpointPolicyFor(j.checksum)
+}
+
+func (r *Runner) checkpointPolicyFor(checksum [32]byte) *engine.CheckpointPolicy {
+	if r.ckptCache == nil || r.ckptCache.Has(r.checkpointKey(checksum)) {
 		return nil
 	}
 	return &engine.CheckpointPolicy{Target: r.opts.CheckpointTarget, Cores: runtime.NumCPU() / 2}
+}
+
+func (r *Runner) storedCheckpoints(checksum [32]byte) []engine.Checkpoint {
+	if set := r.Checkpoints(checksum); set != nil {
+		return set.Checkpoints
+	}
+	return nil
+}
+
+func (r *Runner) dropCheckpoints(checksum [32]byte) {
+	if r.ckptCache == nil {
+		return
+	}
+	if err := r.ckptCache.Delete(r.checkpointKey(checksum)); err != nil {
+		r.opts.Logf("Engine checkpoints: %v", err)
+	}
 }
 
 func (r *Runner) checkpointKey(checksum [32]byte) digestcache.Key {

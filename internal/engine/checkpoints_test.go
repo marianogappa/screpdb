@@ -174,3 +174,58 @@ func TestPassCheckpointsResumeToTheSameEnd(t *testing.T) {
 		}
 	}
 }
+
+// bgh.rep: snapshots read from checkpoints, at once, equal the ones read playing from the start, and a
+// checkpoint that does not resume falls back to the start and says so.
+func TestSnapshotsFromCheckpointsMatchPlayingThrough(t *testing.T) {
+	if os.Getenv("OPENBW_DATA") == "" {
+		t.Skip("OPENBW_DATA is not set; the engine needs the StarCraft game data files")
+	}
+	data, err := testData()
+	if err != nil {
+		t.Fatal(err)
+	}
+	replay, err := os.ReadFile(filepath.Join("..", "testdata", "replays", "bgh.rep"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var seconds []int
+	for s := 30; s < 60*60; s += 45 {
+		seconds = append(seconds, s)
+	}
+	start := time.Now()
+	plain, err := Snapshots(context.Background(), replay, data, seconds)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plainTime := time.Since(start)
+	first, err := SnapshotsFrom(context.Background(), replay, data, seconds, nil, &CheckpointPolicy{Target: plainTime / 4, Cores: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(first.Snapshots, plain) || first.Refused {
+		t.Fatal("taking checkpoints changed the snapshots")
+	}
+	if first.Checkpoints == nil || len(first.Checkpoints.Checkpoints) != 2 {
+		t.Fatalf("checkpoints %+v", first.Checkpoints)
+	}
+	start = time.Now()
+	resumed, err := SnapshotsFrom(context.Background(), replay, data, seconds, first.Checkpoints.Checkpoints, &CheckpointPolicy{Target: time.Millisecond, Cores: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("%d snapshots: from the start %v, from checkpoints %v", len(plain), plainTime, time.Since(start))
+	if !reflect.DeepEqual(resumed.Snapshots, plain) || resumed.Refused || resumed.Checkpoints != nil {
+		t.Fatal("snapshots from checkpoints differ")
+	}
+	last := first.Checkpoints.Checkpoints[1]
+	late := []int{seconds[len(seconds)-1]}
+	broken := []Checkpoint{{Frame: last.Frame, Data: []byte("not a checkpoint")}}
+	fallback, err := SnapshotsFrom(context.Background(), replay, data, late, broken, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !fallback.Refused || !reflect.DeepEqual(fallback.Snapshots[late[0]], plain[late[0]]) {
+		t.Fatal("a broken checkpoint was not refused and replayed from the start")
+	}
+}

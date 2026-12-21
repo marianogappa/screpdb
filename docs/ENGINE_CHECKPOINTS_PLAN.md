@@ -142,3 +142,16 @@ Cost-balanced sweep on the 100-minute game (1m42s straight), on an 8-core / 16-t
 - This is one noisy run on one laptop; desktops with better cooling should scale further. So the policy **calibrates itself**: after each parallel run, record the predicted vs actual wall time per chunk count on this machine, and prefer the cheapest k within ~15% of the best seen.
 - **Default until calibrated:** k = min(3, physical cores), only when T > target.
 - **Storage:** ~2 checkpoints × ~0.4 MB ≈ **under 1 MB per long game**. A 150 MB cap holds 150+ opened long games; 50 MB is probably enough.
+
+## Phase 3 results (2026-12-21)
+
+Snapshot requests start each second's run from the latest stored checkpoint before it, and run the stretches between checkpoints at once. A run from the start with no stored checkpoints leaves them, as an opened pass does. A checkpoint that does not resume is dropped and its seconds replayed from the start.
+
+| Case | From start | From checkpoints |
+|---|---|---|
+| bgh.rep, 48 seconds spread over the game | 25.7 s | 9.8 s (2.6x) |
+| 100-min 8p, seek just before the 2nd checkpoint (69:10) | 69.5 s | 32.3 s |
+| 100-min 8p, seek just after it (71:10) | 82.2 s | 0.7 s |
+| 100-min 8p, seek near the end (99:00) | 101.6 s | 33.7 s |
+
+Two checkpoints fit parallel full runs; one seek waits up to a chunk. Seeks within the target need checkpoints every target's worth of engine time: phase 5's dense in-RAM checkpoints.
