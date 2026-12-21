@@ -175,3 +175,70 @@ func TestANewerVersionSupersedesTheSameReplaysOlderRecord(t *testing.T) {
 		t.Fatalf("after reopening: %d records, older kept %v", reopened.Len(), reopened.Has(key(1, 7)))
 	}
 }
+
+func TestEvictDropsTheOldestUntilTheCapFits(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "c.bin")
+	c := openAt(t, path, allCurrent)
+	body := bytes.Repeat([]byte{7}, 1000)
+	for seed := byte(1); seed <= 5; seed++ {
+		if err := c.Put(key(seed, 1), Entry{Digest: body}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	record := c.LiveBytes() / 5
+	if err := c.Put(key(2, 1), Entry{Digest: body}); err != nil {
+		t.Fatal(err)
+	}
+	evicted, err := c.Evict(3 * record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if evicted != 2 || c.Has(key(1, 1)) || c.Has(key(3, 1)) {
+		t.Fatalf("evicted %d; want the two oldest, 1 and 3 (2 was rewritten)", evicted)
+	}
+	for _, seed := range []byte{2, 4, 5} {
+		if !bytes.Equal(mustGet(t, c, key(seed, 1)).Digest, body) {
+			t.Fatalf("record %d lost", seed)
+		}
+	}
+	if c.LiveBytes() > 3*record {
+		t.Fatalf("live bytes %d over the cap %d", c.LiveBytes(), 3*record)
+	}
+	fi, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fi.Size() > 2*c.LiveBytes() {
+		t.Fatalf("file %d bytes for %d live: not compacted", fi.Size(), c.LiveBytes())
+	}
+	c.Close()
+	reopened := openAt(t, path, allCurrent)
+	if reopened.Has(key(1, 1)) || !reopened.Has(key(5, 1)) {
+		t.Fatal("eviction did not survive a reopen")
+	}
+	if evicted, _ := reopened.Evict(record); evicted != 2 || !reopened.Has(key(2, 1)) || reopened.Has(key(5, 1)) {
+		t.Fatalf("after reopen evicted %d; compaction must keep write order", evicted)
+	}
+}
+
+func TestDelete(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "c.bin")
+	c := openAt(t, path, allCurrent)
+	for seed := byte(1); seed <= 3; seed++ {
+		if err := c.Put(key(seed, 1), Entry{Digest: []byte{seed}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := c.Delete(key(2, 1)); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Delete(key(9, 1)); err != nil {
+		t.Fatal(err)
+	}
+	if c.Has(key(2, 1)) || !c.Has(key(1, 1)) || !c.Has(key(3, 1)) || c.Len() != 2 {
+		t.Fatal("Delete removed the wrong records")
+	}
+	if e := mustGet(t, c, key(3, 1)); !bytes.Equal(e.Digest, []byte{3}) {
+		t.Fatal("record after a delete reads wrong")
+	}
+}

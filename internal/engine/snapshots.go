@@ -2,15 +2,24 @@ package engine
 
 import (
 	"bytes"
+	"cmp"
 	"compress/flate"
 	"context"
 	"fmt"
 	"io"
+	"maps"
+	"math"
+	"runtime"
+	"runtime/debug"
 	"slices"
+	"sync"
+	"time"
+
+	"golang.org/x/sync/errgroup"
 
 	openbw "github.com/marianogappa/openbw-go"
 	"github.com/marianogappa/openbw-go/bwgame"
-	"github.com/marianogappa/screpsim"
+	"github.com/marianogappa/screpdb/internal/crashreport"
 )
 
 const snapshotMagic = "SNP3"
@@ -50,48 +59,160 @@ func (s Snapshot) HasCreep(tx, ty int) bool {
 // Snapshots replays the game up to the last requested second and reads the engine's state at each one.
 // It costs one engine pass up to that second; callers cache the result.
 func Snapshots(ctx context.Context, replay []byte, data *Data, seconds []int) (map[int]Snapshot, error) {
+	res, err := SnapshotsFrom(ctx, replay, data, seconds, nil, nil)
+	return res.Snapshots, err
+}
+
+// SnapshotsResult is what SnapshotsFrom read, and what it learned about checkpoints on the way.
+type SnapshotsResult struct {
+	Snapshots map[int]Snapshot
+	// Refused is set when a checkpoint did not resume, from another engine build or game data: the caller
+	// should drop the game's checkpoints. The seconds it covered were read by playing from the start.
+	Refused bool
+	// Checkpoints are new ones left by a run from the start, when a policy asked for them.
+	Checkpoints *CheckpointSet
+}
+
+// snapshotStep is how far a run advances between context and checkpoint checks: ten game seconds.
+const snapshotStep = 240
+
+// SnapshotsFrom is Snapshots that starts each second's run from the latest checkpoint before it, and runs the
+// stretches between checkpoints at once. With policy and no checkpoints, the run from the start leaves new
+// ones behind as a pass does.
+func SnapshotsFrom(ctx context.Context, replay []byte, data *Data, seconds []int, checkpoints []Checkpoint, policy *CheckpointPolicy) (SnapshotsResult, error) {
 	wanted := slices.Clone(seconds)
 	slices.Sort(wanted)
 	wanted = slices.Compact(wanted)
-	g, err := screpsim.Open(replay, screpsim.Options{Engine: openbw.Options{Data: data, Kinds: openbw.NoKinds, Engine: &openbw.EngineOptions{}}})
-	if err != nil {
-		return nil, fmt.Errorf("engine snapshots: %w", err)
-	}
-	e := g.Engine()
-	st := e.Engine().State()
-	out := map[int]Snapshot{}
+	cps := slices.Clone(checkpoints)
+	slices.SortFunc(cps, func(a, b Checkpoint) int { return cmp.Compare(a.Frame, b.Frame) })
+	groups := map[int][]int{}
 	for _, sec := range wanted {
-		if err := ctx.Err(); err != nil {
-			return nil, err
+		from := -1
+		for i, c := range cps {
+			if c.Frame <= FrameAt(sec) {
+				from = i
+			}
 		}
+		groups[from] = append(groups[from], sec)
+	}
+	if len(cps) > 0 {
+		policy = nil
+	}
+	var (
+		mu  sync.Mutex
+		res = SnapshotsResult{Snapshots: map[int]Snapshot{}}
+	)
+	eg, ctx := errgroup.WithContext(ctx)
+	eg.SetLimit(max(1, runtime.NumCPU()/2))
+	for from, secs := range groups {
+		eg.Go(func() (err error) {
+			defer func() {
+				if p := recover(); p != nil {
+					crashreport.ReportPanic(p, debug.Stack())
+					err = fmt.Errorf("engine snapshots: panic: %v", p)
+				}
+			}()
+			var start []byte
+			if from >= 0 {
+				start = cps[from].Data
+			}
+			var collector *checkpointCollector
+			if from < 0 && policy != nil {
+				collector = newCheckpointCollector(*policy)
+			}
+			snaps, refused, set, err := snapshotRun(ctx, replay, data, start, secs, collector)
+			mu.Lock()
+			defer mu.Unlock()
+			maps.Copy(res.Snapshots, snaps)
+			res.Refused = res.Refused || refused
+			if set != nil {
+				res.Checkpoints = set
+			}
+			return err
+		})
+	}
+	if err := eg.Wait(); err != nil {
+		return SnapshotsResult{}, err
+	}
+	return res, nil
+}
+
+func snapshotOptions(data *Data) openbw.Options {
+	return openbw.Options{Data: data, Kinds: openbw.NoKinds, Engine: &openbw.EngineOptions{}}
+}
+
+// snapshotRun reads the seconds of one stretch, from checkpoint start or, with none or one that does not
+// resume, from the start of the game.
+func snapshotRun(ctx context.Context, replay []byte, data *Data, start []byte, secs []int, collector *checkpointCollector) (map[int]Snapshot, bool, *CheckpointSet, error) {
+	var e *openbw.Game
+	refused := false
+	if start != nil {
+		var err error
+		if e, err = openbw.Resume(replay, snapshotOptions(data), start); err != nil {
+			refused, e = true, nil
+		}
+	}
+	if e == nil {
+		var err error
+		if e, err = openbw.Open(replay, snapshotOptions(data)); err != nil {
+			return nil, refused, nil, fmt.Errorf("engine snapshots: %w", err)
+		}
+	}
+	began := time.Now()
+	out := map[int]Snapshot{}
+	for _, sec := range secs {
 		frame := FrameAt(sec)
 		if frame > e.EndFrame() {
 			break
 		}
-		if err := e.AdvanceTo(frame); err != nil {
-			return nil, fmt.Errorf("engine snapshots: %w", err)
-		}
-		snap := Snapshot{Second: sec}
-		for u := range e.Units() {
-			if u.Owner > maxPlayerSlot || u.Dying || u.Loaded || u.Hallucination || u.Type == larvaType {
-				continue
+		for e.Frame() < frame && !e.Done() {
+			if err := ctx.Err(); err != nil {
+				return nil, refused, nil, err
 			}
-			raw := st.UnitsContainer.TryGet(uint(u.ID.Index() - 1))
-			if raw == nil || hidden(raw) {
-				continue
+			if err := e.AdvanceTo(min(frame, e.Frame()+snapshotStep)); err != nil {
+				return nil, refused, nil, fmt.Errorf("engine snapshots: %w", err)
 			}
-			snap.Units = append(snap.Units, SnapshotUnit{
-				Type: uint16(u.Type), Owner: u.Owner, X: u.X, Y: u.Y,
-				Completed: u.Completed, Burrowed: u.Burrowed, Cloaked: u.Cloaked,
-				Lifted:   raw.UnitType.Flags&bwgame.UnitTypeTFlagBuilding != 0 && raw.StatusFlags&bwgame.UnitStatusFlagFlying != 0,
-				Progress: progress(raw),
-			})
+			if collector != nil {
+				if elapsed := time.Since(began); collector.due(elapsed) {
+					if blob, err := e.Checkpoint(); err == nil {
+						collector.add(e.Frame(), elapsed, time.Since(began)-elapsed, blob)
+					}
+				}
+			}
 		}
-		snap.CreepW, snap.Creep = creepBits(st)
-		snap.Tileset = int(st.Game.TilesetIndex)
-		out[sec] = snap
+		if err := e.Err(); err != nil {
+			return nil, refused, nil, fmt.Errorf("engine snapshots: %w", err)
+		}
+		out[sec] = readSnapshot(e, sec)
 	}
-	return out, nil
+	var set *CheckpointSet
+	if collector != nil {
+		set = collector.pick(time.Since(began))
+	}
+	return out, refused, set, nil
+}
+
+func readSnapshot(e *openbw.Game, sec int) Snapshot {
+	st := e.Engine().State()
+	snap := Snapshot{Second: sec}
+	for u := range e.Units() {
+		if u.Owner > maxPlayerSlot || u.Dying || u.Loaded || u.Hallucination || u.Type == larvaType {
+			continue
+		}
+		raw := st.UnitsContainer.TryGet(uint(u.ID.Index() - 1))
+		if raw == nil || hidden(raw) {
+			continue
+		}
+		snap.Units = append(snap.Units, SnapshotUnit{
+			Type: uint16(u.Type), Owner: u.Owner, X: u.X, Y: u.Y,
+			Completed: u.Completed, Burrowed: u.Burrowed, Cloaked: u.Cloaked,
+			Lifted:   raw.UnitType.Flags&bwgame.UnitTypeTFlagBuilding != 0 && raw.StatusFlags&bwgame.UnitStatusFlagFlying != 0,
+			Progress: progress(raw),
+		})
+	}
+	snap.CreepW, snap.Creep = creepBits(st)
+	snap.Tileset = int(st.Game.TilesetIndex)
+	return snap
 }
 
 // hidden is a unit the game does not draw: one still being trained inside its building, or a worker
@@ -231,3 +352,71 @@ func DecodeSnapshots(b []byte) (map[int]Snapshot, error) {
 	}
 	return out, nil
 }
+
+// DenseCheckpoints plays the whole game from the start and from each of starts at once, each stretch up to
+// the next start, and hands emit a checkpoint about every `every` of wall time, so a seek anywhere later
+// replays at most that long. emit may be called from several goroutines at once.
+func DenseCheckpoints(ctx context.Context, replay []byte, data *Data, starts []Checkpoint, every time.Duration, emit func(Checkpoint)) error {
+	cps := slices.Clone(starts)
+	slices.SortFunc(cps, func(a, b Checkpoint) int { return cmp.Compare(a.Frame, b.Frame) })
+	eg, ctx := errgroup.WithContext(ctx)
+	for i := -1; i < len(cps); i++ {
+		eg.Go(func() (err error) {
+			defer func() {
+				if p := recover(); p != nil {
+					crashreport.ReportPanic(p, debug.Stack())
+					err = fmt.Errorf("engine checkpoints: panic: %v", p)
+				}
+			}()
+			var start []byte
+			if i >= 0 {
+				start = cps[i].Data
+			}
+			until := int32(math.MaxInt32)
+			if i+1 < len(cps) {
+				until = cps[i+1].Frame
+			}
+			return denseStretch(ctx, replay, data, start, until, every, emit)
+		})
+	}
+	return eg.Wait()
+}
+
+func denseStretch(ctx context.Context, replay []byte, data *Data, start []byte, until int32, every time.Duration, emit func(Checkpoint)) error {
+	var e *openbw.Game
+	var err error
+	if start != nil {
+		e, err = openbw.Resume(replay, snapshotOptions(data), start)
+	} else {
+		e, err = openbw.Open(replay, snapshotOptions(data))
+	}
+	if err != nil {
+		return fmt.Errorf("engine checkpoints: %w", err)
+	}
+	began := time.Now()
+	next := every
+	for !e.Done() && e.Frame() < until {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if err := e.AdvanceTo(min(until, e.Frame()+snapshotStep)); err != nil {
+			return fmt.Errorf("engine checkpoints: %w", err)
+		}
+		elapsed := time.Since(began)
+		if elapsed < next || e.Done() || e.Frame() >= until {
+			continue
+		}
+		blob, err := e.Checkpoint()
+		if err != nil {
+			return nil
+		}
+		cost := time.Since(began) - elapsed
+		emit(Checkpoint{Frame: e.Frame(), Elapsed: elapsed, Data: blob})
+		next = elapsed + max(every, denseCostSpacing*cost)
+	}
+	return nil
+}
+
+// denseCostSpacing keeps dense checkpoints at least this many times their own cost apart: filling them runs
+// beside someone viewing the game, so it may cost 10% more than a plain run, not more.
+const denseCostSpacing = 10
