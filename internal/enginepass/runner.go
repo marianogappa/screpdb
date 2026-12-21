@@ -40,6 +40,14 @@ type Options struct {
 	CachePath string
 	// SnapshotPath holds exact snapshots of the games someone opened; empty disables them.
 	SnapshotPath string
+	// CheckpointPath holds engine checkpoints of the long games someone opened, so the next run of one can
+	// start from them; empty disables them. CheckpointCap bounds the file's live records, oldest dropped
+	// first.
+	CheckpointPath string
+	CheckpointCap  int64
+	// CheckpointTarget is how long a run of a game someone opens should take; longer passes leave
+	// checkpoints. Zero means DefaultCheckpointTarget.
+	CheckpointTarget time.Duration
 	// Workers is how many engine passes may run at once. It is asked every few seconds, so the limit can
 	// change while the runner works; nil means DefaultWorkers.
 	Workers func() int
@@ -82,6 +90,8 @@ type Runner struct {
 	dataHash    [32]byte
 	cache       *digestcache.Cache
 	snapCache   *digestcache.Cache
+	ckptCache   *digestcache.Cache
+	simHash     [32]byte
 	snapLocks   map[[32]byte]*sync.Mutex
 	// snapMem keeps the snapshots of the last few games opened decoded, so stepping through a game's events
 	// does not read and inflate its whole cache entry again for each one.
@@ -103,6 +113,11 @@ type Runner struct {
 	wg       sync.WaitGroup
 }
 
+const (
+	DefaultCheckpointCap    = 100 << 20
+	DefaultCheckpointTarget = 5 * time.Second
+)
+
 // DefaultWorkers leaves at least half the machine to everything else.
 func DefaultWorkers() int { return max(1, runtime.NumCPU()/2-1) }
 
@@ -117,6 +132,12 @@ func New(opts Options) *Runner {
 	}
 	if opts.Logf == nil {
 		opts.Logf = log.Printf
+	}
+	if opts.CheckpointCap == 0 {
+		opts.CheckpointCap = DefaultCheckpointCap
+	}
+	if opts.CheckpointTarget == 0 {
+		opts.CheckpointTarget = DefaultCheckpointTarget
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	return &Runner{opts: opts, lib: opts.Library, queue: newQueue(), wake: make(chan struct{}, 1), stop: make(chan struct{}), ctx: ctx, cancel: cancel}
@@ -144,6 +165,9 @@ func (r *Runner) Close() {
 	}
 	if r.snapCache != nil {
 		r.snapCache.Close()
+	}
+	if r.ckptCache != nil {
+		r.ckptCache.Close()
 	}
 }
 
@@ -420,8 +444,19 @@ func (r *Runner) run() {
 			r.opts.Logf("Engine snapshots off: %v", err)
 		}
 	}
+	simHash := engine.SimHash(dataHash)
+	var ckptCache *digestcache.Cache
+	if r.opts.CheckpointPath != "" {
+		currentCheckpoint := func(k digestcache.Key) bool {
+			return k.EngineVersion == engine.CheckpointFormat && k.DataHash == simHash
+		}
+		if ckptCache, err = digestcache.Open(r.opts.CheckpointPath, currentCheckpoint); err != nil {
+			r.opts.Logf("Engine checkpoints off: %v", err)
+		}
+	}
 	r.mu.Lock()
 	r.data, r.dataHash, r.cache, r.snapCache = data, dataHash, cache, snapCache
+	r.ckptCache, r.simHash = ckptCache, simHash
 	r.snapLocks = map[[32]byte]*sync.Mutex{}
 	r.snapMem = map[[32]byte]map[int]engine.Snapshot{}
 	r.snapNone = map[[32]byte]map[int]bool{}
@@ -705,7 +740,7 @@ func (r *Runner) passJob(j *job) {
 			r.mu.Unlock()
 		}()
 	}
-	d, err := r.pass(ctx, b)
+	d, err := r.pass(ctx, b, r.checkpointPolicy(j))
 	if ctx.Err() != nil {
 		return
 	}
@@ -744,15 +779,64 @@ func (r *Runner) summarize(checksum [32]byte, d *engine.Digest) *library.EngineD
 	return data
 }
 
+// checkpointPolicy asks for checkpoints only in the pass of a game someone opened: a game nobody looks at
+// gains nothing from a faster next run, and its checkpoints would push out the ones of games people do open.
+func (r *Runner) checkpointPolicy(j *job) *engine.CheckpointPolicy {
+	if r.ckptCache == nil || !j.opened || r.ckptCache.Has(r.checkpointKey(j.checksum)) {
+		return nil
+	}
+	return &engine.CheckpointPolicy{Target: r.opts.CheckpointTarget, Cores: runtime.NumCPU() / 2}
+}
+
+func (r *Runner) checkpointKey(checksum [32]byte) digestcache.Key {
+	return digestcache.Key{Checksum: checksum, EngineVersion: engine.CheckpointFormat, DataHash: r.simHash}
+}
+
+// Checkpoints gives the checkpoints stored for a replay, nil when it has none.
+func (r *Runner) Checkpoints(checksum [32]byte) *engine.CheckpointSet {
+	r.mu.Lock()
+	cache := r.ckptCache
+	r.mu.Unlock()
+	if cache == nil {
+		return nil
+	}
+	entry, ok, err := cache.Get(r.checkpointKey(checksum))
+	if err != nil || !ok || entry.Failed != "" {
+		return nil
+	}
+	set, err := engine.DecodeCheckpointSet(entry.Digest)
+	if err != nil {
+		return nil
+	}
+	return set
+}
+
+func (r *Runner) storeCheckpoints(checksum [32]byte, set *engine.CheckpointSet) {
+	if set == nil || r.ckptCache == nil {
+		return
+	}
+	if err := r.ckptCache.Put(r.checkpointKey(checksum), digestcache.Entry{Digest: set.Encode()}); err != nil {
+		r.opts.Logf("Engine checkpoints: %v", err)
+		return
+	}
+	if _, err := r.ckptCache.Evict(r.opts.CheckpointCap); err != nil {
+		r.opts.Logf("Engine checkpoints: %v", err)
+	}
+}
+
 // pass turns a panic into a failed pass so one bad replay neither stops the worker nor is retried.
-func (r *Runner) pass(ctx context.Context, replay []byte) (d *engine.Digest, err error) {
+func (r *Runner) pass(ctx context.Context, replay []byte, policy *engine.CheckpointPolicy) (d *engine.Digest, err error) {
 	defer func() {
 		if p := recover(); p != nil {
 			crashreport.ReportPanic(p, debug.Stack())
 			err = fmt.Errorf("panic in the engine pass: %v", p)
 		}
 	}()
-	return engine.Pass(ctx, replay, r.data)
+	d, set, err := engine.PassWithCheckpoints(ctx, replay, r.data, policy)
+	if err == nil {
+		r.storeCheckpoints(sha256.Sum256(replay), set)
+	}
+	return d, err
 }
 
 // Summarize runs the digest detectors; it is what each launch does with a cached digest, so detector

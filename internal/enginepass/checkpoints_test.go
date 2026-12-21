@@ -1,0 +1,126 @@
+package enginepass
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/marianogappa/screpdb/internal/engine"
+	"github.com/marianogappa/screpdb/internal/engine/digestcache"
+	"github.com/marianogappa/screpdb/internal/library"
+)
+
+func checkpointRunner(t *testing.T, capBytes int64) *Runner {
+	t.Helper()
+	r := New(Options{CheckpointPath: filepath.Join(t.TempDir(), "ckpt.bin"), CheckpointCap: capBytes, Logf: t.Logf})
+	r.simHash = engine.SimHash([32]byte{1})
+	cache, err := digestcache.Open(r.opts.CheckpointPath, func(k digestcache.Key) bool {
+		return k.EngineVersion == engine.CheckpointFormat && k.DataHash == r.simHash
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.ckptCache = cache
+	t.Cleanup(r.Close)
+	return r
+}
+
+func setOf(seed byte) *engine.CheckpointSet {
+	return &engine.CheckpointSet{SimTime: time.Minute, Checkpoints: []engine.Checkpoint{
+		{Frame: 1000, Elapsed: 20 * time.Second, Data: bytes.Repeat([]byte{seed}, 10_000)},
+		{Frame: 2000, Elapsed: 40 * time.Second, Data: bytes.Repeat([]byte{seed}, 10_000)},
+	}}
+}
+
+func TestStoredCheckpointsStayUnderTheCap(t *testing.T) {
+	r := checkpointRunner(t, 50_000)
+	for seed := byte(1); seed <= 3; seed++ {
+		r.storeCheckpoints([32]byte{seed}, setOf(seed))
+	}
+	if r.Checkpoints([32]byte{1}) != nil {
+		t.Fatal("the oldest game's checkpoints were kept past the cap")
+	}
+	for _, seed := range []byte{2, 3} {
+		got := r.Checkpoints([32]byte{seed})
+		if got == nil || len(got.Checkpoints) != 2 || got.Checkpoints[1].Data[0] != seed {
+			t.Fatalf("game %d: checkpoints %+v", seed, got)
+		}
+	}
+	if live := r.ckptCache.LiveBytes(); live > 50_000 {
+		t.Fatalf("%d live bytes over a 50000 cap", live)
+	}
+	r.storeCheckpoints([32]byte{9}, nil)
+	if r.Checkpoints([32]byte{9}) != nil {
+		t.Fatal("a pass without checkpoints stored some")
+	}
+}
+
+func TestOnlyOpenedGamesWithoutCheckpointsAskForThem(t *testing.T) {
+	r := checkpointRunner(t, DefaultCheckpointCap)
+	if r.checkpointPolicy(&job{checksum: [32]byte{1}}) != nil {
+		t.Fatal("a background pass asked for checkpoints")
+	}
+	p := r.checkpointPolicy(&job{checksum: [32]byte{1}, opened: true})
+	if p == nil || p.Target != DefaultCheckpointTarget {
+		t.Fatalf("an opened game's policy is %+v", p)
+	}
+	r.storeCheckpoints([32]byte{1}, setOf(1))
+	if r.checkpointPolicy(&job{checksum: [32]byte{1}, opened: true}) != nil {
+		t.Fatal("a game that has checkpoints asked for more")
+	}
+	if New(Options{}).checkpointPolicy(&job{opened: true}) != nil {
+		t.Fatal("checkpoints asked for with no checkpoint file")
+	}
+}
+
+func TestCorruptCheckpointsReadAsNone(t *testing.T) {
+	r := checkpointRunner(t, DefaultCheckpointCap)
+	if err := r.ckptCache.Put(r.checkpointKey([32]byte{1}), digestcache.Entry{Digest: []byte("junk")}); err != nil {
+		t.Fatal(err)
+	}
+	if r.Checkpoints([32]byte{1}) != nil {
+		t.Fatal("corrupt checkpoints decoded")
+	}
+	if New(Options{}).Checkpoints([32]byte{1}) != nil {
+		t.Fatal("checkpoints read with no checkpoint file")
+	}
+}
+
+// bgh.rep is an 8-player game: opened with a tiny target, its pass stores checkpoints that resume.
+func TestOpenedPassStoresCheckpoints(t *testing.T) {
+	dir := os.Getenv("OPENBW_DATA")
+	if dir == "" {
+		t.Skip("OPENBW_DATA is not set; the engine needs the StarCraft game data files")
+	}
+	data, err := engine.LoadData(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := testReplay(t, "bgh.rep")
+	lib := library.New(library.Options{})
+	t.Cleanup(lib.Close)
+	lib.Add(0, rec)
+	lib.Flush()
+	tmp := t.TempDir()
+	r := New(Options{Library: lib, CachePath: filepath.Join(tmp, "d.bin"), CheckpointPath: filepath.Join(tmp, "c.bin"), CheckpointTarget: time.Millisecond, Logf: t.Logf})
+	t.Cleanup(r.Close)
+	var dataHash [32]byte
+	copy(dataHash[:], data.FilesHash())
+	r.data, r.dataHash, r.simHash = data, dataHash, engine.SimHash(dataHash)
+	if r.cache, err = digestcache.Open(r.opts.CachePath, func(digestcache.Key) bool { return true }); err != nil {
+		t.Fatal(err)
+	}
+	if r.ckptCache, err = digestcache.Open(r.opts.CheckpointPath, func(digestcache.Key) bool { return true }); err != nil {
+		t.Fatal(err)
+	}
+	r.passJob(&job{checksum: rec.Checksum, id: rec.ID, path: rec.Path(), opened: true})
+	set := r.Checkpoints(rec.Checksum)
+	if set == nil || len(set.Checkpoints) == 0 {
+		t.Fatalf("no checkpoints stored: %+v", set)
+	}
+	if _, ok := r.Digest(rec.Checksum); !ok {
+		t.Fatal("the pass stored no digest")
+	}
+}

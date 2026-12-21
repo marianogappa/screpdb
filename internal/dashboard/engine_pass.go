@@ -12,6 +12,7 @@ import (
 const (
 	engineDigestCacheFile   = "engine_digests.bin"
 	engineSnapshotCacheFile = "engine_snapshots.bin"
+	engineCheckpointFile    = "engine_checkpoints.bin"
 )
 
 // enginePassHolder guards the runner: shutdown clears it while requests read it.
@@ -40,12 +41,13 @@ func (d *Dashboard) startEnginePass() {
 		return
 	}
 	runner := enginepass.New(enginepass.Options{
-		Library:      d.library.lib,
-		CachePath:    filepath.Join(d.library.root, engineDigestCacheFile),
-		SnapshotPath: filepath.Join(d.library.root, engineSnapshotCacheFile),
-		Workers:      d.enginePassWorkers,
-		LowPriority:  true,
-		Features:     d.engineFeatures,
+		Library:        d.library.lib,
+		CachePath:      filepath.Join(d.library.root, engineDigestCacheFile),
+		SnapshotPath:   filepath.Join(d.library.root, engineSnapshotCacheFile),
+		CheckpointPath: filepath.Join(d.library.root, engineCheckpointFile),
+		Workers:        d.enginePassWorkers,
+		LowPriority:    true,
+		Features:       d.engineFeatures,
 	})
 	d.enginePass.runner = runner
 	d.libraryHub.setEngineState(func() string { return enginePassState(runner) })

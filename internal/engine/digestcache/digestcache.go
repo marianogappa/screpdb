@@ -14,6 +14,7 @@ import (
 	"hash/crc32"
 	"io"
 	"os"
+	"sort"
 	"sync"
 
 	"github.com/marianogappa/screpdb/internal/iofacade"
@@ -149,7 +150,8 @@ func (c *Cache) rewrite(old []byte) error {
 	c.closeFile()
 	var out bytes.Buffer
 	index := map[Key]location{}
-	for k, loc := range c.index {
+	for _, k := range c.keysByAge() {
+		loc := c.index[k]
 		if !c.current(k) {
 			continue
 		}
@@ -166,6 +168,72 @@ func (c *Cache) rewrite(old []byte) error {
 	}
 	c.index, c.size, c.stale = index, int64(out.Len()), 0
 	return nil
+}
+
+// keysByAge lists the keys oldest record first. Compaction keeps that order, so file order is write order.
+func (c *Cache) keysByAge() []Key {
+	keys := make([]Key, 0, len(c.index))
+	for k := range c.index {
+		keys = append(keys, k)
+	}
+	sort.Slice(keys, func(i, j int) bool { return c.index[keys[i]].offset < c.index[keys[j]].offset })
+	return keys
+}
+
+// LiveBytes is the size of the records the cache still serves; the file can be up to twice as large until
+// compaction drops what was replaced or evicted.
+func (c *Cache) LiveBytes() int64 {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var n int64
+	for _, loc := range c.index {
+		n += int64(headerLen + loc.length)
+	}
+	return n
+}
+
+// Delete forgets a key; compaction reclaims its space.
+func (c *Cache) Delete(k Key) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if loc, ok := c.index[k]; ok {
+		c.stale += int64(headerLen + loc.length)
+		delete(c.index, k)
+	}
+	return c.compactIfNeeded()
+}
+
+// Evict forgets the oldest-written records until the live ones fit in maxBytes, then compacts once stale
+// records are half the file.
+func (c *Cache) Evict(maxBytes int64) (evicted int, err error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var live int64
+	for _, loc := range c.index {
+		live += int64(headerLen + loc.length)
+	}
+	for _, k := range c.keysByAge() {
+		if live <= maxBytes {
+			break
+		}
+		loc := c.index[k]
+		live -= int64(headerLen + loc.length)
+		c.stale += int64(headerLen + loc.length)
+		delete(c.index, k)
+		evicted++
+	}
+	return evicted, c.compactIfNeeded()
+}
+
+func (c *Cache) compactIfNeeded() error {
+	if !c.needsCompaction() {
+		return nil
+	}
+	old, err := iofacade.ReadFile(c.path)
+	if err != nil {
+		return fmt.Errorf("digest cache: compact: %w", err)
+	}
+	return c.rewrite(old)
 }
 
 func frame(payload []byte) []byte {
