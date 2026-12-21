@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"math"
+	"runtime"
 	"runtime/debug"
 	"slices"
 	"sync"
@@ -101,6 +103,7 @@ func SnapshotsFrom(ctx context.Context, replay []byte, data *Data, seconds []int
 		res = SnapshotsResult{Snapshots: map[int]Snapshot{}}
 	)
 	eg, ctx := errgroup.WithContext(ctx)
+	eg.SetLimit(max(1, runtime.NumCPU()/2))
 	for from, secs := range groups {
 		eg.Go(func() (err error) {
 			defer func() {
@@ -349,3 +352,71 @@ func DecodeSnapshots(b []byte) (map[int]Snapshot, error) {
 	}
 	return out, nil
 }
+
+// DenseCheckpoints plays the whole game from the start and from each of starts at once, each stretch up to
+// the next start, and hands emit a checkpoint about every `every` of wall time, so a seek anywhere later
+// replays at most that long. emit may be called from several goroutines at once.
+func DenseCheckpoints(ctx context.Context, replay []byte, data *Data, starts []Checkpoint, every time.Duration, emit func(Checkpoint)) error {
+	cps := slices.Clone(starts)
+	slices.SortFunc(cps, func(a, b Checkpoint) int { return cmp.Compare(a.Frame, b.Frame) })
+	eg, ctx := errgroup.WithContext(ctx)
+	for i := -1; i < len(cps); i++ {
+		eg.Go(func() (err error) {
+			defer func() {
+				if p := recover(); p != nil {
+					crashreport.ReportPanic(p, debug.Stack())
+					err = fmt.Errorf("engine checkpoints: panic: %v", p)
+				}
+			}()
+			var start []byte
+			if i >= 0 {
+				start = cps[i].Data
+			}
+			until := int32(math.MaxInt32)
+			if i+1 < len(cps) {
+				until = cps[i+1].Frame
+			}
+			return denseStretch(ctx, replay, data, start, until, every, emit)
+		})
+	}
+	return eg.Wait()
+}
+
+func denseStretch(ctx context.Context, replay []byte, data *Data, start []byte, until int32, every time.Duration, emit func(Checkpoint)) error {
+	var e *openbw.Game
+	var err error
+	if start != nil {
+		e, err = openbw.Resume(replay, snapshotOptions(data), start)
+	} else {
+		e, err = openbw.Open(replay, snapshotOptions(data))
+	}
+	if err != nil {
+		return fmt.Errorf("engine checkpoints: %w", err)
+	}
+	began := time.Now()
+	next := every
+	for !e.Done() && e.Frame() < until {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if err := e.AdvanceTo(min(until, e.Frame()+snapshotStep)); err != nil {
+			return fmt.Errorf("engine checkpoints: %w", err)
+		}
+		elapsed := time.Since(began)
+		if elapsed < next || e.Done() || e.Frame() >= until {
+			continue
+		}
+		blob, err := e.Checkpoint()
+		if err != nil {
+			return nil
+		}
+		cost := time.Since(began) - elapsed
+		emit(Checkpoint{Frame: e.Frame(), Elapsed: elapsed, Data: blob})
+		next = elapsed + max(every, denseCostSpacing*cost)
+	}
+	return nil
+}
+
+// denseCostSpacing keeps dense checkpoints at least this many times their own cost apart: filling them runs
+// beside someone viewing the game, so it may cost 10% more than a plain run, not more.
+const denseCostSpacing = 10

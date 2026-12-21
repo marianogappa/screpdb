@@ -135,6 +135,9 @@ func TestOpenedPassStoresCheckpoints(t *testing.T) {
 	if r.Checkpoints(rec.Checksum) == nil {
 		t.Fatal("checkpoints dropped after they resumed")
 	}
+	if r.dense[rec.Checksum] == nil {
+		t.Fatal("viewing the map started no dense checkpoints")
+	}
 	if err := r.ckptCache.Put(r.checkpointKey(rec.Checksum), digestcache.Entry{Digest: (&engine.CheckpointSet{Checkpoints: []engine.Checkpoint{{Frame: 1, Data: []byte("x")}}}).Encode()}); err != nil {
 		t.Fatal(err)
 	}
@@ -148,5 +151,27 @@ func TestOpenedPassStoresCheckpoints(t *testing.T) {
 	}
 	if _, ok := r.Digest(rec.Checksum); !ok {
 		t.Fatal("the pass stored no digest")
+	}
+}
+
+func TestDenseCheckpointsAreKeptForTheLastViewedGames(t *testing.T) {
+	r := New(Options{})
+	r.dense = map[[32]byte]*denseGame{}
+	cancelled := map[byte]bool{}
+	for seed := byte(1); seed <= 3; seed++ {
+		r.dense[[32]byte{seed}] = &denseGame{checkpoints: []engine.Checkpoint{{Frame: int32(seed)}}, cancel: func() { cancelled[seed] = true }}
+		r.denseOrder = append(r.denseOrder, [32]byte{seed})
+	}
+	got := r.denseCheckpoints([32]byte{2})
+	got[0].Frame = 99
+	if r.denseCheckpoints([32]byte{2})[0].Frame != 2 {
+		t.Fatal("dense checkpoints handed out by reference")
+	}
+	r.forgetDense([32]byte{1})
+	if !cancelled[1] || r.denseCheckpoints([32]byte{1}) != nil || len(r.denseOrder) != 2 {
+		t.Fatal("a forgotten game kept its dense checkpoints or its fill")
+	}
+	if r.denseCheckpoints([32]byte{9}) != nil {
+		t.Fatal("dense checkpoints for a game never viewed")
 	}
 }

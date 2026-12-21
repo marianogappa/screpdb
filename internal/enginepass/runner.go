@@ -100,8 +100,12 @@ type Runner struct {
 	// snapNone are the seconds a game has no snapshot for, past its last frame: asking for them again
 	// would replay the whole game to learn it once more.
 	snapNone map[[32]byte]map[int]bool
-	limit    int
-	active   int
+	// dense holds close-spaced checkpoints, in memory only, of the last games someone viewed the map of, so
+	// a jump anywhere in them replays a second or two instead of a whole stretch.
+	dense      map[[32]byte]*denseGame
+	denseOrder [][32]byte
+	limit      int
+	active     int
 	// settled turns true once every replay loaded at startup has its cached digest applied or is queued.
 	settled bool
 
@@ -241,15 +245,22 @@ func (r *Runner) Snapshots(ctx context.Context, checksum [32]byte, path string, 
 		if sha256.Sum256(b) != checksum {
 			return nil, fmt.Errorf("enginepass: %s changed since it was loaded", path)
 		}
-		res, err := engine.SnapshotsFrom(ctx, b, data, missing, r.storedCheckpoints(checksum), r.checkpointPolicyFor(checksum))
+		stored := r.storedCheckpoints(checksum)
+		res, err := engine.SnapshotsFrom(ctx, b, data, missing, append(r.denseCheckpoints(checksum), stored...), r.checkpointPolicyFor(checksum))
 		if err != nil {
 			return nil, err
 		}
 		fresh := res.Snapshots
 		if res.Refused {
 			r.dropCheckpoints(checksum)
+			r.forgetDense(checksum)
+			stored = nil
 		}
 		r.storeCheckpoints(checksum, res.Checkpoints)
+		if res.Checkpoints != nil {
+			stored = res.Checkpoints.Checkpoints
+		}
+		r.fillDense(checksum, b, data, stored)
 		for s, snap := range fresh {
 			have[s] = snap
 		}
@@ -271,6 +282,74 @@ func (r *Runner) Snapshots(ctx context.Context, checksum [32]byte, path string, 
 }
 
 const snapMemGames = 4
+
+const (
+	// denseGames is how many viewed games keep dense checkpoints: about 20 MB each for a 100-minute game.
+	denseGames = 2
+	// denseEvery is the engine time between dense checkpoints, so the longest jump replays about that long.
+	denseEvery = 1500 * time.Millisecond
+)
+
+type denseGame struct {
+	checkpoints []engine.Checkpoint
+	cancel      context.CancelFunc
+}
+
+func (r *Runner) denseCheckpoints(checksum [32]byte) []engine.Checkpoint {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if g := r.dense[checksum]; g != nil {
+		return slices.Clone(g.checkpoints)
+	}
+	return nil
+}
+
+// fillDense starts filling a game's dense checkpoints in the background, once per viewing, from the
+// stored ones at once. Games viewed before the last denseGames stop filling and free theirs.
+func (r *Runner) fillDense(checksum [32]byte, replay []byte, data *engine.Data, stored []engine.Checkpoint) {
+	r.mu.Lock()
+	if r.dense == nil {
+		r.dense = map[[32]byte]*denseGame{}
+	}
+	if _, ok := r.dense[checksum]; ok {
+		r.mu.Unlock()
+		return
+	}
+	ctx, cancel := context.WithCancel(r.ctx)
+	r.dense[checksum] = &denseGame{cancel: cancel}
+	r.denseOrder = append(r.denseOrder, checksum)
+	for len(r.denseOrder) > denseGames {
+		r.forgetDenseLocked(r.denseOrder[0])
+	}
+	r.mu.Unlock()
+	r.wg.Go(func() {
+		defer crashreport.GuardNonFatal(cancel)
+		err := engine.DenseCheckpoints(ctx, replay, data, stored, denseEvery, func(c engine.Checkpoint) {
+			r.mu.Lock()
+			defer r.mu.Unlock()
+			if g := r.dense[checksum]; g != nil && ctx.Err() == nil {
+				g.checkpoints = append(g.checkpoints, c)
+			}
+		})
+		if err != nil && ctx.Err() == nil {
+			r.opts.Logf("Engine checkpoints: %v", err)
+		}
+	})
+}
+
+func (r *Runner) forgetDense(checksum [32]byte) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.forgetDenseLocked(checksum)
+}
+
+func (r *Runner) forgetDenseLocked(checksum [32]byte) {
+	if g := r.dense[checksum]; g != nil {
+		g.cancel()
+		delete(r.dense, checksum)
+	}
+	r.denseOrder = slices.DeleteFunc(r.denseOrder, func(c [32]byte) bool { return c == checksum })
+}
 
 func (r *Runner) rememberedSnapshots(checksum [32]byte) map[int]engine.Snapshot {
 	r.mu.Lock()

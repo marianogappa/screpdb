@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"sync"
 	"testing"
 	"time"
 
@@ -217,6 +218,35 @@ func TestSnapshotsFromCheckpointsMatchPlayingThrough(t *testing.T) {
 	t.Logf("%d snapshots: from the start %v, from checkpoints %v", len(plain), plainTime, time.Since(start))
 	if !reflect.DeepEqual(resumed.Snapshots, plain) || resumed.Refused || resumed.Checkpoints != nil {
 		t.Fatal("snapshots from checkpoints differ")
+	}
+	var mu sync.Mutex
+	var dense []Checkpoint
+	start = time.Now()
+	err = DenseCheckpoints(context.Background(), replay, data, first.Checkpoints.Checkpoints, plainTime/40, func(c Checkpoint) {
+		mu.Lock()
+		defer mu.Unlock()
+		dense = append(dense, c)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("%d dense checkpoints in %v", len(dense), time.Since(start))
+	if len(dense) < 10 {
+		t.Fatalf("only %d dense checkpoints", len(dense))
+	}
+	for _, c := range dense {
+		for _, s := range first.Checkpoints.Checkpoints {
+			if c.Frame == s.Frame {
+				t.Fatalf("dense checkpoint repeats the stored one at frame %d", c.Frame)
+			}
+		}
+	}
+	fromDense, err := SnapshotsFrom(context.Background(), replay, data, seconds, dense, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(fromDense.Snapshots, plain) || fromDense.Refused {
+		t.Fatal("snapshots from dense checkpoints differ")
 	}
 	last := first.Checkpoints.Checkpoints[1]
 	late := []int{seconds[len(seconds)-1]}

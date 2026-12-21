@@ -155,3 +155,15 @@ Snapshot requests start each second's run from the latest stored checkpoint befo
 | 100-min 8p, seek near the end (99:00) | 101.6 s | 33.7 s |
 
 Two checkpoints fit parallel full runs; one seek waits up to a chunk. Seeks within the target need checkpoints every target's worth of engine time: phase 5's dense in-RAM checkpoints.
+
+## Phase 5 results (2026-12-21)
+
+The first exact map request of a game starts filling dense checkpoints in memory: every 1.5 s of engine time, at most 10% extra cost, all stretches between stored checkpoints at once. Seeks use them as they appear. The last 2 viewed games keep theirs; older ones stop filling and free them. Nothing is written to disk.
+
+100-min 8p game, 2 stored checkpoints:
+
+| | |
+|---|---|
+| Dense fill | 71 checkpoints, 34 MB RAM, 71 s in the background |
+| Seek before fill (worst) | ~34 s |
+| Seek after fill | 1.1 to 2.2 s at 7 points across the game |
