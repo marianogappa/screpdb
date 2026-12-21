@@ -40,6 +40,8 @@ type Dashboard struct {
 	enginePass          enginePassHolder
 	enginePassEnabled   bool
 	digests             digestMemo
+	hdArt               hdArtHolder
+	clips               clipMemo
 	traitSeries         traitSeriesCache
 	sampleSetAutoLoaded atomic.Bool
 	headless            bool
@@ -301,6 +303,8 @@ func (d *Dashboard) setupRouter() *mux.Router {
 	)
 	// websocket endpoint remains a manual route to preserve Upgrade semantics
 	r.HandleFunc("/api/custom/games/{replayID}/engine-snapshot", d.handlerEngineSnapshot).Methods(http.MethodGet)
+	r.HandleFunc("/api/custom/games/{replayID}/clip", d.handlerGameClip).Methods(http.MethodGet)
+	r.HandleFunc("/api/custom/hd/anim/{imageID}", d.handlerHDAnim).Methods(http.MethodGet)
 	r.HandleFunc("/api/custom/library/events", d.handlerLibraryEvents).Methods(http.MethodGet)
 	r.HandleFunc("/api/custom/library/rescan", d.handlerLibraryRescan).Methods(http.MethodPost)
 	r.HandleFunc("/api/custom/game-assets/unit", d.handlerGameAssetUnit).Methods(http.MethodGet)

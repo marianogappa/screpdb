@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"image"
 	"log"
 	"maps"
 	"math"
@@ -239,6 +240,24 @@ func (r *Runner) Snapshots(ctx context.Context, checksum [32]byte, path string, 
 		}
 	}
 	return out, nil
+}
+
+// Clip records what the game draws in view from frame from to frame to (see engine.RenderClip).
+func (r *Runner) Clip(ctx context.Context, checksum [32]byte, path string, from, to int32, view image.Rectangle) (*engine.Clip, error) {
+	r.mu.Lock()
+	data := r.data
+	r.mu.Unlock()
+	if data == nil {
+		return nil, ErrNotReady
+	}
+	b, err := iofacade.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	if sha256.Sum256(b) != checksum {
+		return nil, fmt.Errorf("enginepass: %s changed since it was loaded", path)
+	}
+	return engine.RenderClip(ctx, b, data, from, to, view)
 }
 
 const snapMemGames = 4

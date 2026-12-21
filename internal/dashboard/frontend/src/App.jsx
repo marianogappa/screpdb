@@ -6611,6 +6611,7 @@ function App() {
                               titleText={stageTitleText}
                               centerTitle={stageTitleCentered}
                               progress={stageProgress != null ? <GameProgress progress={stageProgress} /> : null}
+                              hdClips={Boolean(featureFlags?.hd_clips)}
                             />
                           ) : mainMapVisualAvailable ? (
                             <>

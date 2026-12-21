@@ -228,5 +228,9 @@
   "spicy.cap.all": "All",
   "spicy.error": "Could not save that. Try again.",
   "spicy.update.checking": "Checking which games were analysed by an older version…",
-  "omnibar.axis.starred": "Starred"
+  "omnibar.axis.starred": "Starred",
+  "labs.feature.hdClips": "Animated game events with the game's HD art",
+  "clip.play": "Play",
+  "clip.pause": "Pause",
+  "clip.seek": "Seek"
 }

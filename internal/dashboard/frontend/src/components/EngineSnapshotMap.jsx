@@ -8,12 +8,18 @@ import { baseOutline } from '../lib/baseOutline';
 import { GOOD_ENOUGH, placeTitle, titleAnchor } from '../lib/titlePlacement';
 import { highlightedItems } from '../lib/eventHighlight';
 import GameMap from './GameMap';
+import HdClipPlayer from './HdClipPlayer';
+import { FRAME_MS } from '../lib/hdClip';
 
 const TILE = 32;
 // scmapanalyzer's sprites are Remastered HD2 art: two sprite pixels per map pixel.
 const SPRITE_SCALE = 0.5;
 const LIFT_HEIGHT = 24;
 const FALLBACK_METRIC = { w: 56, h: 56, ax: 28, ay: 28 };
+// A clip opens a few seconds before the event's moment and runs on past it.
+const CLIP_LEAD_SECONDS = 4;
+const CLIP_SECONDS = 12;
+const frameAt = (second) => Math.ceil((Math.max(0, second) * 1000) / FRAME_MS);
 
 // Flyers are drawn above everything on the ground, as the game draws air above ground.
 const FLYERS = new Set([
@@ -301,7 +307,7 @@ function BaseTooltip({ hover, color, nameOf }) {
 // bar with a wrench while it is being built), every unit at its real size and place. It opens zoomed to the event.
 // eventSeconds are the snapshot seconds of every event of this game: the first exact request computes
 // them all in one engine pass, so moving between events afterwards is instant.
-export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUrl, mapWidth, mapHeight, colorByPlayerId, nameByPlayerId, teamColorByPlayerId, leaveMarker, mapAlt, title, titleText, centerTitle, progress, overlay, maxHeight = '100vh', frameClassName = '', fallbackSnapshot = null, onSnapshot }) {
+export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUrl, mapWidth, mapHeight, colorByPlayerId, nameByPlayerId, teamColorByPlayerId, leaveMarker, mapAlt, title, titleText, centerTitle, progress, overlay, maxHeight = '100vh', frameClassName = '', fallbackSnapshot = null, onSnapshot, hdClips = false }) {
   const t = useT();
   const [hover, setHover] = useState(null);
   const rootRef = useRef(null);
@@ -319,6 +325,8 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
   const [fetched, setSnapshot] = useState(null);
   const [unavailable, setUnavailable] = useState(false);
   const [loadingExact, setLoadingExact] = useState(false);
+  const [clipOpen, setClipOpen] = useState(false);
+  useEffect(() => { setClipOpen(false); }, [replayId, second]);
   // A game the engine cannot run still shows what the caller knows, rather than bare terrain.
   const snapshot = fetched || (unavailable ? fallbackSnapshot : null);
   useEffect(() => { if (fetched) onSnapshot?.(fetched); }, [fetched, onSnapshot]);
@@ -619,6 +627,17 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
           </>
         )}
       >
+        {clipOpen && showZoomed ? (
+          <HdClipPlayer
+            replayId={replayId}
+            from={frameAt(second - CLIP_LEAD_SECONDS)}
+            to={frameAt(second - CLIP_LEAD_SECONDS + CLIP_SECONDS)}
+            view={view}
+            mapWidth={width}
+            mapHeight={height}
+            terrain={crop}
+          />
+        ) : null}
         {leaveMarker && leavePoint ? (
           <div className="workflow-event-map-leave-marker" style={{ left: `${(leavePoint.x / width) * 100}%`, top: `${(leavePoint.y / height) * 100}%` }}>
             <div
@@ -647,6 +666,9 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
           ) : null;
         })}
       </GameMap>
+      {hdClips && showZoomed && !clipOpen ? (
+        <button type="button" className="hd-clip-open" onClick={() => setClipOpen(true)} aria-label={t('clip.play')} title={t('clip.play')}>▶</button>
+      ) : null}
       {title && centerTitle ? <div className="engine-title engine-title--center">{title}</div> : null}
       {title && !centerTitle && layout.title ? (
         <div
