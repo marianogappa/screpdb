@@ -142,7 +142,7 @@ export function moveItem(list, from, to) {
   return next;
 }
 
-export const MUSIC_TRACKS = ['terran1', 'terran2', 'terran3', 'terran4', 'protoss1', 'protoss2', 'protoss3', 'protoss4', 'zerg1', 'zerg2', 'zerg3', 'zerg4', 'radiofreezerg'];
+export const MUSIC_TRACKS = ['terran1', 'terran2', 'terran3', 'terran4', 'protoss1', 'protoss2', 'protoss3', 'protoss4', 'zerg1', 'zerg2', 'zerg3', 'zerg4'];
 
 // musicFor is the first track of a race's music, the race the reel is mostly about.
 export const musicFor = (race) => {

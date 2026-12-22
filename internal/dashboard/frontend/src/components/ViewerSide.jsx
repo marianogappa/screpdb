@@ -1,0 +1,178 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { useT } from '../lib/i18nContext';
+import { forEachDot, statOf, trackAt } from '../lib/hdClip';
+import { unitName } from '../lib/boStory';
+import { getUnitIcon } from '../lib/gameAssets';
+
+const NEUTRAL = 11;
+const RESOURCE_CSS = '#4fd8f0';
+const MINIMAP_FPS = 12;
+const PANEL_MS = 150;
+const MINIMAP_MOST_VW = 14;
+const MINIMAP_MOST_VH = 30;
+
+const cssOf = (rgb) => (rgb ? `rgb(${Math.round(rgb[0] * 255)}, ${Math.round(rgb[1] * 255)}, ${Math.round(rgb[2] * 255)})` : '#e2e8f0');
+
+// ViewerMinimap is the game's minimap beside the Replay Viewer: the map, every unit as the game last sampled it
+// and the camera's box. A click or a drag on it moves the camera there. Its size sets the height of the column
+// beside it, so the unit box's top meets its top and the controls' foot its foot.
+export function ViewerMinimap({ stage, mapUrl, mapWidth, mapHeight, onLook }) {
+  const t = useT();
+  const canvasRef = useRef(null);
+  const onLookRef = useRef(onLook);
+  onLookRef.current = onLook;
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !mapWidth || !mapHeight) return undefined;
+    const g = canvas.getContext('2d');
+    let raf = 0;
+    let last = 0;
+    let drawn = null;
+    let image = null;
+    let size = '';
+    const img = new Image();
+    img.onload = () => { image = img; drawn = null; };
+    if (mapUrl) img.src = mapUrl;
+    const paint = (now) => {
+      raf = requestAnimationFrame(paint);
+      if (now - last < 1000 / MINIMAP_FPS) return;
+      last = now;
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
+      const h = Math.max(1, Math.round(canvas.clientHeight * dpr));
+      const s = stage?.current || {};
+      const track = s.clip ? trackAt(s.clip.tracks, s.frame) : null;
+      const cam = s.camera;
+      const key = [w, h, track, cam?.x, cam?.y, cam?.w, image].map(String).join(',');
+      if (key === drawn && `${w}x${h}` === size) return;
+      drawn = key;
+      if (`${w}x${h}` !== size) {
+        canvas.width = w;
+        canvas.height = h;
+        size = `${w}x${h}`;
+      }
+      g.fillStyle = '#05070b';
+      g.fillRect(0, 0, w, h);
+      if (image) g.drawImage(image, 0, 0, w, h);
+      const sx = w / mapWidth;
+      const sy = h / mapHeight;
+      if (track) {
+        const least = Math.max(2, Math.round(1.5 * dpr));
+        forEachDot(track, (tx, ty, tw, th, owner) => {
+          g.fillStyle = owner === NEUTRAL ? RESOURCE_CSS : cssOf(s.clip.colors[owner]);
+          g.fillRect(Math.round(tx * 32 * sx), Math.round(ty * 32 * sy), Math.max(least, Math.round(tw * 32 * sx)), Math.max(least, Math.round(th * 32 * sy)));
+        });
+      }
+      if (cam) {
+        g.strokeStyle = '#ffffff';
+        g.lineWidth = Math.max(1, dpr);
+        g.strokeRect(cam.x * sx, cam.y * sy, cam.w * sx, cam.h * sy);
+      }
+    };
+    raf = requestAnimationFrame(paint);
+    return () => cancelAnimationFrame(raf);
+  }, [stage, mapUrl, mapWidth, mapHeight]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return undefined;
+    let dragging = false;
+    const look = (e) => {
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width) return;
+      onLookRef.current?.({
+        x: Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)) * mapWidth,
+        y: Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height)) * mapHeight,
+      });
+    };
+    const down = (e) => {
+      if (e.button !== 0) return;
+      dragging = true;
+      canvas.setPointerCapture?.(e.pointerId);
+      look(e);
+    };
+    const move = (e) => { if (dragging) look(e); };
+    const up = () => { dragging = false; };
+    canvas.addEventListener('pointerdown', down);
+    canvas.addEventListener('pointermove', move);
+    canvas.addEventListener('pointerup', up);
+    canvas.addEventListener('pointercancel', up);
+    return () => {
+      canvas.removeEventListener('pointerdown', down);
+      canvas.removeEventListener('pointermove', move);
+      canvas.removeEventListener('pointerup', up);
+      canvas.removeEventListener('pointercancel', up);
+    };
+  }, [mapWidth, mapHeight]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      className="viewer-minimap"
+      style={{ aspectRatio: `${mapWidth} / ${mapHeight}`, width: `min(calc(${MINIMAP_MOST_VH}vh * ${mapWidth / mapHeight}), ${MINIMAP_MOST_VW}vw)` }}
+      role="img"
+      aria-label={t('viewer.minimap')}
+    />
+  );
+}
+
+function Meter({ label, value, most, kind }) {
+  const share = most > 0 ? Math.max(0, Math.min(1, value / most)) : 0;
+  return (
+    <div className={`viewer-unit-meter viewer-unit-meter--${kind}`}>
+      <span className="viewer-unit-meter-label">{label}</span>
+      <span className="viewer-unit-meter-bar"><span style={{ width: `${share * 100}%` }} /></span>
+      <span className="viewer-unit-meter-value">{most > 0 ? `${value}/${most}` : value}</span>
+    </div>
+  );
+}
+
+// ViewerUnit is what the game shows of the unit picked on the map: its name and owner, hit points, shields,
+// energy and kills, kept up as the game plays. Its box keeps its size with nothing in it, before a unit is
+// picked and once the unit dies or leaves the view, so nothing around it moves.
+export function ViewerUnit({ stage, selected, players, onGone }) {
+  const onGoneRef = useRef(onGone);
+  onGoneRef.current = onGone;
+  const t = useT();
+  const [shown, setShown] = useState(null);
+  useEffect(() => {
+    setShown(null);
+    if (!selected) return undefined;
+    let lastKey = '';
+    const read = () => {
+      const s = stage?.current || {};
+      const track = s.clip ? trackAt(s.clip.tracks, s.frame) : null;
+      const stat = statOf(track, selected);
+      const type = stat ? s.clip.unitTypes.get(stat.type) : null;
+      const owner = stat ? [...(s.clip.slots || new Map())].find(([, slot]) => slot === stat.owner)?.[0] : null;
+      const next = stat ? { ...stat, typeName: type?.name || '', most: type || { hp: 0, shields: 0 }, noKills: Boolean(type?.noKills), owner, color: cssOf(s.clip.colors[stat.owner]) } : null;
+      const key = next ? JSON.stringify(next) : 'gone';
+      if (key === lastKey) return;
+      lastKey = key;
+      setShown(next);
+      if (!next) onGoneRef.current?.();
+    };
+    read();
+    const id = setInterval(read, PANEL_MS);
+    return () => clearInterval(id);
+  }, [stage, selected]);
+
+  if (!shown) return <div className="viewer-unit viewer-unit--empty" aria-hidden="true" />;
+  const player = players.find((p) => p.id === shown.owner);
+  const icon = shown.typeName ? getUnitIcon(shown.typeName, { color: player?.css || shown.color }) : null;
+  return (
+    <div className="viewer-unit">
+      <div className="viewer-unit-head">
+        {icon ? <img className="viewer-unit-icon" src={icon} alt="" /> : null}
+        <div className="viewer-unit-title">
+          <strong>{unitName(t, shown.typeName)}</strong>
+          {player ? <span className="viewer-unit-owner" style={{ '--owner': player.css }}>{player.name}</span> : null}
+        </div>
+      </div>
+      <Meter label={t('viewer.hp')} value={shown.hp} most={shown.most.hp} kind="hp" />
+      {shown.most.shields > 0 ? <Meter label={t('viewer.shields')} value={shown.shields} most={shown.most.shields} kind="shields" /> : null}
+      {shown.maxEnergy > 0 ? <Meter label={t('viewer.energy')} value={shown.energy} most={shown.maxEnergy} kind="energy" /> : null}
+      {shown.noKills ? null : <div className="viewer-unit-kills"><span>{t('viewer.kills')}</span><strong>{shown.kills}</strong></div>}
+    </div>
+  );
+}

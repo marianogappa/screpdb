@@ -33,8 +33,10 @@ import VideoExportModal from './components/VideoExportModal';
 import HighlightVideo from './components/HighlightVideo';
 import { clipSource, highlightSources, useHighlights } from './lib/highlights';
 import { eventHighlightKey, musicFor, reelTrack } from './lib/reel';
-import { clipWindow } from './lib/hdClip';
+import { clipWindow, secondAt } from './lib/hdClip';
 import { unlockAudio } from './lib/hdSound';
+import { createViewerMusic } from './lib/viewerMusic';
+import { ViewerMinimap, ViewerUnit } from './components/ViewerSide';
 import { freeDetailsWindow } from './lib/freeView';
 import { OBSERVER, createAutoCam } from './lib/autoCam';
 import { splitOpeners } from './lib/openerStops';
@@ -5874,6 +5876,19 @@ function App() {
     unlockAudio();
     setMainMuted((m) => !m);
   }, []);
+  // The Replay Viewer's minimap and unit panel read what plays from mainStage; mainSelectedUnit is the unit
+  // picked on the map (its index + 1), for the game being watched.
+  const mainStage = useRef({});
+  const [mainSelectedUnit, setMainSelectedUnit] = useState(0);
+  useEffect(() => { setMainSelectedUnit(0); }, [mainGame?.replay_id]);
+  const clearMainSelectedUnit = useCallback(() => setMainSelectedUnit(0), []);
+  const [mainMusic, setMainMusic] = useState(false);
+  const toggleMainMusic = useCallback(() => {
+    unlockAudio();
+    setMainMusic((m) => !m);
+  }, []);
+  const viewerMusic = useRef(null);
+  useEffect(() => () => viewerMusic.current?.dispose(), []);
   // Manual and Auto-cam play the game on from where it is, under the reader's camera or one that moves itself;
   // Events goes back to the event nearest.
   const setMainViewMode = useCallback((mode, pov = OBSERVER) => {
@@ -5905,6 +5920,22 @@ function App() {
     setMainViewMode(mode, pov);
     lightMainCycleKey();
   }, [setMainViewMode, lightMainCycleKey]);
+  // A click on the minimap takes the camera there, leaving Auto-cam for the reader's own camera.
+  const lookMainMinimap = useCallback((pt) => {
+    if (mainAutoPov != null) setMainAutoPov(null);
+    mainStage.current.lookAt?.(pt);
+  }, [mainAutoPov]);
+  // The music is the race of the player Auto-cam follows, else the first player's, as the game plays it.
+  const mainMusicRace = (mainGamePlayers.find((p) => p.player_id === mainAutoPov) || mainGamePlayers[0])?.race || '';
+  const mainMusicOn = mainMusic && mainMomentsOpen && mainGameTab === 'events' && !mainPaused;
+  useEffect(() => {
+    if (!mainMusicOn) {
+      viewerMusic.current?.pause();
+      return;
+    }
+    if (!viewerMusic.current) viewerMusic.current = createViewerMusic();
+    viewerMusic.current.play(mainMusicRace, Number(mainGame?.replay_id) || 1);
+  }, [mainMusicOn, mainMusicRace, mainGame?.replay_id]);
   // In Events each event plays once and the next follows; the last one stays.
   const mainAutoplay = mainMomentsOpen && !mainManual;
   const advanceMainEvent = useCallback(() => {
@@ -5918,8 +5949,11 @@ function App() {
     if (!mainAutoplay || mainPaused || !Number.isFinite(mainClipSecond)) return;
     const cur = mainEventStops.findIndex((stop) => stop.key === selectedMainGameEventKeyResolved);
     const next = cur >= 0 ? mainEventStops[cur + 1] : null;
+    const playing = clipWindow(selectedMainGameEvent);
+    // A second from past this event's own clip is the clip before it still reporting, not this one running on.
+    if (playing && mainClipSecond > secondAt(playing.to)) return;
     if (next && next.second > mainEventStops[cur].second && mainClipSecond >= next.second) advanceMainEvent();
-  }, [mainAutoplay, mainPaused, mainClipSecond, mainEventStops, selectedMainGameEventKeyResolved, advanceMainEvent]);
+  }, [mainAutoplay, mainPaused, mainClipSecond, mainEventStops, selectedMainGameEventKeyResolved, advanceMainEvent, selectedMainGameEvent]);
   const mainNextStopEvent = useMemo(() => {
     const cur = mainEventStops.findIndex((stop) => stop.key === selectedMainGameEventKeyResolved);
     return cur >= 0 ? mainEventStops[cur + 1]?.event || null : null;
@@ -6896,6 +6930,9 @@ function App() {
                               autoCam={mainAutoCam}
                               autoZoom={mainAutoZoom}
                               onAutoZoom={zoomMainAutoCam}
+                              stage={mainStage}
+                              selectedUnit={mainSelectedUnit}
+                              onSelectUnit={setMainSelectedUnit}
                             />
                           ) : mainMapVisualAvailable ? (
                             <div
@@ -7354,37 +7391,53 @@ function App() {
                               {t('events.narrativeWarning')}
                             </div>
                           )}
-                          {mainMomentsOpen ? (
-                            <ViewerControls
-                              mode={mainViewMode}
-                              onMode={(m) => pickMainView(m, m === 'auto' ? (mainAutoPov ?? OBSERVER) : undefined)}
-                              pov={mainAutoPov}
-                              povs={mainPovPlayers}
-                              onPov={(pov) => pickMainView('auto', pov)}
-                              keyLit={mainCycleLit}
-                              paused={mainPaused}
-                              onPause={toggleMainPaused}
-                              muted={mainMuted}
-                              onMute={toggleMainMuted}
-                              review={mainViewMode === 'auto' ? (
-                                <AutoCamReview
-                                  autoCam={mainAutoCam}
-                                  replayId={mainGame.replay_id}
-                                  fileName={mainGame.file_name}
-                                  second={mainClipSecond}
-                                  zoom={mainAutoZoom}
-                                  players={mainPovPlayers}
-                                  paused={mainPaused}
-                                  setPaused={setMainPaused}
-                                />
-                              ) : null}
-                            />
-                          ) : null}
                           {mainGame?.can_stage ? (
                             <div className="workflow-game-stage-buttons viewer-stage-buttons">
                               {mainGame?.own_copy_file_name
                                 ? [stageButton('own', 'game.stage.yourReplay', 'game.stage.tipOwn'), stageButton('complete', 'game.stage.completeReplay', 'game.stage.tipComplete')]
                                 : stageButton(undefined, 'game.stage.button', 'game.stage.tip')}
+                            </div>
+                          ) : null}
+                          {mainMomentsOpen ? (
+                            <div className="viewer-side">
+                              {mainGame?.map_width_pixels ? (
+                                <ViewerMinimap
+                                  stage={mainStage}
+                                  mapUrl={mainMapVisualAvailable ? mainMapVisualURL : null}
+                                  mapWidth={mainGame.map_width_pixels}
+                                  mapHeight={mainGame.map_height_pixels}
+                                  onLook={lookMainMinimap}
+                                />
+                              ) : <span />}
+                              <div className="viewer-side-main">
+                                <ViewerUnit stage={mainStage} selected={mainSelectedUnit} players={mainPovPlayers} onGone={clearMainSelectedUnit} />
+                                <ViewerControls
+                                  mode={mainViewMode}
+                                  onMode={(m) => pickMainView(m, m === 'auto' ? (mainAutoPov ?? OBSERVER) : undefined)}
+                                  pov={mainAutoPov}
+                                  povs={mainPovPlayers}
+                                  onPov={(pov) => pickMainView('auto', pov)}
+                                  keyLit={mainCycleLit}
+                                  paused={mainPaused}
+                                  onPause={toggleMainPaused}
+                                  muted={mainMuted}
+                                  onMute={toggleMainMuted}
+                                  music={mainMusic}
+                                  onMusic={toggleMainMusic}
+                                  review={mainViewMode === 'auto' ? (
+                                    <AutoCamReview
+                                      autoCam={mainAutoCam}
+                                      replayId={mainGame.replay_id}
+                                      fileName={mainGame.file_name}
+                                      second={mainClipSecond}
+                                      zoom={mainAutoZoom}
+                                      players={mainPovPlayers}
+                                      paused={mainPaused}
+                                      setPaused={setMainPaused}
+                                    />
+                                  ) : null}
+                                />
+                              </div>
                             </div>
                           ) : null}
                         </aside>

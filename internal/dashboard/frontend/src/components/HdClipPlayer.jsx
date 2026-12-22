@@ -1,9 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { fetchAnim, uploadAnim } from '../lib/hdArt';
-import { createRenderer, drawFrame, loadTerrain } from '../lib/hdRender';
-import { FRAME_MS, cameraTrack, camerasBySecond, fetchClip, lerpView, withHold } from '../lib/hdClip';
+import { createFogTexture, createRenderer, drawFrame, loadTerrain, pickUnit, unitBoxes, uploadFog } from '../lib/hdRender';
+import { FRAME_MS, cameraTrack, camerasBySecond, fetchClip, lerpView, statOf, trackAt, withHold } from '../lib/hdClip';
 import { FREE_SECONDS } from '../lib/freeView';
-import { autoViews } from '../lib/autoCam';
+import { OBSERVER, autoViews } from '../lib/autoCam';
+import { createFog } from '../lib/hdFog';
 import { loadSound, playSound, soundsBetween } from '../lib/hdSound';
 
 // HdClipPlayer loops the game from window.from to window.to with the game's own HD art, or with loop off plays
@@ -16,8 +17,21 @@ import { loadSound, playSound, soundsBetween } from '../lib/hdSound';
 // one before plays, until that frame; onReady then says where each stretch starts.
 // paused holds the frame on screen; unmuted, it plays the game's sounds as they happen. creep (a snapshot's)
 // is painted on the terrain.
-export default function HdClipPlayer({ replayId, window: span, view, capture, focus, hold, titleRoom = 0, terrain, creep = null, follow = true, autoCam = null, zoom = 1, loop = true, paused = false, muted = true, startFrame = 0, streamUntil = 0, mapWidth, mapHeight, style, onReady, onFrame, onCameras, onEnd, onFail }) {
+// stage, a ref, is told what plays (clip, frame, camera) and how to pick the unit under a point, for a minimap
+// and a unit panel beside it; the newest player that plays tells it. selected (a unit, index + 1) is ringed.
+let players = 0;
+
+export default function HdClipPlayer({ replayId, window: span, view, capture, focus, hold, titleRoom = 0, terrain, creep = null, follow = true, autoCam = null, zoom = 1, loop = true, paused = false, muted = true, startFrame = 0, streamUntil = 0, mapWidth, mapHeight, style, stage = null, selected = 0, fade = false, onReady, onFrame, onCameras, onEnd, onFail }) {
   const canvasRef = useRef(null);
+  const selectedRef = useRef(selected);
+  selectedRef.current = selected;
+  const stageRef = useRef(stage);
+  stageRef.current = stage;
+  const playerId = useRef(0);
+  if (!playerId.current) {
+    players += 1;
+    playerId.current = players;
+  }
   const [ready, setReady] = useState(false);
   const callbacks = useRef({});
   callbacks.current = { onReady, onFrame, onCameras, onEnd, onFail };
@@ -64,10 +78,18 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
     if (!renderer) { fail(); return undefined; }
     let draw = null;
     const resize = () => {
-      const dpr = window.devicePixelRatio || 1;
-      canvas.width = Math.max(1, Math.round(canvas.clientWidth * dpr));
-      canvas.height = Math.max(1, Math.round(canvas.clientHeight * dpr));
+      fitCanvas();
       draw?.();
+    };
+    // The art has two texels a map pixel: a canvas finer than that only costs the GPU, and the viewer's
+    // frames arrive later for it.
+    const fitCanvas = (mapW = viewRef.current?.w) => {
+      const dpr = window.devicePixelRatio || 1;
+      const scale = mapW > 0 && canvas.clientWidth > 0 ? Math.min(dpr, Math.max(1, (2 * mapW) / canvas.clientWidth)) : dpr;
+      const w = Math.max(1, Math.round(canvas.clientWidth * scale));
+      if (Math.abs(w - canvas.width) <= canvas.width * 0.08 && canvas.height > 1) return;
+      canvas.width = w;
+      canvas.height = Math.max(1, Math.round(canvas.clientHeight * scale));
     };
     const ro = new ResizeObserver(resize);
     ro.observe(canvas);
@@ -152,7 +174,61 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
         if (!follow) return viewRef.current;
         return lerpView(cameraAt(frame), along > 0 ? cameraAt(frame + 1) : null, along);
       };
-      draw = () => drawFrame(renderer, clip, frame, along, camera(), art, ground);
+      let shownCamera = null;
+      let boxes = null;
+      let boxesFor = null;
+      const boxesNow = () => {
+        if (boxesFor !== frame || boxes?.clip !== clip) {
+          boxes = unitBoxes(clip, frame, art);
+          boxes.clip = clip;
+          boxesFor = frame;
+        }
+        return boxes;
+      };
+      const selection = () => {
+        const unit = selectedRef.current;
+        const stat = unit ? statOf(trackAt(clip.tracks, frame), unit) : null;
+        const type = stat ? clip.unitTypes?.get(stat.type) : null;
+        if (!type) return null;
+        loadArt(type.circle);
+        return { unit, circle: type.circle, circleY: type.circleY, mainImage: type.mainImage };
+      };
+      const publish = () => {
+        const s = stageRef.current;
+        if (!s) return;
+        if ((s.current.player || 0) > playerId.current) return;
+        s.current.player = playerId.current;
+        s.current.clip = clip;
+        s.current.frame = frame;
+        s.current.camera = shownCamera;
+        s.current.pickAt = (clientX, clientY) => {
+          const rect = canvas.getBoundingClientRect();
+          if (!shownCamera || !rect.width) return 0;
+          const x = shownCamera.x + ((clientX - rect.left) / rect.width) * shownCamera.w;
+          const y = shownCamera.y + ((clientY - rect.top) / rect.height) * shownCamera.h;
+          return pickUnit(boxesNow(), x, y);
+        };
+      };
+      let fog = null;
+      let fogTex = null;
+      // Through a player's eyes the game shows that player's fog of war.
+      const fogNow = () => {
+        const pov = autoCamRef.current?.pov;
+        const slot = pov != null && pov !== OBSERVER ? clip.slots?.get(Number(pov)) : null;
+        if (slot == null || !clip.tracks?.[0]?.fog) return null;
+        if (fog?.slot !== slot) {
+          fog = { state: createFog(Math.ceil(mapWidth / 32), Math.ceil(mapHeight / 32), slot), slot, tex: fogTex || createFogTexture(renderer) };
+          fogTex = fog.tex;
+        }
+        if (fog.state.at(clip.tracks, frame)) uploadFog(renderer, fog.tex, fog.state);
+        return fog;
+      };
+      draw = () => {
+        shownCamera = camera();
+        if (shownCamera) fitCanvas(shownCamera.w);
+        drawFrame(renderer, clip, frame, along, shownCamera, art, ground, selection(), fogNow());
+        publish();
+      };
       redraw.current = draw;
       const begin = () => callbacks.current.onReady?.({ from: clip.from, frames: clip.frames.length });
       // place finds the frame played ms into the clip: looping, moving on to the next stretch, or holding the
@@ -209,7 +285,7 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
         frame = place();
         along = frame < clip.frames.length - 1 ? played / FRAME_MS - frame : 0;
         const shown = camera();
-        const look = [clip, frame, along, shown.x, shown.y, shown.w, art.size, ground];
+        const look = [clip, frame, along, shown.x, shown.y, shown.w, art.size, ground, selectedRef.current];
         // A paused clip whose picture would not change is not drawn again, leaving the GPU to anything else.
         if (!pausedRef.current || !lastLook || look.some((v, i) => v !== lastLook[i])) draw();
         lastLook = look;
@@ -223,11 +299,13 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
       cancelled = true;
       cancelAnimationFrame(raf);
       ro.disconnect();
+      const s = stageRef.current;
+      if (s && s.current.player === playerId.current) s.current.player = 0;
       renderer.gl.getExtension('WEBGL_lose_context')?.loseContext();
     };
   }, [replayId, key, terrainUrl, follow, loop, streamUntil]);
   const autoKey = autoCam ? `${autoCam.pov}` : '';
-  useEffect(() => { redraw.current?.(); }, [viewKey, autoKey, zoom]);
+  useLayoutEffect(() => { redraw.current?.(); }, [viewKey, autoKey, zoom]);
   const creepKey = creep?.bits || '';
   useEffect(() => { reground.current?.(); }, [creepKey]);
 
@@ -238,7 +316,7 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
     height: `${(view.h / mapHeight) * 100}%`,
   };
   return (
-    <div className={`hd-clip${ready ? '' : ' hd-clip--loading'}`} style={box} aria-hidden="true">
+    <div className={`hd-clip${ready ? '' : ' hd-clip--loading'}${fade && ready ? ' hd-clip--fade' : ''}`} style={box} aria-hidden="true">
       <canvas ref={canvasRef} className="hd-clip-canvas" />
     </div>
   );

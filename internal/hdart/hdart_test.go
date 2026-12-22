@@ -65,7 +65,7 @@ func animBlob(frames int, layers map[string][]byte) []byte {
 
 // imagesTables gives images 0 and 1 the same grp and image 2 its own.
 func imagesTables() fakeSource {
-	dat := make([]byte, imageCount*4)
+	dat := make([]byte, imageCount*(remapAt+1))
 	binary.LittleEndian.PutUint32(dat[0:], 1)
 	binary.LittleEndian.PutUint32(dat[4:], 1)
 	binary.LittleEndian.PutUint32(dat[8:], 2)
@@ -103,6 +103,29 @@ func TestEncodedFallsBackToAnImageSharingTheGrp(t *testing.T) {
 	}
 	if _, err := l.Encoded(-1); !errors.Is(err, ErrNoArt) {
 		t.Fatalf("out of range: %v", err)
+	}
+}
+
+func TestBorrowedArtBurnsInItsOwnColours(t *testing.T) {
+	src := imagesTables()
+	dat := src["arr/images.dat"]
+	binary.LittleEndian.PutUint32(dat[3*4:], 1)
+	dat[imageCount*remapAt+1] = 1
+	dat[imageCount*remapAt] = 4
+	dat[imageCount*remapAt+3] = 4
+	src["HD2/anim/main_000.anim"] = animBlob(0, nil)
+	src["HD2/anim/main_001.anim"] = animBlob(1, map[string][]byte{"diffuse": dds("DXT5", 8, 4)})
+	src["HD2/anim/main_003.anim"] = animBlob(1, map[string][]byte{"diffuse": dds("DXT5", 4, 4)})
+	l, err := New(src, "build")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := l.Encoded(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := binary.LittleEndian.Uint16(b[8:]); w != 4 {
+		t.Fatalf("image 0 burns blue like image 3, got the art %d wide", w)
 	}
 }
 

@@ -104,7 +104,7 @@ func TestDrawListFollowsTheGamesDrawOrder(t *testing.T) {
 	sprite(900, 60, 4, 0, img(7, 0, 0))
 	sprite(40, 120, 4, 0)
 
-	draws, _ := drawList(st, image.Rect(0, 0, 100, 100), nil)
+	draws, _ := drawList(st, image.Rect(0, 0, 100, 100), nil, nil)
 	var order []uint16
 	for _, d := range draws {
 		order = append(order, d.Image)

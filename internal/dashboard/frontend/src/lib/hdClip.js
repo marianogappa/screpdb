@@ -1,9 +1,9 @@
 // Reads a game clip (internal/dashboard encodeClip): per frame, the images the game draws, back to front.
 
 export const FRAME_MS = 42;
-const DRAW_BYTES = 12;
+const DRAW_BYTES = 14;
 // CLIP_VERSION tells the browser's cache a clip of the same frames is now recorded differently.
-const CLIP_VERSION = '7';
+const CLIP_VERSION = '12';
 
 export const frameAt = (second) => Math.ceil((Math.max(0, second) * 1000) / FRAME_MS);
 export const secondAt = (frame) => (frame * FRAME_MS) / 1000;
@@ -52,6 +52,7 @@ export function parseClip(buf) {
         modifier: v.getUint8(o + 9),
         modData: v.getUint8(o + 10),
         owner: v.getUint8(o + 11),
+        unit: v.getUint16(o + 12, true),
       };
     }
     frames.push(draws);
@@ -62,14 +63,110 @@ export function parseClip(buf) {
   for (let i = 0; i < soundCount && o + 8 <= buf.byteLength; i += 1, o += 8) {
     sounds.push({ frame: v.getUint16(o, true), id: v.getUint16(o + 2, true), x: v.getInt16(o + 4, true), y: v.getInt16(o + 6, true) });
   }
-  return { from, frames, actions, colors, images: [...images], sounds, ...parseCameraCues(v, o) };
+  const cues = parseCameraCues(v, o);
+  const { end, ...camera } = cues;
+  return { from, frames, actions, colors, images: [...images], sounds, ...camera, ...parseUnitTracks(v, end) };
+}
+
+const DOT_BYTES = 5;
+const STAT_BYTES = 16;
+export const FOG_BYTES = 4;
+
+// parseUnitTracks reads what follows the camera cues (internal/dashboard appendUnitTracks): the unit types
+// seen up close, and every few frames the whole map for the minimap, the stats of the units in view and how
+// the fog of war changed. The
+// samples stay views into the clip's bytes: a big game has thousands of units a sample.
+export const SELECTION_CIRCLE = 561;
+
+export function parseUnitTracks(v, at) {
+  const out = { unitTypes: new Map(), tracks: [] };
+  let o = at;
+  const has = (n) => o + n <= v.byteLength;
+  if (!has(2)) return out;
+  const typeCount = v.getUint16(o, true);
+  o += 2;
+  for (let i = 0; i < typeCount && has(12); i += 1) {
+    const type = v.getUint16(o, true);
+    const hp = v.getUint16(o + 2, true);
+    const shields = v.getUint16(o + 4, true);
+    const circle = SELECTION_CIRCLE + v.getUint8(o + 6);
+    const circleY = v.getUint8(o + 7);
+    const mainImage = v.getUint16(o + 8, true);
+    const noKills = (v.getUint8(o + 10) & 1) !== 0;
+    const len = v.getUint8(o + 11);
+    o += 12;
+    if (!has(len)) return out;
+    const name = new TextDecoder().decode(new Uint8Array(v.buffer, v.byteOffset + o, len));
+    o += len;
+    out.unitTypes.set(type, { name, hp, shields, circle, circleY, mainImage, noKills });
+  }
+  if (!has(4)) return out;
+  const count = v.getUint32(o, true);
+  o += 4;
+  for (let i = 0; i < count && has(6); i += 1) {
+    const frame = v.getUint16(o, true);
+    const dots = v.getUint16(o + 2, true);
+    const stats = v.getUint16(o + 4, true);
+    o += 6;
+    if (!has(dots * DOT_BYTES + stats * STAT_BYTES)) return out;
+    out.tracks.push({ frame, dots: new Uint8Array(v.buffer, v.byteOffset + o, dots * DOT_BYTES), stats: new DataView(v.buffer, v.byteOffset + o + dots * DOT_BYTES, stats * STAT_BYTES), fog: null });
+    o += dots * DOT_BYTES + stats * STAT_BYTES;
+  }
+  for (const track of out.tracks) {
+    if (!has(4)) break;
+    const n = v.getUint32(o, true);
+    o += 4;
+    if (!has(n * FOG_BYTES)) break;
+    track.fog = new Uint8Array(v.buffer, v.byteOffset + o, n * FOG_BYTES);
+    o += n * FOG_BYTES;
+  }
+  return out;
+}
+
+// trackAt is the last sample at or before frame (counted from the clip's first).
+export function trackAt(tracks, frame) {
+  let lo = 0;
+  let hi = (tracks?.length || 0) - 1;
+  if (hi < 0 || tracks[0].frame > frame) return null;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (tracks[mid].frame <= frame) lo = mid;
+    else hi = mid - 1;
+  }
+  return tracks[lo];
+}
+
+// forEachDot calls fn(tileX, tileY, width, height, owner) for each unit on a sample's minimap.
+export function forEachDot(track, fn) {
+  const d = track.dots;
+  for (let o = 0; o < d.length; o += DOT_BYTES) fn(d[o], d[o + 1], d[o + 2], d[o + 3], d[o + 4]);
+}
+
+// statOf is what a sample knows of a unit (Draw unit, index + 1), or null when it was not in view.
+export function statOf(track, unit) {
+  const v = track?.stats;
+  if (!v || !unit) return null;
+  for (let o = 0; o < v.byteLength; o += STAT_BYTES) {
+    if (v.getUint16(o, true) !== unit) continue;
+    return {
+      unit,
+      type: v.getUint16(o + 2, true),
+      owner: v.getUint8(o + 4),
+      hp: v.getUint16(o + 6, true),
+      shields: v.getUint16(o + 8, true),
+      energy: v.getUint16(o + 10, true),
+      maxEnergy: v.getUint16(o + 12, true),
+      kills: v.getUint16(o + 14, true),
+    };
+  }
+  return null;
 }
 
 // parseCameraCues reads what follows a clip's sounds (internal/dashboard appendCameraCues): the players'
 // commands and where they happened (looks), the shots per patch and second (heat), what died, and which
 // player is in which slot. A clip without them has none.
 export function parseCameraCues(v, at) {
-  const out = { looks: [], heat: [], deaths: [], slots: new Map() };
+  const out = { looks: [], heat: [], deaths: [], slots: new Map(), end: v.byteLength };
   let o = at;
   const has = (n) => o + n <= v.byteLength;
   if (!has(4)) return out;
@@ -99,26 +196,19 @@ export function parseCameraCues(v, at) {
   for (let i = 0; i < players && has(9); i += 1, o += 9) {
     out.slots.set(Number(v.getBigInt64(o + 1, true)), v.getUint8(o));
   }
+  out.end = o;
   return out;
 }
 
 // Modes the clip shader knows; see drawMode.
-export const MODE = { NORMAL: 0, SHADOW: 1, CLOAK: 2, HALLUCINATION: 3, GLOW: 4, WARP: 5, GLOW_GREEN: 6, GLOW_BLUE: 7, SKIP: -1 };
-
-// images.dat remappings: the palette a remapped image (fire, some explosions) burns in.
-const REMAP_GREEN = 2;
-const REMAP_BLUE = 3;
-const REMAP_BLUE_EXPLOSION = 4;
+export const MODE = { NORMAL: 0, SHADOW: 1, CLOAK: 2, HALLUCINATION: 3, GLOW: 4, WARP: 5, SELECTION: 6, FOG: 7, SKIP: -1 };
 
 // drawMode maps images.dat's draw functions to the shader's modes. Selection circles and health bars are
-// the interface's, not the game's. A remapped image's art is orange; Protoss buildings burn white and blue.
-export function drawMode(modifier, modData = 0) {
+// the interface's, not the game's. A remapped image (fire, Dark Swarm, Irradiate, Glave Wurm hits) has its
+// colours painted into its HD art, so it is drawn as it is.
+export function drawMode(modifier) {
   switch (modifier) {
     case 2: case 3: case 4: case 5: case 6: case 7: return MODE.CLOAK;
-    case 9:
-      if (modData === REMAP_GREEN) return MODE.GLOW_GREEN;
-      if (modData === REMAP_BLUE || modData === REMAP_BLUE_EXPLOSION) return MODE.GLOW_BLUE;
-      return MODE.GLOW;
     case 17: return MODE.GLOW;
     case 10: return MODE.SHADOW;
     case 11: case 13: return MODE.SKIP;

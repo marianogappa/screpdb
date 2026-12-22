@@ -1,0 +1,186 @@
+package engine
+
+import (
+	"image"
+
+	"github.com/marianogappa/openbw-go/bwgame"
+)
+
+// TrackStep is how often, in frames, a clip samples the whole map for the minimap and the units in view for
+// their stats: three times a game second.
+const TrackStep = 8
+
+// Dot is one unit on the minimap: its top-left tile, its size in tiles (a building's footprint, 1 for a unit)
+// and its owner slot (11 for minerals and geysers).
+type Dot struct {
+	TX, TY, W, H uint8
+	Owner        uint8
+}
+
+// UnitStat is what the game shows about a unit when it is selected. Unit is its index + 1, as Draw.Unit.
+type UnitStat struct {
+	Unit    uint16
+	Type    uint16
+	Owner   uint8
+	HP      uint16
+	Shields uint16
+	Energy  uint16
+	Kills   uint16
+	// MaxEnergy is 0 for a unit without energy, otherwise 200 or, with its energy upgrade, 250.
+	MaxEnergy uint16
+}
+
+// TypeLimits are a unit type's most hit points and shields in this game (a map may change them), and how the
+// game circles it when selected: the circle's size (0 to 9, image 561 on), how far below the unit's centre it
+// sits, and the image whose position is the unit's.
+type TypeLimits struct {
+	HP, Shields uint16
+	Circle      uint8
+	CircleY     uint8
+	MainImage   uint16
+	// NoKills is a building that cannot kill, which the game shows no kill count for.
+	NoKills bool
+}
+
+// Track is one sample of a clip: Frame counts from Clip.From.
+type Track struct {
+	Frame int32
+	Dots  []Dot
+	Stats []UnitStat
+	// Fog is how the fog of war changed since the sample before: the tiles whose seeing or explored players
+	// changed. The clip's first sample lists every tile anyone has seen.
+	Fog []FogTile
+}
+
+// FogTile is one map tile's fog of war: the players (a bit per slot) who see it now, and who have ever.
+type FogTile struct {
+	Index    uint16
+	Visible  uint8
+	Explored uint8
+}
+
+// fogChanges lists the tiles whose fog differs from seen, and brings seen up to date. The game keeps the
+// players who do NOT see a tile, hence the complements.
+func fogChanges(st *bwgame.State, seen []FogTile) ([]FogTile, []FogTile) {
+	n := min(len(st.Tiles), int(st.Game.MapTileWidth)*int(st.Game.MapTileHeight), 1<<16)
+	if len(seen) != n {
+		seen = make([]FogTile, n)
+	}
+	var changed []FogTile
+	for i := range n {
+		t := FogTile{Index: uint16(i), Visible: ^st.Tiles[i].Visible, Explored: ^st.Tiles[i].Explored}
+		if t.Visible != seen[i].Visible || t.Explored != seen[i].Explored {
+			seen[i] = t
+			changed = append(changed, t)
+		}
+	}
+	return changed, seen
+}
+
+const neutralSlot = 11
+
+// spriteUnits maps each sprite in view to the unit it shows, a turret's to its body, so a click on any of a
+// unit's images finds the unit. It is refilled every frame.
+func spriteUnits(st *bwgame.State, view image.Rectangle, into map[*bwgame.Sprite]*bwgame.Unit) {
+	clear(into)
+	for owner := range st.PlayerUnits {
+		for u := range st.PlayerUnits[owner].All() {
+			if u.Sprite == nil || u.UnitType == nil || !(image.Point{int(u.Sprite.Position.X), int(u.Sprite.Position.Y)}).In(view) {
+				continue
+			}
+			if u.UnitType.Flags&bwgame.UnitTypeTFlagTurret != 0 {
+				if u.Subunit != nil {
+					into[u.Sprite] = u.Subunit
+				}
+				continue
+			}
+			into[u.Sprite] = u
+		}
+	}
+}
+
+// trackSample reads the whole map for the minimap and the stats of the units in view.
+func trackSample(st *bwgame.State, frame int32, view image.Rectangle, limits map[uint16]TypeLimits) Track {
+	tr := Track{Frame: frame}
+	for owner := range st.PlayerUnits {
+		for u := range st.PlayerUnits[owner].All() {
+			if u.UnitType == nil || u.UnitType.Flags&bwgame.UnitTypeTFlagTurret != 0 || hidden(u) {
+				continue
+			}
+			tr.Dots = append(tr.Dots, dotOf(u))
+			if !(image.Point{int(u.Position.X), int(u.Position.Y)}).In(view) {
+				continue
+			}
+			t := uint16(u.UnitType.ID)
+			if _, ok := limits[t]; !ok {
+				l := TypeLimits{HP: clampU16(u.UnitType.Hitpoints.RawValue >> 8)}
+				if u.UnitType.HasShield {
+					l.Shields = clampU16(u.UnitType.ShieldPoints)
+				}
+				l.NoKills = u.UnitType.Flags&bwgame.UnitTypeTFlagBuilding != 0 && u.UnitType.ID != bwgame.UnitTypesTerranBunker &&
+					u.UnitType.GroundWeapon.ID == bwgame.WeaponTypesNone && u.UnitType.AirWeapon.ID == bwgame.WeaponTypesNone
+				if st := u.Sprite.SpriteType; st != nil {
+					l.Circle = uint8(max(0, min(9, st.SelectionCircle)))
+					l.CircleY = uint8(max(0, min(255, st.SelectionCircleVpos)))
+					l.MainImage = uint16(st.Image.ID)
+				}
+				limits[t] = l
+			}
+			s := UnitStat{
+				Unit: uint16(u.Index + 1), Type: t, Owner: uint8(u.Owner),
+				HP:     clampU16((u.Hp.RawValue + 255) >> 8),
+				Energy: clampU16(u.Energy.RawValue >> 8),
+				Kills:  clampU16(u.KillCount),
+			}
+			if u.UnitType.HasShield {
+				s.Shields = clampU16(u.ShieldPoints.RawValue >> 8)
+			}
+			if u.UnitType.Flags&bwgame.UnitTypeTFlagHasEnergy != 0 {
+				s.MaxEnergy = maxEnergy(st, u)
+			}
+			tr.Stats = append(tr.Stats, s)
+		}
+	}
+	return tr
+}
+
+func dotOf(u *bwgame.Unit) Dot {
+	owner := uint8(u.Owner)
+	if u.Owner > maxPlayerSlot {
+		owner = neutralSlot
+	}
+	w, h := 1, 1
+	if u.UnitType.Flags&bwgame.UnitTypeTFlagBuilding != 0 || u.UnitType.Flags&bwgame.UnitTypeTFlagResource != 0 || u.UnitType.Flags&bwgame.UnitTypeTFlagSpriteSizeLarge != 0 {
+		w, h = max(1, int(u.UnitType.PlacementSize.X)/32), max(1, int(u.UnitType.PlacementSize.Y)/32)
+	}
+	x := int(u.Position.X)/32 - (w-1)/2
+	y := int(u.Position.Y)/32 - (h-1)/2
+	return Dot{TX: uint8(max(0, min(255, x))), TY: uint8(max(0, min(255, y))), W: uint8(w), H: uint8(h), Owner: owner}
+}
+
+// energyUpgrades are the upgrades that raise a caster's most energy from 200 to 250 (OpenBW unit_max_energy).
+var energyUpgrades = map[bwgame.UnitTypes]bwgame.UpgradeTypes{
+	bwgame.UnitTypesTerranGhost:         bwgame.UpgradeTypesMoebiusReactor,
+	bwgame.UnitTypesTerranWraith:        bwgame.UpgradeTypesApolloReactor,
+	bwgame.UnitTypesTerranScienceVessel: bwgame.UpgradeTypesTitanReactor,
+	bwgame.UnitTypesTerranBattlecruiser: bwgame.UpgradeTypesColossusReactor,
+	bwgame.UnitTypesTerranMedic:         bwgame.UpgradeTypesCaduceusReactor,
+	bwgame.UnitTypesZergQueen:           bwgame.UpgradeTypesGameteMeiosis,
+	bwgame.UnitTypesZergDefiler:         bwgame.UpgradeTypesMetasynapticNode,
+	bwgame.UnitTypesProtossCorsair:      bwgame.UpgradeTypesArgusJewel,
+	bwgame.UnitTypesProtossDarkArchon:   bwgame.UpgradeTypesArgusTalisman,
+	bwgame.UnitTypesProtossHighTemplar:  bwgame.UpgradeTypesKhaydarinAmulet,
+	bwgame.UnitTypesProtossArbiter:      bwgame.UpgradeTypesKhaydarinCore,
+}
+
+func maxEnergy(st *bwgame.State, u *bwgame.Unit) uint16 {
+	if u.UnitType.Flags&bwgame.UnitTypeTFlagHero != 0 {
+		return 250
+	}
+	if upg, ok := energyUpgrades[u.UnitType.ID]; ok && u.Owner >= 0 && int(u.Owner) < len(st.UpgradeLevels) && st.UpgradeLevels[u.Owner][upg] != 0 {
+		return 250
+	}
+	return 200
+}
+
+func clampU16(v int32) uint16 { return uint16(max(0, min(0xffff, v))) }
