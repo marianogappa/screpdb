@@ -716,9 +716,11 @@ type workflowGameEventOutcome struct {
 }
 
 type workflowEngineEvent struct {
-	SnapshotSecond int64                 `json:"snapshot_second"`
-	EndSecond      int64                 `json:"end_second"`
-	Region         *workflowEngineRegion `json:"region,omitempty"`
+	SnapshotSecond int64 `json:"snapshot_second"`
+	EndSecond      int64 `json:"end_second"`
+	// ActionEndSecond is when the killing the event started stops, when that is after Second.
+	ActionEndSecond int64                 `json:"action_end_second,omitempty"`
+	Region          *workflowEngineRegion `json:"region,omitempty"`
 	// Focus is the part of Region the event is about; the map dims around it.
 	Focus *workflowEngineRegion   `json:"focus,omitempty"`
 	Point *workflowGameEventPoint `json:"point,omitempty"`

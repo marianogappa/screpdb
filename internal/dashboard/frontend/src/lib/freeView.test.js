@@ -1,0 +1,56 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { baseView, clampView, focusView, freeDetailsWindow, freeWindow, panView, wheelIntent, zoomView } from './freeView.js';
+
+const W = 4096;
+const H = 4096;
+
+test('clampView keeps the view on the map, its shape, and no closer than a few screens', () => {
+  assert.deepEqual(clampView({ x: -50, y: 4000, w: 800, h: 600 }, W, H), { x: 0, y: 3496, w: 800, h: 600 });
+  assert.deepEqual(clampView({ x: 0, y: 0, w: 100, h: 75 }, W, H), { x: 0, y: 0, w: 480, h: 360 });
+  assert.deepEqual(clampView({ x: 0, y: 0, w: 8000, h: 6000 }, W, H), { x: 0, y: 0, w: 4096, h: 3072 });
+});
+
+test('zoomView keeps the point under the cursor where it was', () => {
+  const view = { x: 1000, y: 1000, w: 1000, h: 750 };
+  const z = zoomView(view, 0.5, 1250, 1300, W, H);
+  assert.deepEqual(z, { x: 1125, y: 1150, w: 500, h: 375 });
+  assert.equal((1250 - view.x) / view.w, (1250 - z.x) / z.w);
+});
+
+test('panView moves the view and stops at the edge', () => {
+  assert.deepEqual(panView({ x: 100, y: 100, w: 800, h: 600 }, -300, 50, W, H), { x: 0, y: 150, w: 800, h: 600 });
+});
+
+test('wheelIntent zooms on a pinch or a mouse wheel and pans on a trackpad scroll', () => {
+  assert.ok(wheelIntent({ ctrlKey: true, deltaMode: 0, deltaX: 0, deltaY: -10 }).zoom < 1);
+  assert.ok(wheelIntent({ ctrlKey: false, deltaMode: 0, deltaX: 0, deltaY: 100 }).zoom > 1);
+  assert.ok(wheelIntent({ ctrlKey: false, deltaMode: 1, deltaX: 0, deltaY: 3 }).zoom > 1);
+  assert.deepEqual(wheelIntent({ ctrlKey: false, deltaMode: 0, deltaX: 2.5, deltaY: 7.25 }), { pan: true });
+});
+
+test('freeWindow plays the next stretch, never past the end of the game', () => {
+  assert.deepEqual(freeWindow(100, 1200), { from: 100, to: 130 });
+  assert.deepEqual(freeWindow(1190, 1200), { from: 1190, to: 1200 });
+  assert.deepEqual(freeWindow(1200, 1200), { from: 1200, to: 1201 });
+});
+
+test('focusView centres on the point, and closes in on it near an edge', () => {
+  assert.deepEqual(focusView({ x: 2000, y: 2000 }, W, H), { x: 1360, y: 1520, w: 1280, h: 960 });
+  const corner = focusView({ x: 100, y: 100 }, W, H);
+  assert.equal(corner.x, 0);
+  assert.equal(corner.y, 0);
+  assert.equal(corner.w, 900);
+});
+
+test('freeDetailsWindow reads the stretch playing and the next one', () => {
+  assert.deepEqual(freeDetailsWindow(100, 100, 1200), { from: 100, to: 160 });
+  assert.deepEqual(freeDetailsWindow(100, 145, 1200), { from: 130, to: 190 });
+  assert.deepEqual(freeDetailsWindow(100, null, 1200), { from: 100, to: 160 });
+  assert.deepEqual(freeDetailsWindow(1150, 1185, 1200), { from: 1180, to: 1200 });
+});
+
+test('baseView shows a base from far out, slid inside the map', () => {
+  assert.deepEqual(baseView({ x: 124, y: 3836 }, 4096, 4096), { x: 0, y: 2896, w: 1600, h: 1200 });
+  assert.deepEqual(baseView({ x: 2048, y: 2048 }, 4096, 4096), { x: 1248, y: 1448, w: 1600, h: 1200 });
+});

@@ -1,0 +1,272 @@
+// Reads a game clip (internal/dashboard encodeClip): per frame, the images the game draws, back to front.
+
+export const FRAME_MS = 42;
+const DRAW_BYTES = 12;
+// CLIP_VERSION tells the browser's cache a clip of the same frames is now recorded differently.
+const CLIP_VERSION = '6';
+
+export const frameAt = (second) => Math.ceil((Math.max(0, second) * 1000) / FRAME_MS);
+export const secondAt = (frame) => (frame * FRAME_MS) / 1000;
+
+export async function fetchClip(replayId, { from, to, keep, view, focus }) {
+  const params = new URLSearchParams({
+    from: String(from), to: String(to), keep: String(keep ?? to), v: CLIP_VERSION,
+    x: String(Math.round(view.x)), y: String(Math.round(view.y)), w: String(Math.round(view.w)), h: String(Math.round(view.h)),
+  });
+  if (focus) ['x', 'y', 'w', 'h'].forEach((k) => params.set(`f${k}`, String(Math.round(focus[k]))));
+  const r = await fetch(`/api/custom/games/${encodeURIComponent(replayId)}/clip?${params}`);
+  if (!r.ok) throw new Error((await r.text()) || 'clip unavailable');
+  return parseClip(await r.arrayBuffer());
+}
+
+export function parseClip(buf) {
+  const v = new DataView(buf);
+  const magic = String.fromCharCode(v.getUint8(0), v.getUint8(1), v.getUint8(2), v.getUint8(3));
+  if (magic !== 'CLP3') throw new Error('not a clip');
+  const from = v.getUint32(4, true);
+  const count = v.getUint16(8, true);
+  let o = 12 + 16;
+  const colors = [];
+  for (let i = 0; i < 12; i += 1, o += 4) {
+    const c = v.getUint32(o, true);
+    colors.push([((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255]);
+  }
+  const frames = [];
+  const actions = [];
+  const images = new Set();
+  for (let f = 0; f < count; f += 1) {
+    const n = v.getUint16(o, true);
+    const [x0, y0, x1, y1] = [2, 4, 6, 8].map((d) => v.getInt16(o + d, true));
+    actions.push(x1 > x0 && y1 > y0 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null);
+    o += 10;
+    const draws = new Array(n);
+    for (let i = 0; i < n; i += 1, o += DRAW_BYTES) {
+      const image = v.getUint16(o, true);
+      images.add(image);
+      draws[i] = {
+        image,
+        frame: v.getUint16(o + 2, true),
+        x: v.getInt16(o + 4, true),
+        y: v.getInt16(o + 6, true),
+        flipped: (v.getUint8(o + 8) & 1) !== 0,
+        modifier: v.getUint8(o + 9),
+        modData: v.getUint8(o + 10),
+        owner: v.getUint8(o + 11),
+      };
+    }
+    frames.push(draws);
+  }
+  const sounds = [];
+  const soundCount = o + 4 <= buf.byteLength ? v.getUint32(o, true) : 0;
+  o += 4;
+  for (let i = 0; i < soundCount && o + 8 <= buf.byteLength; i += 1, o += 8) {
+    sounds.push({ frame: v.getUint16(o, true), id: v.getUint16(o + 2, true), x: v.getInt16(o + 4, true), y: v.getInt16(o + 6, true) });
+  }
+  return { from, frames, actions, colors, images: [...images], sounds };
+}
+
+// Modes the clip shader knows; see drawMode.
+export const MODE = { NORMAL: 0, SHADOW: 1, CLOAK: 2, HALLUCINATION: 3, GLOW: 4, WARP: 5, GLOW_GREEN: 6, GLOW_BLUE: 7, SKIP: -1 };
+
+// images.dat remappings: the palette a remapped image (fire, some explosions) burns in.
+const REMAP_GREEN = 2;
+const REMAP_BLUE = 3;
+const REMAP_BLUE_EXPLOSION = 4;
+
+// drawMode maps images.dat's draw functions to the shader's modes. Selection circles and health bars are
+// the interface's, not the game's. A remapped image's art is orange; Protoss buildings burn white and blue.
+export function drawMode(modifier, modData = 0) {
+  switch (modifier) {
+    case 2: case 3: case 4: case 5: case 6: case 7: return MODE.CLOAK;
+    case 9:
+      if (modData === REMAP_GREEN) return MODE.GLOW_GREEN;
+      if (modData === REMAP_BLUE || modData === REMAP_BLUE_EXPLOSION) return MODE.GLOW_BLUE;
+      return MODE.GLOW;
+    case 17: return MODE.GLOW;
+    case 10: return MODE.SHADOW;
+    case 11: case 13: return MODE.SKIP;
+    case 12: return MODE.WARP;
+    case 16: return MODE.HALLUCINATION;
+    default: return MODE.NORMAL;
+  }
+}
+
+// Events that are something happening: fights, drops, runbys, the insights. A base going up, a max out, an
+// upgrade or a marker in time reads as well from one still picture.
+const CLIP_TYPES = new Set([
+  'attack', 'worker_kills', 'zergling_rush', 'drop', 'cliff_drop', 'dt_drop', 'reaver_drop', 'ht_drop', 'lurker_drop',
+  'recall', 'nuke', 'nydus_attack', 'muta_arrival', 'hydra_bust', 'vulture_runby', 'zergling_runby', 'hold_lurkers',
+  'undetected_cloak', 'undefended_air_harass', 'overlord_hunt', 'elevator', 'eraser', 'defilers_irradiated',
+  'nydus_denied', 'lurker_contain', 'maelstrom', 'overrun',
+]);
+
+const DROP_TYPES = new Set(['drop', 'cliff_drop', 'dt_drop', 'reaver_drop', 'ht_drop', 'lurker_drop']);
+
+// isFightEvent is an event where armies clash or a base is hit: the ones worth a clip.
+export const isFightEvent = (event) => CLIP_TYPES.has(event?.type);
+
+const LEAD_SECONDS = 2;
+// A drop's event starts at its first unload; its transports fly in for a few seconds before.
+const DROP_LEAD_SECONDS = 6;
+const UNLOAD_SECONDS = 4;
+const UNLOAD_BOX = 320;
+const FOCUS_BOX = 768;
+const LONGEST_LEAD_SECONDS = 12;
+const AFTER_SECONDS = 3;
+const RUN_ON_SECONDS = 15;
+const LONGEST_SECONDS = 60;
+
+// A moment with no length of its own (a base going up, a unit coming out, a player leaving) plays this long
+// around it, as seconds before and after.
+const MOMENT_AROUND = { expansion: [2, 6], leave_game: [6, 1], player_dropped: [6, 1], mass_disconnect: [6, 1], player_stopped_playing: [6, 1] };
+const MOMENT_DEFAULT = [4, 4];
+
+// clipWindow is the frames an event's clip covers, or null for an event with no place on the map: a fight from
+// a little before it starts to as long as it lasts, keep being where the clip may stop once the fighting does;
+// any other event a few seconds around its moment, or engine.clip_seconds when it says.
+export function clipWindow(event) {
+  const engine = event?.engine;
+  if (!engine?.region) return null;
+  if (Array.isArray(engine.clip_seconds)) {
+    const [from, to] = engine.clip_seconds;
+    return { from: frameAt(from), to: frameAt(to), keep: frameAt(to) };
+  }
+  if (!CLIP_TYPES.has(event.type)) {
+    const [before, after] = MOMENT_AROUND[event.type] || MOMENT_DEFAULT;
+    const at = Number(event.second) || 0;
+    const from = Math.max(0, at - before);
+    return { from: frameAt(from), to: frameAt(at + after), keep: frameAt(at + after) };
+  }
+  const moment = Number(engine.snapshot_second ?? event.second) || 0;
+  const start = Math.max(moment - LONGEST_LEAD_SECONDS, Math.min(Number(event.second) || 0, moment));
+  const from = Math.max(0, start - (DROP_TYPES.has(event.type) ? DROP_LEAD_SECONDS : LEAD_SECONDS));
+  const spanEnd = Math.max(moment + AFTER_SECONDS, Number(engine.end_second) || 0, Number(engine.action_end_second) || 0, (Number(event.second) || 0) + (Number(event.duration_seconds) || 0));
+  const to = Math.min(from + LONGEST_SECONDS, spanEnd + RUN_ON_SECONDS);
+  return { from: frameAt(from), to: frameAt(to), keep: frameAt(Math.min(spanEnd, to)) };
+}
+
+// fightFocus is where the camera looks for the event's fight: around its point when it has one, as its region
+// is a whole screen that can hold another fight nearby.
+export function fightFocus(event) {
+  const engine = event?.engine;
+  const point = engine?.point;
+  if (!point) return engine?.region || null;
+  return { x: Math.max(0, point.x - FOCUS_BOX / 2), y: Math.max(0, point.y - FOCUS_BOX / 2), w: FOCUS_BOX, h: FOCUS_BOX };
+}
+
+// unloadHold is where the camera must look while a drop's transports arrive and unload, as frames and a box
+// around the drop point, or null for other events: the fighting only starts once they have.
+export function unloadHold(event) {
+  const point = event?.engine?.point;
+  if (!DROP_TYPES.has(event?.type) || !point) return null;
+  const half = UNLOAD_BOX / 2;
+  return { until: frameAt((Number(event.second) || 0) + UNLOAD_SECONDS), box: { x: point.x - half, y: point.y - half, w: UNLOAD_BOX, h: UNLOAD_BOX } };
+}
+
+// withHold widens each frame's action up to hold.until to take in hold.box.
+export function withHold(actions, from, hold) {
+  if (!hold) return actions;
+  return actions.map((a, i) => {
+    if (from + i > hold.until) return a;
+    if (!a) return hold.box;
+    const x = Math.min(a.x, hold.box.x);
+    const y = Math.min(a.y, hold.box.y);
+    return { x, y, w: Math.max(a.x + a.w, hold.box.x + hold.box.w) - x, h: Math.max(a.y + a.h, hold.box.y + hold.box.h) - y };
+  });
+}
+
+// camerasBySecond is where a camera track looks at each whole second of a clip that starts at frame from.
+export function camerasBySecond(cameras, from) {
+  const out = new Map();
+  for (let second = Math.ceil(secondAt(from)); ; second += 1) {
+    const frame = frameAt(second) - from;
+    if (frame >= cameras.length) return out;
+    out.set(second, cameras[frame]);
+  }
+}
+
+// captureView is the part of the map a clip records around the event's view: room for the camera to follow
+// the fighting out of it.
+export function captureView(view, width, height, factor = 2) {
+  const w = Math.min(width, view.w * factor);
+  const h = Math.min(height, view.h * factor);
+  return {
+    x: Math.max(0, Math.min(width - w, view.x + view.w / 2 - w / 2)),
+    y: Math.max(0, Math.min(height - h, view.y + view.h / 2 - h / 2)),
+    w,
+    h,
+  };
+}
+
+const CAMERA_PAD = 96;
+const CAMERA_SECONDS = 0.8;
+// The camera comes in on a fight up to about one and a half screens across, never closer than view allows.
+const CLOSEST_CAMERA_W = 960;
+
+// cameraTrack is where the camera looks on each frame: at the fighting (actions), framed with some room,
+// never much further than view, which also sets its shape, and inside capture, leaving titleRoom of the
+// screen's height free above the fighting for a title. It eases there forwards and backwards in time so it
+// neither lags behind nor jumps ahead.
+export function cameraTrack(actions, view, capture, titleRoom = 0) {
+  const aspect = view.w / view.h;
+  const maxW = Math.min(view.w * 1.6, capture.w, capture.h * aspect);
+  const minW = Math.min(maxW, view.w * 0.85, Math.max(CLOSEST_CAMERA_W, view.w * 0.4));
+  let target = { cx: view.x + view.w / 2, cy: view.y + view.h / 2, w: Math.min(Math.max(view.w, minW), maxW) };
+  const raw = actions.map((a) => {
+    if (a) {
+      const w = Math.max(a.w + 2 * CAMERA_PAD, (a.h + 2 * CAMERA_PAD) * aspect);
+      target = { cx: a.x + a.w / 2, cy: a.y + a.h / 2, w: Math.min(maxW, Math.max(minW, w)) };
+    }
+    return { ...target };
+  });
+  const k = 1 - Math.exp(-FRAME_MS / 1000 / CAMERA_SECONDS);
+  const ease = (from, to) => ({ cx: from.cx + (to.cx - from.cx) * k, cy: from.cy + (to.cy - from.cy) * k, w: from.w + (to.w - from.w) * k });
+  for (let i = 1; i < raw.length; i += 1) raw[i] = ease(raw[i - 1], raw[i]);
+  for (let i = raw.length - 2; i >= 0; i -= 1) raw[i] = ease(raw[i + 1], raw[i]);
+  return raw.map(({ cx, cy, w }) => {
+    const h = w / aspect;
+    return {
+      x: Math.max(capture.x, Math.min(capture.x + capture.w - w, cx - w / 2)),
+      y: Math.max(capture.y, Math.min(capture.y + capture.h - h, cy - h / 2 - h * titleRoom)),
+      w,
+      h,
+    };
+  });
+}
+
+// The fastest units move a few map pixels a game frame; farther than this the same image is another sprite.
+const MOST_STEP = 12;
+
+// frameLinks pairs each draw of one frame with the same image of the same owner nearest to it in the next
+// frame, so a sprite can glide between the two at the screen's own rate. -1 is a draw with no pair.
+export function frameLinks(a, b) {
+  const links = new Int32Array(a.length).fill(-1);
+  const byKind = new Map();
+  b.forEach((d, j) => {
+    const kind = d.image * 256 + d.owner;
+    if (!byKind.has(kind)) byKind.set(kind, []);
+    byKind.get(kind).push(j);
+  });
+  const taken = new Uint8Array(b.length);
+  a.forEach((d, i) => {
+    const candidates = byKind.get(d.image * 256 + d.owner);
+    if (!candidates) return;
+    let best = -1;
+    let bestGap = MOST_STEP * MOST_STEP + 1;
+    for (const j of candidates) {
+      if (taken[j]) continue;
+      const gap = (b[j].x - d.x) ** 2 + (b[j].y - d.y) ** 2;
+      if (gap < bestGap) {
+        best = j;
+        bestGap = gap;
+      }
+    }
+    if (best >= 0) {
+      taken[best] = 1;
+      links[i] = best;
+    }
+  });
+  return links;
+}
+
+export const lerpView = (a, b, k) => (b && k > 0 ? { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, w: a.w + (b.w - a.w) * k, h: a.h + (b.h - a.h) * k } : a);

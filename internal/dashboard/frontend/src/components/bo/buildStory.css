@@ -81,3 +81,8 @@ button.bst-why:hover, .bst-why.is-open { background: rgba(239,68,68,0.28); }
 
 .bst-map { margin-top: 26px; width: min(100%, 860px); aspect-ratio: 16 / 9; }
 .bst-map.is-empty { background: rgba(255,255,255,0.03); border-radius: 6px; }
+
+.bst-mark.is-openable { cursor: pointer; }
+.bst-open { display: none; position: absolute; left: 6px; top: -26px; width: 14px; height: 14px; padding: 3px; box-sizing: border-box; border-radius: 50%; background: var(--e-accent); pointer-events: none; }
+.bst-open path { fill: #15161b; }
+.bst-mark.is-openable:hover .bst-open, .bst-mark.is-openable:focus-visible .bst-open { display: block; }

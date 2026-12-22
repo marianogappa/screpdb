@@ -166,3 +166,22 @@ func TestArmyUseCountsAnArmySmallerThanLadderArmiesAsPartlyIdle(t *testing.T) {
 		t.Fatalf("ten scouts at 20:00: idle share %v, want %v", got, want)
 	}
 }
+
+func TestArmyValueAtCountsTheLastSnapshotsArmyOnly(t *testing.T) {
+	d := &engine.Digest{Army: []engine.ArmySnapshot{
+		{Frame: 100, Units: []engine.ArmyUnit{{Owner: 0, Type: uint16(bwgame.UnitTypesZergZergling)}}},
+		{Frame: 200, Units: []engine.ArmyUnit{
+			{Owner: 0, Type: uint16(bwgame.UnitTypesZergMutalisk)},
+			{Owner: 0, Type: uint16(bwgame.UnitTypesZergDrone)},
+			{Owner: 1, Type: uint16(bwgame.UnitTypesZergMutalisk)},
+		}},
+	}}
+	for _, tc := range []struct {
+		frame int32
+		want  int32
+	}{{50, 0}, {100, 25}, {150, 25}, {200, 200}, {900, 200}} {
+		if got := ArmyValueAt(d, 0, tc.frame); got != tc.want {
+			t.Fatalf("frame %d: %d, want %d", tc.frame, got, tc.want)
+		}
+	}
+}

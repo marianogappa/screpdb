@@ -133,7 +133,7 @@ func fileNames(s *casc.Storage) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	entries, err := parseTable(tbl)
+	entries, err := ParseTable(tbl)
 	if err != nil {
 		return nil, err
 	}
@@ -149,8 +149,8 @@ func fileNames(s *casc.Storage) ([]string, error) {
 	return names, nil
 }
 
-// parseTable reads a .tbl string table: a uint16 count, count uint16 offsets, NUL-terminated strings.
-func parseTable(b []byte) ([]string, error) {
+// ParseTable reads a .tbl string table: a uint16 count, count uint16 offsets, NUL-terminated strings.
+func ParseTable(b []byte) ([]string, error) {
 	if len(b) < 2 {
 		return nil, fmt.Errorf("gamedata: %s is empty", imagesTable)
 	}

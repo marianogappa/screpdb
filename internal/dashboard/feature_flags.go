@@ -42,6 +42,7 @@ var insightFeatures = map[string]bool{
 var knownFeatureFlags = map[string]struct{}{
 	featureFlagDisableCompleteReplays: {},
 	featureFlagEnginePassAllCores:     {},
+	featureFlagHDClips:                {},
 }
 
 func (d *Dashboard) featureFlags(ctx context.Context) (map[string]bool, error) {

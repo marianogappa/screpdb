@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"time"
 
 	openbw "github.com/marianogappa/openbw-go"
 	"github.com/marianogappa/openbw-go/bwgame"
@@ -29,24 +30,57 @@ func OpenGameData() (*Data, error) {
 
 // Pass runs the replay through the engine. It stops early with ctx's error, at the next game second.
 func Pass(ctx context.Context, replay []byte, data *Data) (*Digest, error) {
-	g, err := screpsim.Open(replay, screpsim.Options{Engine: openbw.Options{
+	d, _, err := PassWithCheckpoints(ctx, replay, data, nil)
+	return d, err
+}
+
+// PassOptions are the engine options of a pass; a checkpoint of a pass resumes with them.
+func PassOptions(data *Data) openbw.Options {
+	return openbw.Options{
 		Data:      data,
 		Kinds:     openbw.DefaultKinds | openbw.KindCommandResult | openbw.KindTick,
 		TickEvery: EconomyEveryFrames,
 		Engine:    &openbw.EngineOptions{},
-	}})
-	if err != nil {
-		return nil, fmt.Errorf("engine pass: %w", err)
 	}
+}
+
+// PassWithCheckpoints is Pass that also leaves checkpoints behind when policy is not nil and the pass runs
+// long enough to need them. A checkpoint that fails is not retried; the pass goes on without more of them.
+func PassWithCheckpoints(ctx context.Context, replay []byte, data *Data, policy *CheckpointPolicy) (*Digest, *CheckpointSet, error) {
+	g, err := screpsim.Open(replay, screpsim.Options{Engine: PassOptions(data)})
+	if err != nil {
+		return nil, nil, fmt.Errorf("engine pass: %w", err)
+	}
+	var collector *checkpointCollector
+	if policy != nil {
+		collector = newCheckpointCollector(*policy)
+	}
+	start := time.Now()
 	p := newPassState(g)
 	for e := range g.Events() {
 		p.handle(e)
-		if _, tick := e.(*openbw.Tick); tick && ctx.Err() != nil {
-			return nil, ctx.Err()
+		if _, tick := e.(*openbw.Tick); tick {
+			if ctx.Err() != nil {
+				return nil, nil, ctx.Err()
+			}
+			if collector != nil {
+				if elapsed := time.Since(start); collector.due(elapsed) {
+					blob, err := g.Engine().Checkpoint()
+					if err != nil {
+						collector = nil
+						continue
+					}
+					collector.add(g.Engine().Frame(), elapsed, time.Since(start)-elapsed, blob)
+				}
+			}
 		}
 	}
 	p.finish(g.Err())
-	return p.d, nil
+	var set *CheckpointSet
+	if collector != nil && g.Err() == nil {
+		set = collector.pick(time.Since(start))
+	}
+	return p.d, set, nil
 }
 
 type researchKey struct {

@@ -91,7 +91,8 @@ const Zoom = () => (
 
 // TimingExplorer is the Timings tab every game has: pick what to compare, as suggested groups or anything
 // typed, and see when each player got it.
-export default function TimingExplorer({ game, players, playerColor, focus, mark, show, phase, onPhase }) {
+// onMoment, when the game can be replayed, opens where a player made something: { playerId, subject, second }.
+export default function TimingExplorer({ game, players, playerColor, focus, mark, show, phase, onPhase, onMoment }) {
   const [plotRef, W] = useWidth();
   const windowHeight = useWindowHeight();
   const [expanded, setExpanded] = useState(() => new Set());
@@ -356,7 +357,8 @@ export default function TimingExplorer({ game, players, playerColor, focus, mark
                     const line = hovered ? colorOf(b.pid) : 'rgba(255,255,255,0.45)';
                     const [from, to] = spanOf(p, b.scale);
                     return (
-                      <g key={`${p.key}-${i}`} className="timing-point" onMouseEnter={() => setHover({ p, name: pointName(p), cx, cy, half })} onMouseLeave={() => setHover(null)}>
+                      <g key={`${p.key}-${i}`} className={`timing-point${onMoment ? ' is-openable' : ''}`} onMouseEnter={() => setHover({ p, name: pointName(p), cx, cy, half })} onMouseLeave={() => setHover(null)}
+                        onClick={onMoment ? () => onMoment({ playerId: b.pid, subject: RACE_ICONS[p.kind]?.[String(raceOf(b.pid) || '').toLowerCase()] || p.name, second: p.done }) : undefined}>
                         <rect x={from} y={cy - half} width={to - from} height={size} fill="transparent" />
                         {sx != null ? (
                           <g>
@@ -418,7 +420,12 @@ export default function TimingExplorer({ game, players, playerColor, focus, mark
               </div>
             ))}
             <Axis className="is-bottom" ticks={ticks} x={xAt} times={times} />
-            {hover ? <span className="timing-name" style={{ left: hover.cx, top: AXIS_H + hover.cy - hover.half - 4 }}>{hover.name}</span> : null}
+            {hover ? (
+              <span className="timing-name" style={{ left: hover.cx, top: AXIS_H + hover.cy - hover.half - 4 }}>
+                {onMoment && hover.p?.playerId != null ? <svg className="timing-open" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 2l5 3-5 3z" /></svg> : null}
+                {hover.name}
+              </span>
+            ) : null}
           </>
         ) : null}
       </div>

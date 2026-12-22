@@ -181,7 +181,8 @@ const TIP_FONT = 11;
 // than after the browser's title delay.
 export const Tips = ({ children }) => {
   const [tip, setTip] = useState(null);
-  const w = tip ? textWidth(tip.text, TIP_FONT) + 16 : 0;
+  const glyph = tip?.opens ? TIP_FONT : 0;
+  const w = tip ? textWidth(tip.text, TIP_FONT) + 16 + glyph : 0;
   const x = tip ? Math.max(LEFT, Math.min(W - RIGHT - w, tip.x - w / 2)) : 0;
   return (
     <TipContext.Provider value={setTip}>
@@ -189,7 +190,8 @@ export const Tips = ({ children }) => {
       {tip ? (
         <g pointerEvents="none">
           <rect x={x} y={tip.y} width={w} height={TIP_FONT + 10} rx="4" fill="#26262c" stroke="rgba(255,255,255,0.25)" strokeWidth="1" />
-          <text x={x + w / 2} y={tip.y + TIP_FONT + 3} textAnchor="middle" fill="rgba(255,255,255,0.92)" fontSize={TIP_FONT}>{tip.text}</text>
+          {glyph ? <path d={`M${x + 8} ${tip.y + 5}l${glyph * 0.62} ${glyph * 0.4}l${-glyph * 0.62} ${glyph * 0.4}z`} fill="var(--e-accent)" /> : null}
+          <text x={x + (w + glyph) / 2} y={tip.y + TIP_FONT + 3} textAnchor="middle" fill="rgba(255,255,255,0.92)" fontSize={TIP_FONT}>{tip.text}</text>
         </g>
       ) : null}
     </TipContext.Provider>
@@ -200,7 +202,7 @@ export const Tips = ({ children }) => {
 export const Clickable = ({ open, title, tipAt, children }) => {
   const setTip = useContext(TipContext);
   if (!open) return children;
-  const show = () => (setTip && title && tipAt ? setTip({ text: title, x: tipAt.x, y: tipAt.y }) : null);
+  const show = () => (setTip && title && tipAt ? setTip({ text: title, x: tipAt.x, y: tipAt.y, opens: true }) : null);
   const hide = () => setTip?.(null);
   return (
     <g className="timeline-link" role="link" tabIndex={0} aria-label={title} onClick={() => { hide(); open(); }}

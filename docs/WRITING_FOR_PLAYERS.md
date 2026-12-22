@@ -66,6 +66,6 @@ committing it.
 - **Two to five items.** Drop anything a player would not notice. Merge small fixes into one line ("Smaller fixes to the Skill card and chat") or leave them out.
 - **Write to the player:** "You can now…", "Your games…", "screpdb now…".
 - **StarCraft words are fine, code words are not.** Mutalisk, Hatch first, natural, drop, ZvT: yes. Marker, pill, detector, engine pass, digest: no.
-- **Name the place in the app** where the change lives, using the names the app shows: the Skill tab, Game Events, the games list.
+- **Name the place in the app** where the change lives, using the names the app shows: the Skill tab, the Replay Viewer, the games list.
 - **No dashes as punctuation.** No em dashes, en dashes or " - ". Use a colon, a comma or a new sentence.
 - **Every release gets an entry.** Only `feat:`, `fix:` and `perf:` cut a release, so there is always something to say. An older patch release can still be folded into the next entry.

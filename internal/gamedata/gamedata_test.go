@@ -78,11 +78,11 @@ func TestInstallPathsIn(t *testing.T) {
 
 func TestParseTable(t *testing.T) {
 	b := []byte{2, 0, 6, 0, 10, 0, 'a', '\\', 'b', 0, 'c', 0}
-	got, err := parseTable(b)
+	got, err := ParseTable(b)
 	if err != nil || !slices.Equal(got, []string{`a\b`, "c"}) {
 		t.Fatalf("got %q %v", got, err)
 	}
-	if _, err := parseTable([]byte{9, 0}); err == nil {
+	if _, err := ParseTable([]byte{9, 0}); err == nil {
 		t.Fatal("accepted a truncated table")
 	}
 }

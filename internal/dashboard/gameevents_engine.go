@@ -119,6 +119,9 @@ func (d *Dashboard) applyEngineEvents(detail *workflowGameDetail, layout *models
 			e.Outcome = &workflowGameEventOutcome{Killed: int64(o.Killed), Lost: int64(o.Lost), Workers: int64(o.Workers), Buildings: int64(o.Buildings), TownHall: o.TownHall, First: o.First, KilledUnits: int64(o.KilledUnits)}
 		}
 		e.DurationSeconds = int64(m.Seconds)
+		if end := actionEndSecond(dg, m.Actor, m.Region, m.Second); end > m.Second {
+			e.Engine.ActionEndSecond = int64(end)
+		}
 		e.Result, e.UnitCount, e.Hallucinated = m.Result, int64(m.Count), int64(m.Hallucinated)
 		switch m.Type {
 		case "recall":

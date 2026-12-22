@@ -228,5 +228,17 @@
   "spicy.cap.all": "전체",
   "spicy.error": "저장하지 못했습니다. 다시 시도해 주세요.",
   "spicy.update.checking": "이전 버전으로 분석된 게임을 확인하는 중…",
-  "omnibar.axis.starred": "즐겨찾기"
+  "omnibar.axis.starred": "즐겨찾기",
+  "labs.feature.hdClips": "게임 HD 그래픽으로 움직이는 게임 이벤트",
+  "details.supply": "인구수",
+  "details.army": "병력",
+  "details.unspent": "남은 자원",
+  "details.blocked": "인구수 막힘",
+  "details.lost": "이 교전에서 잃은 유닛",
+  "details.winChance": "승률",
+  "viewer.events": "이벤트",
+  "viewer.manual": "수동",
+  "viewer.pause": "일시정지",
+  "viewer.play": "재생",
+  "viewer.sound": "소리"
 }
