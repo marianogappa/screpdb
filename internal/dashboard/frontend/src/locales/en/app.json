@@ -737,5 +737,6 @@
   "games.star.remove": "Unstar this game",
   "games.star.notePlaceholder": "Add a short note",
   "events.previous": "Previous event",
-  "events.next": "Next event"
+  "events.next": "Next event",
+  "player.tabs.plays": "Highlight video"
 }

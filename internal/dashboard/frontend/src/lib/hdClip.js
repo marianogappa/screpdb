@@ -3,7 +3,7 @@
 export const FRAME_MS = 42;
 const DRAW_BYTES = 12;
 // CLIP_VERSION tells the browser's cache a clip of the same frames is now recorded differently.
-const CLIP_VERSION = '6';
+const CLIP_VERSION = '7';
 
 export const frameAt = (second) => Math.ceil((Math.max(0, second) * 1000) / FRAME_MS);
 export const secondAt = (frame) => (frame * FRAME_MS) / 1000;
@@ -62,7 +62,44 @@ export function parseClip(buf) {
   for (let i = 0; i < soundCount && o + 8 <= buf.byteLength; i += 1, o += 8) {
     sounds.push({ frame: v.getUint16(o, true), id: v.getUint16(o + 2, true), x: v.getInt16(o + 4, true), y: v.getInt16(o + 6, true) });
   }
-  return { from, frames, actions, colors, images: [...images], sounds };
+  return { from, frames, actions, colors, images: [...images], sounds, ...parseCameraCues(v, o) };
+}
+
+// parseCameraCues reads what follows a clip's sounds (internal/dashboard appendCameraCues): the players'
+// commands and where they happened (looks), the shots per patch and second (heat), what died, and which
+// player is in which slot. A clip without them has none.
+export function parseCameraCues(v, at) {
+  const out = { looks: [], heat: [], deaths: [], slots: new Map() };
+  let o = at;
+  const has = (n) => o + n <= v.byteLength;
+  if (!has(4)) return out;
+  const lookCount = v.getUint32(o, true);
+  o += 4;
+  for (let i = 0; i < lookCount && has(14); i += 1, o += 14) {
+    out.looks.push({
+      frame: v.getUint16(o, true), owner: v.getUint8(o + 2), kind: v.getUint8(o + 3), group: v.getUint8(o + 4),
+      x: v.getInt16(o + 6, true), y: v.getInt16(o + 8, true), sx: v.getInt16(o + 10, true), sy: v.getInt16(o + 12, true),
+    });
+  }
+  if (!has(4)) return out;
+  const heatCount = v.getUint32(o, true);
+  o += 4;
+  for (let i = 0; i < heatCount && has(8); i += 1, o += 8) {
+    out.heat.push({ frame: v.getUint16(o, true), x: v.getInt16(o + 2, true), y: v.getInt16(o + 4, true), shots: v.getUint16(o + 6, true) });
+  }
+  if (!has(4)) return out;
+  const deathCount = v.getUint32(o, true);
+  o += 4;
+  for (let i = 0; i < deathCount && has(12); i += 1, o += 12) {
+    out.deaths.push({ frame: v.getUint16(o, true), owner: v.getUint8(o + 2), killer: v.getInt8(o + 3), x: v.getInt16(o + 4, true), y: v.getInt16(o + 6, true), value: v.getUint16(o + 8, true), type: v.getUint16(o + 10, true) });
+  }
+  if (!has(1)) return out;
+  const players = v.getUint8(o);
+  o += 1;
+  for (let i = 0; i < players && has(9); i += 1, o += 9) {
+    out.slots.set(Number(v.getBigInt64(o + 1, true)), v.getUint8(o));
+  }
+  return out;
 }
 
 // Modes the clip shader knows; see drawMode.
@@ -204,13 +241,13 @@ const CAMERA_SECONDS = 0.8;
 const CLOSEST_CAMERA_W = 960;
 
 // cameraTrack is where the camera looks on each frame: at the fighting (actions), framed with some room,
-// never much further than view, which also sets its shape, and inside capture, leaving titleRoom of the
-// screen's height free above the fighting for a title. It eases there forwards and backwards in time so it
-// neither lags behind nor jumps ahead.
-export function cameraTrack(actions, view, capture, titleRoom = 0) {
+// never much further than view, which also sets its shape, never closer than closest wide, and inside
+// capture, leaving titleRoom of the screen's height free above the fighting for a title. It eases there
+// forwards and backwards in time so it neither lags behind nor jumps ahead.
+export function cameraTrack(actions, view, capture, titleRoom = 0, closest = CLOSEST_CAMERA_W) {
   const aspect = view.w / view.h;
   const maxW = Math.min(view.w * 1.6, capture.w, capture.h * aspect);
-  const minW = Math.min(maxW, view.w * 0.85, Math.max(CLOSEST_CAMERA_W, view.w * 0.4));
+  const minW = Math.min(maxW, view.w * 0.85, Math.max(closest, view.w * 0.4));
   let target = { cx: view.x + view.w / 2, cy: view.y + view.h / 2, w: Math.min(Math.max(view.w, minW), maxW) };
   const raw = actions.map((a) => {
     if (a) {

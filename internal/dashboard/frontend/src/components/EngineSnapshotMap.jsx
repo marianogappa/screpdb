@@ -17,7 +17,7 @@ const SPRITE_SCALE = 0.5;
 const LIFT_HEIGHT = 24;
 const FALLBACK_METRIC = { w: 56, h: 56, ax: 28, ay: 28 };
 // A clip records this much more than the event's region, so its camera can follow the fighting.
-const CLIP_CAPTURE = 3;
+export const CLIP_CAPTURE = 3;
 
 // Flyers are drawn above everything on the ground, as the game draws air above ground.
 const FLYERS = new Set([
@@ -225,6 +225,7 @@ const DRAG_START_PX = 4;
 const ARROW_PAN_SHARE = 0.15;
 const ARROW_PAN = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 const FAILED_DWELL_MS = 4000;
+const CREEP_SECONDS = 20;
 const TITLE_ROOM_ZOOM = 1.2;
 const TITLE_ROOM_SHARE = 0.12;
 
@@ -304,7 +305,7 @@ function BaseTooltip({ hover, color, nameOf }) {
 
 // eventRegion is the part of the map an event is shown on: its own screen for a fight, close around its spot
 // for a quiet moment played as a clip.
-function eventRegion(event, width, height, hdClips) {
+export function eventRegion(event, width, height, hdClips) {
   const engine = event?.engine;
   if (!engine?.region || !width || !height) return null;
   const spot = engine.focus ? { x: engine.focus.x + engine.focus.w / 2, y: engine.focus.y + engine.focus.h / 2 } : engine.point;
@@ -316,7 +317,7 @@ function eventRegion(event, width, height, hdClips) {
 // bar with a wrench while it is being built), every unit at its real size and place. It opens zoomed to the event.
 // eventSeconds are the snapshot seconds of every event of this game: the first exact request computes
 // them all in one engine pass, so moving between events afterwards is instant.
-export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUrl, mapWidth, mapHeight, colorByPlayerId, nameByPlayerId, teamColorByPlayerId, leaveMarker, mapAlt, title, centerTitle, progress, overlay, maxHeight = '100vh', screen = false, onClipSecond, onClipCameras, freeSecond = null, freeFocus = null, onFree, durationSeconds = 0, frameClassName = '', fallbackSnapshot = null, onSnapshot, hdClips = false, loop = true, paused = false, muted = true, onClipEnd, nextEvent = null }) {
+export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUrl, mapWidth, mapHeight, colorByPlayerId, nameByPlayerId, teamColorByPlayerId, leaveMarker, mapAlt, title, centerTitle, progress, overlay, maxHeight = '100vh', screen = false, onClipSecond, onClipCameras, freeSecond = null, freeFocus = null, onFree, durationSeconds = 0, frameClassName = '', fallbackSnapshot = null, onSnapshot, hdClips = false, loop = true, paused = false, muted = true, onClipEnd, nextEvent = null, autoCam = null, autoZoom = 1, onAutoZoom }) {
   const t = useT();
   const [hover, setHover] = useState(null);
   const rootRef = useRef(null);
@@ -438,6 +439,26 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
   useEffect(() => () => clearTimeout(failedDwell.current), [spanKey]);
   const clipCameras = useRef(null);
   const clipClock = useRef({ from: 0, second: -1 });
+  // While the game plays on, the creep on the ground keeps up with it: the creep of every CREEP_SECONDS
+  // played, never one from after the moment the stream started, so jumping back never shows creep to come.
+  const [liveCreep, setLiveCreep] = useState(null);
+  const [creepSecond, setCreepSecond] = useState(null);
+  const creepSecondRef = useRef(null);
+  useEffect(() => {
+    creepSecondRef.current = null;
+    setCreepSecond(null);
+    setLiveCreep(null);
+  }, [replayId, free, freeSecond]);
+  useEffect(() => {
+    if (!free || creepSecond == null) return undefined;
+    let cancelled = false;
+    api.getEngineSnapshot(replayId, creepSecond, { exact: true })
+      .then((data) => { if (!cancelled && data?.creep) setLiveCreep({ second: creepSecond, creep: data.creep }); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [replayId, free, creepSecond]);
+  const freeRef = useRef({ free, freeSecond });
+  freeRef.current = { free, freeSecond };
   const clipCallbacks = useMemo(() => ({
     onReady: ({ from, frames }) => {
       outgoing.current = null;
@@ -451,6 +472,12 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
       if (second !== clipClock.current.second) {
         clipClock.current.second = second;
         onClipSecondRef.current?.(second);
+        const { free: streaming, freeSecond: from } = freeRef.current;
+        const step = Math.floor(second / CREEP_SECONDS) * CREEP_SECONDS;
+        if (streaming && step > from && step !== creepSecondRef.current) {
+          creepSecondRef.current = step;
+          setCreepSecond(step);
+        }
       }
     },
     onCameras: (cameras) => {
@@ -472,6 +499,8 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
   const gesture = useRef({});
   const onFreeRef = useRef(onFree);
   onFreeRef.current = onFree;
+  const autoZoomRef = useRef(null);
+  autoZoomRef.current = autoCam && free ? onAutoZoom : null;
   useEffect(() => { if (!free) setFreeView(null); }, [free]);
   useEffect(() => {
     if (free && !freeView && width && height) setFreeView(freeFocus ? focusView(freeFocus, width, height) : startViewRef.current());
@@ -498,6 +527,10 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
       if (!rect?.width) return;
       e.preventDefault();
       const intent = wheelIntent(e);
+      if (autoZoomRef.current) {
+        if (intent.zoom) autoZoomRef.current(intent.zoom);
+        return;
+      }
       apply((v, g) => {
         const perPx = v.w / rect.width;
         if (intent.pan) return panView(v, e.deltaX * perPx, e.deltaY * perPx, g.width, g.height);
@@ -506,6 +539,7 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
     };
     let drag = null;
     const down = (e) => {
+      if (autoZoomRef.current) return;
       if (e.button === 0) drag = { x: e.clientX, y: e.clientY, moved: false, id: e.pointerId };
     };
     const move = (e) => {
@@ -538,7 +572,7 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
     };
   }, [mounted]);
   useEffect(() => {
-    if (!free || !onFreeRef.current) return undefined;
+    if (!free || autoCam || !onFreeRef.current) return undefined;
     const onKey = (e) => {
       const step = ARROW_PAN[e.key];
       if (!step || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -553,7 +587,7 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [free, width, height]);
+  }, [free, autoCam, width, height]);
   const view = free && freeView ? freeView : layout.view;
   freeViewRef.current = freeView;
   startViewRef.current = () => clampView(clipCameras.current?.get(clipClock.current.second) || layout.view || { x: 0, y: 0, w: width, h: width * 0.75 }, width, height);
@@ -567,8 +601,10 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
     hold: free ? null : unloadHold(event),
     titleRoom: tagged && !free ? TITLE_ROOM_SHARE : 0,
     follow: !free && isFightEvent(event),
+    autoCam: free ? autoCam : null,
+    zoom: autoZoom,
     loop: !free && loop,
-    creep: snapshot?.creep || null,
+    creep: (free && liveCreep && liveCreep.second >= freeSecond ? liveCreep.creep : snapshot?.creep) || null,
     streamUntil: free ? frameAt(Number(durationSeconds) || freeSpan.to) : 0,
     terrain: captureCrop,
     mapWidth: width,

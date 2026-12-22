@@ -1,0 +1,90 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { LOOK, OBSERVER, DOUBLE_TAP, MIN_DWELL, PLAYER_DWELL, createAutoCam, engagements, fightSeconds, glide, observerShots, povJumps } from './autoCam.js';
+
+const look = (frame, kind, x, y, extra = {}) => ({ frame, owner: 1, kind, group: 0, x, y, sx: -1, sy: -1, ...extra });
+
+test('povJumps moves the screen only where the player must have looked', () => {
+  const { jumps } = povJumps([
+    look(0, LOOK.SELECT, 1000, 1000),
+    look(5, LOOK.SELECT, 1100, 1050),
+    look(10, LOOK.ORDER, 3000, 3000),
+    look(12, LOOK.RECALL, 3000, 3000, { group: 4 }),
+    look(20, LOOK.TARGET, 3000, 200, { sx: 1050, sy: 1000 }),
+    look(30, LOOK.RECALL, 2500, 2500, { group: 2 }),
+    look(30 + DOUBLE_TAP, LOOK.RECALL, 2500, 2500, { group: 2 }),
+    look(80, LOOK.TARGET, 200, 200, { sx: 3000, sy: 3000 }),
+    look(90, LOOK.BUILD, 210, 260),
+    look(95, LOOK.SELECT, 500, 500, { owner: 2 }),
+  ], 1);
+  assert.deepEqual(jumps.map((j) => [j.frame, j.why]), [[0, 'select'], [30 + DOUBLE_TAP, 'double_tap'], [80, 'target']]);
+});
+
+test('povJumps goes on from where the last stretch left the screen', () => {
+  const first = povJumps([look(0, LOOK.SELECT, 1000, 1000), look(9, LOOK.RECALL, 0, 0, { group: 3 })], 1);
+  const { jumps } = povJumps([look(2, LOOK.SELECT, 1100, 1000), look(4, LOOK.RECALL, 50, 50, { group: 3 })], 1, { ...first.end, recall: { group: 3, frame: -5 } });
+  assert.deepEqual(jumps.map((j) => j.why), ['double_tap']);
+});
+
+test('glide cuts long moves and eases short ones', () => {
+  const track = glide([{ frame: 0, x: 0, y: 0, w: 800 }, { frame: 2, x: 100, y: 0, w: 800 }, { frame: 4, x: 5000, y: 0, w: 800 }], 6, null, 0.08, 960);
+  assert.equal(track[0].x, 0);
+  assert.ok(track[2].x > 0 && track[2].x < 100);
+  assert.equal(track[4].x, 5000);
+});
+
+const heatAt = (second, x, y, shots) => ({ frame: second * 24, x, y, shots });
+
+test('fightSeconds joins nearby patches and scores what died', () => {
+  const [s0] = fightSeconds([heatAt(0, 1000, 1000, 240), heatAt(0, 1128, 1000, 120), heatAt(0, 3000, 3000, 24)], [{ frame: 3, x: 1050, y: 1000, value: 200, type: 41 }], 24);
+  assert.equal(s0.length, 2);
+  const big = s0.find((f) => f.shots === 360);
+  assert.ok(big.x > 1000 && big.x < 1128);
+  assert.equal(big.value, 200);
+  assert.equal(big.workers, 1);
+  assert.ok(big.score > s0.find((f) => f.shots === 24).score);
+});
+
+test('engagements follow one fight as it walks', () => {
+  const secs = fightSeconds([heatAt(0, 1000, 1000, 240), heatAt(1, 1200, 1000, 240), heatAt(2, 3500, 3500, 240)], [], 72);
+  const { list } = engagements(secs);
+  assert.equal(list.length, 2);
+  assert.equal(list[0].seconds.length, 2);
+});
+
+const still = (x, y, count) => Array.from({ length: count }, () => ({ x, y, w: 800 }));
+
+test('the Observer goes to a fight, stays at least MIN_DWELL, and shows players when it is quiet', () => {
+  const count = 24 * 20;
+  const heat = [];
+  for (let s = 4; s < 8; s += 1) heat.push(heatAt(s, 2000, 2000, 600));
+  heat.push(heatAt(9, 300, 300, 2000));
+  const fights = engagements(fightSeconds(heat, [], count));
+  const povs = new Map([[1, still(100, 100, count)], [2, still(3800, 3800, count)]]);
+  const { shots } = observerShots({ count, fights, povs, players: [1, 2] });
+  const cuts = shots.filter((x) => !x.follow);
+  assert.equal(cuts[0].kind, 'player');
+  const fight = cuts.find((x) => x.kind === 'fight');
+  assert.ok(fight.frame <= 4 * 24, 'arrives before the fight starts');
+  const next = cuts[cuts.indexOf(fight) + 1];
+  assert.ok(next.frame - fight.frame >= MIN_DWELL);
+  for (let i = 1; i < cuts.length; i += 1) assert.ok(cuts[i].frame - cuts[i - 1].frame >= Math.min(MIN_DWELL, 36) || cuts[i].kind === 'fight');
+  const quiet = cuts.filter((x) => x.kind === 'player');
+  assert.ok(quiet.length >= 2 && new Set(quiet.map((x) => x.slot)).size === 2);
+  assert.ok(quiet.every((x, i) => i === 0 || x.frame - quiet[i - 1].frame >= Math.min(PLAYER_DWELL, MIN_DWELL)));
+});
+
+test('createAutoCam follows a player across stretches and restarts after a jump', () => {
+  const cam = createAutoCam({ pov: 16, playerIds: [16, 17] });
+  const clip = (from, looks) => ({ from, frames: new Array(48), looks, heat: [], deaths: [], slots: new Map([[16, 1], [17, 2]]) });
+  const a = cam.centres(clip(0, [look(0, LOOK.SELECT, 1000, 1000)]));
+  assert.equal(a[47].x, 1000);
+  const b = cam.centres(clip(47, []));
+  assert.equal(b[0].x, 1000);
+  const c = cam.centres(clip(5000, [look(10, LOOK.SELECT, 300, 300)]));
+  assert.equal(c[0].x, 300);
+  const obs = createAutoCam({ pov: OBSERVER, playerIds: [16] });
+  const o = obs.centres(clip(0, [look(0, LOOK.SELECT, 700, 700)]));
+  assert.equal(o[10].x, 700);
+  assert.equal(obs.shotAt(10).kind, 'player');
+});

@@ -59,6 +59,24 @@ func TestRenderClipOfARealGame(t *testing.T) {
 	if len(clip.Frames[0]) < 10 || !moved {
 		t.Fatalf("want a busy, animated main: %d draws, moved %v", len(clip.Frames[0]), moved)
 	}
+	whole := image.Rect(0, 0, 128*32, 128*32)
+	long, err := RenderClip(context.Background(), b, data, nil, from, from+24*20, whole)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kinds := map[LookKind]int{}
+	owners := map[int8]int{}
+	for _, l := range long.Looks {
+		kinds[l.Kind]++
+		owners[l.Owner]++
+		if l.Frame < 0 || l.Frame >= int32(len(long.Frames)) || l.X < 0 || l.Y < 0 {
+			t.Fatalf("look out of the clip: %+v", l)
+		}
+	}
+	t.Logf("looks %d by kind %v by owner %v", len(long.Looks), kinds, owners)
+	if len(owners) != 2 || kinds[LookSelect] == 0 || kinds[LookTarget] == 0 {
+		t.Fatalf("want both players' clicks and orders: kinds %v owners %v", kinds, owners)
+	}
 }
 
 func TestDrawListFollowsTheGamesDrawOrder(t *testing.T) {

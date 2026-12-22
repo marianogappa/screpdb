@@ -1,0 +1,378 @@
+// Auto-cam: where the camera looks, frame by frame, while the game streams on. Two kinds of camera:
+// a player's own (first person), which goes where that player's commands say their screen was, and the
+// Observer's, which decides at every moment what is most worth watching, like a broadcast's camera operator.
+// Both read the cues each clip carries (parseCameraCues) and keep their state from one stretch to the next.
+
+import { FRAME_MS } from './hdClip.js';
+
+export const LOOK = { SELECT: 1, TARGET: 2, BUILD: 3, RECALL: 4, ORDER: 5 };
+export const OBSERVER = 'observer';
+
+const FPS = 1000 / FRAME_MS;
+const sec = (s) => Math.round(s * FPS);
+
+// What a player sees of the map in game: SC:R's 4:3 screen above the console.
+export const PLAYER_SCREEN = { w: 640, h: 400 };
+// The Auto-cam shows a little more than that, so the reader sees what the player is about to.
+export const POV_W = 800;
+// Recalling the same hotkey twice this quickly centres the player's screen on the group.
+export const DOUBLE_TAP = sec(0.6);
+// A screen move up to this many screens across pans; farther it cuts, as the game does.
+const PAN_SCREENS = 1.5;
+const POV_EASE_S = 0.08;
+
+const inScreen = (p, c, screen = PLAYER_SCREEN, slack = 0.95) => Math.abs(p.x - c.x) <= (screen.w / 2) * slack && Math.abs(p.y - c.y) <= (screen.h / 2) * slack;
+const known = (x, y) => x >= 0 && y >= 0;
+
+// povJumps reads a player's looks as screen moves: a click or a box, a building placed and a double-tapped
+// hotkey happen where the player's screen is; an order at a point outside the screen moves it there unless the
+// units ordered are on screen (it was given on the minimap). A single hotkey recall and an order with no point
+// say nothing: players produce from anywhere. Returns the moves, frame and centre, and where the screen ends.
+export function povJumps(looks, owner, start = null) {
+  let at = start ? { ...start.at } : null;
+  let recall = start?.recall || null;
+  const jumps = [];
+  const move = (frame, x, y, why) => {
+    at = { x, y };
+    jumps.push({ frame, x, y, why });
+  };
+  for (const l of looks) {
+    if (l.owner !== owner) continue;
+    const p = { x: l.x, y: l.y };
+    switch (l.kind) {
+      case LOOK.SELECT:
+      case LOOK.BUILD:
+        if (!at || !inScreen(p, at)) move(l.frame, p.x, p.y, l.kind === LOOK.BUILD ? 'build' : 'select');
+        break;
+      case LOOK.RECALL: {
+        const doubled = recall && recall.group === l.group && l.frame - recall.frame <= DOUBLE_TAP;
+        recall = { group: l.group, frame: l.frame };
+        if (doubled) move(l.frame, p.x, p.y, 'double_tap');
+        break;
+      }
+      case LOOK.TARGET: {
+        if (at && inScreen(p, at)) break;
+        const units = known(l.sx, l.sy) ? { x: l.sx, y: l.sy } : null;
+        if (at && units && inScreen(units, at)) break;
+        move(l.frame, p.x, p.y, 'target');
+        break;
+      }
+      default:
+        break;
+    }
+  }
+  return { jumps, end: { at, recall } };
+}
+
+// glide turns screen moves (frame, x, y) into a centre per frame of count frames: short moves pan quickly,
+// long ones cut. Before the first move it holds start, or the first move's place.
+export function glide(jumps, count, start, easeSeconds, panLimit) {
+  const out = new Array(count);
+  let target = start || (jumps[0] ? { x: jumps[0].x, y: jumps[0].y, w: jumps[0].w } : null);
+  let cur = target ? { ...target } : null;
+  const k = 1 - Math.exp(-FRAME_MS / 1000 / easeSeconds);
+  let j = 0;
+  for (let f = 0; f < count; f += 1) {
+    while (j < jumps.length && jumps[j].frame <= f) {
+      const next = jumps[j];
+      target = { x: next.x, y: next.y, w: next.w ?? target?.w };
+      if (!cur || Math.hypot(next.x - cur.x, next.y - cur.y) > panLimit) cur = { ...target };
+      j += 1;
+    }
+    if (cur && target) {
+      cur = { x: cur.x + (target.x - cur.x) * k, y: cur.y + (target.y - cur.y) * k, w: (cur.w ?? target.w) + ((target.w ?? cur.w) - (cur.w ?? target.w)) * k };
+    }
+    out[f] = cur ? { ...cur } : null;
+  }
+  return out;
+}
+
+// ---- The Observer ----
+
+// Shots are counted per patch of HEAT_CELL map pixels and per second; patches this close are one fight.
+const HEAT_CELL = 128;
+const FIGHT_JOIN = 2.5 * HEAT_CELL;
+// One fight from one second to the next moves less than this.
+const FIGHT_TRACK = 520;
+const DEATH_REACH = 420;
+// What makes a second of fighting worth watching: shots in flight (average per frame) and what died.
+const SHOT_WEIGHT = 10;
+const VALUE_WEIGHT = 0.1;
+const WORKER_BONUS = 15;
+export const FIGHT_MIN = 25;
+// The Observer stays on a shot at least this long, never cutting away sooner unless something far bigger starts.
+export const MIN_DWELL = sec(3);
+const SWITCH_RATIO = 2;
+const URGENT_RATIO = 4;
+const URGENT_DWELL = sec(1.5);
+// It leaves a player's macro for a fight once it has shown it this long.
+const MACRO_INTERRUPT = sec(1.5);
+// It watches a player at home this long when nothing fights, then the next player.
+export const PLAYER_DWELL = sec(6);
+// A fight that stops is watched this much longer, for its aftermath.
+const AFTERMATH = sec(1.5);
+// It arrives at a fight this early, so the reader sees it start.
+const LEAD = sec(1.5);
+const FIGHT_W_MIN = 800;
+const FIGHT_W_MAX = 1400;
+const FIGHT_PAD = 200;
+const OBSERVER_EASE_S = 0.5;
+const OBSERVER_PAN_SCREENS = 1.6;
+// A player shot re-centres only once the player's screen strays this far out of it.
+const PLAYER_STRAY = 0.5;
+const WORKERS = new Set([7, 41, 64]);
+
+// fightSeconds clusters each second's heat into fights: centre, bounds and score, with the value that died
+// near it.
+export function fightSeconds(heat, deaths, count) {
+  const seconds = Math.ceil(count / FPS);
+  const bySecond = Array.from({ length: seconds }, () => []);
+  for (const h of heat) {
+    const s = Math.floor(h.frame / FPS);
+    if (s >= 0 && s < seconds) bySecond[s].push(h);
+  }
+  return bySecond.map((cells, s) => {
+    const fights = [];
+    const sorted = [...cells].sort((a, b) => b.shots - a.shots);
+    for (const c of sorted) {
+      const f = fights.find((x) => Math.hypot(x.x - c.x, x.y - c.y) <= FIGHT_JOIN + x.r);
+      if (f) {
+        const n = f.shots + c.shots;
+        f.x = (f.x * f.shots + c.x * c.shots) / n;
+        f.y = (f.y * f.shots + c.y * c.shots) / n;
+        f.shots = n;
+        f.x0 = Math.min(f.x0, c.x - HEAT_CELL / 2);
+        f.y0 = Math.min(f.y0, c.y - HEAT_CELL / 2);
+        f.x1 = Math.max(f.x1, c.x + HEAT_CELL / 2);
+        f.y1 = Math.max(f.y1, c.y + HEAT_CELL / 2);
+        f.r = Math.max(f.x1 - f.x0, f.y1 - f.y0) / 2;
+      } else {
+        fights.push({ x: c.x, y: c.y, shots: c.shots, x0: c.x - HEAT_CELL / 2, y0: c.y - HEAT_CELL / 2, x1: c.x + HEAT_CELL / 2, y1: c.y + HEAT_CELL / 2, r: HEAT_CELL / 2 });
+      }
+    }
+    for (const f of fights) {
+      f.value = 0;
+      f.workers = 0;
+      for (const d of deaths) {
+        if (Math.floor(d.frame / FPS) !== s) continue;
+        if (Math.hypot(d.x - f.x, d.y - f.y) > DEATH_REACH + f.r) continue;
+        f.value += d.value;
+        if (WORKERS.has(d.type)) f.workers += 1;
+      }
+      f.score = (f.shots / FPS) * SHOT_WEIGHT + f.value * VALUE_WEIGHT + f.workers * WORKER_BONUS;
+      f.second = s;
+    }
+    return fights.filter((f) => f.score > 0);
+  });
+}
+
+// engagements links each second's fights into fights that last: the same fight a second later is the one
+// nearest that has moved less than FIGHT_TRACK. Each engagement has its seconds and its peak.
+export function engagements(perSecond, nextId = 1) {
+  const all = [];
+  let open = [];
+  perSecond.forEach((fights, s) => {
+    const still = [];
+    for (const f of [...fights].sort((a, b) => b.score - a.score)) {
+      let best = null;
+      let bestGap = FIGHT_TRACK;
+      for (const e of open) {
+        if (still.includes(e)) continue;
+        const last = e.seconds[e.seconds.length - 1];
+        const gap = Math.hypot(last.x - f.x, last.y - f.y);
+        if (gap < bestGap && s - last.second <= 2) {
+          best = e;
+          bestGap = gap;
+        }
+      }
+      if (!best) {
+        best = { id: nextId, seconds: [], peak: 0 };
+        nextId += 1;
+        all.push(best);
+      }
+      best.seconds.push(f);
+      best.peak = Math.max(best.peak, f.score);
+      still.push(best);
+    }
+    open = [...still, ...open.filter((e) => !still.includes(e) && s - e.seconds[e.seconds.length - 1].second <= 2)];
+  });
+  return { list: all, nextId };
+}
+
+const fightAt = (e, s) => e.seconds.find((f) => f.second === s) || null;
+const scoreAt = (e, s) => fightAt(e, s)?.score || 0;
+const fightWidth = (f) => Math.min(FIGHT_W_MAX, Math.max(FIGHT_W_MIN, Math.max(f.x1 - f.x0, (f.y1 - f.y0) * (4 / 3)) + 2 * FIGHT_PAD));
+
+// observerShots decides, second by second, what the Observer shows: the biggest fight, arriving at it LEAD
+// early, staying at least MIN_DWELL on any shot and switching fights only for a much bigger one; with no fight
+// worth it, each player in turn, where that player is looking. povs maps each player's slot to their centre
+// per frame. Returns the shots and the state to go on from.
+export function observerShots({ count, fights, povs, players, state = null }) {
+  const seconds = Math.ceil(count / FPS);
+  const { list } = fights;
+  let cur = state?.cur || null;
+  let turn = state?.turn || 0;
+  const shots = [];
+  const begin = (frame, shot) => {
+    cur = { ...shot, since: frame };
+    shots.push({ frame, ...shot });
+  };
+  const bestFight = (s) => {
+    let best = null;
+    let bestScore = 0;
+    for (const e of list) {
+      const now = scoreAt(e, s);
+      const soon = Math.max(...Array.from({ length: Math.ceil(LEAD / FPS) + 1 }, (_, i) => scoreAt(e, s + i)));
+      const score = Math.max(now, soon * 0.8);
+      if (score > bestScore) {
+        best = e;
+        bestScore = score;
+      }
+    }
+    return best && bestScore >= FIGHT_MIN ? { e: best, score: bestScore } : null;
+  };
+  const playerShot = (frame) => {
+    const slots = players.filter((p) => povs.has(p));
+    if (!slots.length) return null;
+    const slot = slots[turn % slots.length];
+    turn += 1;
+    const at = povs.get(slot)[Math.min(frame, count - 1)];
+    return at ? { kind: 'player', slot, x: at.x, y: at.y, w: POV_W } : null;
+  };
+  const engagementOf = (id) => list.find((e) => e.id === id);
+  for (let s = 0; s < seconds; s += 1) {
+    const frame = Math.min(count - 1, Math.round(s * FPS));
+    const dwell = cur ? frame - cur.since : Infinity;
+    const best = bestFight(s);
+    if (cur?.kind === 'fight') {
+      const e = engagementOf(cur.id);
+      const lastActive = e ? Math.max(...e.seconds.filter((f) => f.second <= s + 1).map((f) => f.second), -Infinity) : -Infinity;
+      const mine = e ? Math.max(scoreAt(e, s), scoreAt(e, s + 1)) : 0;
+      const over = !e || (s - lastActive) * FPS >= AFTERMATH;
+      if (best && best.e.id !== cur.id && ((dwell >= MIN_DWELL && best.score > SWITCH_RATIO * Math.max(mine, FIGHT_MIN)) || (dwell >= URGENT_DWELL && best.score > URGENT_RATIO * Math.max(mine, FIGHT_MIN)))) {
+        const f = fightAt(best.e, s) || best.e.seconds.find((x) => x.second > s);
+        begin(frame, { kind: 'fight', id: best.e.id, x: f.x, y: f.y, w: fightWidth(f), score: Math.round(best.score), value: f.value });
+        continue;
+      }
+      if (!over) {
+        const f = fightAt(e, s);
+        if (f) shots.push({ frame, kind: 'fight', id: e.id, x: f.x, y: f.y, w: fightWidth(f), score: Math.round(f.score), value: f.value, follow: true });
+        continue;
+      }
+      if (dwell < MIN_DWELL) continue;
+      if (best) {
+        const f = fightAt(best.e, s) || best.e.seconds.find((x) => x.second > s);
+        begin(frame, { kind: 'fight', id: best.e.id, x: f.x, y: f.y, w: fightWidth(f), score: Math.round(best.score), value: f.value });
+      } else {
+        const p = playerShot(frame);
+        if (p) begin(frame, p);
+      }
+      continue;
+    }
+    if (best && (!cur || dwell >= MACRO_INTERRUPT)) {
+      const f = fightAt(best.e, s) || best.e.seconds.find((x) => x.second > s);
+      begin(frame, { kind: 'fight', id: best.e.id, x: f.x, y: f.y, w: fightWidth(f), score: Math.round(best.score), value: f.value });
+      continue;
+    }
+    if (!cur || dwell >= PLAYER_DWELL) {
+      const p = playerShot(frame);
+      if (p) begin(frame, p);
+      continue;
+    }
+    if (cur.kind === 'player') {
+      const at = povs.get(cur.slot)?.[frame];
+      const screen = { w: cur.w, h: cur.w * 0.75 };
+      if (at && !inScreen(at, cur, screen, 1 + PLAYER_STRAY)) {
+        cur = { ...cur, x: at.x, y: at.y };
+        shots.push({ frame, kind: 'player', slot: cur.slot, x: at.x, y: at.y, w: cur.w, follow: true });
+      }
+    }
+  }
+  return { shots, end: { cur: cur ? { ...cur, since: cur.since - count } : null, turn } };
+}
+
+// createAutoCam is the camera for one way of watching (pov: OBSERVER or a player's id) over one game, whose
+// players are playerIds; each clip says which slot each player is in. Its
+// centres(clip) gives the camera per frame of a clip, {x, y, w} in map pixels, going on from the clip before
+// when they follow on, and shotAt(frame) what the camera was showing at a game frame and why.
+export function createAutoCam({ pov, playerIds }) {
+  let last = null;
+  const history = [];
+  const povStates = new Map();
+  let observerState = null;
+  let lastCentre = null;
+  let fightIds = 1;
+  const reset = () => {
+    povStates.clear();
+    observerState = null;
+    lastCentre = null;
+    history.length = 0;
+  };
+  const povTrack = (clip, slot) => {
+    const st = povStates.get(slot) || null;
+    const { jumps, end } = povJumps(clip.looks || [], slot, st);
+    povStates.set(slot, end);
+    const start = st?.at ? { ...st.at, w: POV_W } : null;
+    const withW = jumps.map((j) => ({ ...j, w: POV_W }));
+    return glide(withW, clip.frames.length, start, POV_EASE_S, PLAYER_SCREEN.w * PAN_SCREENS);
+  };
+  const centres = (clip) => {
+    const count = clip.frames.length;
+    const follows = last && clip.from >= last.from && clip.from <= last.end + 1;
+    if (!follows) reset();
+    last = { from: clip.from, end: clip.from + count - 1 };
+    const slotOf = (id) => clip.slots?.get(Number(id));
+    if (pov !== OBSERVER) {
+      const slot = slotOf(pov);
+      return slot == null ? new Array(count).fill(null) : fill(povTrack(clip, slot), count);
+    }
+    const listed = playerIds.map(slotOf).filter((slot) => slot != null);
+    const slots = listed.length ? listed : [...new Set((clip.looks || []).map((l) => l.owner))];
+    const povs = new Map(slots.map((slot) => [slot, fill(povTrack(clip, slot), count)]));
+    const fights = engagements(fightSeconds(clip.heat || [], clip.deaths || [], count), fightIds);
+    fightIds = fights.nextId;
+    const { shots, end } = observerShots({ count, fights, povs, players: slots, state: observerState });
+    observerState = end;
+    const idOf = new Map([...(clip.slots || new Map())].map(([id, slot]) => [slot, id]));
+    shots.forEach((x) => history.push({ ...x, frame: clip.from + x.frame, player: x.slot != null ? idOf.get(x.slot) : undefined }));
+    const track = fill(glide(shots, count, lastCentre, OBSERVER_EASE_S, POV_W * OBSERVER_PAN_SCREENS), count);
+    lastCentre = track[count - 1] || lastCentre;
+    return track;
+  };
+  const shotAt = (frame) => {
+    let found = null;
+    for (const s of history) {
+      if (s.frame > frame) break;
+      if (!s.follow) found = s;
+    }
+    return found;
+  };
+  return { pov, centres, shotAt, recentShots: (frame, n = 6) => history.filter((s) => !s.follow && s.frame <= frame).slice(-n) };
+}
+
+// fill gives the frames before the camera knows where to look the first place it looks.
+function fill(track, count) {
+  const first = track.find(Boolean) || null;
+  const out = new Array(count);
+  let prev = first;
+  for (let i = 0; i < count; i += 1) {
+    prev = track[i] || prev;
+    out[i] = prev;
+  }
+  return out;
+}
+
+// autoViews turns camera centres into views of aspect, zoom times as wide, kept inside the map.
+export function autoViews(centres, aspect, zoom, mapWidth, mapHeight) {
+  return centres.map((c) => {
+    if (!c) return null;
+    const w = Math.min(mapWidth, mapHeight * aspect, Math.max(320, c.w * zoom));
+    const h = w / aspect;
+    return {
+      x: Math.max(0, Math.min(mapWidth - w, c.x - w / 2)),
+      y: Math.max(0, Math.min(mapHeight - h, c.y - h / 2)),
+      w,
+      h,
+    };
+  });
+}

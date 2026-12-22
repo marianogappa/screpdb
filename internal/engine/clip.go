@@ -8,6 +8,7 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/icza/screp/rep/repcmd"
 	openbw "github.com/marianogappa/openbw-go"
 	"github.com/marianogappa/openbw-go/bwgame"
 )
@@ -41,7 +42,10 @@ type Clip struct {
 	// Sounds are the sounds the game played in earshot of View, in order. A sound with no place is a player's
 	// own interface (an advisor's warning), not something heard on the map, and is left out.
 	Sounds []Sound
-	shots  [][]image.Point
+	// Looks are the players' commands in the clip and where they happened, for a camera that follows a player
+	// or decides who to watch.
+	Looks []Look
+	shots [][]image.Point
 }
 
 // Sound is one sound the game played: Frame counts from Clip.From, ID is the sfxdata entry, X and Y are
@@ -102,6 +106,10 @@ func RenderClip(ctx context.Context, replay []byte, data *Data, starts []Checkpo
 			return nil, fmt.Errorf("engine clip: %w", err)
 		}
 	}
+	looks := newLookTracker(replay, e.Info())
+	if looks != nil {
+		looks.skipTo(from)
+	}
 	var scratch []sortedSprite
 	var shots [][]image.Point
 	hearing := view.Inset(-earshot)
@@ -128,6 +136,9 @@ func RenderClip(ctx context.Context, replay []byte, data *Data, starts []Checkpo
 		if err := e.AdvanceTo(frame); err != nil {
 			return nil, fmt.Errorf("engine clip: %w", err)
 		}
+		if looks != nil {
+			looks.placeAt(frame, from, func() map[repcmd.UnitTag]point { return unitsByTag(e, looks.scrTags) })
+		}
 		var draws []Draw
 		draws, scratch = drawList(st, view.Inset(-clipMargin), scratch[:0])
 		clip.Frames = append(clip.Frames, draws)
@@ -135,6 +146,9 @@ func RenderClip(ctx context.Context, replay []byte, data *Data, starts []Checkpo
 	}
 	clip.shots = shots
 	clip.Action = mainFights(shots, image.Rectangle{})
+	if looks != nil {
+		clip.Looks = looks.looks
+	}
 	return clip, nil
 }
 
@@ -155,7 +169,8 @@ func openNear(replay []byte, opts openbw.Options, starts []Checkpoint, frame int
 }
 
 // shotsIn are the shots in flight in view and the units that fired them. Every weapon fires a bullet, melee
-// ones included, so they are where the fighting is.
+// ones included, so they are where the fighting is; a worker's at minerals, a refinery or its own buildings
+// is mining or building, not fighting.
 func shotsIn(st *bwgame.State, view image.Rectangle) []image.Point {
 	var pts []image.Point
 	add := func(p bwgame.Xy) {
@@ -164,6 +179,9 @@ func shotsIn(st *bwgame.State, view image.Rectangle) []image.Point {
 		}
 	}
 	for b := range st.ActiveBullets.All() {
+		if t := b.BulletTarget; t != nil && (t.Owner == b.Owner || t.Owner > maxPlayerSlot) {
+			continue
+		}
 		add(b.Position)
 		if b.BulletOwnerUnit != nil {
 			add(b.BulletOwnerUnit.Position)
@@ -327,6 +345,39 @@ func depthOrder(s *bwgame.Sprite) uint32 {
 	return d
 }
 
+// heatCell is the patch, in map pixels, that Heat counts shots in.
+const (
+	heatCell   = 128
+	heatFrames = 24
+)
+
+// Heat is how many shots were in flight in one patch of the view over one second of the clip: where every
+// fight is, not only the main one. Frame counts from Clip.From and starts the second; X and Y are the patch's
+// middle.
+type Heat struct {
+	Frame int32
+	X, Y  int16
+	Shots uint16
+}
+
+// Heat counts the clip's shots per patch and per second.
+func (c *Clip) Heat() []Heat {
+	var out []Heat
+	for start := 0; start < len(c.shots); start += heatFrames {
+		counts := map[image.Point]int{}
+		for _, frame := range c.shots[start:min(len(c.shots), start+heatFrames)] {
+			for _, p := range frame {
+				counts[image.Pt(p.X/heatCell, p.Y/heatCell)]++
+			}
+		}
+		cells := slices.SortedFunc(maps.Keys(counts), func(a, b image.Point) int { return cmp.Or(cmp.Compare(a.Y, b.Y), cmp.Compare(a.X, b.X)) })
+		for _, cell := range cells {
+			out = append(out, Heat{Frame: int32(start), X: int16(cell.X*heatCell + heatCell/2), Y: int16(cell.Y*heatCell + heatCell/2), Shots: uint16(min(counts[cell], 0xffff))})
+		}
+	}
+	return out
+}
+
 // TrimQuietTail drops the frames after the fighting in view ends, pad frames on, but never one up to frame
 // keep: an event's clip asks for its longest span and plays only as long as it lasts.
 func (c *Clip) TrimQuietTail(keep, pad int32) {
@@ -341,5 +392,7 @@ func (c *Clip) TrimQuietTail(keep, pad int32) {
 		c.Frames = c.Frames[:max(1, end)]
 		c.Action = c.Action[:min(len(c.Action), len(c.Frames))]
 		c.Sounds = slices.DeleteFunc(c.Sounds, func(s Sound) bool { return s.Frame >= int32(len(c.Frames)) })
+		c.Looks = slices.DeleteFunc(c.Looks, func(l Look) bool { return l.Frame >= int32(len(c.Frames)) })
+		c.shots = c.shots[:min(len(c.shots), len(c.Frames))]
 	}
 }

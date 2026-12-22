@@ -17,6 +17,7 @@ import (
 	"github.com/marianogappa/screpdb/internal/engine"
 	"github.com/marianogappa/screpdb/internal/gamedata"
 	"github.com/marianogappa/screpdb/internal/hdart"
+	"github.com/marianogappa/screpdb/internal/library"
 )
 
 // featureFlagHDClips turns on the animated HD game clips on game events.
@@ -212,7 +213,8 @@ func (d *Dashboard) handlerGameClip(w http.ResponseWriter, r *http.Request) {
 		}
 		clip.FollowFightIn(k.focus)
 		clip.TrimQuietTail(k.keep, quietPadFrames)
-		if body, err = gzipped(encodeClip(clip)); err != nil {
+		dg, _ := d.engineDigest(replayID)
+		if body, err = gzipped(appendCameraCues(encodeClip(clip), clip, clipDeaths(dg, clip), clipPlayers(rec))); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
@@ -278,6 +280,87 @@ func encodeClip(c *engine.Clip) []byte {
 	return b
 }
 
+// cameraDeath is a unit that died in a clip: where, whose, by whose hand and what it cost.
+type cameraDeath struct {
+	frame         int32
+	owner, killer int8
+	x, y          int32
+	value         int32
+	unitType      uint16
+}
+
+type cameraPlayer struct {
+	slot     uint8
+	playerID int64
+}
+
+// clipDeaths are the deaths of units that cost something during the clip, from the game's digest.
+func clipDeaths(dg *engine.Digest, c *engine.Clip) []cameraDeath {
+	if dg == nil {
+		return nil
+	}
+	to := c.From + int32(len(c.Frames))
+	var out []cameraDeath
+	for _, x := range dg.Deaths {
+		if x.Frame < c.From || x.Frame >= to || x.Owner < 0 {
+			continue
+		}
+		if v := engine.CostOf(x.Type).Value(); v > 0 {
+			out = append(out, cameraDeath{frame: x.Frame - c.From, owner: x.Owner, killer: x.KillerOwner, x: x.X, y: x.Y, value: v, unitType: x.Type})
+		}
+	}
+	return out
+}
+
+func clipPlayers(rec *library.Replay) []cameraPlayer {
+	var out []cameraPlayer
+	for ordinal, p := range rec.Players {
+		out = append(out, cameraPlayer{slot: p.Slot, playerID: library.PlayerID(rec.ID, uint8(ordinal))})
+	}
+	return out
+}
+
+// appendCameraCues adds what a camera needs to decide where to look after a clip (hdClip.js reads it):
+//
+//	u32 look count, per look: u16 frame, u8 owner slot, u8 kind, u8 group, u8 0, i16 x, y, selection x, y
+//	u32 heat count, per patch and second: u16 frame, i16 x, i16 y, u16 shots
+//	u32 death count, per death: u16 frame, u8 owner slot, i8 killer slot, i16 x, i16 y, u16 value, u16 unit type
+//	u8 player count, per player: u8 slot, i64 player id
+func appendCameraCues(b []byte, c *engine.Clip, deaths []cameraDeath, players []cameraPlayer) []byte {
+	le := binary.LittleEndian
+	b = le.AppendUint32(b, uint32(len(c.Looks)))
+	for _, l := range c.Looks {
+		b = le.AppendUint16(b, uint16(l.Frame))
+		b = append(b, uint8(l.Owner), uint8(l.Kind), l.Group, 0)
+		for _, v := range []int16{l.X, l.Y, l.SX, l.SY} {
+			b = le.AppendUint16(b, uint16(v))
+		}
+	}
+	heat := c.Heat()
+	b = le.AppendUint32(b, uint32(len(heat)))
+	for _, h := range heat {
+		b = le.AppendUint16(b, uint16(h.Frame))
+		b = le.AppendUint16(b, uint16(h.X))
+		b = le.AppendUint16(b, uint16(h.Y))
+		b = le.AppendUint16(b, h.Shots)
+	}
+	b = le.AppendUint32(b, uint32(len(deaths)))
+	for _, x := range deaths {
+		b = le.AppendUint16(b, uint16(x.frame))
+		b = append(b, uint8(x.owner), uint8(x.killer))
+		b = le.AppendUint16(b, uint16(int16(x.x)))
+		b = le.AppendUint16(b, uint16(int16(x.y)))
+		b = le.AppendUint16(b, uint16(min(x.value, 0xffff)))
+		b = le.AppendUint16(b, x.unitType)
+	}
+	b = append(b, uint8(len(players)))
+	for _, p := range players {
+		b = append(b, p.slot)
+		b = le.AppendUint64(b, uint64(p.playerID))
+	}
+	return b
+}
+
 // slotRGB is the colour the game gives a slot's colour ID; an ID screp does not know is grey.
 func slotRGB(id int32) uint32 {
 	for _, c := range repcore.Colors {
@@ -301,4 +384,24 @@ func gzipped(b []byte) ([]byte, error) {
 		return nil, err
 	}
 	return buf.Bytes(), nil
+}
+
+func (d *Dashboard) handlerHDMusic(w http.ResponseWriter, r *http.Request) {
+	lib, err := d.hdArt.get()
+	if err != nil {
+		http.Error(w, "no StarCraft: Remastered install", http.StatusNotFound)
+		return
+	}
+	b, kind, err := lib.Music(mux.Vars(r)["track"])
+	if errors.Is(err, hdart.ErrNoMusic) {
+		http.Error(w, err.Error(), http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", kind)
+	w.Header().Set("Cache-Control", "private, max-age=86400")
+	_, _ = w.Write(b)
 }

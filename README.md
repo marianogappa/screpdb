@@ -293,18 +293,18 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 
 <!-- IO-AUDIT:START -->
 ```
-2026-12-21  OK. Replay Viewer keeps the playing clip on screen while the next loads and asks for the next event's clip ahead through the same read-only clip endpoint; the moment endpoint adds each player's workers from the engine digest already in memory. No new paths, writes or network calls.
+2026-12-22  OK. Replay Viewer Auto-cam: the clip endpoint also reads the replay's commands (already read for the clip) and the engine digest in memory to send players' actions, fight heat and deaths. New POST /api/custom/autocam-notes appends a reviewer's JSON note to autocam-notes.jsonl in the app data folder through iofacade. No network calls. Highlight videos: highlights.json (starred events, their order, titles and trims) is read and written atomically under the app data root through iofacade like stars.json; the music endpoint reads only the fixed list of music tracks from the StarCraft install's CASC storage; MP4s are made in the browser and saved by the browser, the server writes no video.
 ```
 
 <details>
 <summary>Older I/O safety audit entries (click to expand, five most recent)</summary>
 
 ```
+2026-12-21  OK. Replay Viewer keeps the playing clip on screen while the next loads and asks for the next event's clip ahead through the same read-only clip endpoint; the moment endpoint adds each player's workers from the engine digest already in memory. No new paths, writes or network calls.
 2026-12-21  OK. Frontend only: Replay Viewer events give way to the next one when they overlap, and games of more than two players get a bar per player grouped by team; no new reads, writes, paths or network calls.
 2026-12-21  OK. Replay Viewer sound: a new read-only sound endpoint reads sfxdata tables and wav files from the already allowlisted StarCraft install through internal/casc (iofacade), and clips carry the sounds the engine played; creep and fire colours are drawn from data already served. No new paths, writes or network calls.
 2026-12-21  OK. Timings in Build Orders, Timings and the summary pills open the Replay Viewer where the thing was made: a new read-only where endpoint reads the engine digest already in memory; free play streams the next stretch through the same clip endpoint. No new file or network access.
 2026-12-21  OK. Game Events details follow each clip second by second (supply, army, bank, a 1v1 win chance from an embedded model) and HD clips frame the event's own fight; reads only engine data already in memory, no new paths, writes or network calls; free navigation replays the whole map through the same read-only clip endpoint.
-2026-12-21  OK. Game Events details read each player's supply, bank, army and fight losses from the engine digest already in memory (new read-only /moment endpoint); no new paths, writes or network calls.
 ```
 
 </details>

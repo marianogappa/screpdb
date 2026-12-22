@@ -40,6 +40,7 @@ type Dashboard struct {
 	enginePass          enginePassHolder
 	enginePassEnabled   bool
 	digests             digestMemo
+	plays               playsCache
 	hdArt               hdArtHolder
 	clips               clipMemo
 	traitSeries         traitSeriesCache
@@ -306,6 +307,12 @@ func (d *Dashboard) setupRouter() *mux.Router {
 	r.HandleFunc("/api/custom/games/{replayID}/moment", d.handlerEngineMoment).Methods(http.MethodGet)
 	r.HandleFunc("/api/custom/games/{replayID}/where", d.handlerEngineWhere).Methods(http.MethodGet)
 	r.HandleFunc("/api/custom/games/{replayID}/clip", d.handlerGameClip).Methods(http.MethodGet)
+	r.HandleFunc("/api/custom/autocam-notes", d.handlerAutoCamNote).Methods(http.MethodPost)
+	r.HandleFunc("/api/custom/highlights", d.handlerHighlights).Methods(http.MethodGet)
+	r.HandleFunc("/api/custom/highlights", d.handlerEditHighlights).Methods(http.MethodPut)
+	r.HandleFunc("/api/custom/highlights/star", d.handlerStarHighlight).Methods(http.MethodPost)
+	r.HandleFunc("/api/custom/hd/music/{track}", d.handlerHDMusic).Methods(http.MethodGet)
+	r.HandleFunc("/api/custom/players/{playerKey}/plays", d.handlerPlayerPlays).Methods(http.MethodGet)
 	r.HandleFunc("/api/custom/hd/anim/{imageID}", d.handlerHDAnim).Methods(http.MethodGet)
 	r.HandleFunc("/api/custom/hd/sound/{soundID}", d.handlerHDSound).Methods(http.MethodGet)
 	r.HandleFunc("/api/custom/library/events", d.handlerLibraryEvents).Methods(http.MethodGet)

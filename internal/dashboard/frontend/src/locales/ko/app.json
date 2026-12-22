@@ -737,5 +737,6 @@
   "games.star.remove": "즐겨찾기 해제",
   "games.star.notePlaceholder": "짧은 메모 추가",
   "events.previous": "이전 이벤트",
-  "events.next": "다음 이벤트"
+  "events.next": "다음 이벤트",
+  "player.tabs.plays": "하이라이트 영상"
 }
