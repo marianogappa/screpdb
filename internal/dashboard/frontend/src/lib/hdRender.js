@@ -1,4 +1,4 @@
-import { MODE, drawMode, frameLinks } from './hdClip';
+import { MODE, drawMode, frameLinks } from './hdClip.js';
 
 const VERTEX = `#version 300 es
 in vec2 a_pos;
@@ -36,19 +36,15 @@ void main() {
   if (v_mode == ${MODE.CLOAK}) a *= 0.3;
   if (v_mode == ${MODE.HALLUCINATION}) c *= vec3(0.55, 0.75, 1.5);
   if (v_mode == ${MODE.WARP}) { c = mix(c, vec3(0.3, 0.6, 1.0), 0.5); a *= 0.8; }
-  if (v_mode == ${MODE.GLOW_BLUE} || v_mode == ${MODE.GLOW_GREEN}) {
-    float l = max(c.r, max(c.g, c.b));
-    vec3 hue = v_mode == ${MODE.GLOW_BLUE} ? vec3(0.45, 0.7, 1.0) : vec3(0.35, 1.0, 0.3);
-    c = mix(hue * l, vec3(l), l * l);
-    o = vec4(c * a, 0.0);
-    return;
-  }
   if (v_mode == ${MODE.GLOW}) { o = vec4(c * a, 0.0); return; }
+  if (v_mode == ${MODE.SELECTION}) { o = vec4(v_tint * a, a); return; }
+  if (v_mode == ${MODE.FOG}) { o = vec4(0.0, 0.0, 0.0, d.r); return; }
   o = vec4(c * a, a);
 }`;
 
 const FLOATS_PER_VERTEX = 8;
 const NO_TINT = [1, 1, 1];
+const SELECTION_TINT = [0.06, 0.9, 0.1];
 
 function compile(gl, type, src) {
   const s = gl.createShader(type);
@@ -124,11 +120,35 @@ function linksAt(clip, frameIndex) {
   return clip.links[frameIndex];
 }
 
+// createFogTexture is where a player's fog of war goes on the GPU: a texel a map tile, sampled smoothly so
+// the fog's edge fades over a tile as the game's does.
+export function createFogTexture(r) {
+  const { gl } = r;
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return { diffuse: tex };
+}
+
+export function uploadFog(r, tex, fog) {
+  const { gl } = r;
+  gl.bindTexture(gl.TEXTURE_2D, tex.diffuse);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, fog.tilesW, fog.tilesH, 0, gl.RED, gl.UNSIGNED_BYTE, fog.shade);
+}
+
 // drawFrame paints the terrain, then each image where the game puts it: the frame's offset from the centre
 // of its grp box, at HD scale (4 per map pixel), sampled from the HD2 texture (half of HD). The game runs at
 // 24 frames a second and screens at 60 or more, so between two frames each sprite glides part of the way
 // to where it is next, by along, rather than standing for two or three screens and jumping.
-export function drawFrame(r, clip, frameIndex, along, view, art, terrain) {
+// selection, when given, is the unit the reader picked: the game's selection circle for it is drawn just
+// before the unit's own images, so the unit stands on it.
+// fog, when given, is one player's fog of war ({ state, slot, tex } from createFog and createFogTexture):
+// the other players' images out of that player's sight are left out, and the fog darkens the map over all.
+export function drawFrame(r, clip, frameIndex, along, view, art, terrain, selection = null, fog = null) {
   const { gl } = r;
   gl.viewport(0, 0, gl.canvas.width, gl.canvas.height);
   gl.clearColor(0.02, 0.03, 0.05, 1);
@@ -149,16 +169,35 @@ export function drawFrame(r, clip, frameIndex, along, view, art, terrain) {
   const draws = clip.frames[frameIndex] || [];
   const next = along > 0 ? clip.frames[frameIndex + 1] : null;
   const links = next ? linksAt(clip, frameIndex) : null;
-  for (let i = 0; i < draws.length; i += 1) {
+  const at = (i) => {
     const d = draws[i];
-    const mode = drawMode(d.modifier, d.modData);
+    const to = links && links[i] >= 0 ? next[links[i]] : null;
+    return to ? [d.x + (to.x - d.x) * along, d.y + (to.y - d.y) * along] : [d.x, d.y];
+  };
+  const circle = selection && art.get(selection.circle);
+  const circleBefore = circle ? draws.findIndex((d) => d.unit === selection.unit) : -1;
+  const circleOn = circleBefore >= 0 ? draws.findIndex((d) => d.unit === selection.unit && d.image === selection.mainImage) : -1;
+  for (let i = 0; i < draws.length; i += 1) {
+    if (i === circleBefore) {
+      const f = circle.anim.frames[0];
+      if (f) {
+        const [cx, cy] = at(circleOn >= 0 ? circleOn : i);
+        const { grpW, grpH, texW, texH } = circle.anim;
+        const left = cx + (f.xOff - grpW / 2) / 4;
+        const top = cy + selection.circleY + (f.yOff - grpH / 2) / 4;
+        use(circle.tex);
+        pushQuad(r, n, left, top, left + f.w / 4, top + f.h / 4, f.x / 2 / texW, f.y / 2 / texH, (f.x + f.w) / 2 / texW, (f.y + f.h) / 2 / texH, SELECTION_TINT, MODE.SELECTION);
+        n += 1;
+      }
+    }
+    const d = draws[i];
+    if (fog && d.owner < 8 && d.owner !== fog.slot && !fog.state.sees(d.x, d.y)) continue;
+    const mode = drawMode(d.modifier);
     const a = art.get(d.image);
     const f = a?.anim.frames[d.frame];
     if (mode === MODE.SKIP || !f) continue;
     const { grpW, grpH, texW, texH } = a.anim;
-    const to = links && links[i] >= 0 ? next[links[i]] : null;
-    const x = to ? d.x + (to.x - d.x) * along : d.x;
-    const y = to ? d.y + (to.y - d.y) * along : d.y;
+    const [x, y] = at(i);
     const left = d.flipped ? x + (grpW / 2 - f.xOff - f.w) / 4 : x + (f.xOff - grpW / 2) / 4;
     const top = y + (f.yOff - grpH / 2) / 4;
     if (left > view.x + view.w || top > view.y + view.h || left + f.w / 4 < view.x || top + f.h / 4 < view.y) continue;
@@ -170,7 +209,54 @@ export function drawFrame(r, clip, frameIndex, along, view, art, terrain) {
     pushQuad(r, n, left, top, left + f.w / 4, top + f.h / 4, u0, f.y / 2 / texH, u1, (f.y + f.h) / 2 / texH, tint, mode);
     n += 1;
   }
+  if (fog) {
+    use(fog.tex);
+    pushQuad(r, n, 0, 0, fog.state.tilesW * 32, fog.state.tilesH * 32, 0, 0, 1, 1, NO_TINT, MODE.FOG);
+    n += 1;
+  }
   drawRuns(r, runs, n);
+}
+
+// unitBoxes are the boxes, in map pixels, that the images of each unit cover on a frame: what a click can hit.
+// Shadows and the interface are left out.
+export function unitBoxes(clip, frameIndex, art) {
+  const boxes = new Map();
+  for (const d of clip?.frames[frameIndex] || []) {
+    if (!d.unit) continue;
+    const mode = drawMode(d.modifier);
+    const a = art.get(d.image);
+    const f = a?.anim.frames[d.frame];
+    if (mode === MODE.SKIP || mode === MODE.SHADOW || !f || !f.w || !f.h) continue;
+    const { grpW, grpH } = a.anim;
+    const x0 = d.flipped ? d.x + (grpW / 2 - f.xOff - f.w) / 4 : d.x + (f.xOff - grpW / 2) / 4;
+    const y0 = d.y + (f.yOff - grpH / 2) / 4;
+    const box = boxes.get(d.unit);
+    const x1 = x0 + f.w / 4;
+    const y1 = y0 + f.h / 4;
+    if (box) {
+      box.x0 = Math.min(box.x0, x0); box.y0 = Math.min(box.y0, y0);
+      box.x1 = Math.max(box.x1, x1); box.y1 = Math.max(box.y1, y1);
+    } else {
+      boxes.set(d.unit, { x0, y0, x1, y1, cx: d.x, cy: d.y });
+    }
+  }
+  return boxes;
+}
+
+// pickUnit is the unit a click at map point (x, y) means: of the units whose images cover it, the one whose
+// centre is nearest; 0 for none.
+export function pickUnit(boxes, x, y) {
+  let best = 0;
+  let nearest = Infinity;
+  for (const [unit, b] of boxes) {
+    if (x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1) continue;
+    const d = Math.hypot(x - b.cx, y - b.cy);
+    if (d < nearest) {
+      nearest = d;
+      best = unit;
+    }
+  }
+  return best;
 }
 
 const TILE = 32;

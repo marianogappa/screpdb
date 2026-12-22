@@ -25,6 +25,8 @@ type Draw struct {
 	// burns orange, green or blue by race) it is the image's remapping.
 	ModData uint8
 	Owner   uint8
+	// Unit is the index + 1 of the unit the image shows, 0 for none (a bullet, a spell, a corpse).
+	Unit uint16
 }
 
 // Clip is every frame from From to From+len(Frames)-1, each in the game's draw order, back to front.
@@ -44,7 +46,11 @@ type Clip struct {
 	Sounds []Sound
 	// Looks are the players' commands in the clip and where they happened, for a camera that follows a player
 	// or decides who to watch.
-	Looks    []Look
+	Looks []Look
+	// Tracks sample the clip every TrackStep frames: the whole map for a minimap, and the stats of the units
+	// in view for whichever one is picked. Limits are the unit types' most hit points and shields.
+	Tracks   []Track
+	Limits   map[uint16]TypeLimits
 	shots    [][]image.Point
 	subjects []subjectFrame
 }
@@ -206,7 +212,7 @@ func RenderSubjectClip(ctx context.Context, replay []byte, data *Data, starts []
 		return nil, fmt.Errorf("engine clip: %w", err)
 	}
 	st := e.Engine().State()
-	clip := &Clip{From: from, View: view, Resumed: e.Frame()}
+	clip := &Clip{From: from, View: view, Resumed: e.Frame(), Limits: map[uint16]TypeLimits{}}
 	for i := range clip.Colors {
 		clip.Colors[i] = st.Players[i].Color
 	}
@@ -224,6 +230,9 @@ func RenderSubjectClip(ctx context.Context, replay []byte, data *Data, starts []
 	}
 	var scratch []sortedSprite
 	var shots [][]image.Point
+	units := map[*bwgame.Sprite]*bwgame.Unit{}
+	var fog []FogTile
+	drawn := view.Inset(-clipMargin)
 	hearing := view.Inset(-earshot)
 	at := int32(0)
 	heard = func(id int32, p bwgame.Xy) {
@@ -251,9 +260,15 @@ func RenderSubjectClip(ctx context.Context, replay []byte, data *Data, starts []
 		if looks != nil {
 			looks.placeAt(frame, from, func() map[repcmd.UnitTag]point { return unitsByTag(e, looks.scrTags) })
 		}
+		spriteUnits(st, drawn, units)
 		var draws []Draw
-		draws, scratch = drawList(st, view.Inset(-clipMargin), scratch[:0])
+		draws, scratch = drawList(st, drawn, scratch[:0], units)
 		clip.Frames = append(clip.Frames, draws)
+		if at%TrackStep == 0 {
+			tr := trackSample(st, at, drawn, clip.Limits)
+			tr.Fog, fog = fogChanges(st, fog)
+			clip.Tracks = append(clip.Tracks, tr)
+		}
 		shots = append(shots, shotsIn(st, view))
 		if subject != nil {
 			clip.subjects = append(clip.subjects, subjectIn(e, subject, view))
@@ -405,7 +420,7 @@ type sortedSprite struct {
 
 // drawList mirrors OpenBW's draw_sprites: the sprites on the tile lines in view, ordered by elevation, then
 // by y for those on the ground, turrets above their base; each sprite's images from the last to the first.
-func drawList(st *bwgame.State, view image.Rectangle, scratch []sortedSprite) ([]Draw, []sortedSprite) {
+func drawList(st *bwgame.State, view image.Rectangle, scratch []sortedSprite, units map[*bwgame.Sprite]*bwgame.Unit) ([]Draw, []sortedSprite) {
 	lines := len(st.SpritesOnTileLine)
 	fromLine := max(0, view.Min.Y/32)
 	toLine := min(lines, (view.Max.Y+31)/32)
@@ -424,6 +439,10 @@ func drawList(st *bwgame.State, view image.Rectangle, scratch []sortedSprite) ([
 	var draws []Draw
 	for _, ss := range scratch {
 		s := ss.sprite
+		var unit uint16
+		if u := units[s]; u != nil {
+			unit = uint16(u.Index + 1)
+		}
 		for img := range s.Images.Backward() {
 			if img.Flags&bwgame.ImageFlagHidden != 0 || img.ImageType == nil {
 				continue
@@ -441,6 +460,7 @@ func drawList(st *bwgame.State, view image.Rectangle, scratch []sortedSprite) ([
 				Modifier: uint8(img.Modifier),
 				ModData:  modData,
 				Owner:    uint8(s.Owner),
+				Unit:     unit,
 			})
 		}
 	}
@@ -508,6 +528,7 @@ func (c *Clip) TrimQuietTail(keep, pad int32) {
 		c.Action = c.Action[:min(len(c.Action), len(c.Frames))]
 		c.Sounds = slices.DeleteFunc(c.Sounds, func(s Sound) bool { return s.Frame >= int32(len(c.Frames)) })
 		c.Looks = slices.DeleteFunc(c.Looks, func(l Look) bool { return l.Frame >= int32(len(c.Frames)) })
+		c.Tracks = slices.DeleteFunc(c.Tracks, func(tr Track) bool { return tr.Frame >= int32(len(c.Frames)) })
 		c.shots = c.shots[:min(len(c.shots), len(c.Frames))]
 		c.subjects = c.subjects[:min(len(c.subjects), len(c.Frames))]
 	}

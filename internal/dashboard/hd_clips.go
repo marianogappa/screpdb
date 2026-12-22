@@ -7,7 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -222,7 +224,7 @@ func (d *Dashboard) handlerGameClip(w http.ResponseWriter, r *http.Request) {
 		clip.TrimQuietTail(k.keep, quietPadFrames)
 		clip.FollowSubject(k.focus)
 		dg, _ := d.engineDigest(replayID)
-		if body, err = gzipped(appendCameraCues(encodeClip(clip), clip, clipDeaths(dg, clip), clipPlayers(rec))); err != nil {
+		if body, err = gzipped(appendUnitTracks(appendCameraCues(encodeClip(clip), clip, clipDeaths(dg, clip), clipPlayers(rec)), clip)); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
@@ -265,12 +267,12 @@ func parseClipSubject(v string) (*engine.Subject, error) {
 //
 //	"CLP3", u32 from frame, u16 frame count, u16 0, i32 view x0, y0, x1, y1, 12 × u32 slot RGB
 //	per frame: u16 draw count, i16 action x0, y0, x1, y1 (all 0: no action), then per draw: u16 image,
-//	u16 frame, i16 x, i16 y, u8 flags (1: flipped), u8 modifier, u8 modifier data, u8 owner
+//	u16 frame, i16 x, i16 y, u8 flags (1: flipped), u8 modifier, u8 modifier data, u8 owner, u16 unit
 //	then u32 sound count, per sound: u16 frame (from the clip's first), u16 sfxdata id, i16 x, i16 y
 func encodeClip(c *engine.Clip) []byte {
 	n := 4 + 8 + 16 + 48
 	for _, f := range c.Frames {
-		n += 10 + len(f)*12
+		n += 10 + len(f)*14
 	}
 	n += 4 + len(c.Sounds)*8
 	b := make([]byte, 0, n)
@@ -303,6 +305,7 @@ func encodeClip(c *engine.Clip) []byte {
 				flags = 1
 			}
 			b = append(b, flags, dr.Modifier, dr.ModData, dr.Owner)
+			b = binary.LittleEndian.AppendUint16(b, dr.Unit)
 		}
 	}
 	b = binary.LittleEndian.AppendUint32(b, uint32(len(c.Sounds)))
@@ -392,6 +395,66 @@ func appendCameraCues(b []byte, c *engine.Clip, deaths []cameraDeath, players []
 	for _, p := range players {
 		b = append(b, p.slot)
 		b = le.AppendUint64(b, uint64(p.playerID))
+	}
+	return b
+}
+
+// appendUnitTracks adds the minimap and the stats of the units in view (hdClip.js reads them):
+//
+//	u16 type count, per type: u16 unit type, u16 most hit points, u16 most shields, u8 selection circle,
+//	u8 its vertical offset, u16 main image, u8 flags (1: shows no kills), u8 name length, name
+//	u32 sample count, per sample: u16 frame, u16 dot count, u16 stat count, then per dot: u8 tile x, u8 tile
+//	y, u8 width, u8 height in tiles, u8 owner slot; then per stat: u16 unit, u16 unit type, u8 owner slot,
+//	u8 0, u16 hit points, u16 shields, u16 energy, u16 most energy (0: none), u16 kills
+//	then the fog of war, a sample to each of the above: u32 changed tile count, per tile: u16 tile index, u8
+//	players who see it, u8 players who have explored it
+func appendUnitTracks(b []byte, c *engine.Clip) []byte {
+	le := binary.LittleEndian
+	types := slices.Sorted(maps.Keys(c.Limits))
+	b = le.AppendUint16(b, uint16(len(types)))
+	for _, t := range types {
+		l := c.Limits[t]
+		name := unitName(t)
+		if len(name) > 255 {
+			name = name[:255]
+		}
+		b = le.AppendUint16(b, t)
+		b = le.AppendUint16(b, l.HP)
+		b = le.AppendUint16(b, l.Shields)
+		b = append(b, l.Circle, l.CircleY)
+		b = le.AppendUint16(b, l.MainImage)
+		var flags byte
+		if l.NoKills {
+			flags |= 1
+		}
+		b = append(b, flags)
+		b = append(b, uint8(len(name)))
+		b = append(b, name...)
+	}
+	b = le.AppendUint32(b, uint32(len(c.Tracks)))
+	for _, tr := range c.Tracks {
+		dots, stats := tr.Dots[:min(len(tr.Dots), 0xffff)], tr.Stats[:min(len(tr.Stats), 0xffff)]
+		b = le.AppendUint16(b, uint16(tr.Frame))
+		b = le.AppendUint16(b, uint16(len(dots)))
+		b = le.AppendUint16(b, uint16(len(stats)))
+		for _, d := range dots {
+			b = append(b, d.TX, d.TY, d.W, d.H, d.Owner)
+		}
+		for _, s := range stats {
+			b = le.AppendUint16(b, s.Unit)
+			b = le.AppendUint16(b, s.Type)
+			b = append(b, s.Owner, 0)
+			for _, v := range []uint16{s.HP, s.Shields, s.Energy, s.MaxEnergy, s.Kills} {
+				b = le.AppendUint16(b, v)
+			}
+		}
+	}
+	for _, tr := range c.Tracks {
+		b = le.AppendUint32(b, uint32(len(tr.Fog)))
+		for _, f := range tr.Fog {
+			b = le.AppendUint16(b, f.Index)
+			b = append(b, f.Visible, f.Explored)
+		}
 	}
 	return b
 }

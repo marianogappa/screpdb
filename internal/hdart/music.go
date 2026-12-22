@@ -7,12 +7,11 @@ import (
 	"github.com/marianogappa/screpdb/internal/casc"
 )
 
-// MusicTracks are the in-game tracks a highlight reel may play under the game's sounds.
+// MusicTracks are the in-game tracks the Replay Viewer and highlight videos may play under the game's sounds.
 var MusicTracks = []string{
 	"terran1", "terran2", "terran3", "terran4",
 	"protoss1", "protoss2", "protoss3", "protoss4",
 	"zerg1", "zerg2", "zerg3", "zerg4",
-	"radiofreezerg",
 }
 
 // ErrNoMusic is a track that is not one of MusicTracks or that the install lacks.

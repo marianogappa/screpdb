@@ -303,7 +303,6 @@ export default function VideoExportModal({ sources, reel = false, version, defau
   };
 
   const trackLabel = (name) => {
-    if (name === 'radiofreezerg') return 'Radio Free Zerg';
     const m = /^([a-z]+)(\d)$/.exec(name);
     return m ? `${raceName ? raceName(m[1]) : m[1]} ${m[2]}` : name;
   };

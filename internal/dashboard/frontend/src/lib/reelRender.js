@@ -5,7 +5,7 @@ import { api } from '../api';
 import { fetchAnim, uploadAnim } from './hdArt';
 import { createRenderer, drawFrame, loadTerrain } from './hdRender';
 import { FRAME_MS, cameraTrack, captureView, clipSubject, clipWindow, fetchClip, fightFocus, lerpView, unloadHold, withHold } from './hdClip';
-import { loadSound, soundMix } from './hdSound';
+import { MUSIC_DUCKED, MUSIC_LEVEL, SFX_LEVEL, loadSound, soundMix } from './hdSound';
 import { ASPECTS, CLOSEST, FPS, bitrate, clipPlace, layersAt, shapedView, titleAlpha } from './reel';
 import { CLIP_CAPTURE, eventRegion, terrainCrop } from '../components/EngineSnapshotMap';
 
@@ -13,11 +13,7 @@ const SAMPLE_RATE = 48000;
 const QUIETEST = 0.04;
 const SAME_SOUND_S = 0.09;
 const MOST_VOICES = 12;
-// The game's sounds sit at SFX_LEVEL and the music at MUSIC_LEVEL, dipping to MUSIC_DUCKED of it while the
-// game is loud; the mix is then scaled down, never up, to just below clipping.
-const SFX_LEVEL = 0.24;
-const MUSIC_LEVEL = 0.4;
-const MUSIC_DUCKED = 0.65;
+// The mix is scaled down, never up, to just below clipping.
 const PEAK = 0.95;
 const DUCK_STEP = 0.05;
 const MUSIC_FADE_IN = 1;
@@ -49,7 +45,7 @@ export function loadClipData(src) {
       const clip = await fetchClip(replayId, { ...span, view: capture, focus: fightFocus(event) || region, subject: clipSubject(event) });
       if (!clip.frames.length) throw new Error('no clip');
       const second = event.engine?.snapshot_second ?? event.second;
-      const snapshot = await api.getEngineSnapshot(replayId, second, { exact: true }).catch(() => null);
+      const snapshot = await snapshotWithRetries(replayId, second);
       const actions = withHold(clip.actions, clip.from, unloadHold(event));
       const cameras = {};
       const narrowest = {};
@@ -72,6 +68,19 @@ export function loadClipData(src) {
     clipData.get(key).catch(() => clipData.delete(key));
   }
   return clipData.get(key);
+}
+
+const SNAPSHOT_TRIES = 3;
+
+// snapshotWithRetries is the moment's snapshot, for its creep: a video must never be drawn on bare ground.
+async function snapshotWithRetries(replayId, second) {
+  for (let i = 1; ; i += 1) {
+    try {
+      return await api.getEngineSnapshot(replayId, second, { exact: true });
+    } catch (err) {
+      if (i >= SNAPSHOT_TRIES) throw err;
+    }
+  }
 }
 
 // createStage is a canvas the video is drawn on at one size, with the GPU textures its clips need.

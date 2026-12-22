@@ -26,16 +26,57 @@ export function soundMix(x, y, view, volume = 100) {
   return { gain, pan };
 }
 
+// The balance of a highlight video's mix: the game's sounds at SFX_LEVEL and music at MUSIC_LEVEL, dipping to
+// MUSIC_DUCKED of it while the game is loud.
+export const SFX_LEVEL = 0.24;
+export const MUSIC_LEVEL = 0.4;
+export const MUSIC_DUCKED = 0.65;
+const DUCK_SECONDS = 0.12;
+
 let ctx = null;
+let bus = null;
 const loaded = new Map();
 const lastStart = new Map();
 let voices = 0;
+let loudness = 0;
 
 function audio() {
   if (ctx) return ctx;
   const Ctx = typeof window !== 'undefined' ? window.AudioContext || window.webkitAudioContext : null;
   ctx = Ctx ? new Ctx() : null;
   return ctx;
+}
+
+// output is where sounds and music go: the game's sounds as loud as ever, the music above them by the
+// videos' balance, both through a limiter so together they never clip.
+export function output() {
+  const a = audio();
+  if (!a) return null;
+  if (!bus) {
+    const limiter = a.createDynamicsCompressor();
+    limiter.threshold.value = -3;
+    limiter.knee.value = 0;
+    limiter.ratio.value = 20;
+    limiter.attack.value = 0.003;
+    limiter.release.value = 0.15;
+    limiter.connect(a.destination);
+    const sfx = a.createGain();
+    sfx.connect(limiter);
+    const music = a.createGain();
+    music.gain.value = MUSIC_LEVEL / SFX_LEVEL;
+    music.connect(limiter);
+    bus = { ctx: a, sfx, music };
+  }
+  return bus;
+}
+
+// musicLevel is the music's gain under the game's sounds playing now, ducked as a video's mix ducks it.
+export const musicLevel = (loud) => (MUSIC_LEVEL / SFX_LEVEL) * (1 - (1 - MUSIC_DUCKED) * Math.min(1, loud));
+
+function setLoudness(next) {
+  loudness = Math.max(0, next);
+  const out = bus;
+  if (out) out.music.gain.setTargetAtTime(musicLevel(loudness), out.ctx.currentTime, DUCK_SECONDS);
 }
 
 // unlockAudio starts the audio output; browsers only allow it from a click or a key press.
@@ -80,9 +121,13 @@ export function playSound(s, view) {
       p.pan.value = pan;
       out = out.connect(p);
     }
-    out.connect(a.destination);
+    out.connect(output().sfx);
     voices += 1;
-    src.onended = () => { voices -= 1; };
+    setLoudness(loudness + gain);
+    src.onended = () => {
+      voices -= 1;
+      setLoudness(voices ? loudness - gain : 0);
+    };
     src.start();
   });
 }

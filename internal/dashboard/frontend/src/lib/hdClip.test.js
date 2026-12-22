@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MODE, cameraTrack, captureView, clipSubject, clipWindow, drawMode, frameAt, parseClip, unloadHold, withHold, fightFocus, frameLinks, lerpView } from './hdClip.js';
+import { MODE, cameraTrack, forEachDot, parseUnitTracks, statOf, trackAt, captureView, clipSubject, clipWindow, drawMode, frameAt, parseClip, unloadHold, withHold, fightFocus, frameLinks, lerpView } from './hdClip.js';
 import { decodeDXT, parseAnim } from './hdArt.js';
 
 function clipBytes() {
-  const b = new ArrayBuffer(4 + 8 + 16 + 48 + 10 + 12 + 4 + 8);
+  const b = new ArrayBuffer(4 + 8 + 16 + 48 + 10 + 14 + 4 + 8);
   const v = new DataView(b);
   'CLP3'.split('').forEach((c, i) => v.setUint8(i, c.charCodeAt(0)));
   v.setUint32(4, 500, true);
@@ -22,7 +22,8 @@ function clipBytes() {
   v.setUint8(o + 8, 1);
   v.setUint8(o + 9, 10);
   v.setUint8(o + 11, 0);
-  o += 12;
+  v.setUint16(o + 12, 42, true);
+  o += 14;
   v.setUint32(o, 1, true);
   v.setUint16(o + 4, 3, true);
   v.setUint16(o + 6, 300, true);
@@ -37,7 +38,7 @@ test('parseClip reads frames, draws and slot colours', () => {
   assert.deepEqual(clip.images, [239]);
   assert.deepEqual(clip.colors[0], [0xf4 / 255, 4 / 255, 4 / 255]);
   assert.deepEqual(clip.actions, [{ x: 10, y: 20, w: 20, h: 30 }]);
-  assert.deepEqual(clip.frames[0][0], { image: 239, frame: 13, x: -5, y: 700, flipped: true, modifier: 10, modData: 0, owner: 0 });
+  assert.deepEqual(clip.frames[0][0], { image: 239, frame: 13, x: -5, y: 700, flipped: true, modifier: 10, modData: 0, owner: 0, unit: 42 });
   assert.deepEqual(clip.sounds, [{ frame: 3, id: 300, x: -2, y: 9 }]);
 });
 
@@ -46,10 +47,7 @@ test('drawMode leaves out the interface and shades shadows', () => {
   assert.equal(drawMode(13), MODE.SKIP);
   assert.equal(drawMode(0), MODE.NORMAL);
   assert.equal(drawMode(16), MODE.HALLUCINATION);
-  assert.equal(drawMode(9, 1), MODE.GLOW);
-  assert.equal(drawMode(9, 2), MODE.GLOW_GREEN);
-  assert.equal(drawMode(9, 3), MODE.GLOW_BLUE);
-  assert.equal(drawMode(9, 4), MODE.GLOW_BLUE);
+  assert.equal(drawMode(9), MODE.NORMAL);
 });
 
 test('parseAnim reads the header, frames and layers', () => {
@@ -172,4 +170,41 @@ test('clipWindow opens at the start second of an event with a lead up', () => {
   assert.equal(clipWindow(event).from, frameAt(290));
   delete event.engine.start_second;
   assert.equal(clipWindow(event).from, frameAt(298));
+});
+
+test('parseUnitTracks reads types, minimap dots and unit stats', () => {
+  const name = 'Marine';
+  const b = new ArrayBuffer(2 + 12 + name.length + 4 + 6 + 5 + 16);
+  const v = new DataView(b);
+  let o = 0;
+  v.setUint16(o, 1, true);
+  v.setUint16(o + 2, 0, true);
+  v.setUint16(o + 4, 40, true);
+  v.setUint8(o + 8, 1);
+  v.setUint8(o + 9, 7);
+  v.setUint16(o + 10, 239, true);
+  v.setUint8(o + 12, 1);
+  v.setUint8(o + 13, name.length);
+  name.split('').forEach((c, i) => v.setUint8(o + 14 + i, c.charCodeAt(0)));
+  o += 14 + name.length;
+  v.setUint32(o, 1, true);
+  v.setUint16(o + 4, 8, true);
+  v.setUint16(o + 6, 1, true);
+  v.setUint16(o + 8, 1, true);
+  o += 10;
+  [3, 4, 1, 1, 2].forEach((n, i) => v.setUint8(o + i, n));
+  o += 5;
+  v.setUint16(o, 7, true);
+  v.setUint8(o + 4, 2);
+  v.setUint16(o + 6, 33, true);
+  v.setUint16(o + 14, 5, true);
+  const got = parseUnitTracks(v, 0);
+  assert.deepEqual(got.unitTypes.get(0), { name: 'Marine', hp: 40, shields: 0, circle: 562, circleY: 7, mainImage: 239, noKills: true });
+  assert.equal(trackAt(got.tracks, 7), null);
+  const track = trackAt(got.tracks, 20);
+  const dots = [];
+  forEachDot(track, (...d) => dots.push(d));
+  assert.deepEqual(dots, [[3, 4, 1, 1, 2]]);
+  assert.deepEqual(statOf(track, 7), { unit: 7, type: 0, owner: 2, hp: 33, shields: 0, energy: 0, maxEnergy: 0, kills: 5 });
+  assert.equal(statOf(track, 8), null);
 });

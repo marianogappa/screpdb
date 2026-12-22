@@ -3,11 +3,14 @@
 
 const DXT1 = 1;
 
+// ART_VERSION tells the browser's cache an image's art is now picked differently.
+const ART_VERSION = '2';
+
 const animRequests = new Map();
 
 export function fetchAnim(imageId) {
   if (!animRequests.has(imageId)) {
-    animRequests.set(imageId, fetch(`/api/custom/hd/anim/${imageId}`)
+    animRequests.set(imageId, fetch(`/api/custom/hd/anim/${imageId}?v=${ART_VERSION}`)
       .then((r) => (r.ok ? r.arrayBuffer() : null))
       .then((buf) => (buf ? parseAnim(buf) : null))
       .catch(() => null));
