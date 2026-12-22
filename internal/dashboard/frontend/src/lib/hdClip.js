@@ -287,7 +287,10 @@ export function clipWindow(event) {
   const start = timing.atStart ? Math.min(second, moment) : Math.max(moment - LONGEST_LEAD_SECONDS, Math.min(second, moment));
   const lead = timing.lead ?? (DROP_TYPES.has(event.type) ? DROP_LEAD_SECONDS : LEAD_SECONDS);
   const leadUp = Number(engine.start_second) || Infinity;
-  const from = Math.max(0, Math.min(leadUp, start - lead));
+  let from = Math.max(0, Math.min(leadUp, start - lead));
+  // An event whose start is the show still plays to its peak (an elevator's last hop) when a minute allows,
+  // giving up some of its lead for it.
+  if (timing.atStart) from = Math.max(from, Math.min(start, moment + AFTER_SECONDS - LONGEST_SECONDS));
   if (timing.endAfter != null) {
     const end = timing.endBy === 'action'
       ? Math.max(moment, Number(engine.action_end_second) || 0)

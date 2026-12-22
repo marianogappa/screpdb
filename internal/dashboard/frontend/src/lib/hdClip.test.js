@@ -202,7 +202,10 @@ test('clipWindow opens some kinds earlier and closes some sooner, as they play b
   assert.equal(at('hold_lurkers', {}).from, frameAt(295));
   assert.equal(at('muta_flock', {}).from, frameAt(294));
   assert.equal(at('zergling_runby', { snapshot_second: 340 }).from, frameAt(292));
-  assert.equal(at('elevator', { snapshot_second: 360 }).from, frameAt(296));
+  assert.equal(at('elevator', { snapshot_second: 340 }).from, frameAt(296));
+  assert.equal(at('elevator', { snapshot_second: 360 }).from, frameAt(300), 'gives up its lead to reach the last hop');
+  const fiveWaves = clipWindow({ type: 'elevator', second: 837, engine: { region, snapshot_second: 888, end_second: 837 } });
+  assert.deepEqual([fiveWaves.from, fiveWaves.keep], [frameAt(833), frameAt(891)]);
   const cloak = at('undetected_cloak', { end_second: 508, action_end_second: 310 }, { duration_seconds: 208 });
   assert.deepEqual(cloak, { from: frameAt(285), to: frameAt(314), keep: frameAt(314) });
   const broodlings = at('broodlings', { end_second: 306, action_end_second: 316 }, { duration_seconds: 6 });
