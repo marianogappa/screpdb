@@ -246,6 +246,13 @@ func (g *game) hydraBusts() []Event {
 		if contained && contain <= sec+bustFightAfter {
 			return nil
 		}
+		drop, dropped := g.hydraDropOn(zerg.Slot, inFight, arrival-bustArrivalLookBack)
+		if dropped && drop <= sec {
+			return nil
+		}
+		if dropped && (!contained || drop < contain) {
+			contain, contained = drop, true
+		}
 		stay := sec
 		for _, later := range g.d.Army[i+1:] {
 			s := second(later.Frame)
@@ -307,6 +314,19 @@ func (g *game) containOf(zerg, prot int8, arrival int) (int, bool) {
 		}
 	}
 	return 0, false
+}
+
+// hydraDropOn is the Zerg's first Overlord unloading Hydralisks at the Protoss front or main after a second.
+// Hydralisks that came by Overlord are a drop of their own: before the bust's arrival the bust is that drop,
+// after it the bust ends there, even though Hydralisks camping the natural would otherwise keep it going.
+func (g *game) hydraDropOn(zerg int8, at func(x, y int32) bool, after int) (int, bool) {
+	first, found := 0, false
+	for _, u := range g.d.Unloads {
+		if s := second(u.Frame); u.Owner == zerg && s >= after && (!found || s < first) && slices.Contains(u.Cargo, hydralisk) && at(u.X, u.Y) {
+			first, found = s, true
+		}
+	}
+	return first, found
 }
 
 // bustArrival dates a bust back to when its Hydralisks first gathered at the front: over earlier snapshots

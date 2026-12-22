@@ -123,3 +123,48 @@ func TestContainsID(t *testing.T) {
 		t.Error("containsID")
 	}
 }
+
+func hydraBustWithLaterDrop(dropAt int) *engine.Digest {
+	d := &engine.Digest{
+		LastFrame: f(1200),
+		Players:   []engine.Player{{Slot: 0}, {Slot: 1}},
+		Initial: []engine.InitialUnit{
+			{Unit: 1, Type: ut(bwgame.UnitTypesZergHatchery), Owner: 0, X: 3000, Y: 3000},
+			{Unit: 2, Type: ut(bwgame.UnitTypesProtossNexus), Owner: 1, X: 500, Y: 500},
+		},
+		Productions: []engine.Production{{Owner: 1, Type: ut(bwgame.UnitTypesProtossNexus), X: 1200, Y: 500, Start: f(120), Complete: f(200), Cancel: engine.NoFrame}},
+		Drift:       engine.Drift{DesyncFrame: engine.NoFrame, ErrorFrame: engine.NoFrame},
+	}
+	for sec := 300; sec <= 900; sec += 30 {
+		d.Army = append(d.Army, army(sec, 0, bwgame.UnitTypesZergHydralisk, 10, 1200, 500))
+	}
+	for i := range 5 {
+		addDeath(d, 310+i, 1, bwgame.UnitTypesProtossProbe, 1200, 500, 0, bwgame.UnitTypesZergHydralisk)
+	}
+	addDeath(d, 316, 0, bwgame.UnitTypesZergHydralisk, 1200, 500, 1, bwgame.UnitTypesProtossPhotonCannon)
+	d.Unloads = []engine.Unload{{Frame: f(dropAt), TransportType: ut(bwgame.UnitTypesZergOverlord), Owner: 0, X: 500, Y: 500, Cargo: []uint16{hydralisk, hydralisk}}}
+	for i := range 10 {
+		addDeath(d, dropAt+5+i, 1, bwgame.UnitTypesProtossProbe, 500, 500, 0, bwgame.UnitTypesZergHydralisk)
+	}
+	return d
+}
+
+func TestHydraBustEndsAtALaterHydraliskDrop(t *testing.T) {
+	g := newGame(hydraBustWithLaterDrop(700), bustBases(), zvp)
+	got := g.hydraBusts()
+	if len(got) != 1 {
+		t.Fatalf("the walk in to the natural is a bust: %+v", got)
+	}
+	e := got[0]
+	if e.Second+e.Seconds >= 700 || e.Outcome.Workers != 5 || e.Result == HydraBustBusted {
+		t.Fatalf("Hydralisks camping the natural must not stretch the bust into a later drop on the main: %+v", e)
+	}
+}
+
+func TestHydraliskDropIsNotABust(t *testing.T) {
+	d := hydraBustWithLaterDrop(700)
+	d.Unloads[0].Frame, d.Unloads[0].X, d.Unloads[0].Y = f(290), 1200, 500
+	if got := newGame(d, bustBases(), zvp).hydraBusts(); len(got) != 0 {
+		t.Fatalf("Hydralisks unloaded at the natural are a drop: %+v", got)
+	}
+}
