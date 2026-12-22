@@ -23,8 +23,14 @@ var autoCamNotesPath = func() (string, error) {
 }
 
 // handlerAutoCamNote keeps a reviewer's note on what the Auto-cam showed at a moment of a game, with what it
-// was showing and why, so its choices can be tuned from them. Only JSON, as a cross-site form cannot send it.
+// was showing and why, so its choices can be tuned from them.
 func (d *Dashboard) handlerAutoCamNote(w http.ResponseWriter, r *http.Request) {
+	appendReviewNote(w, r, autoCamNotesPath)
+}
+
+// appendReviewNote adds the JSON object a reviewer sent, stamped with the time, as a line of the file at path.
+// Only JSON, as a cross-site form cannot send it.
+func appendReviewNote(w http.ResponseWriter, r *http.Request, path func() (string, error)) {
 	if mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || mediaType != "application/json" {
 		http.Error(w, "want JSON", http.StatusUnsupportedMediaType)
 		return
@@ -40,9 +46,9 @@ func (d *Dashboard) handlerAutoCamNote(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad note", http.StatusBadRequest)
 		return
 	}
-	path, err := autoCamNotesPath()
+	file, err := path()
 	if err == nil {
-		err = iofacade.AppendFile(path, append(line, '\n'), 0o644)
+		err = iofacade.AppendFile(file, append(line, '\n'), 0o644)
 	}
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)

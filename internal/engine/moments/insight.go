@@ -81,7 +81,7 @@ const (
 	eraserWindow     = 40
 	eraserMinWorkers = 3
 	eraserOtherReach = 5 * tile
-	defilerBurstGap  = 90
+	defilerBurstGap  = 20
 	defilerMinBurst  = 3
 	nydusUseReach    = 8 * tile
 	nydusBaseReach   = 20 * tile
@@ -149,6 +149,15 @@ func DetectInsights(d *engine.Digest, bases []Base, players []Player) Insights {
 	out = append(out, g.hydraBusts()...)
 	out = append(out, g.runbys()...)
 	out = append(out, g.maelstroms()...)
+	g.stormMaelstroms(out)
+	out = append(out, g.workerSteals()...)
+	out = append(out, g.mutaFlocks()...)
+	out = append(out, g.scourged(corsair, InsightScourgedCorsairs)...)
+	out = append(out, g.scourged(vessel, InsightScourgedVessels)...)
+	out = append(out, g.broodlings()...)
+	out = append(out, g.mineBlasts()...)
+	out = append(out, g.mutaFaceoffs()...)
+	out = append(out, g.lingMicros()...)
 	if d.LurkerHoldsKnown() {
 		out = append(out, g.holdLurkers()...)
 	}
@@ -745,6 +754,9 @@ func (g *game) erasers() []Event {
 			continue
 		}
 		e := g.insight(InsightEraser, c.Owner, ds[0].Owner, ds, []uint16{vessel})
+		if !slices.Contains(e.Members, c.Target) {
+			e.Members = append(e.Members, c.Target)
+		}
 		for _, d := range ds {
 			e.Path = append(e.Path, [2]int32{d.X, d.Y})
 		}
@@ -753,7 +765,7 @@ func (g *game) erasers() []Event {
 	return out
 }
 
-// defilersIrradiated is three or more Defilers killed by Science Vessels with under 90 s between them; a
+// defilersIrradiated is three or more Defilers killed by Science Vessels with under 20 s between them; a
 // Science Vessel only kills with Irradiate.
 func (g *game) defilersIrradiated() []Event {
 	var out []Event

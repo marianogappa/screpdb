@@ -9,6 +9,7 @@ import (
 	"image"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/gorilla/mux"
@@ -108,6 +109,7 @@ type clipKey struct {
 	checksum       [32]byte
 	from, to, keep int32
 	view, focus    image.Rectangle
+	subject        string
 }
 
 // quietPadFrames is how long a clip runs on once the fighting in view stops: two seconds.
@@ -190,6 +192,11 @@ func (d *Dashboard) handlerGameClip(w http.ResponseWriter, r *http.Request) {
 		}
 		focus = image.Rect(f["fx"], f["fy"], f["fx"]+f["fw"], f["fy"]+f["fh"])
 	}
+	subject, err := parseClipSubject(q.Get("subject"))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
 	runner := d.enginePass.get()
 	if runner == nil || d.library == nil {
 		http.Error(w, "the engine is off", http.StatusServiceUnavailable)
@@ -200,19 +207,20 @@ func (d *Dashboard) handlerGameClip(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "no such game", http.StatusNotFound)
 		return
 	}
-	k := clipKey{focus: focus,
+	k := clipKey{focus: focus, subject: q.Get("subject"),
 		checksum: rec.Checksum, from: int32(nums["from"]), to: int32(nums["to"]), keep: int32(keep),
 		view: image.Rect(nums["x"], nums["y"], nums["x"]+nums["w"], nums["y"]+nums["h"]),
 	}
 	body, ok := d.clips.get(k)
 	if !ok {
-		clip, err := runner.Clip(r.Context(), k.checksum, rec.Path(), k.from, k.to, k.view)
+		clip, err := runner.Clip(r.Context(), k.checksum, rec.Path(), k.from, k.to, k.view, subject)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusServiceUnavailable)
 			return
 		}
 		clip.FollowFightIn(k.focus)
 		clip.TrimQuietTail(k.keep, quietPadFrames)
+		clip.FollowSubject(k.focus)
 		dg, _ := d.engineDigest(replayID)
 		if body, err = gzipped(appendCameraCues(encodeClip(clip), clip, clipDeaths(dg, clip), clipPlayers(rec))); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -224,6 +232,33 @@ func (d *Dashboard) handlerGameClip(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Encoding", "gzip")
 	w.Header().Set("Cache-Control", "private, max-age=3600")
 	_, _ = w.Write(body)
+}
+
+// parseClipSubject reads a clip's subject as "slot:type.type:unit.unit" (workflowEngineSubject), or nil for "".
+func parseClipSubject(v string) (*engine.Subject, error) {
+	if v == "" {
+		return nil, nil
+	}
+	parts := strings.Split(v, ":")
+	if len(parts) != 3 {
+		return nil, fmt.Errorf("bad subject")
+	}
+	slot, err := strconv.Atoi(parts[0])
+	if err != nil {
+		return nil, fmt.Errorf("bad subject slot")
+	}
+	s := &engine.Subject{Owner: int8(slot), Types: map[uint16]bool{}, Units: map[uint32]bool{}}
+	for _, t := range strings.Split(parts[1], ".") {
+		if n, err := strconv.ParseUint(t, 10, 16); err == nil {
+			s.Types[uint16(n)] = true
+		}
+	}
+	for _, u := range strings.Split(parts[2], ".") {
+		if n, err := strconv.ParseUint(u, 10, 32); err == nil {
+			s.Units[uint32(n)] = true
+		}
+	}
+	return s, nil
 }
 
 // encodeClip lays a clip out for the clip player (hdClip.js reads it), little-endian:

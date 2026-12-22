@@ -7,7 +7,7 @@ import { clipSource } from '../lib/highlights';
 
 // HighlightVideo lists the player's best plays from their recent games, best first, to tick into the highlight
 // reel and make a video of. A tick is a star: the same play is starred in the Replay Viewer, and stays.
-export default function HighlightVideo({ playerKey, highlights, titleOf, onWatch, onMakeVideo }) {
+export default function HighlightVideo({ playerKey, highlights, titleOf, onWatch, onMakeVideo, onReview }) {
   const t = useT();
   const [plays, setPlays] = useState(null);
   const [error, setError] = useState('');
@@ -38,6 +38,13 @@ export default function HighlightVideo({ playerKey, highlights, titleOf, onWatch
     <div className="workflow-card plays-card">
       <div className="plays-head">
         <p className="plays-note">{plays.length ? t('plays.intro') : t('plays.empty')}</p>
+        {onReview ? (
+          <span className="plays-review-start">
+            <button type="button" className="video-secondary" onClick={() => onReview('top')}>{t('review.startTop')}</button>
+            <button type="button" className="video-secondary" onClick={() => onReview('random')}>{t('review.startRandom')}</button>
+            <button type="button" className="video-secondary" onClick={() => onReview('kinds')}>{t('review.startKinds')}</button>
+          </span>
+        ) : null}
         {plays.length ? (
           <button type="button" className="video-primary plays-make" disabled={!ticked.length} onClick={makeVideo}>
             {t('plays.make', { count: ticked.length })}

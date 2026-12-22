@@ -293,6 +293,15 @@ export const api = {
     if (!response.ok) throw new Error((await response.text()) || 'Failed to save the reel');
     return (await response.json()).highlights || [];
   },
+  getPlaysReview: async ({ games = 300, order = 'top' } = {}) => {
+    const response = await fetch(`${API_BASE}/custom/plays/review?${new URLSearchParams({ games: String(games), order })}`);
+    if (!response.ok) throw new Error((await response.text()) || 'Failed to find plays');
+    return (await response.json()).plays || [];
+  },
+  savePlayReview: async (note) => {
+    const response = await fetch(`${API_BASE}/custom/plays/review`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(note) });
+    if (!response.ok) throw new Error((await response.text()) || 'Failed to save the verdict');
+  },
   getPlayerPlays: async (playerKey) => {
     const response = await fetch(`${API_BASE}/custom/players/${encodeURIComponent(playerKey)}/plays`);
     if (!response.ok) throw new Error((await response.text()) || 'Failed to find plays');

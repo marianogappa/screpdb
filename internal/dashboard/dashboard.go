@@ -308,6 +308,8 @@ func (d *Dashboard) setupRouter() *mux.Router {
 	r.HandleFunc("/api/custom/games/{replayID}/where", d.handlerEngineWhere).Methods(http.MethodGet)
 	r.HandleFunc("/api/custom/games/{replayID}/clip", d.handlerGameClip).Methods(http.MethodGet)
 	r.HandleFunc("/api/custom/autocam-notes", d.handlerAutoCamNote).Methods(http.MethodPost)
+	r.HandleFunc("/api/custom/plays/review", d.handlerPlaysReview).Methods(http.MethodGet)
+	r.HandleFunc("/api/custom/plays/review", d.handlerPlaysReviewVerdict).Methods(http.MethodPost)
 	r.HandleFunc("/api/custom/highlights", d.handlerHighlights).Methods(http.MethodGet)
 	r.HandleFunc("/api/custom/highlights", d.handlerEditHighlights).Methods(http.MethodPut)
 	r.HandleFunc("/api/custom/highlights/star", d.handlerStarHighlight).Methods(http.MethodPost)

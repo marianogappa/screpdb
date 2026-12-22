@@ -11,19 +11,26 @@ import (
 	"github.com/gorilla/mux"
 
 	"github.com/marianogappa/screpdb/internal/crashreport"
+	"github.com/marianogappa/screpdb/internal/engine/moments"
 	"github.com/marianogappa/screpdb/internal/library"
 )
 
 // A play worth sharing, in this order of weight: a kind of play that is rare and takes skill to pull off, how
 // much it swung the game (what it killed, workers and town halls above all), and that the player came out
-// ahead. Every play is the player's own and comes from the engine, so it can be played back as a clip.
+// ahead. Generic fights, rushes and harass are left out: reviewers judged them not highlights. Every play is
+// the player's own and comes from the engine, so it can be played back as a clip.
 var playKinds = map[string]float64{
-	"eraser": 9, "maelstrom": 8, "hold_lurkers": 8, "defilers_irradiated": 7, "razed_base": 6, "elevator": 6,
-	"nydus_attack": 6, "reaver_drop": 6, "ht_drop": 6, "lurker_drop": 6, "recall": 5, "dt_drop": 5,
-	"undetected_cloak": 5, "vulture_runby": 5, "zergling_runby": 5, "cliff_drop": 5, "hydra_bust": 5,
-	"undefended_air_harass": 4, "overlord_hunt": 4, "worker_kills": 4, "drop": 4, "traded_well": 4,
-	"big_trade": 4, "attack": 3, "forge_snipe": 3, "cannon_rush": 3, "bunker_rush": 3, "zergling_rush": 3,
+	"eraser": 9, "scourged_vessels": 9, "maelstrom": 8, "hold_lurkers": 8, "ht_drop": 8, "scourged_corsairs": 8,
+	"broodlings": 8, "mine_blast": 8, "reaver_drop": 7, "nydus_attack": 7, "worker_stolen": 7, "muta_faceoff": 7,
+	"defilers_irradiated": 6, "elevator": 6, "lurker_drop": 6, "recall": 6, "undetected_cloak": 6, "muta_flock": 6,
+	"ling_micro": 6, "razed_base": 5, "dt_drop": 5, "cliff_drop": 5, "zergling_runby": 4, "drop": 4,
 }
+
+const (
+	stormedMaelstromKind = 10
+	// A recall is a play when it brings an army, not a few units to a corner.
+	largeRecall = 12
+)
 
 const (
 	playsGamesScanned   = 120
@@ -36,6 +43,12 @@ const (
 
 func playScore(e workflowGameEvent) float64 {
 	base := playKinds[e.Type]
+	switch {
+	case e.Type == "maelstrom" && e.Result == moments.MaelstromStormed:
+		base = stormedMaelstromKind
+	case e.Type == "recall" && e.UnitCount < largeRecall, e.Type == "worker_stolen" && e.Result == moments.WorkerStolenKilled:
+		base = 0
+	}
 	if base == 0 || e.Engine == nil {
 		return 0
 	}
@@ -90,15 +103,14 @@ func (c *playsCache) put(id int64, p []play) {
 	c.games[id] = p
 }
 
-// gamePlays are the plays in a game of the player of ref, best first, at most playsPerGame. The game must already have
-// its engine data: finding plays never starts an engine pass.
-func (d *Dashboard) gamePlays(ref library.PlayerRef) []play {
-	r := ref.Replay
-	if cached, ok := d.plays.get(ref.ID()); ok {
+// replayPlays are every player's plays in a game, best first. The game must already have its engine data:
+// finding plays never starts an engine pass.
+func (d *Dashboard) replayPlays(r *library.Replay) []play {
+	if cached, ok := d.plays.get(r.ID); ok {
 		return cached
 	}
 	var out []play
-	defer func() { d.plays.put(ref.ID(), out) }()
+	defer func() { d.plays.put(r.ID, out) }()
 	detail, err := d.buildWorkflowGameDetail(r.ID)
 	if err != nil {
 		return nil
@@ -109,7 +121,7 @@ func (d *Dashboard) gamePlays(ref library.PlayerRef) []play {
 		DurationSeconds: detail.DurationSeconds, Players: detail.Players,
 	}
 	for _, e := range detail.GameEvents {
-		if e.Actor == nil || e.Actor.PlayerID != ref.ID() {
+		if e.Actor == nil {
 			continue
 		}
 		if s := playScore(e); s > 0 {
@@ -117,10 +129,50 @@ func (d *Dashboard) gamePlays(ref library.PlayerRef) []play {
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Score > out[j].Score })
-	if len(out) > playsPerGame {
-		out = out[:playsPerGame]
+	return out
+}
+
+// bestOf is at most n of plays (all of them for 0), already best first, made by the player with id actor, or by
+// anyone for 0.
+func bestOf(plays []play, actor int64, n int) []play {
+	var out []play
+	for _, p := range plays {
+		if actor != 0 && p.Event.Actor.PlayerID != actor {
+			continue
+		}
+		out = append(out, p)
+		if len(out) == n {
+			break
+		}
 	}
 	return out
+}
+
+// scanPlays finds the plays of each of replays on a few workers; found[i] is replays[i]'s.
+func (d *Dashboard) scanPlays(replays []*library.Replay) [][]play {
+	found := make([][]play, len(replays))
+	next := make(chan int)
+	var wg sync.WaitGroup
+	for range playsScanWorkers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			defer crashreport.GuardNonFatal(nil)
+			for i := range next {
+				found[i] = d.replayPlays(replays[i])
+			}
+		}()
+	}
+	for i := range replays {
+		next <- i
+	}
+	close(next)
+	wg.Wait()
+	return found
+}
+
+func engineReady(r *library.Replay) bool {
+	return r.EngineData != nil && !r.EngineData.LowConfidence
 }
 
 func (d *Dashboard) playerPlays(playerKey string) []play {
@@ -130,8 +182,7 @@ func (d *Dashboard) playerPlays(playerKey string) []play {
 	}
 	var refs []library.PlayerRef
 	for _, ref := range view.PlayerGames(playerKey) {
-		ed := ref.Replay.EngineData
-		if ref.Player().IsObserver() || ed == nil || ed.LowConfidence {
+		if ref.Player().IsObserver() || !engineReady(ref.Replay) {
 			continue
 		}
 		refs = append(refs, ref)
@@ -139,34 +190,20 @@ func (d *Dashboard) playerPlays(playerKey string) []play {
 			break
 		}
 	}
-	found := make([][]play, len(refs))
-	next := make(chan int)
-	var wg sync.WaitGroup
-	for range playsScanWorkers {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			defer crashreport.GuardNonFatal(nil)
-			for i := range next {
-				found[i] = d.gamePlays(refs[i])
-			}
-		}()
+	replays := make([]*library.Replay, len(refs))
+	for i, ref := range refs {
+		replays[i] = ref.Replay
 	}
-	for i := range refs {
-		next <- i
-	}
-	close(next)
-	wg.Wait()
 	var all []play
-	for _, p := range found {
-		all = append(all, p...)
+	for i, found := range d.scanPlays(replays) {
+		all = append(all, bestOf(found, refs[i].ID(), playsPerGame)...)
 	}
-	return rankPlays(all)
+	return rankPlays(all, playsShown)
 }
 
 // rankPlays orders plays by score, each repeat of a kind of play worth a little less, so the list is not ten
-// of the same.
-func rankPlays(all []play) []play {
+// of the same, and keeps the best limit.
+func rankPlays(all []play, limit int) []play {
 	sort.SliceStable(all, func(i, j int) bool { return all[i].Score > all[j].Score })
 	seen := map[string]int{}
 	for i := range all {
@@ -174,8 +211,8 @@ func rankPlays(all []play) []play {
 		seen[all[i].Event.Type]++
 	}
 	sort.SliceStable(all, func(i, j int) bool { return all[i].Score > all[j].Score })
-	if len(all) > playsShown {
-		all = all[:playsShown]
+	if len(all) > limit {
+		all = all[:limit]
 	}
 	for i := range all {
 		all[i].Score = math.Round(all[i].Score*10) / 10

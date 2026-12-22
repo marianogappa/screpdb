@@ -8,12 +8,13 @@ const CLIP_VERSION = '7';
 export const frameAt = (second) => Math.ceil((Math.max(0, second) * 1000) / FRAME_MS);
 export const secondAt = (frame) => (frame * FRAME_MS) / 1000;
 
-export async function fetchClip(replayId, { from, to, keep, view, focus }) {
+export async function fetchClip(replayId, { from, to, keep, view, focus, subject }) {
   const params = new URLSearchParams({
     from: String(from), to: String(to), keep: String(keep ?? to), v: CLIP_VERSION,
     x: String(Math.round(view.x)), y: String(Math.round(view.y)), w: String(Math.round(view.w)), h: String(Math.round(view.h)),
   });
   if (focus) ['x', 'y', 'w', 'h'].forEach((k) => params.set(`f${k}`, String(Math.round(focus[k]))));
+  if (subject) params.set('subject', subject);
   const r = await fetch(`/api/custom/games/${encodeURIComponent(replayId)}/clip?${params}`);
   if (!r.ok) throw new Error((await r.text()) || 'clip unavailable');
   return parseClip(await r.arrayBuffer());
@@ -135,6 +136,8 @@ const CLIP_TYPES = new Set([
   'recall', 'nuke', 'nydus_attack', 'muta_arrival', 'hydra_bust', 'vulture_runby', 'zergling_runby', 'hold_lurkers',
   'undetected_cloak', 'undefended_air_harass', 'overlord_hunt', 'elevator', 'eraser', 'defilers_irradiated',
   'nydus_denied', 'lurker_contain', 'maelstrom', 'overrun',
+  'worker_stolen', 'muta_flock', 'scourged_corsairs', 'scourged_vessels', 'ling_micro',
+  'broodlings', 'mine_blast', 'muta_faceoff',
 ]);
 
 const DROP_TYPES = new Set(['drop', 'cliff_drop', 'dt_drop', 'reaver_drop', 'ht_drop', 'lurker_drop']);
@@ -176,10 +179,19 @@ export function clipWindow(event) {
   }
   const moment = Number(engine.snapshot_second ?? event.second) || 0;
   const start = Math.max(moment - LONGEST_LEAD_SECONDS, Math.min(Number(event.second) || 0, moment));
-  const from = Math.max(0, start - (DROP_TYPES.has(event.type) ? DROP_LEAD_SECONDS : LEAD_SECONDS));
+  const leadUp = Number(engine.start_second) || Infinity;
+  const from = Math.max(0, Math.min(leadUp, start - (DROP_TYPES.has(event.type) ? DROP_LEAD_SECONDS : LEAD_SECONDS)));
   const spanEnd = Math.max(moment + AFTER_SECONDS, Number(engine.end_second) || 0, Number(engine.action_end_second) || 0, (Number(event.second) || 0) + (Number(event.duration_seconds) || 0));
   const to = Math.min(from + LONGEST_SECONDS, spanEnd + RUN_ON_SECONDS);
   return { from: frameAt(from), to: frameAt(to), keep: frameAt(Math.min(spanEnd, to)) };
+}
+
+// clipSubject is the units an event's camera follows, as the clip request spells them: the actor's slot, the
+// unit types it follows of theirs, and the unit IDs it follows whoever owns them. '' follows the fighting.
+export function clipSubject(event) {
+  const s = event?.engine?.subject;
+  if (!s) return '';
+  return `${s.slot}:${(s.types || []).join('.')}:${(s.units || []).join('.')}`;
 }
 
 // fightFocus is where the camera looks for the event's fight: around its point when it has one, as its region

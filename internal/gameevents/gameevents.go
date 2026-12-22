@@ -66,6 +66,8 @@ var baseWeight = map[string]float64{
 	"eraser":            0.9, "elevator": 0.85, "undetected_cloak": 0.8, "nydus_denied": 0.75,
 	"undefended_air_harass": 0.7, "defilers_irradiated": 0.7, "overlord_hunt": 0.55, "lurker_contain": 0.7, "overrun": 0.8,
 	"hydra_bust": 0.8, "vulture_runby": 0.75, "zergling_runby": 0.75, "carrier_switch": 0.6, "carrier_spotted": 0.55, "carrier_counter": 0.55, "muta_arrival": 0.55, "forge_snipe": 0.6, "maxed_out": 0.35, "maelstrom": 0.7, "hold_lurkers": 0.8,
+	"worker_stolen": 0.75, "muta_flock": 0.75, "scourged_corsairs": 0.8, "scourged_vessels": 0.85, "ling_micro": 0.75,
+	"broodlings": 0.8, "mine_blast": 0.8, "muta_faceoff": 0.75,
 	"scout":             0.1,
 	"location_inactive": 0.05,
 }
@@ -86,7 +88,8 @@ func Weight(c Candidate) float64 {
 	m := c.Magnitude
 	switch c.Type {
 	case "attack", "worker_kills", "drop", "cliff_drop", "reaver_drop", "dt_drop", "ht_drop", "lurker_drop", "recall", "nydus_attack",
-		"elevator", "eraser", "undetected_cloak", "undefended_air_harass", "defilers_irradiated", "hydra_bust", "vulture_runby", "zergling_runby", "hold_lurkers":
+		"elevator", "eraser", "undetected_cloak", "undefended_air_harass", "defilers_irradiated", "hydra_bust", "vulture_runby", "zergling_runby", "hold_lurkers",
+		"muta_flock", "ling_micro", "mine_blast", "muta_faceoff":
 		w += min(0.4, float64(m.Traded)/7500)
 		w += min(0.3, float64(m.Workers)/30)
 		if m.TownHall {

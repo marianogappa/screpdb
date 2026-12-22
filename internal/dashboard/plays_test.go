@@ -19,8 +19,10 @@ func TestPlayScore(t *testing.T) {
 		{"unknown kind", workflowGameEvent{Type: "expansion", Engine: engine}, func(s float64) bool { return s == 0 }},
 		{"not from the engine", workflowGameEvent{Type: "eraser"}, func(s float64) bool { return s == 0 }},
 		{"rare play, no outcome", workflowGameEvent{Type: "eraser", Engine: engine}, func(s float64) bool { return s == 9 }},
-		{"lost the trade", workflowGameEvent{Type: "attack", Engine: engine, Outcome: &workflowGameEventOutcome{Killed: 300, Lost: 400}}, func(s float64) bool { return s == 0 }},
-		{"won the trade", workflowGameEvent{Type: "attack", Engine: engine, Outcome: &workflowGameEventOutcome{Killed: 600, Lost: 100}}, func(s float64) bool { return s > 3 }},
+		{"lost the trade", workflowGameEvent{Type: "drop", Engine: engine, Outcome: &workflowGameEventOutcome{Killed: 300, Lost: 400}}, func(s float64) bool { return s == 0 }},
+		{"won the trade", workflowGameEvent{Type: "drop", Engine: engine, Outcome: &workflowGameEventOutcome{Killed: 600, Lost: 100}}, func(s float64) bool { return s > 4 }},
+		{"a generic attack", workflowGameEvent{Type: "attack", Engine: engine, Outcome: &workflowGameEventOutcome{Killed: 600, Lost: 100}}, func(s float64) bool { return s == 0 }},
+		{"a stolen worker that died at once", workflowGameEvent{Type: "worker_stolen", Result: "killed", Engine: engine}, func(s float64) bool { return s == 0 }},
 	}
 	for _, c := range cases {
 		if got := playScore(c.e); !c.want(got) {
@@ -40,7 +42,7 @@ func TestRankPlaysDiscountsRepeats(t *testing.T) {
 		all = append(all, play{Event: workflowGameEvent{Type: "attack"}, Score: 10})
 	}
 	all = append(all, play{Event: workflowGameEvent{Type: "eraser"}, Score: 9})
-	got := rankPlays(all)
+	got := rankPlays(all, playsShown)
 	if got[0].Event.Type != "attack" || got[1].Event.Type != "eraser" {
 		t.Errorf("a second attack ranks below a first eraser: %+v", got)
 	}
@@ -48,7 +50,7 @@ func TestRankPlaysDiscountsRepeats(t *testing.T) {
 	for i := range many {
 		many[i] = play{Event: workflowGameEvent{Type: "attack"}, Score: float64(i)}
 	}
-	if len(rankPlays(many)) != playsShown {
+	if len(rankPlays(many, playsShown)) != playsShown {
 		t.Error("the list is capped")
 	}
 }

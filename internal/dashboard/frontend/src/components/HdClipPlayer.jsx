@@ -16,7 +16,7 @@ import { loadSound, playSound, soundsBetween } from '../lib/hdSound';
 // one before plays, until that frame; onReady then says where each stretch starts.
 // paused holds the frame on screen; unmuted, it plays the game's sounds as they happen. creep (a snapshot's)
 // is painted on the terrain.
-export default function HdClipPlayer({ replayId, window: span, view, capture, focus, hold, titleRoom = 0, terrain, creep = null, follow = true, autoCam = null, zoom = 1, loop = true, paused = false, muted = true, startFrame = 0, streamUntil = 0, mapWidth, mapHeight, style, onReady, onFrame, onCameras, onEnd, onFail }) {
+export default function HdClipPlayer({ replayId, window: span, view, capture, focus, subject = '', hold, titleRoom = 0, terrain, creep = null, follow = true, autoCam = null, zoom = 1, loop = true, paused = false, muted = true, startFrame = 0, streamUntil = 0, mapWidth, mapHeight, style, onReady, onFrame, onCameras, onEnd, onFail }) {
   const canvasRef = useRef(null);
   const [ready, setReady] = useState(false);
   const callbacks = useRef({});
@@ -83,7 +83,7 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
       return loading.get(id);
     };
     const loadClip = async (fromFrame, toFrame, keepFrame) => {
-      const got = await fetchClip(replayId, { from: fromFrame, to: toFrame, keep: keepFrame, view: recorded, focus: fightIn });
+      const got = await fetchClip(replayId, { from: fromFrame, to: toFrame, keep: keepFrame, view: recorded, focus: fightIn, subject });
       await Promise.all(got.images.map(loadArt));
       return got;
     };
@@ -225,7 +225,7 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
       ro.disconnect();
       renderer.gl.getExtension('WEBGL_lose_context')?.loseContext();
     };
-  }, [replayId, key, terrainUrl, follow, loop, streamUntil]);
+  }, [replayId, key, subject, terrainUrl, follow, loop, streamUntil]);
   const autoKey = autoCam ? `${autoCam.pov}` : '';
   useEffect(() => { redraw.current?.(); }, [viewKey, autoKey, zoom]);
   const creepKey = creep?.bits || '';

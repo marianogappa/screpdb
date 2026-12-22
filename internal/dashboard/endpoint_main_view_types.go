@@ -724,6 +724,17 @@ type workflowEngineEvent struct {
 	// Focus is the part of Region the event is about; the map dims around it.
 	Focus *workflowEngineRegion   `json:"focus,omitempty"`
 	Point *workflowGameEventPoint `json:"point,omitempty"`
+	// Subject is the units the event is about, for the clip's camera to follow.
+	Subject *workflowEngineSubject `json:"subject,omitempty"`
+	// StartSecond is when the clip starts, when the event's own lead-up began before its second.
+	StartSecond int64 `json:"start_second,omitempty"`
+}
+
+// workflowEngineSubject is the slot's units of Types and the units with IDs Units.
+type workflowEngineSubject struct {
+	Slot  int8     `json:"slot"`
+	Types []uint16 `json:"types,omitempty"`
+	Units []uint32 `json:"units,omitempty"`
 }
 
 // workflowEngineRegion is a rectangle of the map in pixels.

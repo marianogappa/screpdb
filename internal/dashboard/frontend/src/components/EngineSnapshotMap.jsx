@@ -8,7 +8,7 @@ import { baseOutline } from '../lib/baseOutline';
 import { highlightedItems } from '../lib/eventHighlight';
 import GameMap from './GameMap';
 import HdClipPlayer from './HdClipPlayer';
-import { captureView, clipWindow, fetchClip, frameAt, isFightEvent, secondAt, unloadHold, fightFocus } from '../lib/hdClip';
+import { captureView, clipWindow, fetchClip, frameAt, isFightEvent, secondAt, unloadHold, fightFocus, clipSubject } from '../lib/hdClip';
 import { baseView, clampView, focusView, QUIET_W, freeWindow, panView, wheelIntent, zoomView } from '../lib/freeView';
 
 const TILE = 32;
@@ -421,7 +421,7 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
     const span = clipWindow(nextEvent);
     const nextRegion = eventRegion(nextEvent, width, height, hdClips);
     if (!span || !nextRegion) return;
-    fetchClip(replayId, { ...span, view: captureView(nextRegion, width, height, CLIP_CAPTURE), focus: fightFocus(nextEvent) || nextRegion }).catch(() => {});
+    fetchClip(replayId, { ...span, view: captureView(nextRegion, width, height, CLIP_CAPTURE), focus: fightFocus(nextEvent) || nextRegion, subject: clipSubject(nextEvent) }).catch(() => {});
   }, [replayId, nextKey, Boolean(clip?.ready), free, hdClips, width, height]); // eslint-disable-line react-hooks/exhaustive-deps
   const onClipSecondRef = useRef(onClipSecond);
   onClipSecondRef.current = onClipSecond;
@@ -598,6 +598,7 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
     window: clipSpan,
     capture,
     focus: free ? null : fightFocus(event) || region,
+    subject: free ? '' : clipSubject(event),
     hold: free ? null : unloadHold(event),
     titleRoom: tagged && !free ? TITLE_ROOM_SHARE : 0,
     follow: !free && isFightEvent(event),

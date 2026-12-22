@@ -44,9 +44,25 @@ type Clip struct {
 	Sounds []Sound
 	// Looks are the players' commands in the clip and where they happened, for a camera that follows a player
 	// or decides who to watch.
-	Looks []Look
-	shots [][]image.Point
+	Looks    []Look
+	shots    [][]image.Point
+	subjects []subjectFrame
 }
+
+// subjectFrame is where, on one frame, the subject's named units are, and its units of its types.
+type subjectFrame struct{ named, typed []image.Point }
+
+// Subject is the units an event is about, for a camera that follows them rather than whatever fight is near:
+// Owner's units of Types, and Units whoever owns them.
+type Subject struct {
+	Owner int8
+	Types map[uint16]bool
+	Units map[uint32]bool
+}
+
+// subjectReach is how near a named unit a unit of the subject's types must be to join it in frame: about
+// ten tiles, so a Shuttle beside a stolen worker joins it but the actor's other Shuttles do not.
+const subjectReach = 320
 
 // Sound is one sound the game played: Frame counts from Clip.From, ID is the sfxdata entry, X and Y are
 // where in map pixels.
@@ -68,6 +84,96 @@ func (c *Clip) FollowFightIn(focus image.Rectangle) {
 	c.Action = mainFights(c.shots, focus)
 }
 
+// subjectZone is how far around the event's focus its units count: about twenty tiles, room for a recall's
+// Arbiter or a drop's Shuttle to fly in, not for the same kind of unit elsewhere on the map.
+const subjectZone = 640
+
+// FollowSubject frames the event's own units in its zone (focus and subjectZone around it) on every frame where
+// any are there: its named units and its typed units beside them, or else the typed units' densest group
+// near where the subject last was. On frames with neither, such as while they ride in a transport, the fight
+// stays framed.
+func (c *Clip) FollowSubject(focus image.Rectangle) {
+	zone := focus.Inset(-subjectZone)
+	if focus.Empty() {
+		zone = c.View
+	}
+	in := func(pts []image.Point) []image.Point {
+		return slices.DeleteFunc(slices.Clone(pts), func(p image.Point) bool { return !p.In(zone) })
+	}
+	var last *image.Point
+	for i, f := range c.subjects {
+		if i >= len(c.Action) {
+			break
+		}
+		named, typed := in(f.named), in(f.typed)
+		pts := named
+		if len(pts) > 0 {
+			for _, p := range typed {
+				if slices.ContainsFunc(named, func(n image.Point) bool { return nearPoint(p, n, subjectReach) }) {
+					pts = append(pts, p)
+				}
+			}
+		} else {
+			pts = densestGroup(typed, subjectReach)
+			if last != nil && !slices.ContainsFunc(pts, func(p image.Point) bool { return nearPoint(p, *last, 2*subjectReach) }) {
+				pts = nil
+			}
+		}
+		if len(pts) == 0 {
+			continue
+		}
+		box := image.Rectangle{Min: pts[0], Max: pts[0].Add(image.Pt(1, 1))}
+		for _, p := range pts[1:] {
+			box = box.Union(image.Rectangle{Min: p, Max: p.Add(image.Pt(1, 1))})
+		}
+		c.Action[i] = box
+		centre := image.Pt((box.Min.X+box.Max.X)/2, (box.Min.Y+box.Max.Y)/2)
+		last = &centre
+	}
+}
+
+func nearPoint(a, b image.Point, reach int) bool {
+	d := a.Sub(b)
+	return d.X*d.X+d.Y*d.Y <= reach*reach
+}
+
+// densestGroup is the points within reach of the point that has the most of them so near.
+func densestGroup(pts []image.Point, reach int) []image.Point {
+	var best []image.Point
+	for _, c := range pts {
+		var group []image.Point
+		for _, p := range pts {
+			if nearPoint(p, c, reach) {
+				group = append(group, p)
+			}
+		}
+		if len(group) > len(best) {
+			best = group
+		}
+	}
+	return best
+}
+
+func subjectIn(e *openbw.Game, subject *Subject, view image.Rectangle) subjectFrame {
+	var f subjectFrame
+	for u := range e.Units() {
+		if u.Loaded || u.Dying {
+			continue
+		}
+		p := image.Pt(int(u.X), int(u.Y))
+		if !p.In(view) {
+			continue
+		}
+		switch {
+		case subject.Units[uint32(u.ID)]:
+			f.named = append(f.named, p)
+		case u.Owner == subject.Owner && subject.Types[uint16(u.Type)]:
+			f.typed = append(f.typed, p)
+		}
+	}
+	return f
+}
+
 // MaxClipFrames bounds one clip to a minute of game time.
 const MaxClipFrames = 24 * 60
 
@@ -79,6 +185,12 @@ const clipMargin = 160
 // from the latest of starts at or before from, so getting there replays only the gap; with none that
 // resumes, it plays from the start of the game.
 func RenderClip(ctx context.Context, replay []byte, data *Data, starts []Checkpoint, from, to int32, view image.Rectangle) (*Clip, error) {
+	return RenderSubjectClip(ctx, replay, data, starts, from, to, view, nil)
+}
+
+// RenderSubjectClip is RenderClip that also records where subject's units are in view on each frame, for
+// FollowSubject.
+func RenderSubjectClip(ctx context.Context, replay []byte, data *Data, starts []Checkpoint, from, to int32, view image.Rectangle, subject *Subject) (*Clip, error) {
 	if from < 0 || to < from || to-from >= MaxClipFrames {
 		return nil, fmt.Errorf("engine clip: bad frame range %d..%d", from, to)
 	}
@@ -143,6 +255,9 @@ func RenderClip(ctx context.Context, replay []byte, data *Data, starts []Checkpo
 		draws, scratch = drawList(st, view.Inset(-clipMargin), scratch[:0])
 		clip.Frames = append(clip.Frames, draws)
 		shots = append(shots, shotsIn(st, view))
+		if subject != nil {
+			clip.subjects = append(clip.subjects, subjectIn(e, subject, view))
+		}
 	}
 	clip.shots = shots
 	clip.Action = mainFights(shots, image.Rectangle{})
@@ -394,5 +509,6 @@ func (c *Clip) TrimQuietTail(keep, pad int32) {
 		c.Sounds = slices.DeleteFunc(c.Sounds, func(s Sound) bool { return s.Frame >= int32(len(c.Frames)) })
 		c.Looks = slices.DeleteFunc(c.Looks, func(l Look) bool { return l.Frame >= int32(len(c.Frames)) })
 		c.shots = c.shots[:min(len(c.shots), len(c.Frames))]
+		c.subjects = c.subjects[:min(len(c.subjects), len(c.Frames))]
 	}
 }

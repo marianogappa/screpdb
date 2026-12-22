@@ -1,0 +1,52 @@
+package dashboard
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/marianogappa/openbw-go/bwgame"
+
+	"github.com/marianogappa/screpdb/internal/engine"
+	"github.com/marianogappa/screpdb/internal/engine/moments"
+)
+
+func TestClipSubjectFollowsTheActorsTypesAndTheNamedUnits(t *testing.T) {
+	darkArchon, scv := uint16(bwgame.UnitTypesProtossDarkArchon), uint16(bwgame.UnitTypesTerranSCV)
+	s := clipSubject(moments.Event{Type: "worker_stolen", Actor: 1, Units: []uint16{darkArchon, scv}, Members: []uint32{77}})
+	if s.Slot != 1 || !slices.Equal(s.Types, []uint16{darkArchon, scv, subjectShuttleType}) || !slices.Equal(s.Units, []uint32{77}) {
+		t.Fatalf("subject %+v", s)
+	}
+	if s := clipSubject(moments.Event{Type: "mine_blast", Units: []uint16{uint16(bwgame.UnitTypesTerranVultureSpiderMine)}}); s != nil {
+		t.Fatalf("Spider Mines lie all over: %+v", s)
+	}
+}
+
+func TestClipStartOpensOnTheNydusJustBeforeItFinishes(t *testing.T) {
+	nydus := uint16(bwgame.UnitTypesZergNydusCanal)
+	dg := &engine.Digest{Productions: []engine.Production{
+		{Type: nydus, Owner: 0, X: 1000, Y: 1000, Complete: engine.FrameAt(590)},
+		{Type: nydus, Owner: 0, X: 3000, Y: 3000, Complete: engine.FrameAt(595)},
+	}}
+	if got := clipStart(dg, moments.Event{Type: "nydus_attack", Actor: 0, Second: 600, X: 1010, Y: 1000}); got != 588 {
+		t.Fatalf("start %d", got)
+	}
+	if got := clipStart(dg, moments.Event{Type: "nydus_attack", Actor: 0, Second: 700, X: 1010, Y: 1000}); got != 0 {
+		t.Fatalf("a Nydus finished long before: %d", got)
+	}
+	if got := clipStart(nil, moments.Event{Type: "recall", Second: 300}); got != 290 {
+		t.Fatalf("recall %d", got)
+	}
+}
+
+func TestParseClipSubject(t *testing.T) {
+	s, err := parseClipSubject("2:61.72:9001")
+	if err != nil || s.Owner != 2 || !s.Types[61] || !s.Types[72] || !s.Units[9001] {
+		t.Fatalf("%+v %v", s, err)
+	}
+	if s, err := parseClipSubject(""); s != nil || err != nil {
+		t.Fatal("no subject")
+	}
+	if _, err := parseClipSubject("x"); err == nil {
+		t.Fatal("bad subject")
+	}
+}

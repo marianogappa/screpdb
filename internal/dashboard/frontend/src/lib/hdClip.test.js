@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MODE, cameraTrack, captureView, clipWindow, drawMode, frameAt, parseClip, unloadHold, withHold, fightFocus, frameLinks, lerpView } from './hdClip.js';
+import { MODE, cameraTrack, captureView, clipSubject, clipWindow, drawMode, frameAt, parseClip, unloadHold, withHold, fightFocus, frameLinks, lerpView } from './hdClip.js';
 import { decodeDXT, parseAnim } from './hdArt.js';
 
 function clipBytes() {
@@ -159,4 +159,17 @@ test('lerpView glides a camera part of the way to the next', () => {
   const a = { x: 0, y: 0, w: 100, h: 75 };
   assert.deepEqual(lerpView(a, { x: 10, y: 20, w: 200, h: 150 }, 0.5), { x: 5, y: 10, w: 150, h: 112.5 });
   assert.equal(lerpView(a, null, 0.5), a);
+});
+
+test('clipSubject spells the units the camera follows, or nothing', () => {
+  assert.equal(clipSubject({ engine: { subject: { slot: 1, types: [61, 72], units: [9001] } } }), '1:61.72:9001');
+  assert.equal(clipSubject({ engine: { subject: { slot: 0, types: [43] } } }), '0:43:');
+  assert.equal(clipSubject({ engine: {} }), '');
+});
+
+test('clipWindow opens at the start second of an event with a lead up', () => {
+  const event = { type: 'recall', second: 300, engine: { region: { x: 0, y: 0, w: 1, h: 1 }, snapshot_second: 300, start_second: 290 } };
+  assert.equal(clipWindow(event).from, frameAt(290));
+  delete event.engine.start_second;
+  assert.equal(clipWindow(event).from, frameAt(298));
 });

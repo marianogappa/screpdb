@@ -4,7 +4,7 @@ import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
 import { api } from '../api';
 import { fetchAnim, uploadAnim } from './hdArt';
 import { createRenderer, drawFrame, loadTerrain } from './hdRender';
-import { FRAME_MS, cameraTrack, captureView, clipWindow, fetchClip, fightFocus, lerpView, unloadHold, withHold } from './hdClip';
+import { FRAME_MS, cameraTrack, captureView, clipSubject, clipWindow, fetchClip, fightFocus, lerpView, unloadHold, withHold } from './hdClip';
 import { loadSound, soundMix } from './hdSound';
 import { ASPECTS, CLOSEST, FPS, bitrate, clipPlace, layersAt, shapedView, titleAlpha } from './reel';
 import { CLIP_CAPTURE, eventRegion, terrainCrop } from '../components/EngineSnapshotMap';
@@ -46,7 +46,7 @@ export function loadClipData(src) {
       const square = { x: region.x + region.w / 2 - side / 2, y: region.y + region.h / 2 - side / 2, w: side, h: side };
       // Square, so a tall camera can step back as far around the fighting as a wide one.
       const capture = captureView(square, mapW, mapH, CLIP_CAPTURE);
-      const clip = await fetchClip(replayId, { ...span, view: capture, focus: fightFocus(event) || region });
+      const clip = await fetchClip(replayId, { ...span, view: capture, focus: fightFocus(event) || region, subject: clipSubject(event) });
       if (!clip.frames.length) throw new Error('no clip');
       const second = event.engine?.snapshot_second ?? event.second;
       const snapshot = await api.getEngineSnapshot(replayId, second, { exact: true }).catch(() => null);

@@ -9385,3 +9385,24 @@ button.skill-compare-marker:hover { color: #fff; }
 .plays-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .plays-title { color: #fff; font-size: 14px; }
 .plays-meta { color: rgba(255,255,255,0.55); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Highlight ranking review */
+.plays-review-start { display: flex; gap: 6px; margin-left: auto; margin-right: 8px; }
+.plays-review { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 900; width: min(1100px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 10px; background: rgba(14, 17, 25, 0.96); border: 1px solid rgba(255,255,255,0.14); box-shadow: 0 10px 32px rgba(0,0,0,0.5); color: #fff; font-size: 13px; }
+.plays-review--note { flex-direction: row; align-items: center; justify-content: space-between; width: auto; }
+.plays-review-head, .plays-review-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.plays-review-pos { font-variant-numeric: tabular-nums; font-weight: 600; }
+.plays-review-step, .plays-review-close { width: 26px; height: 26px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.18); background: transparent; color: #fff; cursor: pointer; padding: 0; font-size: 15px; line-height: 1; }
+.plays-review-step:disabled { opacity: 0.3; cursor: default; }
+.plays-review-facts { display: flex; flex-wrap: wrap; gap: 4px 12px; min-width: 0; color: rgba(255,255,255,0.7); }
+.plays-review-facts b { color: #fff; }
+.plays-review-was { color: #fbbf24; }
+.plays-review-done { margin-left: auto; color: rgba(255,255,255,0.55); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.plays-review-verdict { display: flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.04); color: #fff; cursor: pointer; font-size: 13px; white-space: nowrap; }
+.plays-review-verdict:hover { background: rgba(255,255,255,0.1); }
+.plays-review-verdict kbd { font: inherit; font-size: 11px; font-weight: 700; min-width: 16px; padding: 0 4px; border-radius: 4px; background: rgba(255,255,255,0.14); text-align: center; }
+.plays-review-verdict--great { border-color: rgba(74,222,128,0.5); }
+.plays-review-verdict--not_a_highlight { border-color: rgba(248,113,113,0.45); }
+.plays-review-camera.is-on { background: rgba(251,191,36,0.2); border-color: rgba(251,191,36,0.7); }
+.plays-review-note { flex: 1; min-width: 120px; padding: 6px 9px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.18); background: rgba(0,0,0,0.3); color: #fff; font-size: 13px; }
+.app--reviewing { padding-bottom: 120px; }

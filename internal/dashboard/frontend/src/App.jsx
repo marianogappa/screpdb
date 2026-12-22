@@ -31,6 +31,7 @@ import ViewerControls from './components/ViewerControls';
 import AutoCamReview from './components/AutoCamReview';
 import VideoExportModal from './components/VideoExportModal';
 import HighlightVideo from './components/HighlightVideo';
+import PlaysReview from './components/PlaysReview';
 import { clipSource, highlightSources, useHighlights } from './lib/highlights';
 import { eventHighlightKey, musicFor, reelTrack } from './lib/reel';
 import { clipWindow } from './lib/hdClip';
@@ -624,6 +625,8 @@ const INSIGHT_TYPES = new Set([
   'elevator', 'eraser', 'defilers_irradiated', 'nydus_denied', 'maelstrom',
   'undetected_cloak', 'undefended_air_harass', 'overlord_hunt', 'lurker_contain', 'overrun',
   'hydra_bust', 'vulture_runby', 'zergling_runby', 'hold_lurkers',
+  'worker_stolen', 'muta_flock', 'scourged_corsairs', 'scourged_vessels', 'ling_micro',
+  'broodlings', 'mine_blast', 'muta_faceoff',
 ]);
 
 const insightUnitName = (event) => {
@@ -685,10 +688,29 @@ const insightSentence = (event, eventType, hasActor, location) => {
     }
     case 'maelstrom': {
       const killed = Number(o.killed_units || 0);
+      if (killed > 0 && event?.result === 'stormed') return { key: 'insight.sentence.maelstromStormed', params: { count, killed } };
       return killed > 0
         ? { key: 'insight.sentence.maelstrom', params: { count, killed } }
         : { key: 'insight.sentence.maelstromNoKills', params: { count } };
     }
+    case 'worker_stolen':
+      return event?.result === 'killed'
+        ? { key: 'insight.sentence.workerStolenKilled', params: {} }
+        : { key: 'insight.sentence.workerStolen', params: {} };
+    case 'muta_flock':
+      return { key: 'insight.sentence.mutaFlock', params: { count } };
+    case 'scourged_corsairs':
+      return { key: 'insight.sentence.scourgedCorsairs', params: { count } };
+    case 'scourged_vessels':
+      return { key: 'insight.sentence.scourgedVessels', params: { count } };
+    case 'ling_micro':
+      return { key: 'insight.sentence.lingMicro', params: { count } };
+    case 'broodlings':
+      return { key: 'insight.sentence.broodlings', params: { count } };
+    case 'mine_blast':
+      return { key: 'insight.sentence.mineBlast', params: { count } };
+    case 'muta_faceoff':
+      return { key: 'insight.sentence.mutaFaceoff', params: { count } };
     case 'hold_lurkers':
       return event?.result === 'failed'
         ? { key: 'insight.sentence.holdLurkers.failed', params: {} }
@@ -5905,8 +5927,11 @@ function App() {
     setMainViewMode(mode, pov);
     lightMainCycleKey();
   }, [setMainViewMode, lightMainCycleKey]);
-  // In Events each event plays once and the next follows; the last one stays.
-  const mainAutoplay = mainMomentsOpen && !mainManual;
+  const [playsReview, setPlaysReview] = useState(null);
+  // In Events each event plays once and the next follows; the last one stays. A play under review plays to its
+  // end and over again, so overlapping events cannot cut it short.
+  const reviewingPlay = Boolean(playsReview?.queue?.length);
+  const mainAutoplay = mainMomentsOpen && !mainManual && !reviewingPlay;
   const advanceMainEvent = useCallback(() => {
     if (!mainAutoplay) return;
     const cur = mainEventStops.findIndex((stop) => stop.key === selectedMainGameEventKeyResolved);
@@ -5994,6 +6019,41 @@ function App() {
   const removeFromReel = (item) => {
     setVideoModal((m) => (m ? { ...m, sources: m.sources.filter((x) => x.key !== item.key) } : m));
     highlights.star(item.replayId, item.event, false).catch(() => {});
+  };
+  const startPlaysReview = (order) => {
+    setPlaysReview({ order, loading: true, queue: [], index: 0 });
+    api.getPlaysReview({ order })
+      .then((queue) => {
+        const after = queue.findLastIndex((q) => q.verdict) + 1;
+        const index = after < queue.length ? after : Math.max(0, queue.findIndex((q) => !q.verdict));
+        setPlaysReview({ order, queue, index });
+      })
+      .catch(() => setPlaysReview({ order, queue: [], index: 0 }));
+  };
+  useEffect(() => {
+    const order = new URLSearchParams(window.location.search).get('review');
+    if (['top', 'random', 'kinds'].includes(order)) startPlaysReview(order);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const reviewItem = playsReview?.queue[playsReview.index];
+  useEffect(() => {
+    if (reviewItem) openMainGame(reviewItem.game.replay_id, { initialEvent: reviewItem.event });
+  }, [reviewItem?.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const judgePlay = (item, judged) => {
+    api.savePlayReview({
+      key: item.key,
+      ...judged,
+      order: playsReview?.order,
+      rank: item.rank,
+      score: item.score,
+      replay_id: item.game.replay_id,
+      map: item.game.map_name,
+      type: item.event.type,
+      second: item.event.second,
+      actor_player_id: item.event.actor?.player_id,
+      outcome: item.event.outcome || null,
+      camera_mode: mainViewMode,
+    }).catch(() => {});
+    setPlaysReview((r) => (r ? { ...r, queue: r.queue.map((q) => (q.key === item.key ? { ...q, verdict: judged.verdict } : q)) } : r));
   };
   const openReel = async () => {
     const sources = await highlightSources(highlights.list, clipTitleOf);
@@ -6123,7 +6183,22 @@ function App() {
 
   return (
     <CountryFlagOverrideContext.Provider value={countryCodeOverrides}>
-    <div className="app">
+    <div className={`app${playsReview?.queue.length ? ' app--reviewing' : ''}`}>
+      {playsReview?.loading || (playsReview && !playsReview.queue.length) ? (
+        <div className="plays-review plays-review--note">
+          <span>{t(playsReview.loading ? 'review.loading' : 'review.empty')}</span>
+          <button type="button" className="plays-review-close" onClick={() => setPlaysReview(null)} aria-label={t('review.close')}>×</button>
+        </div>
+      ) : null}
+      {playsReview?.queue.length ? (
+        <PlaysReview
+          queue={playsReview.queue}
+          index={playsReview.index}
+          onIndex={(index) => setPlaysReview((r) => (r ? { ...r, index } : r))}
+          onVerdict={judgePlay}
+          onClose={() => setPlaysReview(null)}
+        />
+      ) : null}
       {videoModal ? (
         <VideoExportModal
           key={videoModal.reel ? 'reel' : 'clip'}
@@ -6888,7 +6963,7 @@ function App() {
                               onFree={featureFlags?.hd_clips ? enterMainFree : undefined}
                               durationSeconds={Number(mainGame?.duration_seconds) || 0}
                               maxHeight={mainEngineEventSeconds.length > 0 ? '100cqh' : `100vh - ${EVENT_TIMELINE_PX}px`}
-                              loop={!mainMomentsOpen}
+                              loop={!mainMomentsOpen || reviewingPlay}
                               paused={mainPaused}
                               muted={mainMuted}
                               onClipEnd={advanceMainEvent}
@@ -8013,6 +8088,7 @@ function App() {
                       highlights={highlights}
                       titleOf={clipTitleOf}
                       onWatch={(p) => window.open(`${window.location.pathname}?${new URLSearchParams({ view: 'game', replay: String(p.game.replay_id), gameTab: 'events', event: `${p.event.type}@${p.event.second}` })}`, '_blank', 'noopener')}
+                      onReview={startPlaysReview}
                       onMakeVideo={(sources) => setVideoModal({ reel: true, sources, track: reelTrack(sources) })}
                     />
                   ) : null}

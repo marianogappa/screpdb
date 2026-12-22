@@ -3,6 +3,8 @@
 const INSIGHTS = new Set([
   'hydra_bust', 'vulture_runby', 'zergling_runby', 'hold_lurkers', 'undetected_cloak', 'undefended_air_harass',
   'overlord_hunt', 'elevator', 'eraser', 'defilers_irradiated', 'nydus_denied', 'lurker_contain', 'maelstrom', 'overrun',
+  'worker_stolen', 'muta_flock', 'scourged_corsairs', 'scourged_vessels', 'ling_micro',
+  'broodlings', 'mine_blast', 'muta_faceoff',
 ]);
 const DECISIVE = new Set(['leave_game', 'player_dropped', 'mass_disconnect', 'player_stopped_playing', 'late_alliance']);
 const ACTION = new Set([

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import HdClipPlayer from './HdClipPlayer';
 import { clampRegion, terrainCrop } from './EngineSnapshotMap';
-import { captureView, clipWindow, unloadHold, fightFocus } from '../lib/hdClip';
+import { captureView, clipWindow, unloadHold, fightFocus, clipSubject } from '../lib/hdClip';
 import { useT } from '../lib/i18nContext';
 import { formatDuration } from '../lib/formatters';
 
@@ -63,6 +63,7 @@ export default function SummaryClip({ replayId, event, mapWidth, mapHeight, anch
         view={view}
         capture={capture}
         focus={fightFocus(event)}
+        subject={clipSubject(event)}
         hold={unloadHold(event)}
         terrain={terrain}
         style={{ left: 0, top: 0, width: '100%', height: '100%' }}
