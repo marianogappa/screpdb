@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { fetchAnim, uploadAnim } from '../lib/hdArt';
 import { createFogTexture, createRenderer, drawFrame, loadTerrain, pickUnit, unitBoxes, uploadFog } from '../lib/hdRender';
-import { FRAME_MS, cameraTrack, camerasBySecond, fetchClip, lerpView, statOf, trackAt, withHold } from '../lib/hdClip';
+import { FRAME_MS, cameraTrack, camerasBySecond, fetchClip, framedActions, lerpView, statOf, trackAt } from '../lib/hdClip';
 import { FREE_SECONDS } from '../lib/freeView';
 import { OBSERVER, autoViews } from '../lib/autoCam';
 import { createFog } from '../lib/hdFog';
@@ -21,7 +21,7 @@ import { loadSound, playSound, soundsBetween } from '../lib/hdSound';
 // and a unit panel beside it; the newest player that plays tells it. selected (a unit, index + 1) is ringed.
 let players = 0;
 
-export default function HdClipPlayer({ replayId, window: span, view, capture, focus, subject = '', hold, titleRoom = 0, terrain, creep = null, follow = true, autoCam = null, zoom = 1, loop = true, paused = false, muted = true, startFrame = 0, streamUntil = 0, mapWidth, mapHeight, style, stage = null, selected = 0, fade = false, onReady, onFrame, onCameras, onEnd, onFail }) {
+export default function HdClipPlayer({ replayId, window: span, view, capture, focus, subject = '', framing = null, titleRoom = 0, terrain, creep = null, follow = true, autoCam = null, zoom = 1, loop = true, paused = false, muted = true, startFrame = 0, streamUntil = 0, mapWidth, mapHeight, style, stage = null, selected = 0, fade = false, onReady, onFrame, onCameras, onEnd, onFail }) {
   const canvasRef = useRef(null);
   const selectedRef = useRef(selected);
   selectedRef.current = selected;
@@ -53,14 +53,15 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
   const titleRoomRef = useRef(titleRoom);
   titleRoomRef.current = titleRoom;
   viewRef.current = view;
-  const key = [span.from, span.to, span.keep, capture.x, capture.y, capture.w, capture.h, focus?.x ?? 0, focus?.y ?? 0, focus?.w ?? 0, focus?.h ?? 0, hold?.until ?? 0, hold?.box.x ?? 0, hold?.box.y ?? 0, hold?.box.w ?? 0, hold?.box.h ?? 0].map(Math.round).join(',');
+  const key = [span.from, span.to, span.keep, capture.x, capture.y, capture.w, capture.h, focus?.x ?? 0, focus?.y ?? 0, focus?.w ?? 0, focus?.h ?? 0].map(Math.round).join(',') + '|' + JSON.stringify(framing);
   const viewKey = [view.x, view.y, view.w, view.h].map(Math.round).join(',');
   const redraw = useRef(null);
   const terrainUrl = terrain?.url || '';
 
   useEffect(() => {
-    const [from, to, keep, cx, cy, cw, ch, fx, fy, fw, fh, holdUntil, hx, hy, hw, hh] = key.split(',').map(Number);
-    const holding = hw > 0 ? { until: holdUntil, box: { x: hx, y: hy, w: hw, h: hh } } : null;
+    const [spans, framingKey] = key.split('|');
+    const [from, to, keep, cx, cy, cw, ch, fx, fy, fw, fh] = spans.split(',').map(Number);
+    const framed = JSON.parse(framingKey);
     const recorded = { x: cx, y: cy, w: cw, h: ch };
     const fightIn = fw > 0 && fh > 0 ? { x: fx, y: fy, w: fw, h: fh } : null;
     const canvas = canvasRef.current;
@@ -157,7 +158,7 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
         const shown = viewRef.current;
         if (!follow) return null;
         if (camerasFor !== shown) {
-          cameras = cameraTrack(withHold(clip.actions, clip.from, holding), shown, recorded, titleRoomRef.current);
+          cameras = cameraTrack(framedActions(clip.actions, clip.from, framed), shown, recorded, titleRoomRef.current, framed?.closest);
           camerasFor = shown;
           callbacks.current.onCameras?.(camerasBySecond(cameras, clip.from));
         }
