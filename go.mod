@@ -68,4 +68,4 @@ require (
 
 replace github.com/icza/screp => github.com/marianogappa/screp v1.1.1-0.20261116110130-cbf054fe769c
 
-replace github.com/marianogappa/openbw-go => /Users/marianol/Code/go/src/github.com/marianogappa/openbw-go-checkpoints
+replace github.com/marianogappa/openbw-go => github.com/marianogappa/openbw-go v0.0.0-20261222012518-f323dd282455

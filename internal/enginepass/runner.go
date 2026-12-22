@@ -282,7 +282,8 @@ func (r *Runner) Snapshots(ctx context.Context, checksum [32]byte, path string, 
 	return out, nil
 }
 
-// Clip records what the game draws in view from frame from to frame to (see engine.RenderClip).
+// Clip records what the game draws in view from frame from to frame to (see engine.RenderClip), resuming
+// from the game's nearest checkpoint, and starts filling its dense ones for the next clip.
 func (r *Runner) Clip(ctx context.Context, checksum [32]byte, path string, from, to int32, view image.Rectangle) (*engine.Clip, error) {
 	r.mu.Lock()
 	data := r.data
@@ -297,7 +298,13 @@ func (r *Runner) Clip(ctx context.Context, checksum [32]byte, path string, from,
 	if sha256.Sum256(b) != checksum {
 		return nil, fmt.Errorf("enginepass: %s changed since it was loaded", path)
 	}
-	return engine.RenderClip(ctx, b, data, from, to, view)
+	stored := r.storedCheckpoints(checksum)
+	clip, err := engine.RenderClip(ctx, b, data, append(r.denseCheckpoints(checksum), stored...), from, to, view)
+	if err != nil {
+		return nil, err
+	}
+	r.fillDense(checksum, b, data, stored)
+	return clip, nil
 }
 
 const snapMemGames = 4

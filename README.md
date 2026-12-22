@@ -293,18 +293,18 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 
 <!-- IO-AUDIT:START -->
 ```
-2026-12-21  OK. Labs HD game clips read HD2 anims and image tables from the already allowlisted read-only StarCraft install through internal/casc (iofacade), and the clip endpoint reads the replay through iofacade like exact snapshots; no new paths, network calls or allowlist changes.
+2026-12-21  OK. Replay Viewer keeps the playing clip on screen while the next loads and asks for the next event's clip ahead through the same read-only clip endpoint; the moment endpoint adds each player's workers from the engine digest already in memory. No new paths, writes or network calls.
 ```
 
 <details>
 <summary>Older I/O safety audit entries (click to expand, five most recent)</summary>
 
 ```
-2026-12-21  OK. Opening a long game keeps a few engine checkpoints in a new engine_checkpoints.bin beside engine_digests.bin in the app data root, written through iofacade like the digest cache and capped at 100 MB (oldest dropped first); no new directories, network calls or allowlist changes.
-2026-12-20  OK. Map images stop showing garbled tiles on maps built from doodad pieces (e.g. KnockOut 1.4) via a newer scmapanalyzer, and the map cache version is bumped so old images re-render; reuses the existing cache dir and prune, no new paths, network calls or allowlist changes.
-2026-12-20  OK. Korean visitors to the website and the Korean dashboard get the KakaoTalk Open Chat link again instead of the Kakao ID; link targets and text only, no paths, network calls or allowlist changes.
-2026-12-20  OK. A "3 Hatch before Pool" or "4 Hatch before Pool" Zerg opener no longer repeats its Hatchery count in the plan it led to ("3 Hatch before Pool into Muta"); text only, no new I/O.
-2026-12-19  OK. Website text only: the v2.9.0 News entry thanks yupi from fmkorea; no app code, paths, network calls or allowlist changes.
+2026-12-21  OK. Frontend only: Replay Viewer events give way to the next one when they overlap, and games of more than two players get a bar per player grouped by team; no new reads, writes, paths or network calls.
+2026-12-21  OK. Replay Viewer sound: a new read-only sound endpoint reads sfxdata tables and wav files from the already allowlisted StarCraft install through internal/casc (iofacade), and clips carry the sounds the engine played; creep and fire colours are drawn from data already served. No new paths, writes or network calls.
+2026-12-21  OK. Timings in Build Orders, Timings and the summary pills open the Replay Viewer where the thing was made: a new read-only where endpoint reads the engine digest already in memory; free play streams the next stretch through the same clip endpoint. No new file or network access.
+2026-12-21  OK. Game Events details follow each clip second by second (supply, army, bank, a 1v1 win chance from an embedded model) and HD clips frame the event's own fight; reads only engine data already in memory, no new paths, writes or network calls; free navigation replays the whole map through the same read-only clip endpoint.
+2026-12-21  OK. Game Events details read each player's supply, bank, army and fight losses from the engine digest already in memory (new read-only /moment endpoint); no new paths, writes or network calls.
 ```
 
 </details>

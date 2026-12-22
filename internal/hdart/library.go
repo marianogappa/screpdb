@@ -33,6 +33,8 @@ type Library struct {
 	bytes   int
 	limit   int
 	loading map[int]*sync.WaitGroup
+
+	soundTable soundTable
 }
 
 // cacheLimit holds a few dozen typical anims; a clip rarely shows more distinct images than that.

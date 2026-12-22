@@ -17,7 +17,6 @@ import { footerSiteUrl } from './lib/releaseNotes';
 import SkillTab, { PlayersSkillTab, LEFT_EARLY_MARK, SkillCard, SkillTierChip, TIER_KEYS, tierLabel } from './components/SkillTab';
 import { cardRaces, skillCardFileName } from './lib/skillCard';
 import { downloadSvgAsPng } from './lib/svgPng';
-import { gamePhaseFor, gamePhaseStarts } from './lib/gamePhase';
 import { bnetFreshness } from './lib/bnetFreshness';
 import SkillExplainerLink from './components/SkillExplainer';
 import EngineSnapshotMap from './components/EngineSnapshotMap';
@@ -25,6 +24,14 @@ import GameMap from './components/GameMap';
 import GamingSessionPanel from './components/GamingSessionPanel';
 import NoValue from './components/NoValue';
 import { StarButton, StarNoteInput } from './components/GameStar';
+import SummaryClip from './components/SummaryClip';
+import EventTimeline from './components/EventTimeline';
+import MomentDetails from './components/MomentDetails';
+import ViewerControls from './components/ViewerControls';
+import { clipWindow } from './lib/hdClip';
+import { unlockAudio } from './lib/hdSound';
+import { freeDetailsWindow } from './lib/freeView';
+import { splitOpeners } from './lib/openerStops';
 import LanguageSwitcher from './components/LanguageSwitcher';
 import TimingExplorer from './components/charts/TimingExplorer';
 import BuildStory from './components/bo/BuildStory';
@@ -423,12 +430,42 @@ const playerGameSummarySignalParts = (player, gameEvents) => {
   return { positive: elideGenericDropPill(positive), noScout: null };
 };
 
-// GameProgress is how far into the game an event is, drawn as StarCraft draws progress.
-const GameProgress = ({ progress }) => (
-  <div className="workflow-event-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
-    <div className="workflow-event-progress-fill" style={{ width: `${progress * 100}%` }} />
-  </div>
-);
+// EVENT_TIMELINE_PX is the height the Game Events timeline takes under the map (styles.css --event-timeline-h).
+const EVENT_TIMELINE_PX = 46;
+const EVENTS_GLIDE_DELAY_MS = 500;
+const SUMMARY_MAP_MIN_PX = 180;
+const SUMMARY_SIDE_MIN_PX = 320;
+const SUMMARY_ROW_GAPS_PX = 48;
+const SUMMARY_FIT_MARGIN = 12;
+const SUMMARY_CLIP_ASPECT = 4 / 3;
+
+// GameProgress is how far into the game an event is, drawn as StarCraft draws progress. A playing clip's
+// stretch of the game (loop, in seconds) shows on it at scale, its playhead moved by the clip (--clip-at).
+const GameProgress = ({ progress, duration, loop, onSeek }) => {
+  const at = (second) => Math.min(1, Math.max(0, second / duration)) * 100;
+  const looping = loop && duration > 0;
+  const seek = onSeek && duration > 0 ? (e) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    onSeek(Math.min(1, Math.max(0, (e.clientX - box.left) / box.width)) * duration);
+  } : undefined;
+  return (
+    <div
+      className={`workflow-event-progress${seek ? ' workflow-event-progress--seek' : ''}`}
+      role="progressbar"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(progress * 100)}
+      onClick={seek}
+    >
+      <div className="workflow-event-progress-fill" style={{ width: `${looping ? at(loop.from) : progress * 100}%` }} />
+      {looping ? (
+        <div className="workflow-event-progress-loop" style={{ left: `${at(loop.from)}%`, width: `${Math.max(0.4, at(loop.to) - at(loop.from))}%` }}>
+          <div className="workflow-event-progress-loop-fill" />
+        </div>
+      ) : null}
+    </div>
+  );
+};
 
 // Strong pills are the insights: they outrank the other game event pills for the one row there is room for.
 const isStrongPill = (pill) => String(pill?.className || '').includes('workflow-pattern-pill-strong');
@@ -1005,7 +1042,6 @@ const gameEventLeadDescription = (event, registry) => {
   const target = String(event?.target?.name || '').trim();
   const location = gameEventLocationLabel(event);
 
-  if (eventType === 'phase_snapshot') return t(`events.phase.${event.phase}`);
   if (eventType === 'bo_openers') {
     const lines = boOpenerLines(event);
     if (lines.length === 0) return t('events.buildOrders');
@@ -1651,7 +1687,6 @@ const renderGameEventLeadDescription = (event, registry, playerRaceByID) => {
   const targetSpan = gamePlayerNameSpan(event?.target, 't');
   const fill = (key, parts) => youFill(key, parts, { actor: event?.actor, target: event?.target, owner: event?.target_owner });
 
-  if (eventType === 'phase_snapshot') return t(`events.phase.${event.phase}`);
   if (eventType === 'bo_openers') {
     const lines = boOpenerLines(event);
     if (lines.length === 0) return t('events.buildOrders');
@@ -1863,13 +1898,6 @@ const renderGameEventLeadDescription = (event, registry, playerRaceByID) => {
 
 const gameEventTopicKey = (topicIndex) => `game-event-${topicIndex}`;
 
-const gamePhaseKey = (phase) => `game-phase-${phase}`;
-
-const parseGamePhaseKey = (key) => {
-  const m = /^game-phase-(mid|late)$/.exec(String(key || ''));
-  return m ? m[1] : null;
-};
-
 const parseGameEventTopicKey = (key) => {
   const m = /^game-event-(\d+)$/.exec(String(key || ''));
   if (!m) return null;
@@ -1932,6 +1960,8 @@ const renderSummaryMapStack = ({
   bounds,
   startPolygons,
   highlightPlayerID = null,
+  maxHeight = '240px',
+  onBaseHover = null,
 }) => (
   <>
     {showLegend && (legendItems || []).length > 0 ? (
@@ -1952,7 +1982,7 @@ const renderSummaryMapStack = ({
       mapUrl={imageUrl}
       mapWidth={mapWidth}
       mapHeight={mapHeight}
-      maxHeight="240px"
+      maxHeight={maxHeight}
       alt={mapAlt}
     >
       {bounds && (startPolygons || []).length > 0 ? (
@@ -1973,8 +2003,10 @@ const renderSummaryMapStack = ({
                   stroke: overlay.teamColor || overlay.ownerColor,
                   strokeWidth: picked ? Math.max(overlay.strokeWidth || 0.4, 0.9) : (overlay.strokeWidth || 0.4),
                 }}
+                onMouseMove={onBaseHover ? (e) => onBaseHover(overlay, e) : undefined}
+                onMouseLeave={onBaseHover ? () => onBaseHover(null) : undefined}
               >
-                <title>{overlay.ownerName}</title>
+                {onBaseHover ? null : <title>{overlay.ownerName}</title>}
               </polygon>
             );
           })}
@@ -2396,6 +2428,22 @@ const gameEventRowIconEntries = (event, playerRaceByID, registry) => {
   return entries;
 };
 
+const EMOJI_GLYPHS = { '🏳️': 'flag', '🔌': 'plug', '💤': 'sleep', '🤝': 'alliance', '😈': 'alliance' };
+
+// timelineIcon is the one picture a game event's timeline tick shows: what carried it out (the transport of
+// a drop, the Arbiter of a recall), else its first unit, else a glyph.
+const timelineIcon = (event, playerRaceByID, registry) => {
+  const type = normalizeEventType(event?.type);
+  const race = playerRaceByID?.get(Number(event?.actor?.player_id || 0)) || '';
+  if (DROP_EVENT_TYPES.includes(type)) return { src: dropTransportIconForRace(race) };
+  if (type === 'recall') return { src: getUnitIcon('arbiter') };
+  if (type === 'bo_openers') return { glyph: 'flag' };
+  const first = gameEventRowIconEntries(event, playerRaceByID, registry)[0];
+  if (first?.src) return { src: first.src };
+  if (first?.emoji) return { glyph: EMOJI_GLYPHS[first.emoji] || 'fight' };
+  return { glyph: 'fight' };
+};
+
 const eventActorID = (event) => {
   const id = Number(event?.actor?.player_id);
   return Number.isFinite(id) && id > 0 ? id : null;
@@ -2460,6 +2508,10 @@ const DEFENSIVE_BUILDING_KEYS = new Set([
 
 // Engine event views are 4:3 (regionAspect on the server) and fill the viewport's height; the title sits on the map.
 const ENGINE_EVENT_ASPECT = 4 / 3;
+// A timing opens the Replay Viewer this long before the thing finished, so it is seen finishing.
+const MOMENT_LEAD_SECONDS = 5;
+// An event with nothing to play stands this long before the next one in Events.
+const STILL_EVENT_MS = 4000;
 
 // prettyPatternName titles an event_type ("zergling_rush" → "Zergling Rush") for
 // timeline entries with no dedicated phrase.
@@ -2770,7 +2822,6 @@ function App() {
   // meant the map flickered while reading across pills that have tooltips of
   // their own.
   const [mainGameHoverPlayerID, setMainGameHoverPlayerID] = useState(null);
-  const [mainEventsPlayerEnabledById, setMainEventsPlayerEnabledById] = useState({});
   const [mainSelectedGameEventKey, setMainSelectedGameEventKey] = useState('');
   const [mainGameSeeLoading, setMainGameSeeLoading] = useState(false);
   const [mainGameSeeNotice, setMainGameSeeNotice] = useState('');
@@ -2778,6 +2829,9 @@ function App() {
   const mainGameSeeNoticeTimerRef = useRef(null);
   const suppressUrlSyncRef = useRef(false);
   const openMainGameRef = useRef(null);
+  const [summaryMapEl, setSummaryMapEl] = useState(null);
+  const [summaryMapPx, setSummaryMapPx] = useState(240);
+  const [summaryBaseHover, setSummaryBaseHover] = useState(null);
   const [mainEventsLayoutEl, setMainEventsLayoutEl] = useState(null);
   const [mainEventsMapColPx, setMainEventsMapColPx] = useState(0);
   const openMainPlayerRef = useRef(null);
@@ -3111,9 +3165,6 @@ function App() {
       pendingGameEventRef.current = eventChart ? null : options.initialEvent || null;
       setMainGameTab(nextTab);
       setMainGameBuildOrder(nextTab === 'build-orders' ? (options.initialBuildOrder || '') : '');
-      setMainEventsPlayerEnabledById(
-        Object.fromEntries((data.players || []).map((p) => [String(p.player_id), true])),
-      );
       setMainSelectedGameEventKey('');
       setSelectedReplayId(replayId);
       setProductionView('all');
@@ -4569,7 +4620,11 @@ function App() {
   const topicFilteredGameEvents = useMemo(() => {
     const allEvents = Array.isArray(mainGame?.game_events) ? mainGame.game_events : [];
     const isOpeners = (event) => normalizeEventType(event?.type) === 'bo_openers';
-    const openersFirst = [...allEvents.filter(isOpeners), ...allEvents.filter((event) => !isOpeners(event))];
+    const openers = allEvents.filter(isOpeners);
+    const perPlayer = mainGame?.mode === 'engine'
+      ? openers.flatMap((o) => splitOpeners(o, allEvents, Number(mainGame?.map_width_pixels) || 0, Number(mainGame?.map_height_pixels) || 0))
+      : openers;
+    const openersFirst = [...perPlayer, ...allEvents.filter((event) => !isOpeners(event))];
     const visibleEvents = openersFirst.filter((event) => {
       if (isStructuralGameEventType(event?.type)) {
         return false;
@@ -4603,23 +4658,12 @@ function App() {
       deduped.push(event);
     }
     return deduped;
-  }, [mainGame?.game_events, markerRegistry, t]);
+  }, [mainGame?.game_events, mainGame?.mode, mainGame?.map_width_pixels, mainGame?.map_height_pixels, markerRegistry, t]);
 
-  const filteredGameEvents = useMemo(() => (
-    topicFilteredGameEvents.filter((event) => {
-      const actorId = eventActorID(event);
-      if (actorId != null && mainEventsPlayerEnabledById[String(actorId)] === false) {
-        return false;
-      }
-      return true;
-    })
-  ), [topicFilteredGameEvents, mainEventsPlayerEnabledById]);
   const mainEngineEventSeconds = useMemo(() => {
     const seconds = (mainGame?.game_events || []).filter((e) => e?.engine).map((e) => e.engine.snapshot_second);
-    if (seconds.length === 0) return [];
-    const phases = [Number(mainGame?.early_game_ends_at_second) || 0, Number(mainGame?.mid_game_ends_at_second) || 0].filter((sec) => sec > 0);
-    return [...new Set([...seconds, ...phases])].sort((a, b) => a - b);
-  }, [mainGame?.game_events, mainGame?.early_game_ends_at_second, mainGame?.mid_game_ends_at_second]);
+    return [...new Set(seconds)].sort((a, b) => a - b);
+  }, [mainGame?.game_events]);
   // A game's first exact snapshot replays it up to its last event. Starting that when the game opens has its
   // events ready by the time anyone looks at them, instead of their units arriving seconds after the map.
   useEffect(() => {
@@ -4637,30 +4681,14 @@ function App() {
       mapBoundsFromGameEvents(mainGame?.game_events || []),
     [mainGame?.game_events, mainGame?.map_width_pixels, mainGame?.map_height_pixels],
   );
-  // In an engine game the Mid game and Late game headers are stops of their own: the whole map, every
-  // player's buildings and units, at the moment the phase starts.
-  const mainPhaseSnapshots = useMemo(() => {
-    const events = mainGame?.game_events || [];
-    if (mainGame?.mode !== 'engine' || !events.some((e) => e?.engine)) return {};
-    const earlyEnd = Number(mainGame?.early_game_ends_at_second) || 0;
-    const midEnd = Number(mainGame?.mid_game_ends_at_second) || 0;
-    const trustedUntil = Number(mainGame?.engine_trusted_until_seconds) || Infinity;
-    const out = {};
-    Object.entries(gamePhaseStarts(earlyEnd, midEnd)).forEach(([phase, second]) => {
-      if (second < trustedUntil) out[phase] = { type: 'phase_snapshot', phase, second, engine: { snapshot_second: second, end_second: second } };
-    });
-    return out;
-  }, [mainGame]);
   const selectedMainGameEvent = useMemo(() => {
-    const phase = parseGamePhaseKey(mainSelectedGameEventKey);
-    if (phase && mainPhaseSnapshots[phase]) return mainPhaseSnapshots[phase];
     if (!topicFilteredGameEvents.length) return null;
     const topicIdx = parseGameEventTopicKey(mainSelectedGameEventKey);
     if (topicIdx != null && topicIdx >= 0 && topicIdx < topicFilteredGameEvents.length) {
       return topicFilteredGameEvents[topicIdx];
     }
     return topicFilteredGameEvents[0];
-  }, [topicFilteredGameEvents, mainSelectedGameEventKey, mainPhaseSnapshots]);
+  }, [topicFilteredGameEvents, mainSelectedGameEventKey]);
   const mainGamePlayers = mainGame?.players || [];
   // The Build Orders tab shows one player at a time: the linked build order's player, else the viewer,
   // else the first player. A player whose build matched several overlapping definitions defaults to the
@@ -4730,15 +4758,23 @@ function App() {
   const mainGameYouWhy = useMemo(() => (mainGame?.game_events || []).find((e) => e?.why_roles?.includes('you')) || null, [mainGame]);
   const mainGameFinalWhy = useMemo(() => (mainGame?.game_events || []).find((e) => e?.why_roles?.includes('final')) || null, [mainGame]);
   const mainGameWhyEvent = mainGameYouWhy || mainGameFinalWhy;
+  const eventsGlideTimer = useRef(0);
+  useEffect(() => () => clearTimeout(eventsGlideTimer.current), []);
   const mainGameYouLeftNote = useMemo(() => {
     const you = (mainGame?.players || []).find((p) => String(p?.name || '').endsWith(YOU_MARKER));
     const left = Number(you?.left_second || 0);
     return left > 0 ? t('insight.youLeftAt', { time: formatDuration(left) }) : null;
   }, [mainGame]);
+  // Following a link to an event glides the page to the events once, a moment after the tab opens, so the
+  // reader sees where they went.
   const showInGameEvents = (event) => {
     setMainGameTab('events');
     const idx = topicFilteredGameEvents.indexOf(event);
     if (idx >= 0) setMainSelectedGameEventKey(gameEventTopicKey(idx));
+    clearTimeout(eventsGlideTimer.current);
+    eventsGlideTimer.current = setTimeout(() => {
+      document.querySelector('.workflow-events-layout')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, EVENTS_GLIDE_DELAY_MS);
   };
   const openMainGameEvent = (event) => {
     const chart = chartOfEvent(event);
@@ -4829,6 +4865,18 @@ function App() {
       };
     }
     const event = findPatternEvent(topicFilteredGameEvents, player, pattern);
+    if (!event && mainGame?.replay_id && mainMomentsOpen) {
+      const def = lookupDefinitionForPattern(markerRegistry, pattern);
+      const subject = !def?.whole_game && renderPillText(def, PILL_SURFACES.summaryPlayer, pattern)?.iconKey;
+      const second = Number(pattern?.detected_second);
+      if (subject && second > 0) {
+        return {
+          href: `?view=game&replay=${mainGame.replay_id}&gameTab=events`,
+          tab: 'events',
+          onOpen: () => openMainMoment({ playerId: player?.player_id, subject, second }),
+        };
+      }
+    }
     if (!event || !mainGame?.replay_id) return undefined;
     const chart = chartOfEvent(event);
     if (chart) return { href: `?view=game&replay=${mainGame.replay_id}&gameTab=timings&timing=${chart}`, tab: 'timings', onOpen: () => openMainGameEvent(event) };
@@ -4836,7 +4884,6 @@ function App() {
   };
   const selectedMainGameEventKeyResolved = useMemo(() => {
     if (!selectedMainGameEvent) return '';
-    if (selectedMainGameEvent.type === 'phase_snapshot') return gamePhaseKey(selectedMainGameEvent.phase);
     const idx = topicFilteredGameEvents.indexOf(selectedMainGameEvent);
     if (idx < 0) return '';
     return gameEventTopicKey(idx);
@@ -4855,80 +4902,13 @@ function App() {
         return;
       }
     }
-    const phase = parseGamePhaseKey(mainSelectedGameEventKey);
-    if (phase && mainPhaseSnapshots[phase]) return;
     const topicIdx = parseGameEventTopicKey(mainSelectedGameEventKey);
     if (topicIdx != null && topicIdx >= 0 && topicIdx < topicFilteredGameEvents.length) {
       return;
     }
-    const firstRowVisibleIdx = topicFilteredGameEvents.findIndex((event) => {
-      const actorId = eventActorID(event);
-      return actorId == null || mainEventsPlayerEnabledById[String(actorId)] !== false;
-    });
-    const preferredIdx = firstRowVisibleIdx >= 0 ? firstRowVisibleIdx : 0;
-    setMainSelectedGameEventKey(gameEventTopicKey(preferredIdx));
-  }, [topicFilteredGameEvents, mainEventsPlayerEnabledById, mainSelectedGameEventKey, mainPhaseSnapshots]);
+    setMainSelectedGameEventKey(gameEventTopicKey(0));
+  }, [topicFilteredGameEvents, mainSelectedGameEventKey]);
 
-  // The events list as shown: phase headers where the phase changes, then each event. A Mid or Late game
-  // header with a snapshot is a stop like any event row, clicked or reached with the arrows.
-  const mainEventRows = useMemo(() => {
-    const earlyEnd = Number(mainGame?.early_game_ends_at_second) || 0;
-    const midEnd = Number(mainGame?.mid_game_ends_at_second) || 0;
-    const starts = gamePhaseStarts(earlyEnd, midEnd);
-    const rows = [];
-    let lastPhase = null;
-    filteredGameEvents.forEach((event) => {
-      const phase = gamePhaseFor(Number(event?.second) || 0, earlyEnd, midEnd);
-      const isLeaveGame = ['leave_game', 'player_dropped', 'mass_disconnect'].includes(normalizeEventType(event?.type));
-      if (!isLeaveGame && phase !== lastPhase) {
-        if (phase === 'early' ? earlyEnd > 0 || midEnd > 0 : starts[phase] != null) {
-          rows.push({ kind: 'phase', phase, key: gamePhaseKey(phase), snapshot: mainPhaseSnapshots[phase] || null });
-        }
-        lastPhase = phase;
-      }
-      rows.push({ kind: 'event', event, key: gameEventTopicKey(topicFilteredGameEvents.indexOf(event)) });
-    });
-    return rows;
-  }, [filteredGameEvents, topicFilteredGameEvents, mainPhaseSnapshots, mainGame?.early_game_ends_at_second, mainGame?.mid_game_ends_at_second]);
-
-  // Up/Down arrows step through the visible event rows so the map animation can
-  // be followed without clicking. Ignored while typing in a text field.
-  useEffect(() => {
-    if (!eventsTabOpen) return undefined;
-    const handler = (e) => {
-      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-      const target = e.target;
-      const tag = String(target?.tagName || '').toLowerCase();
-      const isCheckable = tag === 'input' && (target.type === 'checkbox' || target.type === 'radio');
-      if (target?.isContentEditable || ((tag === 'input' && !isCheckable) || tag === 'textarea' || tag === 'select')) {
-        return;
-      }
-      const stops = mainEventRows.filter((row) => row.kind === 'event' || row.snapshot);
-      if (stops.length === 0) return;
-      e.preventDefault();
-      const curIdx = stops.findIndex((row) => row.key === selectedMainGameEventKeyResolved);
-      let nextIdx;
-      if (curIdx < 0) {
-        nextIdx = e.key === 'ArrowDown' ? 0 : stops.length - 1;
-      } else {
-        nextIdx = e.key === 'ArrowDown'
-          ? Math.min(stops.length - 1, curIdx + 1)
-          : Math.max(0, curIdx - 1);
-      }
-      setMainSelectedGameEventKey(stops[nextIdx].key);
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [eventsTabOpen, mainEventRows, selectedMainGameEventKeyResolved]);
-
-  // Keep the selected row visible in the scrolling events list as arrows move it.
-  useEffect(() => {
-    if (!eventsTabOpen) return;
-    const selected = document.querySelector('.workflow-events .workflow-event-row-selected, .workflow-events .workflow-events-section-header--selected');
-    if (selected && typeof selected.scrollIntoView === 'function') {
-      selected.scrollIntoView({ block: 'nearest' });
-    }
-  }, [selectedMainGameEventKeyResolved, eventsTabOpen]);
   const mainGameTeamByPlayerID = useMemo(() => {
     const m = new Map();
     (Array.isArray(mainGamePlayers) ? mainGamePlayers : []).forEach((p) => {
@@ -5426,6 +5406,30 @@ function App() {
     const h = Number(mainGame?.map_height_pixels) || 0;
     return (w > 0 && h > 0) ? w / h : 1;
   }, [mainGame?.map_width_pixels, mainGame?.map_height_pixels]);
+  const summaryShowsClip = Boolean(featureFlags?.hd_clips && mainGameWhyEvent && clipWindow(mainGameWhyEvent));
+  // The Summary map, and the turning point loop beside it, grow until the page, footer included, fills the
+  // window, leaving the column between them room for its card and buttons.
+  useLayoutEffect(() => {
+    if (mainGameTab !== 'summary' || !summaryMapEl) return undefined;
+    const fit = () => {
+      const row = summaryMapEl.closest('.workflow-summary-map-row');
+      const panel = summaryMapEl.closest('.workflow-card, .workflow-panel') || row;
+      const footer = document.querySelector('.app-footer');
+      if (!row || !footer) return;
+      const shown = summaryMapEl.getBoundingClientRect().height;
+      const contentBottom = panel.getBoundingClientRect().bottom + window.scrollY;
+      const byHeight = shown + window.innerHeight - footer.offsetHeight - contentBottom - SUMMARY_FIT_MARGIN;
+      const shares = mainEventMapAspect + (summaryShowsClip ? SUMMARY_CLIP_ASPECT : 0);
+      const byWidth = (row.clientWidth - SUMMARY_SIDE_MIN_PX - SUMMARY_ROW_GAPS_PX) / shares;
+      const next = Math.round(Math.max(SUMMARY_MAP_MIN_PX, Math.min(byHeight, byWidth)));
+      setSummaryMapPx((prev) => (Math.abs(prev - next) > 2 ? next : prev));
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(summaryMapEl.closest('.workflow-summary-map-row') || summaryMapEl);
+    window.addEventListener('resize', fit);
+    return () => { ro.disconnect(); window.removeEventListener('resize', fit); };
+  }, [mainGameTab, summaryMapEl, mainEventMapAspect, summaryShowsClip, mainGame?.replay_id]);
   // Size the map column to the smaller of 70% of the section or the width at
   // which the map's height fits the viewport — and hand any leftover width to
   // the events list (rather than leaving slack in a fixed 70% column).
@@ -5438,7 +5442,7 @@ function App() {
       const layoutW = el.clientWidth;
       const widthBound = 0.7 * layoutW;
       const stageAspect = mainEngineEventSeconds.length ? ENGINE_EVENT_ASPECT : mainEventMapAspect;
-      const heightBound = stageAspect * window.innerHeight;
+      const heightBound = stageAspect * (window.innerHeight - EVENT_TIMELINE_PX);
       setMainEventsMapColPx(Math.max(0, Math.round(Math.min(widthBound, heightBound))));
     };
     compute();
@@ -5755,17 +5759,161 @@ function App() {
     () => new Map(mainGamePlayers.map((player) => [Number(player?.player_id || 0), String(player?.race || '').trim()])),
     [mainGamePlayers],
   );
+  // The events in the order the timeline shows them, each with what its tick needs.
+  const mainMomentPlayers = useMemo(() => mainGamePlayers.map((p) => ({ player_id: p.player_id, name: p.name, css: playerColorToCss(p.color), race: p.race, team: p.team })), [mainGamePlayers]);
+  const mainEventStops = useMemo(() => topicFilteredGameEvents.map((event, idx) => ({
+    key: gameEventTopicKey(idx),
+    second: Number(event.second) || 0,
+    event,
+    why: Boolean(event.why),
+    label: `${formatDuration(event.second)} ${gameEventDescription(event, markerRegistry)}`,
+    icon: timelineIcon(event, mainEventRaceByPlayerID, markerRegistry),
+  })), [topicFilteredGameEvents, mainEventRaceByPlayerID, markerRegistry]);
+  const [mainEventArrow, setMainEventArrow] = useState('');
+  const mainEventArrowRelease = useRef(0);
+  const [mainClipSecond, setMainClipSecond] = useState(null);
+  const [mainClipCameras, setMainClipCameras] = useState(null);
+  const [mainFreeSecond, setMainFreeSecond] = useState(null);
+  const [mainFreeFocus, setMainFreeFocus] = useState(null);
+  const enterMainFree = useCallback((second, focus = null) => {
+    const at = Math.max(0, Math.round(second));
+    setMainClipCameras(null);
+    setMainClipSecond(at);
+    setMainFreeSecond(at);
+    setMainFreeFocus(focus);
+  }, []);
+  const mainMomentsOpen = Boolean(featureFlags?.hd_clips) && mainEngineEventSeconds.length > 0;
+  // openMainMoment plays the game in the Replay Viewer from a little before a player finished making subject,
+  // centred on where it was made, so the reader sees it finish. With no place known it opens at the time alone.
+  const openMainMoment = useCallback(async ({ playerId, subject, second }) => {
+    const replayId = mainGame?.replay_id;
+    if (!replayId) return;
+    const at = Math.max(0, Math.round(Number(second) || 0));
+    const where = playerId != null && subject ? await api.getEngineWhere(replayId, { playerId, subject, second: at }).catch(() => null) : null;
+    const done = where ? where.done : at;
+    setMainGameTab('events');
+    enterMainFree(Math.max(0, done - MOMENT_LEAD_SECONDS), where ? { x: where.x, y: where.y } : null);
+    window.scrollTo({ top: 0 });
+  }, [mainGame?.replay_id, enterMainFree]);
+  const selectMainEvent = useCallback((key) => {
+    setMainFreeSecond(null);
+    setMainSelectedGameEventKey(key);
+  }, []);
+  // Picking another event leaves free mode; the first event chosen as the viewer opens does not, so a moment
+  // opened from another tab stays on.
+  const lastMainEventKey = useRef('');
+  useEffect(() => {
+    const was = lastMainEventKey.current;
+    lastMainEventKey.current = selectedMainGameEventKeyResolved;
+    if (!was) return;
+    setMainClipSecond(null);
+    setMainClipCameras(null);
+    setMainFreeSecond(null);
+  }, [selectedMainGameEventKeyResolved]);
+  useEffect(() => {
+    lastMainEventKey.current = '';
+    setMainClipSecond(null);
+    setMainClipCameras(null);
+    setMainFreeSecond(null);
+  }, [mainGame?.replay_id]);
+  useEffect(() => () => clearTimeout(mainEventArrowRelease.current), []);
+  const stepMainEvent = useCallback((dir) => {
+    setMainFreeSecond(null);
+    if (mainEventStops.length === 0) return;
+    if (Number.isFinite(mainFreeSecond)) {
+      const at = Number.isFinite(mainClipSecond) ? mainClipSecond : mainFreeSecond;
+      const nearest = dir > 0
+        ? mainEventStops.find((stop) => stop.second > at) || mainEventStops[mainEventStops.length - 1]
+        : [...mainEventStops].reverse().find((stop) => stop.second < at) || mainEventStops[0];
+      setMainSelectedGameEventKey(nearest.key);
+      return;
+    }
+    const cur = mainEventStops.findIndex((stop) => stop.key === selectedMainGameEventKeyResolved);
+    const next = cur < 0 ? (dir > 0 ? 0 : mainEventStops.length - 1) : Math.min(mainEventStops.length - 1, Math.max(0, cur + dir));
+    setMainSelectedGameEventKey(mainEventStops[next].key);
+  }, [mainEventStops, selectedMainGameEventKeyResolved, mainFreeSecond, mainClipSecond]);
+  const [mainPaused, setMainPaused] = useState(false);
+  const [mainMuted, setMainMuted] = useState(true);
+  const mainManual = Number.isFinite(mainFreeSecond);
+  const toggleMainPaused = useCallback(() => setMainPaused((p) => !p), []);
+  const toggleMainMuted = useCallback(() => {
+    unlockAudio();
+    setMainMuted((m) => !m);
+  }, []);
+  // Manual plays the game on from where it is, under the reader's camera; Events goes back to the event nearest.
+  const setMainViewMode = useCallback((mode) => {
+    const at = Number.isFinite(mainClipSecond) ? mainClipSecond : Number(selectedMainGameEvent?.second) || 0;
+    if (mode === 'manual') {
+      if (!mainManual) enterMainFree(at);
+      return;
+    }
+    if (!mainManual || mainEventStops.length === 0) return;
+    const nearest = mainEventStops.reduce((best, stop) => (Math.abs(stop.second - at) < Math.abs(best.second - at) ? stop : best));
+    setMainFreeSecond(null);
+    setMainSelectedGameEventKey(nearest.key);
+  }, [mainClipSecond, selectedMainGameEvent, mainManual, mainEventStops, enterMainFree]);
+  // In Events each event plays once and the next follows; the last one stays.
+  const mainAutoplay = mainMomentsOpen && !mainManual;
+  const advanceMainEvent = useCallback(() => {
+    if (!mainAutoplay) return;
+    const cur = mainEventStops.findIndex((stop) => stop.key === selectedMainGameEventKeyResolved);
+    if (cur >= 0 && cur < mainEventStops.length - 1) setMainSelectedGameEventKey(mainEventStops[cur + 1].key);
+  }, [mainAutoplay, mainEventStops, selectedMainGameEventKeyResolved]);
+  // An event still playing when the next one starts gives way to it there, rather than showing the start of
+  // the next one again once it ends.
+  useEffect(() => {
+    if (!mainAutoplay || mainPaused || !Number.isFinite(mainClipSecond)) return;
+    const cur = mainEventStops.findIndex((stop) => stop.key === selectedMainGameEventKeyResolved);
+    const next = cur >= 0 ? mainEventStops[cur + 1] : null;
+    if (next && next.second > mainEventStops[cur].second && mainClipSecond >= next.second) advanceMainEvent();
+  }, [mainAutoplay, mainPaused, mainClipSecond, mainEventStops, selectedMainGameEventKeyResolved, advanceMainEvent]);
+  const mainNextStopEvent = useMemo(() => {
+    const cur = mainEventStops.findIndex((stop) => stop.key === selectedMainGameEventKeyResolved);
+    return cur >= 0 ? mainEventStops[cur + 1]?.event || null : null;
+  }, [mainEventStops, selectedMainGameEventKeyResolved]);
+  const mainEventHasClip = Boolean(clipWindow(selectedMainGameEvent));
+  useEffect(() => {
+    if (!eventsTabOpen || !mainAutoplay || mainPaused || mainEventHasClip) return undefined;
+    const timer = setTimeout(advanceMainEvent, STILL_EVENT_MS);
+    return () => clearTimeout(timer);
+  }, [eventsTabOpen, mainAutoplay, mainPaused, mainEventHasClip, advanceMainEvent]);
+  // Left/Right step through the events; the step buttons beside the progress bar light up with them, so the keys teach
+  // themselves. In Manual the arrows move the camera instead. P pauses. Ignored while typing in a text field.
+  useEffect(() => {
+    if (!eventsTabOpen) return undefined;
+    const handler = (e) => {
+      const target = e.target;
+      const tag = String(target?.tagName || '').toLowerCase();
+      if (target?.isContentEditable || tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      if ((e.key === 'p' || e.key === 'P') && mainMomentsOpen && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        toggleMainPaused();
+        return;
+      }
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      if (mainManual) return;
+      e.preventDefault();
+      const dir = e.key === 'ArrowRight' ? 1 : -1;
+      stepMainEvent(dir);
+      setMainEventArrow(dir > 0 ? 'next' : 'prev');
+      clearTimeout(mainEventArrowRelease.current);
+      mainEventArrowRelease.current = setTimeout(() => setMainEventArrow(''), 160);
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [eventsTabOpen, stepMainEvent, mainManual, mainMomentsOpen, toggleMainPaused]);
   // The event's title sits on its map; an event with no place of its own (a game phase, the openers) has it
   // in the middle. Game time is the progress bar along the stage, not part of the title.
   const stageEventType = normalizeEventType(selectedMainGameEvent?.type);
   const openersTitle = t(isTeamGame ? 'events.stageTitle.openers' : 'events.stageTitle.openersNoTeams');
+  const allOpeners = stageEventType === 'bo_openers' && !selectedMainGameEvent?.engine;
   const stageTitle = !selectedMainGameEvent ? null
-    : stageEventType === 'bo_openers' ? openersTitle
+    : allOpeners ? openersTitle
       : renderGameEventDescription(selectedMainGameEvent, markerRegistry, mainEventRaceByPlayerID);
   const stageTitleText = !selectedMainGameEvent ? ''
-    : stageEventType === 'bo_openers' ? openersTitle
+    : allOpeners ? openersTitle
       : String(gameEventDescription(selectedMainGameEvent, markerRegistry) || '');
-  const stageTitleCentered = stageEventType === 'bo_openers' || stageEventType === 'phase_snapshot' || !selectedMainGameEvent?.engine?.region;
+  const stageTitleCentered = allOpeners || !selectedMainGameEvent?.engine?.region;
   const stageProgress = selectedMainGameEvent && Number(mainGame?.duration_seconds) > 0
     ? Math.min(1, Math.max(0, Number(selectedMainGameEvent.second || 0) / Number(mainGame.duration_seconds)))
     : null;
@@ -5774,6 +5922,11 @@ function App() {
     return uniqueTeams.size > 1;
   }, [mainGamePlayers]);
   const [mainEventMapPanelEl, setMainEventMapPanelEl] = useState(null);
+  const hoverSummaryBase = (overlay, e) => {
+    if (!overlay || !summaryMapEl) { setSummaryBaseHover(null); return; }
+    const box = summaryMapEl.getBoundingClientRect();
+    setSummaryBaseHover({ x: e.clientX - box.left, y: e.clientY - box.top, name: overlay.ownerName, color: overlay.ownerColor });
+  };
   // Hover tooltip for the Game Events map: surfaces the owner (and base) of the
   // polygon under the cursor without crowding the map with always-on labels.
   const [mainEventMapHover, setMainEventMapHover] = useState(null);
@@ -6282,30 +6435,6 @@ function App() {
                     >
                       {t('game.tabs.events')}
                     </button>
-                    {mainGameHasSkill ? (
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={mainGameTab === 'skill'}
-                        className={`workflow-production-tab ${mainGameTab === 'skill' ? 'workflow-production-tab-active' : ''}`}
-                        data-tab="skill"
-                        onClick={() => setMainGameTab('skill')}
-                      >
-                        {t('game.tabs.skill')}
-                      </button>
-                    ) : mainGameSkillUnratedReason ? (
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={false}
-                        aria-disabled="true"
-                        className="workflow-production-tab workflow-production-tab-disabled"
-                        data-tooltip={t(mainGameSkillUnratedReason)}
-                        aria-label={`${t('game.tabs.skill')}: ${t(mainGameSkillUnratedReason)}`}
-                      >
-                        {t('game.tabs.skill')}
-                      </button>
-                    ) : null}
                     {Array.isArray(mainGame?.build_orders) && mainGame.build_orders.length > 0 ? (
                       <button
                         type="button"
@@ -6362,6 +6491,30 @@ function App() {
                     >
                       {t('tabs.hotkeys')}
                     </button>
+                    {mainGameHasSkill ? (
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={mainGameTab === 'skill'}
+                        className={`workflow-production-tab ${mainGameTab === 'skill' ? 'workflow-production-tab-active' : ''}`}
+                        data-tab="skill"
+                        onClick={() => setMainGameTab('skill')}
+                      >
+                        {t('game.tabs.skill')}
+                      </button>
+                    ) : mainGameSkillUnratedReason ? (
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={false}
+                        aria-disabled="true"
+                        className="workflow-production-tab workflow-production-tab-disabled"
+                        data-tooltip={t(mainGameSkillUnratedReason)}
+                        aria-label={`${t('game.tabs.skill')}: ${t(mainGameSkillUnratedReason)}`}
+                      >
+                        {t('game.tabs.skill')}
+                      </button>
+                    ) : null}
                     {mainGame?.complete_copy_unplayable ? (
                       <span className="engine-notice engine-notice--unavailable" role="status">{t('game.completeNotice.unplayable')}</span>
                     ) : mainGame?.complete_copy ? (
@@ -6398,7 +6551,13 @@ function App() {
                             onClick={() => setMainGameTab('events')}
                             title={t('game.summary.openEvents')}
                           >
-                            <div className="workflow-map-thumb-btn-inner">
+                            <div className="workflow-map-thumb-btn-inner" ref={setSummaryMapEl}>
+                              {summaryBaseHover ? (
+                                <span className="summary-base-tip" style={{ left: `${summaryBaseHover.x}px`, top: `${summaryBaseHover.y}px` }}>
+                                  <span className="workflow-event-map-tooltip-dot" style={{ background: summaryBaseHover.color }} />
+                                  {summaryBaseHover.name}
+                                </span>
+                              ) : null}
                               {renderSummaryMapStack({
                                 legendItems: selectedMainGameLegend,
                                 showLegend: false,
@@ -6409,8 +6568,9 @@ function App() {
                                 bounds: mainEventMapBounds,
                                 startPolygons: summaryMapStartPolygons,
                                 highlightPlayerID: mainGameHoverPlayerID,
+                                maxHeight: `${summaryMapPx}px`,
+                                onBaseHover: hoverSummaryBase,
                               })}
-                              <span className="workflow-map-thumb-btn-hover-label" aria-hidden="true">{t('game.tabs.events')}</span>
                             </div>
                           </button>
                         ) : (
@@ -6476,6 +6636,16 @@ function App() {
                           </div>
                         )}
                       </div>
+                      {summaryShowsClip ? (
+                        <SummaryClip
+                          replayId={mainGame.replay_id}
+                          event={mainGameWhyEvent}
+                          mapWidth={mainGame.map_width_pixels}
+                          mapHeight={mainGame.map_height_pixels}
+                          anchor={summaryMapEl}
+                          onOpen={() => showInGameEvents(mainGameWhyEvent)}
+                        />
+                      ) : null}
                     </div>
                     <div className={`workflow-player-table${mainGameShowsSkill ? ' workflow-player-table--skill' : ''}`} style={{ '--workflow-player-name-width': `${mainPlayerNameWidthCh}ch` }}>
                       <div className="wpt-head">{t('common.name')}</div>
@@ -6594,7 +6764,7 @@ function App() {
                     >
                         <div className="workflow-event-map-panel" ref={setMainEventMapPanelEl}>
                           <div className="workflow-event-stage">
-                          {mainMapVisualAvailable && selectedMainGameEvent?.engine && mainGame?.map_width_pixels ? (
+                          {mainMapVisualAvailable && (selectedMainGameEvent?.engine || Number.isFinite(mainFreeSecond)) && mainGame?.map_width_pixels ? (
                             <EngineSnapshotMap
                               replayId={mainGame.replay_id}
                               event={selectedMainGameEvent}
@@ -6610,17 +6780,33 @@ function App() {
                               title={stageTitle}
                               titleText={stageTitleText}
                               centerTitle={stageTitleCentered}
-                              progress={stageProgress != null ? <GameProgress progress={stageProgress} /> : null}
+                              progress={stageProgress != null ? <GameProgress progress={stageProgress} duration={Number(mainGame?.duration_seconds) || 0} onSeek={featureFlags?.hd_clips ? enterMainFree : undefined} /> : null}
                               hdClips={Boolean(featureFlags?.hd_clips)}
+                              screen={mainEngineEventSeconds.length > 0}
+                              onClipSecond={setMainClipSecond}
+                              onClipCameras={setMainClipCameras}
+                              freeSecond={mainFreeSecond}
+                              freeFocus={mainFreeFocus}
+                              onFree={featureFlags?.hd_clips ? enterMainFree : undefined}
+                              durationSeconds={Number(mainGame?.duration_seconds) || 0}
+                              maxHeight={mainEngineEventSeconds.length > 0 ? '100cqh' : `100vh - ${EVENT_TIMELINE_PX}px`}
+                              loop={!mainMomentsOpen}
+                              paused={mainPaused}
+                              muted={mainMuted}
+                              onClipEnd={advanceMainEvent}
+                              nextEvent={mainAutoplay ? mainNextStopEvent : null}
                             />
                           ) : mainMapVisualAvailable ? (
-                            <>
+                            <div
+                              className={mainEngineEventSeconds.length > 0 ? 'engine-snapshot-screen' : 'workflow-event-plain-screen'}
+                              style={mainEngineEventSeconds.length > 0 ? { '--screen-backdrop': `url("${mainMapVisualURL}")` } : undefined}
+                            >
                               <GameMap
                                 className={`workflow-event-map-frame${selectedEventAnimCategory ? ` workflow-anim-${selectedEventAnimCategory}` : ''}`}
                                 mapUrl={mainMapVisualURL}
                                 mapWidth={mainGame.map_width_pixels}
                                 mapHeight={mainGame.map_height_pixels}
-                                maxHeight="100vh"
+                                maxHeight={mainEngineEventSeconds.length > 0 ? '100cqh' : `100vh - ${EVENT_TIMELINE_PX}px`}
                                 alt={t('events.mapAlt', { map: mainGame.map_name })}
                               >
                                 {selectedMainGameEvent ? (
@@ -6962,7 +7148,8 @@ function App() {
                                   </div>
                                 ) : null}
                               </GameMap>
-                            </>
+                              {stageProgress != null ? <GameProgress progress={stageProgress} duration={Number(mainGame?.duration_seconds) || 0} onSeek={featureFlags?.hd_clips && mainEngineEventSeconds.length > 0 ? enterMainFree : undefined} /> : null}
+                            </div>
                           ) : (
                             <div className="workflow-map-summary-fallback">
                               {t('events.mapUnavailable')}
@@ -6970,12 +7157,29 @@ function App() {
                             </div>
                           )}
                           </div>
-                          {stageTitle && !(mainMapVisualAvailable && selectedMainGameEvent?.engine && mainGame?.map_width_pixels) ? (
-                            <div className={`workflow-event-stage-title${stageTitleCentered ? ' workflow-event-stage-title--center' : ''}`}>{stageTitle}</div>
+                          {stageTitle && !Number.isFinite(mainFreeSecond) && !(mainMapVisualAvailable && selectedMainGameEvent?.engine && mainGame?.map_width_pixels) ? (
+                            <div className={stageTitleCentered ? 'workflow-event-stage-title workflow-event-stage-title--center' : 'engine-title engine-title--tag'}>{stageTitle}</div>
                           ) : null}
-                          {stageProgress != null && !(mainMapVisualAvailable && selectedMainGameEvent?.engine && mainGame?.map_width_pixels) ? (
-                            <GameProgress progress={stageProgress} />
-                          ) : null}
+                          <div className="event-timeline-row">
+                            {['prev', 'next'].map((dir) => (
+                              <button
+                                key={dir}
+                                type="button"
+                                className={`event-step event-step--${dir}${mainEventArrow === dir ? ' event-step--pressed' : ''}`}
+                                aria-label={t(dir === 'prev' ? 'events.previous' : 'events.next')}
+                                data-tip={t(dir === 'prev' ? 'events.previous' : 'events.next')}
+                                onClick={() => stepMainEvent(dir === 'prev' ? -1 : 1)}
+                              >
+                                <svg viewBox="0 0 12 12" aria-hidden="true"><path d={dir === 'prev' ? 'M8 2 L4 6 L8 10' : 'M4 2 L8 6 L4 10'} /></svg>
+                              </button>
+                            ))}
+                            <EventTimeline
+                              stops={mainEventStops}
+                              duration={Number(mainGame?.duration_seconds) || 0}
+                              selectedKey={selectedMainGameEventKeyResolved}
+                              onSelect={selectMainEvent}
+                            />
+                          </div>
                           {mainEventMapHover ? (
                             <div
                               className="workflow-event-map-tooltip"
@@ -6994,155 +7198,45 @@ function App() {
                             </div>
                           ) : null}
                         </div>
-                        <div className="workflow-events-column">
-                          <div className="workflow-events-filters">
-                          {mainGamePlayers.length > 0 ? (
-                            <div className="workflow-events-filter-row workflow-events-player-filters" role="group" aria-label={t('events.filterByPlayerAria')}>
-                              {mainGamePlayers.map((player) => {
-                                const enabled = mainEventsPlayerEnabledById[String(player.player_id)] !== false;
-                                return (
-                                  <button
-                                    type="button"
-                                    key={`event-filter-${player.player_id}`}
-                                    className={`workflow-events-player-chip${enabled ? '' : ' workflow-events-player-chip--off'}`}
-                                    aria-pressed={enabled}
-                                    title={enabled ? t('events.hidePlayerEvents', { name: player.name }) : t('events.showPlayerEvents', { name: player.name })}
-                                    onClick={() => setMainEventsPlayerEnabledById((prev) => ({
-                                      ...prev,
-                                      [String(player.player_id)]: !enabled,
-                                    }))}
-                                  >
-                                    <PlayerSwatch color={player.color} title={player.name} />
-                                    <span>{player.name}</span>
-                                  </button>
-                                );
-                              })}
-                              <span className="workflow-events-player-bulk">
-                                <button
-                                  type="button"
-                                  className="workflow-legend-bulk-btn"
-                                  onClick={() => setMainEventsPlayerEnabledById(
-                                    Object.fromEntries(mainGamePlayers.map((p) => [String(p.player_id), false])),
-                                  )}
-                                >
-                                  {t('common.none')}
-                                </button>
-                                <button
-                                  type="button"
-                                  className="workflow-legend-bulk-btn"
-                                  onClick={() => setMainEventsPlayerEnabledById(
-                                    Object.fromEntries(mainGamePlayers.map((p) => [String(p.player_id), true])),
-                                  )}
-                                >
-                                  {t('common.all')}
-                                </button>
-                              </span>
+                        <aside className="workflow-events-details">
+                          <div className="workflow-events-clock">
+                            <span className="workflow-events-clock-time">
+                              {formatDuration(Number.isFinite(mainClipSecond) ? mainClipSecond : (selectedMainGameEvent?.second ?? 0))}
+                            </span>
+                          </div>
+                          <MomentDetails
+                            replayId={mainGame.replay_id}
+                            event={selectedMainGameEvent}
+                            events={topicFilteredGameEvents}
+                            second={mainClipSecond}
+                            cameras={mainClipCameras}
+                            span={Number.isFinite(mainFreeSecond) ? freeDetailsWindow(mainFreeSecond, mainClipSecond, Number(mainGame?.duration_seconds) || 0) : null}
+                            players={mainMomentPlayers}
+                            alliances={mainGame.alliance_timeline}
+                            mapWidth={mainGame.map_width_pixels}
+                            mapHeight={mainGame.map_height_pixels}
+                          />
+                          {!hasTeamInfo ? (
+                            <div className="workflow-section-warning workflow-events-warning">
+                              {t('events.teamWarning', { reason: mainGame?.team_info_incomplete ? t('games.teamInfoIncomplete') : t('games.noTeamInfo') })}
                             </div>
                           ) : null}
-                          </div>
-                          <div className="workflow-events-warnings">
-                            {!hasTeamInfo ? (
-                              <div className="workflow-section-warning workflow-events-warning">
-                                {t('events.teamWarning', { reason: mainGame?.team_info_incomplete ? t('games.teamInfoIncomplete') : t('games.noTeamInfo') })}
-                              </div>
-                            ) : null}
-                            {mainEngineEventSeconds.length ? null : (
-                              <div className="workflow-section-warning workflow-events-warning">
-                                {t('events.narrativeWarning')}
-                              </div>
-                            )}
-                          </div>
-                        <div className="workflow-events">
-                          {filteredGameEvents.length > 0 ? (
-                            mainEventRows.map((row) => {
-                              if (row.kind === 'phase') {
-                                const label = t(`events.phase.${row.phase}`);
-                                if (!row.snapshot) {
-                                  return (
-                                    <div key={`hdr-${row.phase}`} className={`workflow-events-section-header workflow-events-section-header--${row.phase}`}>
-                                      {label}
-                                    </div>
-                                  );
-                                }
-                                const phaseSelected = row.key === selectedMainGameEventKeyResolved;
-                                return (
-                                  <button
-                                    key={`hdr-${row.phase}`}
-                                    type="button"
-                                    className={`workflow-events-section-header workflow-events-section-header--${row.phase} workflow-events-section-header--snapshot${phaseSelected ? ' workflow-events-section-header--selected' : ''}`}
-                                    onClick={() => setMainSelectedGameEventKey(row.key)}
-                                  >
-                                    <span className="workflow-event-row-time">{formatDuration(row.snapshot.second)}</span>
-                                    {label}
-                                  </button>
-                                );
-                              }
-                              const { event, key: eventKey } = row;
-                                const selected = eventKey === selectedMainGameEventKeyResolved;
-                                const iconEntries = gameEventRowIconEntries(event, mainEventRaceByPlayerID, markerRegistry);
-                                const castEntries = event?.attack_cast_counts && typeof event.attack_cast_counts === 'object'
-                                  ? Object.entries(event.attack_cast_counts)
-                                  : [];
-                                return (
-                                  <button
-                                    key={eventKey}
-                                    type="button"
-                                    className={`workflow-event-row ${selected ? 'workflow-event-row-selected' : ''}`}
-                                    onClick={() => setMainSelectedGameEventKey(eventKey)}
-                                  >
-                                    <span className="workflow-event-row-time">{formatDuration(event.second)}</span>
-                                    <span className="workflow-event-row-body">
-                                      {[...new Set((event?.why_roles || []).map((role) => (!mainGame?.own_copy_file_name ? 'insight.why' : role === 'you' ? 'insight.whyYours' : 'insight.whyFinal')))].map((label) => (
-                                        <span key={label} className="insight-why-label workflow-event-row-why">{t(label)}</span>
-                                      ))}
-                                      <span>{renderGameEventDescription(event, markerRegistry, mainEventRaceByPlayerID)}</span>
-                                      {eventChartView(event, mainHasMutaliskTiming) ? (
-                                        <span
-                                          role="link"
-                                          tabIndex={0}
-                                          className="workflow-event-row-chart-link"
-                                          onClick={(e) => { e.stopPropagation(); setMainTimingCategory(eventChartView(event, mainHasMutaliskTiming)); setMainGameTab('timings'); }}
-                                          onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); setMainTimingCategory(eventChartView(event, mainHasMutaliskTiming)); setMainGameTab('timings'); } }}
-                                        >
-                                          {t('events.carrier.openChart')} ↗
-                                        </span>
-                                      ) : null}
-                                      {(iconEntries.length > 0 || castEntries.length > 0) ? (
-                                        <span className="workflow-event-row-units">
-                                          {iconEntries.map((entry, idx) => (
-                                            entry.emoji ? (
-                                              <span key={`emoji-${idx}`} className="workflow-event-row-emoji" role="img" aria-label={entry.alt} title={entry.title}>
-                                                {entry.emoji}
-                                              </span>
-                                            ) : (
-                                              <img
-                                                key={`icon-${idx}`}
-                                                src={entry.src}
-                                                alt={entry.alt}
-                                                title={entry.title}
-                                                className="workflow-event-row-icon"
-                                              />
-                                            )
-                                          ))}
-                                          {castEntries.map(([spell, count]) => {
-                                            const spellName = t.server(`server.name.${slugKey(spell)}`, spell);
-                                            return (
-                                              <span key={`cast-${spell}`} className="workflow-event-row-cast-pill" title={t('events.castNearAttack', { spell: spellName, count })}>
-                                                {Number(count) > 1 ? `${count}× ` : ''}{spellName}
-                                              </span>
-                                            );
-                                          })}
-                                        </span>
-                                      ) : null}
-                                    </span>
-                                  </button>
-                                );
-                            })
-                          ) : (
-                            <div className="chart-empty">{t('events.noMatch')}</div>
+                          {mainEngineEventSeconds.length ? null : (
+                            <div className="workflow-section-warning workflow-events-warning">
+                              {t('events.narrativeWarning')}
+                            </div>
                           )}
-                        </div>
-                        </div>
+                          {mainMomentsOpen ? (
+                            <ViewerControls
+                              mode={mainManual ? 'manual' : 'events'}
+                              onMode={setMainViewMode}
+                              paused={mainPaused}
+                              onPause={toggleMainPaused}
+                              muted={mainMuted}
+                              onMute={toggleMainMuted}
+                            />
+                          ) : null}
+                        </aside>
                       </div>
                   </div>
                 )}
@@ -7240,6 +7334,7 @@ function App() {
                         show={mainTimingShow}
                         phase={mainTimingPhase}
                         onPhase={setMainTimingPhase}
+                        onMoment={mainMomentsOpen ? openMainMoment : undefined}
                       />
                     )}
                   </div>
@@ -7305,6 +7400,7 @@ function App() {
                               foeMilestones={(mainGame?.milestones || []).find((m) => m.player_id === foe?.player_id)}
                               reference={mainBuildOrderShownReference}
                               switcher={mainBuildOrderSwitch}
+                              onMoment={mainMomentsOpen ? openMainMoment : undefined}
                               map={{ replayId: selectedReplayId, mapUrl: mainMapVisualAvailable ? mainMapVisualURL : null, mapWidth: mainGame?.map_width_pixels, mapHeight: mainGame?.map_height_pixels, mapAlt: t('events.mapAlt', { map: mainGame?.map_name }) }}
                             />
                           );

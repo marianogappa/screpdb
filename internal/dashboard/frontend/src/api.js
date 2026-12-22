@@ -280,6 +280,12 @@ export const api = {
     if (!response.ok) throw new Error('Failed to get engine snapshot');
     return response.json();
   },
+  getEngineWhere: async (replayId, { playerId, subject, second }) => {
+    const params = new URLSearchParams({ player_id: String(playerId), subject: String(subject), second: String(second) });
+    const response = await fetch(`${API_BASE}/custom/games/${encodeURIComponent(replayId)}/where?${params}`);
+    if (!response.ok) return null;
+    return response.json();
+  },
   getSpriteMetrics: async (names) => {
     const response = await fetch(`${API_BASE}/custom/game-assets/sprite-metrics?names=${encodeURIComponent(names.join(','))}&v=${GAME_ASSET_ICON_RENDER_VERSION}`);
     if (!response.ok) throw new Error('Failed to get sprite metrics');

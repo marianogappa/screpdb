@@ -230,7 +230,15 @@
   "spicy.update.checking": "Checking which games were analysed by an older version…",
   "omnibar.axis.starred": "Starred",
   "labs.feature.hdClips": "Animated game events with the game's HD art",
-  "clip.play": "Play",
-  "clip.pause": "Pause",
-  "clip.seek": "Seek"
+  "details.supply": "Supply",
+  "details.army": "Army",
+  "details.unspent": "Unspent",
+  "details.blocked": "Supply blocked",
+  "details.lost": "Lost in this fight",
+  "details.winChance": "Win chance",
+  "viewer.events": "Events",
+  "viewer.manual": "Manual",
+  "viewer.pause": "Pause",
+  "viewer.play": "Play",
+  "viewer.sound": "Sound"
 }

@@ -1,7 +1,9 @@
 package macro
 
 import (
+	"cmp"
 	"math"
+	"slices"
 
 	"github.com/marianogappa/openbw-go/bwgame"
 	"github.com/marianogappa/screpdb/internal/engine"
@@ -229,4 +231,38 @@ func ArmyStartCadence(d *engine.Digest, slot int8, endSecond int) float64 {
 		}
 	}
 	return float64(n) / float64(len(started))
+}
+
+// ArmyValueAt is what a player's army cost, minerals plus gas, in the last army snapshot at or before frame.
+func ArmyValueAt(d *engine.Digest, slot int8, frame int32) int32 {
+	return ArmyCostAt(d, slot, frame).Value()
+}
+
+// ArmyCostAt is what a player's army cost in the last army snapshot at or before frame.
+func ArmyCostAt(d *engine.Digest, slot int8, frame int32) engine.Cost {
+	var c engine.Cost
+	for t, n := range ArmyUnitsAt(d, slot, frame) {
+		uc := engine.CostOf(t)
+		c.Minerals += uc.Minerals * int32(n)
+		c.Gas += uc.Gas * int32(n)
+	}
+	return c
+}
+
+// ArmyUnitsAt counts slot's army by unit type in the last army snapshot at or before frame.
+func ArmyUnitsAt(d *engine.Digest, slot int8, frame int32) map[uint16]int {
+	i, found := slices.BinarySearchFunc(d.Army, frame, func(s engine.ArmySnapshot, f int32) int { return cmp.Compare(s.Frame, f) })
+	if !found {
+		i--
+	}
+	out := map[uint16]int{}
+	if i < 0 {
+		return out
+	}
+	for _, u := range d.Army[i].Units {
+		if u.Owner == slot && !notArmy[u.Type] {
+			out[u.Type]++
+		}
+	}
+	return out
 }

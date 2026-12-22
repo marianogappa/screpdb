@@ -94,15 +94,20 @@ const LABEL_ROOM = 225;
 
 const Count = ({ n }) => (n > 1 ? <b className="bst-count">×{n}</b> : null);
 
-function Made({ x, item, tip, onHover, children }) {
+const OpenGlyph = () => <svg className="bst-open" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 2l5 3-5 3z" /></svg>;
+
+function Made({ x, item, tip, onHover, onOpen, children }) {
   const from = x(item.second);
   const to = x(item.done);
   const show = () => onHover(item);
   const hide = () => onHover(null);
+  const open = onOpen ? () => onOpen(item) : undefined;
   return (
     <>
       {to > from + 2 ? <><span className="bst-start" style={{ left: from }} /><span className="bst-build" style={{ left: from, width: to - from }} /></> : null}
-      <span className="bst-mark" style={{ left: to }} tabIndex={0} onMouseEnter={show} onMouseLeave={hide} onFocus={show} onBlur={hide}>
+      <span className={`bst-mark${open ? ' is-openable' : ''}`} style={{ left: to }} tabIndex={0} role={open ? 'link' : undefined} onClick={open}
+        onKeyDown={open ? (e) => { if (e.key === 'Enter') open(); } : undefined} onMouseEnter={show} onMouseLeave={hide} onFocus={show} onBlur={hide}>
+        {open ? <OpenGlyph /> : null}
         {children}
         {tip ? <span className="bst-tip">{tip}</span> : null}
       </span>
@@ -152,7 +157,7 @@ function Reasons({ events, x, top, race, onHover }) {
   });
 }
 
-function Step({ step, race, x, top, linked, open, onToggle, onHover }) {
+function Step({ step, race, x, top, linked, open, onToggle, onHover, onOpen }) {
   const { band } = step;
   const at = x(step.done);
   const lo = band && x(band.lo + step.build);
@@ -166,7 +171,7 @@ function Step({ step, race, x, top, linked, open, onToggle, onHover }) {
         </>
       ) : null}
       <span className="bst-pin" style={{ left: at }} />
-      <Made x={x} item={step} onHover={onHover}>
+      <Made x={x} item={step} onHover={onHover} onOpen={onOpen}>
         <span className="bst-disc"><img src={iconOf(step, YOU)} alt={step.name} /></span>
       </Made>
       <span className="bst-label" style={{ left: at + DISC_HALF + 8 }}>
@@ -179,7 +184,7 @@ function Step({ step, race, x, top, linked, open, onToggle, onHover }) {
 
 const rowsOf = (items) => Math.max(0, ...items.map((m) => m.row + 1));
 
-function Timeline({ you, foe, minor, name, race, foeName }) {
+function Timeline({ you, foe, minor, name, race, foeName, onOpenYou, onOpenFoe }) {
   const t = useT();
   const [ref, width] = useWidth();
   const [open, setOpen] = useState(() => new Set());
@@ -227,14 +232,14 @@ function Timeline({ you, foe, minor, name, race, foeName }) {
           <div className="bst-track" style={{ height: y }}>
             {placedExtras.map((m, i) => (
               <div key={i} className="bst-line bst-extra" style={{ top: m.top }}>
-                <Made x={x} item={m} tip={unitName(t, m.name)} onHover={setHover}><Pic name={m.name} color={YOU} /><Count n={m.count} /></Made>
+                <Made x={x} item={m} tip={unitName(t, m.name)} onHover={setHover} onOpen={onOpenYou}><Pic name={m.name} color={YOU} /><Count n={m.count} /></Made>
               </div>
             ))}
             {placedSteps.map(({ step, top, events }) => (
               <React.Fragment key={step.id}>
                 {events ? <div className="bst-reasons" style={{ top: top + STEP_H - 2, height: rowsOf(events) * REASON_H + 4 }} /> : null}
                 {events ? <Reasons events={events} x={x} top={top + STEP_H} race={race} onHover={setHover} /> : null}
-                <Step step={step} race={race} x={x} top={top} linked={hover?.answers === step.id} open={open.has(step.id)} onToggle={() => toggle(step.id)} onHover={setHover} />
+                <Step step={step} race={race} x={x} top={top} linked={hover?.answers === step.id} open={open.has(step.id)} onToggle={() => toggle(step.id)} onHover={setHover} onOpen={onOpenYou} />
               </React.Fragment>
             ))}
           </div>
@@ -246,7 +251,7 @@ function Timeline({ you, foe, minor, name, race, foeName }) {
                 <div className="bst-track" style={{ height: rowsOf(foeRows) * REASON_H }}>
                   {foeRows.map((s) => (
                     <div key={s.id} className={`bst-line is-foe${answering?.id === s.id || hover?.id === s.id ? ' is-linked' : ''}`} style={{ top: s.row * REASON_H }}>
-                      <Made x={x} item={s} tip={s.name} onHover={setHover}><Pic name={s.subject} research={s.kind === 'research'} /></Made>
+                      <Made x={x} item={s} tip={s.name} onHover={setHover} onOpen={onOpenFoe}><Pic name={s.subject} research={s.kind === 'research'} /></Made>
                     </div>
                   ))}
                 </div>
@@ -260,7 +265,8 @@ function Timeline({ you, foe, minor, name, race, foeName }) {
   );
 }
 
-export default function BuildStory({ title, variants, group, milestones, foe, foeGroup, foeMilestones, reference, switcher, map }) {
+// onMoment, when the game can be replayed, opens where a player made something: { playerId, subject, second }.
+export default function BuildStory({ title, variants, group, milestones, foe, foeGroup, foeMilestones, reference, switcher, map, onMoment }) {
   const t = useT();
   const you = useMemo(() => buildSteps(t, group, milestones, reference), [t, group, milestones, reference]);
   const foeSteps = useMemo(() => foeTimings(t, you, buildSteps(t, foeGroup, foeMilestones, 'pro'), milestones), [t, you, foeGroup, foeMilestones, milestones]);
@@ -274,7 +280,9 @@ export default function BuildStory({ title, variants, group, milestones, foe, fo
         </div>
         {switcher}
       </div>
-      <Timeline key={group.player_id} you={you} foe={foeSteps} minor={minor} name={group.name} race={group.race} foeName={foe?.name || ''} />
+      <Timeline key={group.player_id} you={you} foe={foeSteps} minor={minor} name={group.name} race={group.race} foeName={foe?.name || ''}
+        onOpenYou={onMoment ? (item) => onMoment({ playerId: group.player_id, subject: item.subject || item.name, second: item.done }) : undefined}
+        onOpenFoe={onMoment && foe ? (item) => onMoment({ playerId: foe.player_id, subject: item.subject || item.name, second: item.done }) : undefined} />
       <BuildMap {...map} group={group} foe={foe} steps={you} />
     </div>
   );
