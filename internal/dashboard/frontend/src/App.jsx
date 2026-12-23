@@ -125,6 +125,7 @@ import {
   saveShowFeaturedPros,
 } from './lib/dashboardStorage';
 import { useStoredSetting } from './lib/useStoredSetting';
+import { useScreenBackdrop } from './lib/screenBackdrop';
 import { formatLoadingShortWith, isLibraryLoading, stillLoadingCopyWith } from './lib/libraryProgress';
 import {
   formatDuration,
@@ -448,7 +449,7 @@ const SUMMARY_FIT_MARGIN = 12;
 const SUMMARY_CLIP_ASPECT = 4 / 3;
 
 // GameProgress is how far into the game an event is, drawn as StarCraft draws progress. A playing clip's
-// stretch of the game (loop, in seconds) shows on it at scale, its playhead moved by the clip (--clip-at).
+// stretch of the game (loop, in seconds) shows on it at scale, its playhead moved by the clip (--clip-at on its fill).
 const GameProgress = ({ progress, duration, loop, onSeek }) => {
   const at = (second) => Math.min(1, Math.max(0, second / duration)) * 100;
   const looping = loop && duration > 0;
@@ -4690,6 +4691,7 @@ function App() {
   const mainMapVisualURL = String(mainMapVisual?.url || '').trim();
   const mainMapVisualThumbURL = String(mainMapVisual?.thumbnail_url || mainMapVisualURL).trim();
   const mainMapVisualAvailable = Boolean(mainMapVisual?.available && mainMapVisualURL);
+  const mainScreenBackdrop = useScreenBackdrop(mainMapVisualAvailable && mainEngineEventSeconds.length > 0 ? mainMapVisualURL : '');
   const mainEventMapBounds = useMemo(
     () =>
       mapBoundsFromDimensions(mainGame?.map_width_pixels, mainGame?.map_height_pixels) ||
@@ -6937,7 +6939,7 @@ function App() {
                           ) : mainMapVisualAvailable ? (
                             <div
                               className={mainEngineEventSeconds.length > 0 ? 'engine-snapshot-screen' : 'workflow-event-plain-screen'}
-                              style={mainEngineEventSeconds.length > 0 ? { '--screen-backdrop': `url("${mainMapVisualURL}")` } : undefined}
+                              style={mainEngineEventSeconds.length > 0 && mainScreenBackdrop ? { '--screen-backdrop': mainScreenBackdrop } : undefined}
                             >
                               <GameMap
                                 className={`workflow-event-map-frame${selectedEventAnimCategory ? ` workflow-anim-${selectedEventAnimCategory}` : ''}`}

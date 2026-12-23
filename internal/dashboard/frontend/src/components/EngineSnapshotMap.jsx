@@ -8,6 +8,7 @@ import { baseOutline } from '../lib/baseOutline';
 import { highlightedItems } from '../lib/eventHighlight';
 import GameMap from './GameMap';
 import HdClipPlayer from './HdClipPlayer';
+import { useScreenBackdrop } from '../lib/screenBackdrop';
 import { captureView, clipWindow, fetchClip, frameAt, isFightEvent, secondAt, unloadHold, fightFocus } from '../lib/hdClip';
 import { baseView, clampView, focusView, QUIET_W, freeWindow, panView, wheelIntent, zoomView } from '../lib/freeView';
 
@@ -324,6 +325,7 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
   const [hover, setHover] = useState(null);
   const rootRef = useRef(null);
   const screenRef = useRef(null);
+  const backdrop = useScreenBackdrop(screen ? mapUrl : '');
   const [frameWidth, setFrameWidth] = useState(0);
   useEffect(() => {
     const el = rootRef.current;
@@ -487,7 +489,8 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
     },
     onFrame: (frame, frames) => {
       headFrame.current = clipClock.current.from + frame;
-      (screenRef.current || rootRef.current)?.style.setProperty('--clip-at', String(frame / Math.max(1, frames - 1)));
+      // Set on the bar alone: a custom property changed on the screen restyles everything under the clip too.
+      (screenRef.current || rootRef.current)?.querySelector('.workflow-event-progress-loop-fill')?.style.setProperty('--clip-at', String(frame / Math.max(1, frames - 1)));
       const second = Math.floor(secondAt(clipClock.current.from + frame));
       if (second !== clipClock.current.second) {
         clipClock.current.second = second;
@@ -987,7 +990,7 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
   if (!screen) return body;
   // A whole map is squarer than the zoomed views, so it sits in a screen of fixed shape over a blur of itself.
   return (
-    <div className="engine-snapshot-screen" ref={screenRef} style={{ '--screen-backdrop': `url("${mapUrl}")` }}>
+    <div className="engine-snapshot-screen" ref={screenRef} style={backdrop ? { '--screen-backdrop': backdrop } : undefined}>
       {body}
       {progressBar}
     </div>
