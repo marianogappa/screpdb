@@ -3,7 +3,7 @@
 export const FRAME_MS = 42;
 const DRAW_BYTES = 14;
 // CLIP_VERSION tells the browser's cache a clip of the same frames is now recorded differently.
-const CLIP_VERSION = '12';
+const CLIP_VERSION = '13';
 
 export const frameAt = (second) => Math.ceil((Math.max(0, second) * 1000) / FRAME_MS);
 export const secondAt = (frame) => (frame * FRAME_MS) / 1000;
@@ -72,6 +72,7 @@ export function parseClip(buf) {
 const DOT_BYTES = 5;
 const STAT_BYTES = 16;
 export const FOG_BYTES = 4;
+const CARGO_BYTES = 8;
 
 // parseUnitTracks reads what follows the camera cues (internal/dashboard appendUnitTracks): the unit types
 // seen up close, and every few frames the whole map for the minimap, the stats of the units in view and how
@@ -86,7 +87,7 @@ export function parseUnitTracks(v, at) {
   if (!has(2)) return out;
   const typeCount = v.getUint16(o, true);
   o += 2;
-  for (let i = 0; i < typeCount && has(12); i += 1) {
+  for (let i = 0; i < typeCount && has(13); i += 1) {
     const type = v.getUint16(o, true);
     const hp = v.getUint16(o + 2, true);
     const shields = v.getUint16(o + 4, true);
@@ -94,12 +95,13 @@ export function parseUnitTracks(v, at) {
     const circleY = v.getUint8(o + 7);
     const mainImage = v.getUint16(o + 8, true);
     const noKills = (v.getUint8(o + 10) & 1) !== 0;
-    const len = v.getUint8(o + 11);
-    o += 12;
+    const healthBar = v.getUint8(o + 11);
+    const len = v.getUint8(o + 12);
+    o += 13;
     if (!has(len)) return out;
     const name = new TextDecoder().decode(new Uint8Array(v.buffer, v.byteOffset + o, len));
     o += len;
-    out.unitTypes.set(type, { name, hp, shields, circle, circleY, mainImage, noKills });
+    out.unitTypes.set(type, { name, hp, shields, circle, circleY, mainImage, noKills, healthBar });
   }
   if (!has(4)) return out;
   const count = v.getUint32(o, true);
@@ -110,7 +112,7 @@ export function parseUnitTracks(v, at) {
     const stats = v.getUint16(o + 4, true);
     o += 6;
     if (!has(dots * DOT_BYTES + stats * STAT_BYTES)) return out;
-    out.tracks.push({ frame, dots: new Uint8Array(v.buffer, v.byteOffset + o, dots * DOT_BYTES), stats: new DataView(v.buffer, v.byteOffset + o + dots * DOT_BYTES, stats * STAT_BYTES), fog: null });
+    out.tracks.push({ frame, dots: new Uint8Array(v.buffer, v.byteOffset + o, dots * DOT_BYTES), stats: new DataView(v.buffer, v.byteOffset + o + dots * DOT_BYTES, stats * STAT_BYTES), fog: null, cargo: null });
     o += dots * DOT_BYTES + stats * STAT_BYTES;
   }
   for (const track of out.tracks) {
@@ -120,6 +122,14 @@ export function parseUnitTracks(v, at) {
     if (!has(n * FOG_BYTES)) break;
     track.fog = new Uint8Array(v.buffer, v.byteOffset + o, n * FOG_BYTES);
     o += n * FOG_BYTES;
+  }
+  for (const track of out.tracks) {
+    if (!has(2)) break;
+    const n = v.getUint16(o, true);
+    o += 2;
+    if (!has(n * CARGO_BYTES)) break;
+    track.cargo = new DataView(v.buffer, v.byteOffset + o, n * CARGO_BYTES);
+    o += n * CARGO_BYTES;
   }
   return out;
 }
@@ -163,6 +173,17 @@ export function statOf(track, unit) {
   return null;
 }
 
+// cargoOf is what a sample saw a unit carry (index + 1), in the order it was loaded: { type, hp, shields }.
+export function cargoOf(track, unit) {
+  const v = track?.cargo;
+  const out = [];
+  if (!v || !unit) return out;
+  for (let o = 0; o < v.byteLength; o += CARGO_BYTES) {
+    if (v.getUint16(o, true) === unit) out.push({ type: v.getUint16(o + 2, true), hp: v.getUint16(o + 4, true), shields: v.getUint16(o + 6, true) });
+  }
+  return out;
+}
+
 // parseCameraCues reads what follows a clip's sounds (internal/dashboard appendCameraCues): the players'
 // commands and where they happened (looks), the shots per patch and second (heat), what died, and which
 // player is in which slot. A clip without them has none.
@@ -202,7 +223,7 @@ export function parseCameraCues(v, at) {
 }
 
 // Modes the clip shader knows; see drawMode.
-export const MODE = { NORMAL: 0, SHADOW: 1, CLOAK: 2, HALLUCINATION: 3, GLOW: 4, WARP: 5, SELECTION: 6, FOG: 7, SKIP: -1 };
+export const MODE = { NORMAL: 0, SHADOW: 1, CLOAK: 2, HALLUCINATION: 3, GLOW: 4, WARP: 5, SELECTION: 6, FOG: 7, SOLID: 8, SKIP: -1 };
 
 // drawMode maps images.dat's draw functions to the shader's modes. Selection circles and health bars are
 // the interface's, not the game's. A remapped image (fire, Dark Swarm, Irradiate, Glave Wurm hits) has its

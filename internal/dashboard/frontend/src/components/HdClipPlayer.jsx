@@ -192,7 +192,14 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
         const type = stat ? clip.unitTypes?.get(stat.type) : null;
         if (!type) return null;
         loadArt(type.circle);
-        return { unit, circle: type.circle, circleY: type.circleY, mainImage: type.mainImage };
+        const share = (value, most) => (most > 0 ? Math.max(0, Math.min(1, value / most)) : 0);
+        const bars = type.healthBar ? {
+          width: type.healthBar,
+          hp: share(stat.hp, type.hp),
+          shields: type.shields > 0 ? share(stat.shields, type.shields) : null,
+          energy: stat.maxEnergy > 0 ? share(stat.energy, stat.maxEnergy) : null,
+        } : null;
+        return { unit, circle: type.circle, circleY: type.circleY, mainImage: type.mainImage, bars };
       };
       const publish = () => {
         const s = stageRef.current;

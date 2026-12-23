@@ -127,3 +127,32 @@ func TestFogChanges(t *testing.T) {
 		t.Fatalf("later samples list only what changed: %+v, want %+v", changed, want)
 	}
 }
+
+func TestTrackSampleCargo(t *testing.T) {
+	st := &bwgame.State{UnitsContainer: bwgame.NewObjectContainer[bwgame.Unit, *bwgame.Unit](16, 16)}
+	alive := &bwgame.OrderTypeT{ID: bwgame.OrdersNothing}
+	dying := &bwgame.OrderTypeT{ID: bwgame.OrdersDie}
+	shuttleType := &bwgame.UnitTypeT{ID: bwgame.UnitTypesProtossShuttle}
+	zealotType := &bwgame.UnitTypeT{ID: bwgame.UnitTypesProtossZealot, HasShield: true, ShieldPoints: 60}
+	zealotType.Hitpoints.RawValue = 100 << 8
+	load := func(index uint, gen uint32, order *bwgame.OrderTypeT, state int32) bwgame.UnitID {
+		u := st.UnitsContainer.Get(index-1, false)
+		u.UnitType, u.UnitIDGeneration, u.OrderType, u.OrderState = zealotType, gen, order, state
+		u.Hp.RawValue, u.ShieldPoints.RawValue = 40<<8, 20<<8
+		u.Sprite = &bwgame.Sprite{SpriteType: &bwgame.SpriteTypeT{HealthBarSize: 22}}
+		return bwgame.NewUnitID(index, gen)
+	}
+	shuttle := trackUnit(st, 0, 2, shuttleType, 100, 100)
+	shuttle.LoadedUnits[0] = load(5, 3, alive, 0)
+	shuttle.LoadedUnits[1] = bwgame.NewUnitID(5, 4)
+	shuttle.LoadedUnits[3] = load(6, 1, dying, 1)
+	limits := map[uint16]TypeLimits{}
+	tr := trackSample(st, 0, image.Rect(0, 0, 640, 480), limits)
+	want := []Cargo{{Transport: 3, Type: uint16(bwgame.UnitTypesProtossZealot), HP: 40, Shields: 20}}
+	if !slices.Equal(tr.Cargo, want) {
+		t.Fatalf("cargo %+v, want %+v (a stale generation or a dead unit is gone)", tr.Cargo, want)
+	}
+	if l := limits[uint16(bwgame.UnitTypesProtossZealot)]; l.HP != 100 || l.Shields != 60 || l.HealthBar != 22 {
+		t.Fatalf("a carried unit's limits are noted: %+v", l)
+	}
+}

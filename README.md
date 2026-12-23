@@ -300,11 +300,11 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 <summary>Older I/O safety audit entries (click to expand, five most recent)</summary>
 
 ```
+2026-12-23  OK. Replay Viewer health bars and transport cargo: clips carry each unit type's health bar width and what the units in view carry, read from the engine state already in memory; no new reads, writes, paths or network calls.
 2026-12-23  OK. Highlight review round 4: cloak and elevator clips pick their units and start from the engine digest already in memory, drops name the town hall they killed, and the review queue scrolls the screen into view; no new I/O.
 2026-12-23  OK. Frontend only: a Replay Viewer clip waits for the exact engine snapshot of its moment, which carries the creep, before it plays; no new reads, writes, paths or network calls.
 2026-12-22  OK. Highlight detectors only: chained recalls, many Irradiates at once, Reaver drop and cloak and Muta faceoff fixes read the engine digest already in memory; no new I/O.
 2026-12-22  OK. Highlight clip camera and timing, round 2: per kind clip windows and framing in the frontend, the recall, Eraser and Broodlings camera subjects, the Mutalisk flock lead and a building rush's clip span (to its last kill) are read from the engine digest already in memory; the Eraser records its irradiated Vessels as members. No new reads, writes, paths or network calls.
-2026-12-22  OK. Frontend only: the Replay Viewer screen's blurred backdrop is made once in the browser from the map image already served, and the clip playhead is set on the progress bar alone; no new reads, writes, paths or network calls.
 ```
 
 </details>
