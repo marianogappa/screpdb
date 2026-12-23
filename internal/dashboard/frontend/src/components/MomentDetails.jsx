@@ -3,14 +3,11 @@ import { useT } from '../lib/i18nContext';
 import { slugKey } from '../lib/i18n';
 import { getResourceIcon, getUnitIcon } from '../lib/gameAssets';
 import { momentQuery, momentSecondOf } from '../lib/momentQuery';
-import { isFightEvent } from '../lib/hdClip';
 import { teamsAt } from '../lib/teamsAt';
 
 const SUPPLY_UNIT = { terran: 'Supply Depot', protoss: 'Pylon', zerg: 'Overlord' };
 const RACE_WORKER = { terran: 'SCV', protoss: 'Probe', zerg: 'Drone' };
 // Before this second a win chance mostly restates the openers, so it waits for a first fight.
-const EARLY_SECOND = 600;
-const CLOSE_CALL = 0.1;
 // A lone big bank fills its side of the bar up to here, short of the middle, as there is nothing to compare.
 const LONE_BANK_SHARE = 45;
 
@@ -40,22 +37,6 @@ function Units({ units }) {
         );
       })}
     </>
-  );
-}
-
-// SplitBar shares one bar between the players by value, so the bigger share reads as the one ahead.
-function SplitBar({ parts }) {
-  const total = parts.reduce((sum, p) => sum + Math.max(0, p.value), 0);
-  return (
-    <span className="moment-split">
-      {parts.map((p) => (
-        <span
-          key={p.id}
-          className="moment-split-part"
-          style={{ flexGrow: total > 0 ? Math.max(0, p.value) / total : 1, background: p.color }}
-        />
-      ))}
-    </span>
   );
 }
 
@@ -135,7 +116,7 @@ function BankBar({ resource, rows }) {
 // MomentDetails is what the players have while the screen plays: supply, the chance to win a 1v1 once it
 // says something, the armies, banks grown too big, and what each side has lost in the fight so far. It
 // follows second, the second the loop is at, or shows the event's own moment while there is no loop.
-export default function MomentDetails({ replayId, event, events, second, cameras, span, players, alliances, mapWidth, mapHeight }) {
+export default function MomentDetails({ replayId, event, second, cameras, span, players, alliances, mapWidth, mapHeight }) {
   const t = useT();
   let query = event ? momentQuery(event, Number(mapWidth) || 0, Number(mapHeight) || 0) : '';
   if (span) query = new URLSearchParams({ from: String(span.from), to: String(span.to) }).toString();
@@ -184,8 +165,6 @@ export default function MomentDetails({ replayId, event, events, second, cameras
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .map(([unit, count]) => ({ unit, count })));
   const lost = rows.filter((p) => losses.get(p.player_id)?.value > 0);
-  const fought = (events || []).some((e) => isFightEvent(e) && Number(e.second) <= at);
-  const showWin = now?.win != null && Math.abs(now.win - 0.5) >= CLOSE_CALL && (at >= EARLY_SECOND || fought);
   const banks = ['minerals', 'gas'].filter((r) => rows.some((p) => p[`${r}_over`]));
   return (
     <div className="moment moment--duel">
@@ -209,12 +188,6 @@ export default function MomentDetails({ replayId, event, events, second, cameras
           );
         })}
       </div>
-      {showWin ? (
-        <section className="moment-section">
-          <h4 className="moment-heading">{t('details.winChance')}</h4>
-          <SplitBar parts={[{ id: rows[0].player_id, value: now.win, color: color(rows[0].player_id) }, { id: rows[1].player_id, value: 1 - now.win, color: color(rows[1].player_id) }]} />
-        </section>
-      ) : null}
       {!lost.length && rows.some((p) => p.army?.length) ? (
         <section className="moment-section">
           <h4 className="moment-heading">{t('details.army')}</h4>

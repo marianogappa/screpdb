@@ -7688,6 +7688,14 @@ h2 .featured-badge { font-size: 0.42em; vertical-align: middle; margin-left: 10p
   height: 100%;
 }
 
+.hd-clip-dip {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+}
+
 .hd-clip-overlay {
   position: absolute;
   inset: 0;
@@ -9221,20 +9229,6 @@ button.skill-compare-marker:hover { color: #fff; }
   color: rgba(255, 255, 255, 0.5);
 }
 
-.moment-split {
-  display: flex;
-  gap: 2px;
-  height: 8px;
-  overflow: hidden;
-  border-radius: 4px;
-}
-
-.moment-split-part {
-  flex-basis: 0;
-  min-width: 2px;
-  transition: flex-grow 400ms ease;
-}
-
 .moment-army {
   display: flex;
   gap: 2px;
@@ -9461,6 +9455,7 @@ button.skill-compare-marker:hover { color: #fff; }
 .video-strip-card.is-skipped .video-strip-skip { color: #93c5fd; }
 .video-strip-move:disabled { opacity: 0.2; cursor: default; }
 .video-strip-card.is-skipped .video-strip-move { visibility: hidden; }
+.video-cut { display: flex; padding: 0 6px; }
 .video-trim { display: flex; flex-direction: column; gap: 3px; padding: 0 6px; }
 .video-trim-track { position: relative; height: 18px; border-radius: 4px; background: rgba(96,165,250,0.16); cursor: pointer; touch-action: none; }
 .video-trim-cut { position: absolute; top: 0; bottom: 0; background: rgba(8,10,16,0.72); pointer-events: none; }

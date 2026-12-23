@@ -82,23 +82,6 @@ func TestMomentsOfFlagsABankBiggerThanAMinuteOfIncomeOnlyMidGame(t *testing.T) {
 	}
 }
 
-func TestWinChanceFavoursThePlayerAheadAndStartsWithTheModel(t *testing.T) {
-	if _, ok := winChance(winVector{}, winVector{}, 30); ok {
-		t.Fatal("a chance before the model's first minute")
-	}
-	even, ok := winChance(winVector{}, winVector{}, 600)
-	if !ok || even != 0.5 {
-		t.Fatalf("even game: %v %v", even, ok)
-	}
-	ahead := winVector{featGatheredMinerals: 4000, featWorkers: 20}
-	if p, _ := winChance(ahead, winVector{}, 630); p <= 0.6 {
-		t.Fatalf("ahead in economy: %v", p)
-	}
-	if p, _ := winChance(winVector{}, ahead, 5000); p >= 0.4 {
-		t.Fatalf("behind late: %v", p)
-	}
-}
-
 func TestHandlerEngineMomentRefusesBadRequests(t *testing.T) {
 	d := &Dashboard{}
 	for url, code := range map[string]int{

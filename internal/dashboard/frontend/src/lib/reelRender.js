@@ -5,6 +5,7 @@ import { api } from '../api';
 import { fetchAnim, uploadAnim } from './hdArt';
 import { createRenderer, drawFrame, loadTerrain, unitBoxes } from './hdRender';
 import { killTallies, killsAt, overlaySpec, placeBadge } from './clipOverlay';
+import { shortPlace, shortPlan, shortSecond } from './clipShorten';
 import { FRAME_MS, cameraTrack, captureView, clipSubject, clipWindow, fetchClip, fightFocus, framedActions, lerpView, clipFraming } from './hdClip';
 import { MUSIC_DUCKED, MUSIC_LEVEL, SFX_LEVEL, loadSound, soundMix } from './hdSound';
 import { ASPECTS, CLOSEST, FPS, bitrate, clipPlace, layersAt, shapedView, titleAlpha } from './reel';
@@ -66,6 +67,7 @@ export function loadClipData(src) {
         creep: snapshot?.creep || null,
         cameras,
         narrowest,
+        plan: shortPlan(event, clip),
       };
     })());
     clipData.get(key).catch(() => clipData.delete(key));
@@ -125,6 +127,19 @@ export function createStage(width, height, { export: exporting = false } = {}) {
     dispose: () => renderer.gl.getExtension('WEBGL_lose_context')?.loseContext(),
   };
 }
+
+// itemSeconds is how long an item's clip lasts in its cut, before its trims.
+export const itemSeconds = (item) => (item.short && item.data.plan ? item.data.plan.seconds : item.data.seconds);
+
+// itemPlace is where second local of an item's trimmed clip falls: the frame, how far along, and the black of
+// a short cut's join.
+export function itemPlace(item, local) {
+  if (item.short && item.data.plan) return shortPlace(item.data.plan, item.trimIn + local);
+  return { ...clipPlace(local, item.trimIn, item.data.frames, FRAME_MS), black: 0 };
+}
+
+// itemSecond is when a clip frame plays in an item's cut, before its trims, or null when the cut skips it.
+const itemSecond = (item, frame) => (item.short && item.data.plan ? shortSecond(item.data.plan, frame) : (frame * FRAME_MS) / 1000);
 
 const shapeOf = (stage) => (stage.height > stage.width ? 'portrait' : 'landscape');
 
@@ -310,7 +325,7 @@ export function drawReel(stage, items, line, t, opts) {
     const item = items[layer.index];
     const ground = item?.data && stage.ground(item.data);
     if (ground === undefined) continue;
-    const { frame, along } = clipPlace(layer.local, item.trimIn, item.data.frames, FRAME_MS);
+    const { frame, along, black } = itemPlace(item, layer.local);
     const camera = cameraOf(item, frame, along, opts.titles, shape);
     drawFrame(stage.renderer, item.data.clip, frame, along, camera, stage.art, ground);
     ctx.save();
@@ -324,6 +339,10 @@ export function drawReel(stage, items, line, t, opts) {
     ctx.drawImage(glCanvas, x, 0);
     ctx.restore();
     if (opts.overlays) drawBadges(stage, item, frame, camera, layer.alpha * (1 - layer.black), x, opts.titles && Boolean(item.title));
+    if (black > 0) {
+      ctx.fillStyle = `rgba(0, 0, 0, ${Math.min(1, black * layer.alpha)})`;
+      ctx.fillRect(x, 0, width, height);
+    }
     if (opts.titles) drawTitle(stage, item.title, layer.alpha * titleAlpha(layer.local, line.durations[layer.index]) * (1 - layer.black));
     if (layer.black > 0) {
       ctx.fillStyle = `rgba(0, 0, 0, ${Math.min(1, layer.black)})`;
@@ -442,7 +461,9 @@ async function gatherSounds(items, line) {
   const plays = [];
   items.forEach((item, index) => {
     for (const s of item.data.clip.sounds || []) {
-      const local = (s.frame * FRAME_MS) / 1000 - item.trimIn;
+      const second = itemSecond(item, s.frame);
+      if (second == null) continue;
+      const local = second - item.trimIn;
       if (local < 0 || local >= line.durations[index]) continue;
       plays.push({ s, item, index, at: line.starts[index] + local });
     }

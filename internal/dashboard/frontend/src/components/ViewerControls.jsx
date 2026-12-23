@@ -56,7 +56,7 @@ function KeyTip({ text, rows = [] }) {
 // player's own), or the reader's own camera over the game as it plays on; pausing; the game's sound and
 // music, off until asked for; and, in Auto-cam, whose eyes it sees through. The views light up whenever V
 // picks one, so the key teaches itself.
-export default function ViewerControls({ mode, onMode, pov, povs = [], onPov, keyLit = false, paused, onPause, muted, onMute, music = false, onMusic, review = null }) {
+export default function ViewerControls({ mode, onMode, pov, povs = [], onPov, keyLit = false, paused, onPause, muted, onMute, music = false, onMusic, short = false, onShort, review = null }) {
   const t = useT();
   return (
     <div className="viewer-controls">
@@ -85,6 +85,13 @@ export default function ViewerControls({ mode, onMode, pov, povs = [], onPov, ke
             <circle cx="4.5" cy="12" r="1.5" />
             <circle cx="11.5" cy="10.5" r="1.5" />
             {music ? null : <path d="M2.5 2.5l11 11" />}
+          </Icon>
+        </button>
+      ) : null}
+      {onShort && mode === 'events' ? (
+        <button type="button" className={`viewer-button viewer-short${short ? ' is-on' : ''}`} aria-pressed={short} aria-label={t('viewer.short')} data-tip={t('viewer.shortTip')} onClick={onShort}>
+          <Icon>
+            <path d="M2.5 4l4 4-4 4M8.5 4l4 4-4 4" />
           </Icon>
         </button>
       ) : null}

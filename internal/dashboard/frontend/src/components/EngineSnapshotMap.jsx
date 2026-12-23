@@ -321,7 +321,7 @@ export function eventRegion(event, width, height, hdClips) {
 // bar with a wrench while it is being built), every unit at its real size and place. It opens zoomed to the event.
 // eventSeconds are the snapshot seconds of every event of this game: the first exact request computes
 // them all in one engine pass, so moving between events afterwards is instant.
-export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUrl, mapWidth, mapHeight, colorByPlayerId, nameByPlayerId, teamColorByPlayerId, leaveMarker, mapAlt, title, centerTitle, progress, overlay, maxHeight = '100vh', screen = false, onClipSecond, onClipCameras, freeSecond = null, freeFocus = null, onFree, durationSeconds = 0, frameClassName = '', fallbackSnapshot = null, onSnapshot, hdClips = false, loop = true, paused = false, muted = true, onClipEnd, nextEvent = null, autoCam = null, autoZoom = 1, onAutoZoom, stage = null, selectedUnit = 0, onSelectUnit }) {
+export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUrl, mapWidth, mapHeight, colorByPlayerId, nameByPlayerId, teamColorByPlayerId, leaveMarker, mapAlt, title, centerTitle, progress, overlay, maxHeight = '100vh', screen = false, onClipSecond, onClipCameras, freeSecond = null, freeFocus = null, onFree, durationSeconds = 0, frameClassName = '', fallbackSnapshot = null, onSnapshot, hdClips = false, loop = true, paused = false, muted = true, onClipEnd, nextEvent = null, autoCam = null, autoZoom = 1, onAutoZoom, stage = null, selectedUnit = 0, onSelectUnit, shortClip = false }) {
   const t = useT();
   const [hover, setHover] = useState(null);
   const rootRef = useRef(null);
@@ -701,6 +701,7 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
     focus: free ? null : fightFocus(event) || region,
     subject: free ? '' : clipSubject(event),
     overlay: free ? null : overlaySpec(event),
+    short: free || !shortClip ? null : event,
     framing: free ? null : clipFraming(event),
     titleRoom: tagged && !free ? TITLE_ROOM_SHARE : 0,
     follow: !free && isFightEvent(event),

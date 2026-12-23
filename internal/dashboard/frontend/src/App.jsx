@@ -5918,6 +5918,7 @@ function App() {
   useEffect(() => { setMainSelectedUnit(0); }, [mainGame?.replay_id]);
   const clearMainSelectedUnit = useCallback(() => setMainSelectedUnit(0), []);
   const [mainMusic, setMainMusic] = useState(false);
+  const [mainShort, setMainShort] = useState(false);
   const toggleMainMusic = useCallback(() => {
     unlockAudio();
     setMainMusic((m) => !m);
@@ -7024,6 +7025,7 @@ function App() {
                               loop={!mainMomentsOpen || reviewingPlay}
                               paused={mainPaused}
                               muted={mainMuted}
+                              shortClip={mainShort && mainViewMode === 'events'}
                               onClipEnd={advanceMainEvent}
                               nextEvent={mainAutoplay ? mainNextStopEvent : null}
                               autoCam={mainAutoCam}
@@ -7471,7 +7473,6 @@ function App() {
                           <MomentDetails
                             replayId={mainGame.replay_id}
                             event={selectedMainGameEvent}
-                            events={topicFilteredGameEvents}
                             second={mainClipSecond}
                             cameras={mainClipCameras}
                             span={Number.isFinite(mainFreeSecond) ? freeDetailsWindow(mainFreeSecond, mainClipSecond, Number(mainGame?.duration_seconds) || 0) : null}
@@ -7523,6 +7524,8 @@ function App() {
                                   onMute={toggleMainMuted}
                                   music={mainMusic}
                                   onMusic={toggleMainMusic}
+                                  short={mainShort}
+                                  onShort={() => setMainShort((v) => !v)}
                                   review={mainViewMode === 'auto' ? (
                                     <AutoCamReview
                                       autoCam={mainAutoCam}
