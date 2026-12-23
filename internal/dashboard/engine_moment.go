@@ -182,6 +182,9 @@ func overbanked(bank, minuteIncome int32) bool {
 func armyOf(units map[uint16]int) []momentUnit {
 	var out []momentUnit
 	for t, n := range units {
+		if engine.CostOf(t).Value() == 0 {
+			continue
+		}
 		out = append(out, momentUnit{Unit: unitName(t), Count: n})
 	}
 	slices.SortFunc(out, func(a, b momentUnit) int {

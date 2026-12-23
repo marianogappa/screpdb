@@ -54,8 +54,8 @@ function KeyTip({ text, rows = [] }) {
 
 // ViewerControls is how the Replay Viewer plays: event to event, an automatic camera (the Observer's, or a
 // player's own), or the reader's own camera over the game as it plays on; pausing; the game's sound and
-// music, off until asked for; and whose eyes Auto-cam sees through, one fixed button each so the row never
-// changes length. The views light up whenever V picks one, so the key teaches itself.
+// music, off until asked for; and, in Auto-cam, whose eyes it sees through. The views light up whenever V
+// picks one, so the key teaches itself.
 export default function ViewerControls({ mode, onMode, pov, povs = [], onPov, keyLit = false, paused, onPause, muted, onMute, music = false, onMusic, review = null }) {
   const t = useT();
   return (
@@ -88,7 +88,7 @@ export default function ViewerControls({ mode, onMode, pov, povs = [], onPov, ke
           </Icon>
         </button>
       ) : null}
-      {onPov ? (
+      {onPov && mode === 'auto' ? (
         <span className="viewer-povs" role="group">
           {[{ id: OBSERVER, name: t('viewer.observer') }, ...povs].map((p) => {
             const on = mode === 'auto' && pov === p.id;

@@ -244,3 +244,23 @@ func TestMaelstromIsTheSecondItLandsOnEnoughMutalisks(t *testing.T) {
 		t.Fatal("three Mutalisks are not enough")
 	}
 }
+
+func TestEraserEndsWhereTheBioJoinsIn(t *testing.T) {
+	d := tvzDigest()
+	marines := drones(612, 6, bwgame.UnitTypesTerranMarine)
+	late := drones(613, 4, bwgame.UnitTypesTerranScienceVessel)
+	for i := range marines {
+		marines[i].Unit += 30
+	}
+	for i := range late {
+		late[i].Unit += 50
+	}
+	d.Deaths = append(append(drones(605, 4, bwgame.UnitTypesTerranScienceVessel), marines...), late...)
+	slices.SortFunc(d.Deaths, func(a, b engine.Death) int { return int(a.Frame - b.Frame) })
+	d.Casts = []engine.Cast{{Frame: f(600), Owner: 1, Order: orderIrradiate, X: 300, Y: 300, CasterType: vessel, Target: 7, TargetType: vessel, TargetOwner: 1}}
+	in := DetectInsights(d, testBases, tvz)
+	i := slices.IndexFunc(in.Events, func(e Event) bool { return e.Type == InsightEraser })
+	if i < 0 || in.Events[i].Outcome.Workers != 4 {
+		t.Fatalf("eraser %+v", in.Events)
+	}
+}

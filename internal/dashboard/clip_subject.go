@@ -49,10 +49,14 @@ var subjectExtras = map[string][]uint16{
 // walking nearby that has the recalled units' types, and an Eraser's irradiated Vessels alone (its members),
 // not the casters that fly off.
 var subjectTypes = map[string][]uint16{
-	"recall":   {uint16(bwgame.UnitTypesProtossArbiter)},
-	"eraser":   {},
-	"elevator": {subjectShuttleType, uint16(bwgame.UnitTypesTerranDropship)},
+	"recall":     {uint16(bwgame.UnitTypesProtossArbiter)},
+	"eraser":     {},
+	"elevator":   {subjectShuttleType, uint16(bwgame.UnitTypesTerranDropship)},
+	"irradiates": {uint16(bwgame.UnitTypesTerranScienceVessel)},
 }
+
+// casterFollowed are events whose camera follows the casters alone, not the units they cast on.
+var casterFollowed = map[string]bool{"irradiates": true}
 
 // notSubject are units a camera must not follow even when the event names them: Spider Mines lie all over.
 var notSubject = map[uint16]bool{uint16(bwgame.UnitTypesTerranVultureSpiderMine): true}
@@ -61,6 +65,9 @@ var notSubject = map[uint16]bool{uint16(bwgame.UnitTypesTerranVultureSpiderMine)
 // names whoever owns them.
 func clipSubject(dg *engine.Digest, m moments.Event) *workflowEngineSubject {
 	s := &workflowEngineSubject{Slot: m.Actor, Units: slices.Clone(m.Members)}
+	if casterFollowed[m.Type] {
+		s.Units = nil
+	}
 	if killers := cloakKillers(dg, m); len(killers) > 0 {
 		s.Units = append(killers, s.Units...)
 		return s

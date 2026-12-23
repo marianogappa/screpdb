@@ -137,3 +137,17 @@ func TestElevatorClipsOpenOnTheFirstLoad(t *testing.T) {
 		t.Fatalf("a Dragoon far off is not the elevator: %+v", s)
 	}
 }
+
+func TestArmyListLeavesOutScannerSweeps(t *testing.T) {
+	got := armyOf(map[uint16]int{uint16(bwgame.UnitTypesSpellScannerSweep): 2, uint16(bwgame.UnitTypesTerranMarine): 12})
+	if len(got) != 1 || got[0].Count != 12 {
+		t.Fatalf("army %+v", got)
+	}
+}
+
+func TestIrradiatesClipsFollowTheVessels(t *testing.T) {
+	s := clipSubject(nil, moments.Event{Type: "irradiates", Units: []uint16{uint16(bwgame.UnitTypesTerranScienceVessel)}, Members: []uint32{900, 901}})
+	if len(s.Units) != 0 || !slices.Equal(s.Types, []uint16{uint16(bwgame.UnitTypesTerranScienceVessel)}) {
+		t.Fatalf("subject %+v", s)
+	}
+}

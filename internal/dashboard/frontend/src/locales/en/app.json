@@ -644,6 +644,7 @@
   "insight.sentence.hydraBust.darkTemplar.none": ". Dark Templar break it up at {time}: {actor} has no detection there",
   "insight.sentence.hydraBust.darkTemplar.elsewhere": ". Dark Templar break it up at {time}: {actor}'s detection is elsewhere",
   "events.sentence.devastatingDrop": "{actor} does a devastating {kind} with{count}{icon}{from} on {target} at {location}",
+  "events.sentence.devastatingDropBare": "{actor} does a devastating {kind}{from} on {target} at {location}",
   "events.dropKind.drop": "drop",
   "events.dropKind.cliff_drop": "cliff drop",
   "events.dropKind.reaver_drop": "Reaver drop",

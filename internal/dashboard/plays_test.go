@@ -18,7 +18,11 @@ func TestPlayScore(t *testing.T) {
 	}{
 		{"unknown kind", workflowGameEvent{Type: "expansion", Engine: engine}, func(s float64) bool { return s == 0 }},
 		{"not from the engine", workflowGameEvent{Type: "eraser"}, func(s float64) bool { return s == 0 }},
-		{"rare play, no outcome", workflowGameEvent{Type: "eraser", Engine: engine}, func(s float64) bool { return s == 9 }},
+		{"rare play, no outcome", workflowGameEvent{Type: "elevator", Engine: engine}, func(s float64) bool { return s == 6 }},
+		{"an eraser that killed nothing", workflowGameEvent{Type: "eraser", Engine: engine}, func(s float64) bool { return s == 0 }},
+		{"a Dark Templar drop that killed a few workers", workflowGameEvent{Type: "dt_drop", Engine: engine, Outcome: &workflowGameEventOutcome{Killed: 300}}, func(s float64) bool { return s == 0 }},
+		{"a Dark Templar drop that killed many", workflowGameEvent{Type: "dt_drop", Engine: engine, Outcome: &workflowGameEventOutcome{Killed: 1000}}, func(s float64) bool { return s > 0 }},
+		{"a recall into an empty base", workflowGameEvent{Type: "recall", UnitCount: 16, Engine: engine, Outcome: &workflowGameEventOutcome{Killed: 400}}, func(s float64) bool { return s == 0 }},
 		{"lost the trade", workflowGameEvent{Type: "drop", Engine: engine, Outcome: &workflowGameEventOutcome{Killed: 300, Lost: 400}}, func(s float64) bool { return s == 0 }},
 		{"won the trade", workflowGameEvent{Type: "drop", Engine: engine, Outcome: &workflowGameEventOutcome{Killed: 600, Lost: 100}}, func(s float64) bool { return s > 4 }},
 		{"a generic attack", workflowGameEvent{Type: "attack", Engine: engine, Outcome: &workflowGameEventOutcome{Killed: 600, Lost: 100}}, func(s float64) bool { return s == 0 }},

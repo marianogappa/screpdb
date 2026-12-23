@@ -56,10 +56,11 @@ const (
 	mineBlastSeconds = 2
 	mineBlastReach   = 5 * tile
 
-	// Irradiates are four or more enemy units irradiated within 15 s on one screen.
-	irradiatesMin     = 4
+	// Irradiates are five or more enemy units irradiated within 15 s close together: reviewers found four, or
+	// casts a screen apart, not worth watching.
+	irradiatesMin     = 5
 	irradiatesSeconds = 15
-	irradiatesReach   = 12 * tile
+	irradiatesReach   = 8 * tile
 	irradiatesKill    = 40
 
 	// A Muta faceoff is a Mutalisk fight one side wins by three to one or better, the loser losing 8 or more.

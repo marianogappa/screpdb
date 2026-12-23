@@ -215,7 +215,7 @@ export default function MomentDetails({ replayId, event, events, second, cameras
           <SplitBar parts={[{ id: rows[0].player_id, value: now.win, color: color(rows[0].player_id) }, { id: rows[1].player_id, value: 1 - now.win, color: color(rows[1].player_id) }]} />
         </section>
       ) : null}
-      {rows.some((p) => p.army?.length) ? (
+      {!lost.length && rows.some((p) => p.army?.length) ? (
         <section className="moment-section">
           <h4 className="moment-heading">{t('details.army')}</h4>
           <ArmyBar parts={rows.map((p) => ({ id: p.player_id, value: p.army_value, color: color(p.player_id), units: named(p.army) }))} />
