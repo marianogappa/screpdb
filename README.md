@@ -293,18 +293,18 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 
 <!-- IO-AUDIT:START -->
 ```
-2026-12-23  OK. Clip deaths carry the killer unit type (CLIP_VERSION 15) for mine blast totals; short cut round 4 rules and a small Zergling runby gate. Clip bytes are built in memory as before. No new I/O paths.
+2026-12-23  OK. The plays review panel moves to a column at the right edge; styles only. No new I/O paths.
 ```
 
 <details>
 <summary>Older I/O safety audit entries (click to expand, five most recent)</summary>
 
 ```
+2026-12-23  OK. Clip deaths carry the killer unit type (CLIP_VERSION 15) for mine blast totals; short cut round 4 rules and a small Zergling runby gate. Clip bytes are built in memory as before. No new I/O paths.
 2026-12-23  OK. Short cut round 3 (focus-bound kills, burst endings, final death toll look) and a play total badge in the viewer and exports; computed from clips already loaded. No new I/O paths.
 2026-12-23  OK. Short cut round 2 rules (damage budget, town hall climax, chained recall, loaded transports, Maelstrom air victims) and review rounds; computed in the browser from clips already loaded. No new I/O paths.
 2026-12-23  OK. Short drop clips open on the transports crossing into the base; a short cut review queue (?review=short) reuses the plays review store; auto-cam zooms in at most twice the usual view. No new I/O paths.
 2026-12-23  OK. Short cuts of event clips for highlight videos and the Replay Viewer, computed in the browser from the clip already loaded; a highlight now saves which cut it plays in the existing highlights file; win chance removed (its embedded model file deleted). No new I/O paths.
-2026-12-23  OK. Replay Viewer and video export overlays: kill count badges beside the units that made them, placed clear of other units, optional in exports, and the clip pass counts kills itself (the simulator never did); computed from the clip already in memory, no new I/O.
 ```
 
 </details>
