@@ -339,7 +339,9 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
   const free = Number.isFinite(freeSecond);
   const second = free ? freeSecond : (engine?.snapshot_second ?? event?.second ?? 0);
   const [fetched, setSnapshot] = useState(null);
-  const [fetchedSecond, setFetchedSecond] = useState(null);
+  // The quick snapshot comes from the digest, which has no creep: a clip waits for the exact one, or for it
+  // to fail, so it never starts on bare ground and has creep pop in under it.
+  const [groundSecond, setGroundSecond] = useState(null);
   const [unavailable, setUnavailable] = useState(false);
   const [loadingExact, setLoadingExact] = useState(false);
   const [clip, setClip] = useState(null);
@@ -368,7 +370,6 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
       .then((data) => {
         if (cancelled || exactArrived) return;
         setSnapshot(data);
-        setFetchedSecond(second);
       })
       .catch(() => { if (!cancelled) setUnavailable(true); });
     api.getEngineSnapshot(replayId, second, { exact: true, seconds: eventSeconds || [] })
@@ -376,10 +377,14 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
         if (cancelled) return;
         exactArrived = true;
         setSnapshot(data);
-        setFetchedSecond(second);
+        setGroundSecond(second);
         setLoadingExact(false);
       })
-      .catch(() => { if (!cancelled) setLoadingExact(false); });
+      .catch(() => {
+        if (cancelled) return;
+        setGroundSecond(second);
+        setLoadingExact(false);
+      });
     return () => { cancelled = true; };
   }, [replayId, second, eventSeconds]);
 
@@ -687,7 +692,7 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
   gesture.current = { free, view, second: clipClock.current.second >= 0 ? clipClock.current.second : second, width, height };
   const labelSpots = layout.labelSpots;
   // A clip waits for the creep of its moment, so it never starts on bare ground and grows creep a moment later.
-  const groundKnown = fetchedSecond === second || unavailable || lastPlayer.current?.key === spanKey;
+  const groundKnown = groundSecond === second || unavailable || lastPlayer.current?.key === spanKey;
   const player = clip && clipSpan && Boolean(view) && capture && groundKnown ? {
     replayId,
     window: clipSpan,
