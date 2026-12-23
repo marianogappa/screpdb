@@ -1,4 +1,4 @@
-import { FRAME_MS } from './hdClip.js';
+import { CARGO_BYTES, FRAME_MS } from './hdClip.js';
 import { pointInPolygon } from './labelPlacement.js';
 
 // A short clip is a highlight reel's cut of an event's clip: the moments that tell the play (how it arrives,
@@ -8,28 +8,36 @@ import { pointInPolygon } from './labelPlacement.js';
 const at = (seconds) => Math.round((seconds * 1000) / FRAME_MS);
 
 const DROPS = new Set(['drop', 'cliff_drop', 'dt_drop', 'reaver_drop', 'ht_drop', 'lurker_drop']);
+const TRANSPORTS = [11, 42, 69];
+const ARBITER = 71;
+const AIR_BIO = new Set([42, 43, 44, 45, 47, 62]);
 
-// Per kind: open, the seconds kept from the start (the play arriving); key, the seconds kept before and after
-// the event's own moment (an unload, a recall, a cast). Kinds not here play in full: their whole length is
-// the show (an elevator's hops, a flock, a face-off).
+// Per kind:
+// - open: the seconds kept from the start, when nothing says where the play arrives.
+// - arrival: the unit types whose coming tells where it arrives (a transport over the base, an Arbiter into view).
+// - key: the seconds kept before and after the event's own moment (an unload, a recall, a cast).
+// - budget: the seconds of killing shown, from its first kill on, before the cut moves on to a town hall falling
+//   or ends; without one, the killing plays until most of the damage is done.
+// - victims: the unit types whose deaths count, when the play only hits some (a Maelstrom's Mutalisks).
+// Kinds not here play in full: their whole length is the show (an elevator's hops, a flock, a face-off).
 const KINDS = {
-  drop: { open: 2.5, key: [2.5, 2.5] },
-  recall: { open: 3, key: [1.5, 2] },
-  maelstrom: { open: 0, key: [1, 1.5] },
+  drop: { open: 2.5, arrival: TRANSPORTS, key: [2.5, 2.5], budget: 4.5 },
+  recall: { open: 3, arrival: [ARBITER], key: [1, 4], budget: 4 },
+  maelstrom: { open: 0, key: [1, 1.5], victims: AIR_BIO },
   nuke: { open: 2, key: [2, 3] },
-  eraser: { open: 2, key: [1, 1] },
+  eraser: { open: 2, key: [1, 1], budget: 5 },
   undetected_cloak: { open: 2, key: [1, 1] },
-  hold_lurkers: { open: 2.5, key: [1, 1] },
-  irradiates: { open: 1.5, key: [1, 1] },
-  attack: { open: 2, key: [1, 1] },
-  worker_kills: { open: 2, key: [1, 1] },
-  overrun: { open: 2, key: [1, 1] },
-  hydra_bust: { open: 2, key: [1, 1] },
-  vulture_runby: { open: 2, key: [1, 1] },
-  zergling_runby: { open: 3, key: [1, 1] },
-  muta_arrival: { open: 2, key: [1, 1] },
-  undefended_air_harass: { open: 2, key: [1, 1] },
-  nydus_attack: { open: 2, key: [1.5, 1.5] },
+  hold_lurkers: { open: 2.5, key: [1, 1], budget: 5 },
+  irradiates: { open: 0, key: [1, 1] },
+  attack: { open: 2, key: [1, 1], budget: 6 },
+  worker_kills: { open: 2, key: [1, 1], budget: 5 },
+  overrun: { open: 2, key: [1, 1], budget: 5 },
+  hydra_bust: { open: 2, key: [1, 1], budget: 5 },
+  vulture_runby: { open: 2, key: [1, 1], budget: 4.5 },
+  zergling_runby: { open: 3, key: [1, 1], budget: 4.5 },
+  muta_arrival: { open: 2, key: [1, 1], budget: 5 },
+  undefended_air_harass: { open: 2, key: [1, 1], budget: 5 },
+  nydus_attack: { open: 2, key: [1.5, 1.5], budget: 5 },
   mine_blast: { open: 1.5, key: [1, 1] },
   broodlings: { open: 1.5, key: [1, 1] },
 };
@@ -39,76 +47,123 @@ const KILL_BEFORE = 1.6;
 const KILL_AFTER = 0.6;
 const LOSS_BEFORE = 1;
 const LOSS_AFTER = 0.5;
-// Enough damage has been shown once this share of what the play killed, by value, has died.
+// Without a budget, enough damage has been shown once this share of what the play killed, by value, has died.
 const ENOUGH = 0.7;
 const SETTLE = 1.5;
+// A town hall falling is the play's last word: shown from a little before it goes down.
+const CLIMAX_BEFORE = 2.5;
 // Gaps shorter than this play on: a dip there would be busier than the wait it saves.
 const LONGEST_KEPT_GAP = 3;
 // Not worth cutting a clip that would lose less than this.
-const LEAST_SAVED = 3;
+const LEAST_SAVED = 1.5;
 // The black at a join: it covers the cut, then fades into the next moment.
 export const DIP_OUT = 0.12;
 export const DIP_IN = 0.3;
 
 const TOWN_HALLS = new Set([106, 131, 132, 133, 154]);
-const TRANSPORTS = new Set([11, 42, 69]);
-// A drop opens on its transports crossing into the base, from a little before; the flight there is cut.
-const CROSSING_BEFORE = 1.5;
-const CROSSING_AFTER = 1;
+// A play arrives from a little before its units cross into the base it hits or, with no base, come this near
+// its point (about half a screen); the trip there is cut.
+const ARRIVAL_REACH = 480;
+const ARRIVAL_BEFORE = 1;
+const ARRIVAL_AFTER = 1.5;
+// A recall's units arrive this long after its command.
+const RECALL_DELAY = 1.4;
+const LOOK_RECALL = 4;
+
+const kindOf = (type) => KINDS[DROPS.has(type) ? 'drop' : type];
 
 // cutsShort says whether an event's kind has a short cut at all.
-export const cutsShort = (type) => Boolean(KINDS[DROPS.has(type) ? 'drop' : type]);
+export const cutsShort = (type) => Boolean(kindOf(type));
 
-// crossing is the first frame one of slot's transports is inside the base the event hits, or -1.
-function crossing(event, clip, slot) {
-  const polygon = event.base?.polygon;
-  if (!DROPS.has(event.type) || !polygon?.length || !clip.tracks?.length) return -1;
-  const transports = new Set();
-  for (const track of clip.tracks) {
-    const v = track.stats;
-    for (let o = 0; o + 16 <= v.byteLength; o += 16) {
-      if (v.getUint8(o + 4) === slot && TRANSPORTS.has(v.getUint16(o + 2, true))) transports.add(v.getUint16(o, true));
+// unitsOf is slot's units of types in the clip; with loaded, only those seen carrying units (a drop's
+// transports, not every Overlord on the map).
+function unitsOf(clip, slot, types, loaded) {
+  const carriers = new Set();
+  if (loaded) {
+    for (const track of clip.tracks || []) {
+      const v = track.cargo;
+      for (let o = 0; v && o + CARGO_BYTES <= v.byteLength; o += CARGO_BYTES) carriers.add(v.getUint16(o, true));
     }
   }
-  if (!transports.size) return -1;
+  const out = new Set();
+  for (const track of clip.tracks || []) {
+    const v = track.stats;
+    for (let o = 0; o + 16 <= v.byteLength; o += 16) {
+      const unit = v.getUint16(o, true);
+      if (v.getUint8(o + 4) === slot && types.includes(v.getUint16(o + 2, true)) && (!loaded || carriers.has(unit))) out.add(unit);
+    }
+  }
+  return out;
+}
+
+// arrival is the first frame one of slot's arriving units is inside the base the event hits (near its point
+// when it hits none), or -1.
+function arrival(event, clip, slot, types) {
+  if (!types) return -1;
+  const units = unitsOf(clip, slot, types, types === TRANSPORTS);
+  if (!units.size) return -1;
+  const polygon = event.base?.polygon?.length ? event.base.polygon : null;
+  const point = event.engine?.point || event.target_point;
+  const reach2 = ARRIVAL_REACH * ARRIVAL_REACH;
   for (let f = 0; f < clip.frames.length; f += 1) {
     for (const d of clip.frames[f]) {
-      if (transports.has(d.unit) && pointInPolygon(polygon, d.x, d.y)) return f;
+      if (!units.has(d.unit)) continue;
+      if (polygon ? pointInPolygon(polygon, d.x, d.y) : point && (d.x - point.x) ** 2 + (d.y - point.y) ** 2 <= reach2) return f;
     }
   }
   return -1;
+}
+
+// keyMoments are the frames of the event's own moment and, for a chained recall, the next recall its player
+// casts after it (the recalled Arbiter recalling again).
+function keyMoments(event, clip, slot, moment) {
+  if (event.type !== 'recall' || !event.chained) return [moment];
+  const next = (clip.looks || []).find((l) => l.kind === LOOK_RECALL && l.owner === slot && l.frame > moment);
+  return next ? [moment, next.frame + at(RECALL_DELAY)] : [moment];
 }
 
 // shortPlan is the parts of a clip (clip frames, [from, to)) a short version plays, in order, and how long it
 // lasts; null when the event's kind plays in full, nothing it killed tells where the play is, or cutting
 // would save too little.
 export function shortPlan(event, clip) {
-  const kind = KINDS[DROPS.has(event?.type) ? 'drop' : event?.type];
+  const kind = kindOf(event?.type);
   const count = clip?.frames?.length || 0;
   if (!kind || !count) return null;
   const slot = clip.slots?.get(Number(event.actor?.player_id)) ?? event.engine?.subject?.slot;
   if (slot == null) return null;
-  const kills = (clip.deaths || []).filter((d) => d.killer === slot && d.owner !== slot && d.frame < count);
-  if (!kills.length) return null;
-  const losses = (clip.deaths || []).filter((d) => d.owner === slot && d.frame < count);
-
-  const total = kills.reduce((sum, d) => sum + d.value, 0);
-  let sum = 0;
-  let enough = kills[kills.length - 1].frame;
-  for (const d of kills) {
-    sum += d.value;
-    if (sum >= ENOUGH * total) { enough = d.frame; break; }
-  }
-  for (const d of kills) if (TOWN_HALLS.has(d.type)) enough = Math.max(enough, d.frame);
-  const end = Math.min(count, enough + at(SETTLE) + 1);
-
   const moment = at(Number(event.second) || 0) - clip.from;
-  const entry = crossing(event, clip, slot);
-  const opening = entry > 0 ? [entry - at(CROSSING_BEFORE), entry + at(CROSSING_AFTER)] : [0, at(kind.open)];
-  const windows = [opening, [moment - at(kind.key[0]), moment + at(kind.key[1])]];
-  for (const d of kills) windows.push([d.frame - at(KILL_BEFORE), d.frame + at(KILL_AFTER)]);
-  for (const d of losses) windows.push([d.frame - at(LOSS_BEFORE), d.frame + at(LOSS_AFTER)]);
-  windows.push([enough - at(KILL_BEFORE), end]);
+  const kills = (clip.deaths || []).filter((d) => d.killer === slot && d.owner !== slot && d.frame < count
+    && (!kind.victims || (kind.victims.has(d.type) && d.frame >= moment)));
+  if (!kills.length) return null;
+
+  const entry = arrival(event, clip, slot, kind.arrival);
+  const opening = entry > 0 ? [entry - at(ARRIVAL_BEFORE), entry + at(ARRIVAL_AFTER)] : [0, at(kind.open)];
+  const keys = keyMoments(event, clip, slot, moment);
+  const windows = [opening, ...keys.map((k) => [k - at(kind.key[0]), k + at(kind.key[1])])];
+  let end;
+  if (kind.budget) {
+    const last = keys[keys.length - 1];
+    const first = (kills.find((d) => d.frame >= last - at(KILL_BEFORE)) || kills[0]).frame;
+    const until = first + at(kind.budget);
+    windows.push([first - at(KILL_BEFORE), until + 1]);
+    const halls = kills.filter((d) => TOWN_HALLS.has(d.type));
+    const climax = halls.length ? halls[halls.length - 1].frame : -1;
+    if (climax > until) windows.push([climax - at(CLIMAX_BEFORE), climax + at(SETTLE) + 1]);
+    end = Math.min(count, Math.max(until, climax + at(SETTLE)) + 1);
+  } else {
+    const total = kills.reduce((sum, d) => sum + d.value, 0);
+    let sum = 0;
+    let enough = kills[kills.length - 1].frame;
+    for (const d of kills) {
+      sum += d.value;
+      if (sum >= ENOUGH * total) { enough = d.frame; break; }
+    }
+    for (const d of kills) if (TOWN_HALLS.has(d.type)) enough = Math.max(enough, d.frame);
+    end = Math.min(count, enough + at(SETTLE) + 1);
+    for (const d of kills) windows.push([d.frame - at(KILL_BEFORE), d.frame + at(KILL_AFTER)]);
+    for (const d of (clip.deaths || []).filter((x) => x.owner === slot)) windows.push([d.frame - at(LOSS_BEFORE), d.frame + at(LOSS_AFTER)]);
+    windows.push([enough - at(KILL_BEFORE), end]);
+  }
 
   const segments = [];
   for (const [a, b] of windows.map(([a, b]) => [Math.max(0, a), Math.min(end, b)]).filter(([a, b]) => b > a).sort((x, y) => x[0] - y[0])) {
@@ -166,14 +221,18 @@ export function shortJump(plan, frame) {
 const SHORT_REVIEW_EACH = 3;
 
 // shortReviewQueue picks plays to judge short cuts on: a few of each kind that has one, taking turns between
-// kinds so the queue stays varied, judged afresh.
-export function shortReviewQueue(plays) {
+// kinds so the queue stays varied, judged afresh. Each round (from 1) takes the next few of each kind.
+export function shortReviewQueue(plays, round = 1) {
+  const skip = (Math.max(1, round) - 1) * SHORT_REVIEW_EACH;
+  const seen = new Map();
   const byKind = new Map();
   for (const p of plays) {
     const type = p.event?.type;
     if (!cutsShort(type)) continue;
+    seen.set(type, (seen.get(type) || 0) + 1);
+    if (seen.get(type) <= skip) continue;
     if (!byKind.has(type)) byKind.set(type, []);
-    if (byKind.get(type).length < SHORT_REVIEW_EACH) byKind.get(type).push({ ...p, key: `short:${p.key}`, verdict: undefined, note: undefined });
+    if (byKind.get(type).length < SHORT_REVIEW_EACH) byKind.get(type).push({ ...p, key: `short${round > 1 ? round : ''}:${p.key}`, verdict: undefined, note: undefined });
   }
   const out = [];
   for (let i = 0; i < SHORT_REVIEW_EACH; i += 1) {

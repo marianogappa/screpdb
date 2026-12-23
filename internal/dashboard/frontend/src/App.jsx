@@ -6074,7 +6074,7 @@ function App() {
     if (order === 'short') setMainShort(true);
     api.getPlaysReview({ order: order === 'short' ? 'kinds' : order })
       .then((all) => {
-        const queue = order === 'short' ? shortReviewQueue(all) : all;
+        const queue = order === 'short' ? shortReviewQueue(all, Number(new URLSearchParams(window.location.search).get('round')) || 1) : all;
         const after = queue.findLastIndex((q) => q.verdict) + 1;
         const index = after < queue.length ? after : Math.max(0, queue.findIndex((q) => !q.verdict));
         setPlaysReview({ order, queue, index });

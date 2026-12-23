@@ -72,7 +72,7 @@ export function parseClip(buf) {
 const DOT_BYTES = 5;
 export const STAT_BYTES = 16;
 export const FOG_BYTES = 4;
-const CARGO_BYTES = 8;
+export const CARGO_BYTES = 8;
 
 // parseUnitTracks reads what follows the camera cues (internal/dashboard appendUnitTracks): the unit types
 // seen up close, and every few frames the whole map for the minimap, the stats of the units in view and how

@@ -8,17 +8,12 @@ const clipOf = (seconds, deaths) => ({ from: at(1000), frames: new Array(at(seco
 const kill = (s, value = 100, type = 64) => ({ frame: at(s), owner: 1, killer: 2, value, type });
 const drop = { type: 'reaver_drop', second: 1010, actor: { player_id: 7 } };
 
-test('a drop keeps its arrival, the unload and the killing, and cuts the trip and the mopping up', () => {
+test('a drop keeps the unload, a few seconds of killing, and cuts the trip and the rest of the raid', () => {
   const plan = shortPlan(drop, clipOf(60, [kill(12), kill(13), kill(30), kill(31), kill(50, 50)]));
-  assert.equal(plan.segments.length, 3);
-  assert.deepEqual(plan.segments[0], [0, at(2.5)]);
-  assert.equal(plan.segments[1][0], at(10) - at(2.5));
-  assert.ok(plan.segments[1][1] >= at(13.6) && plan.segments[1][1] < at(28));
-  assert.equal(plan.segments[2][1], at(31) + at(1.5) + 1);
-  assert.ok(plan.seconds < 20);
+  assert.deepEqual(plan.segments, [[0, at(2.5)], [at(10) - at(2.5), at(12) + at(4.5) + 1]]);
 });
 
-test('a destroyed town hall is always shown, however late', () => {
+test('after its few seconds of killing, a drop jumps to its town hall falling', () => {
   const plan = shortPlan(drop, clipOf(60, [kill(12, 400), kill(13, 400), kill(45, 100, 154)]));
   assert.equal(plan.segments[plan.segments.length - 1][1], at(45) + at(1.5) + 1);
 });
@@ -50,10 +45,12 @@ test('a drop opens on its Shuttle crossing into the base, not on the flight ther
   stats.setUint8(4, 2);
   const clip = clipOf(40, [kill(25), kill(26)]);
   clip.frames = clip.frames.map((_, f) => [{ unit: 5, x: f < at(20) ? 100 : 600, y: 600 }]);
-  clip.tracks = [{ frame: 0, stats }];
+  const cargo = new DataView(new ArrayBuffer(8));
+  cargo.setUint16(0, 5, true);
+  clip.tracks = [{ frame: 0, stats, cargo }];
   const base = { polygon: [{ x: 500, y: 500 }, { x: 900, y: 500 }, { x: 900, y: 900 }, { x: 500, y: 900 }] };
   const plan = shortPlan({ ...drop, second: 1024, base }, clip);
-  assert.equal(plan.segments[0][0], at(20) - at(1.5));
+  assert.equal(plan.segments[0][0], at(20) - at(1));
 });
 
 test('the short review takes turns between kinds that have a cut', () => {
@@ -61,4 +58,20 @@ test('the short review takes turns between kinds that have a cut', () => {
   const queue = shortReviewQueue([play('reaver_drop', 1), play('reaver_drop', 2), play('elevator', 1), play('maelstrom', 1)]);
   assert.deepEqual(queue.map((q) => q.key), ['short:reaver_drop1', 'short:maelstrom1', 'short:reaver_drop2']);
   assert.equal(queue[0].verdict, undefined);
+  assert.deepEqual(shortReviewQueue([play('reaver_drop', 1), play('reaver_drop', 2), play('reaver_drop', 3), play('reaver_drop', 4)], 2).map((q) => q.key), ['short2:reaver_drop4']);
+});
+
+test('a recall keeps a few seconds after each recall, the second one included', () => {
+  const clip = clipOf(60, [kill(14), kill(15), kill(40), kill(41)]);
+  clip.looks = [{ frame: at(10), owner: 2, kind: 4 }, { frame: at(36), owner: 2, kind: 4 }, { frame: at(37), owner: 2, kind: 4 }];
+  const plan = shortPlan({ type: 'recall', second: 1010, chained: true, actor: { player_id: 7 } }, clip);
+  const kept = (s) => plan.segments.some(([a, b]) => at(s) >= a && at(s) < b);
+  assert.ok(kept(13.9) && kept(36.5) && kept(43));
+  assert.ok(!kept(20) && !kept(30));
+});
+
+test('a Maelstrom ends with the air units it caught, not the ground fight after', () => {
+  const muta = (s) => ({ ...kill(s), type: 43 });
+  const plan = shortPlan({ type: 'maelstrom', second: 1005, actor: { player_id: 7 } }, clipOf(40, [muta(7), muta(8), kill(20), kill(30)]));
+  assert.equal(plan.segments[plan.segments.length - 1][1], at(8) + at(1.5) + 1);
 });
