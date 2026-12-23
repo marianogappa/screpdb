@@ -37,7 +37,7 @@ const (
 // below which reviewers judged them not highlights.
 var playsNeedingKills = map[string]int64{
 	"maelstrom": 1, "eraser": 1, "undetected_cloak": 1, "ht_drop": 1, "reaver_drop": 1, "lurker_drop": 1, "drop": 1,
-	"cliff_drop": 1, "razed_base": 1, "dt_drop": 500, "irradiates": 900, "recall": 1000,
+	"cliff_drop": 1, "razed_base": 1, "dt_drop": 500, "irradiates": 900, "recall": 1000, "zergling_runby": 500,
 }
 
 const (

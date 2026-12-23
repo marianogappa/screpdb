@@ -23,9 +23,10 @@ const AIR_BIO = new Set([42, 43, 44, 45, 47, 62]);
 // - toll: the killing that runs on after the budget ends on a short last look, its final kills with the
 //   play's total (clipOverlay's toll badge).
 // - victims: the unit types whose deaths count, when the play only hits some (a Maelstrom's Mutalisks).
+// - killers: the unit types whose kills count, when only some are the play's (a mine blast's Spider Mines).
 // Kinds not here play in full: their whole length is the show (an elevator's hops, a flock, a face-off).
 const KINDS = {
-  drop: { open: 0, arrival: TRANSPORTS, key: [2, 2.5], budget: 4.5, climax: true, toll: true },
+  drop: { open: 0, arrival: TRANSPORTS, key: [2, 2.5], budget: 5, climax: true, toll: true },
   recall: { open: 3, arrival: [ARBITER], key: [1, 4], budget: 4, climax: true },
   maelstrom: { open: 0, key: [1, 1.5], victims: AIR_BIO },
   nuke: { open: 2, key: [2, 3] },
@@ -42,7 +43,7 @@ const KINDS = {
   muta_arrival: { open: 2, key: [1, 1], budget: 5, toll: true },
   undefended_air_harass: { open: 2, key: [1, 1], budget: 5, toll: true },
   nydus_attack: { open: 2, key: [1.5, 1.5], budget: 5, climax: true },
-  mine_blast: { open: 1.5, key: [1, 1], budget: 5 },
+  mine_blast: { open: 1.5, key: [1, 1], budget: 5, killers: [13] },
   broodlings: { open: 1.5, key: [1, 1] },
 };
 
@@ -58,6 +59,8 @@ const SETTLE = 1.5;
 const CLIMAX_BEFORE = 2.5;
 // Gaps shorter than this play on: a dip there would be busier than the wait it saves.
 const LONGEST_KEPT_GAP = 3;
+// A toll's last look is a jump of its own, unless it is nearer than this.
+const LEAST_JUMP = 1;
 // Not worth cutting a clip that would lose less than this.
 const LEAST_SAVED = 1.5;
 // The black at a join: it covers the cut, then fades into the next moment.
@@ -71,7 +74,7 @@ const FOCUS_MARGIN = 192;
 const AFTER_LAST_KILL = 2;
 // A toll's last look: from a little before the play's last kill to a little after, when it comes this much after
 // the budget.
-const TOLL_GAP = 3;
+const TOLL_GAP = 2;
 const TOLL_BEFORE = 1;
 // The crossing is shown only when it comes this soon before the event's moment; earlier, the trip is cut.
 const ARRIVAL_NEAR = 3;
@@ -153,7 +156,7 @@ export function shortPlan(event, clip) {
   const slot = clip.slots?.get(Number(event.actor?.player_id)) ?? event.engine?.subject?.slot;
   if (slot == null) return null;
   const moment = at(Number(event.second) || 0) - clip.from;
-  const kills = playKills(event, clip, slot).filter((d) => !kind.victims || (kind.victims.has(d.type) && d.frame >= moment));
+  const kills = playKills(event, clip, slot).filter((d) => (!kind.victims || (kind.victims.has(d.type) && d.frame >= moment)) && (!kind.killers || kind.killers.includes(d.killerType)));
   if (!kills.length) return null;
 
   const entry = arrival(event, clip, slot, kind.arrival);
@@ -176,7 +179,7 @@ export function shortPlan(event, clip) {
       windows.push([climax - at(CLIMAX_BEFORE), climax + at(SETTLE) + 1]);
       end = climax + at(SETTLE) + 1;
     } else if (kind.toll && lastKill > until + at(TOLL_GAP)) {
-      windows.push([lastKill - at(TOLL_BEFORE), lastKill + at(SETTLE) + 1]);
+      windows.push(Object.assign([lastKill - at(TOLL_BEFORE), lastKill + at(SETTLE) + 1], { jump: true }));
       end = lastKill + at(SETTLE) + 1;
     }
     end = Math.min(count, end);
@@ -196,9 +199,9 @@ export function shortPlan(event, clip) {
   }
 
   const segments = [];
-  for (const [a, b] of windows.map(([a, b]) => [Math.max(0, a), Math.min(end, b)]).filter(([a, b]) => b > a).sort((x, y) => x[0] - y[0])) {
+  for (const { a, b, jump } of windows.map((w) => ({ a: Math.max(0, w[0]), b: Math.min(end, w[1]), jump: w.jump })).filter((w) => w.b > w.a).sort((x, y) => x.a - y.a)) {
     const last = segments[segments.length - 1];
-    if (last && a - last[1] <= at(LONGEST_KEPT_GAP)) last[1] = Math.max(last[1], b);
+    if (last && a - last[1] <= (jump ? at(LEAST_JUMP) : at(LONGEST_KEPT_GAP))) last[1] = Math.max(last[1], b);
     else segments.push([a, b]);
   }
   const frames = segments.reduce((n, [a, b]) => n + b - a, 0);

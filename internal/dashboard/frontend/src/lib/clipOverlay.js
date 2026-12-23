@@ -5,7 +5,6 @@ import { playKills } from './clipShorten.js';
 // count (what the game shows when it is selected) says nothing about this attack.
 const KILLERS = {
   reaver_drop: [83],
-  dt_drop: [61],
   ht_drop: [67, 68],
   lurker_drop: [103],
   undetected_cloak: [61, 103],
@@ -17,14 +16,18 @@ const KILLERS = {
 
 const WORKERS = new Set([7, 41, 64]);
 const DROPS = ['drop', 'cliff_drop', 'dt_drop', 'reaver_drop', 'ht_drop', 'lurker_drop'];
+const SPIDER_MINE = 13;
 // The events whose play has one total worth a corner of the screen: the workers a raid killed, the units a
-// Queen turned into Broodlings (any victim).
+// Queen turned into Broodlings, what the Spider Mines blew up. victims and killers narrow it to those unit
+// types; null counts any.
+const RAID = { victims: WORKERS, killers: null };
 const TOLLS = {
-  ...Object.fromEntries(DROPS.map((t) => [t, WORKERS])),
-  zergling_runby: WORKERS,
-  vulture_runby: WORKERS,
-  worker_kills: WORKERS,
-  broodlings: null,
+  ...Object.fromEntries(DROPS.map((t) => [t, RAID])),
+  zergling_runby: RAID,
+  vulture_runby: RAID,
+  worker_kills: RAID,
+  broodlings: { victims: null, killers: null },
+  mine_blast: { victims: null, killers: new Set([SPIDER_MINE]) },
 };
 
 // overlaySpec is what an event's clip overlays, or null: the kills its player's units of those types make,
@@ -33,7 +36,7 @@ export function overlaySpec(event) {
   const slot = event?.engine?.subject?.slot;
   if (slot == null) return null;
   const types = KILLERS[event.type] || [];
-  const toll = event.type in TOLLS ? { victims: TOLLS[event.type], event } : null;
+  const toll = TOLLS[event.type] ? { ...TOLLS[event.type], event } : null;
   if (!types.length && !toll) return null;
   return { kind: 'kills', slot: Number(slot), types, toll };
 }
@@ -45,8 +48,11 @@ export function tollAt(clip, spec, frame) {
   if (!spec?.toll) return 0;
   const key = overlayKey(spec);
   if (clip.overlayToll?.key !== key) {
-    const victims = spec.toll.victims;
-    clip.overlayToll = { key, frames: playKills(spec.toll.event, clip, spec.slot).filter((d) => !victims || victims.has(d.type)).map((d) => d.frame) };
+    const { victims, killers } = spec.toll;
+    clip.overlayToll = {
+      key,
+      frames: playKills(spec.toll.event, clip, spec.slot).filter((d) => (!victims || victims.has(d.type)) && (!killers || killers.has(d.killerType))).map((d) => d.frame),
+    };
   }
   let n = 0;
   for (const f of clip.overlayToll.frames) if (f <= frame) n += 1;

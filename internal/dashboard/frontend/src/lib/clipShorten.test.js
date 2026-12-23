@@ -83,3 +83,9 @@ test('kills away from the event focus are not the play kills', () => {
   const plan = shortPlan(event, clipOf(40, [far, near]));
   assert.equal(plan.segments[0][1], at(13) + at(2) + 1);
 });
+
+test('a raid that kills on ends on a jump to its last kill, even a short way on', () => {
+  const plan = shortPlan(drop, clipOf(40, [kill(12), kill(13), kill(14), kill(16), kill(17.5), kill(22)]));
+  assert.equal(plan.segments.length, 2);
+  assert.equal(plan.segments[1][0], at(22) - at(1));
+});

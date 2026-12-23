@@ -325,6 +325,7 @@ type cameraDeath struct {
 	x, y          int32
 	value         int32
 	unitType      uint16
+	killerType    uint16
 }
 
 type cameraPlayer struct {
@@ -344,7 +345,7 @@ func clipDeaths(dg *engine.Digest, c *engine.Clip) []cameraDeath {
 			continue
 		}
 		if v := engine.CostOf(x.Type).Value(); v > 0 {
-			out = append(out, cameraDeath{frame: x.Frame - c.From, owner: x.Owner, killer: x.KillerOwner, x: x.X, y: x.Y, value: v, unitType: x.Type})
+			out = append(out, cameraDeath{frame: x.Frame - c.From, owner: x.Owner, killer: x.KillerOwner, x: x.X, y: x.Y, value: v, unitType: x.Type, killerType: x.KillerType})
 		}
 	}
 	return out
@@ -362,7 +363,8 @@ func clipPlayers(rec *library.Replay) []cameraPlayer {
 //
 //	u32 look count, per look: u16 frame, u8 owner slot, u8 kind, u8 group, u8 0, i16 x, y, selection x, y
 //	u32 heat count, per patch and second: u16 frame, i16 x, i16 y, u16 shots
-//	u32 death count, per death: u16 frame, u8 owner slot, i8 killer slot, i16 x, i16 y, u16 value, u16 unit type
+//	u32 death count, per death: u16 frame, u8 owner slot, i8 killer slot, i16 x, i16 y, u16 value, u16 unit type,
+//	u16 killer unit type
 //	u8 player count, per player: u8 slot, i64 player id
 func appendCameraCues(b []byte, c *engine.Clip, deaths []cameraDeath, players []cameraPlayer) []byte {
 	le := binary.LittleEndian
@@ -390,6 +392,7 @@ func appendCameraCues(b []byte, c *engine.Clip, deaths []cameraDeath, players []
 		b = le.AppendUint16(b, uint16(int16(x.y)))
 		b = le.AppendUint16(b, uint16(min(x.value, 0xffff)))
 		b = le.AppendUint16(b, x.unitType)
+		b = le.AppendUint16(b, x.killerType)
 	}
 	b = append(b, uint8(len(players)))
 	for _, p := range players {

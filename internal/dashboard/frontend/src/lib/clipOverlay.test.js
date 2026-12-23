@@ -54,3 +54,11 @@ test('a raid counts the workers it killed near its focus, a Queen every unit she
   assert.equal(tollAt({ ...clip }, overlaySpec(brood), 99), 3);
   assert.equal(overlaySpec({ ...event, type: 'elevator' }), null);
 });
+
+test('a mine blast counts only what the Spider Mines killed', async () => {
+  const { overlaySpec, tollAt } = await import('./clipOverlay.js');
+  const event = { type: 'mine_blast', engine: { subject: { slot: 2 } } };
+  const d = (frame, killerType) => ({ frame, type: 37, killer: 2, owner: 1, x: 0, y: 0, killerType });
+  const clip = { frames: new Array(50).fill([]), deaths: [d(5, 13), d(6, 13), d(7, 2)] };
+  assert.equal(tollAt(clip, overlaySpec(event), 49), 2);
+});

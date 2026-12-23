@@ -3,7 +3,7 @@
 export const FRAME_MS = 42;
 const DRAW_BYTES = 14;
 // CLIP_VERSION tells the browser's cache a clip of the same frames is now recorded differently.
-const CLIP_VERSION = '14';
+const CLIP_VERSION = '15';
 
 export const frameAt = (second) => Math.ceil((Math.max(0, second) * 1000) / FRAME_MS);
 export const secondAt = (frame) => (frame * FRAME_MS) / 1000;
@@ -209,8 +209,8 @@ export function parseCameraCues(v, at) {
   if (!has(4)) return out;
   const deathCount = v.getUint32(o, true);
   o += 4;
-  for (let i = 0; i < deathCount && has(12); i += 1, o += 12) {
-    out.deaths.push({ frame: v.getUint16(o, true), owner: v.getUint8(o + 2), killer: v.getInt8(o + 3), x: v.getInt16(o + 4, true), y: v.getInt16(o + 6, true), value: v.getUint16(o + 8, true), type: v.getUint16(o + 10, true) });
+  for (let i = 0; i < deathCount && has(14); i += 1, o += 14) {
+    out.deaths.push({ frame: v.getUint16(o, true), owner: v.getUint8(o + 2), killer: v.getInt8(o + 3), x: v.getInt16(o + 4, true), y: v.getInt16(o + 6, true), value: v.getUint16(o + 8, true), type: v.getUint16(o + 10, true), killerType: v.getUint16(o + 12, true) });
   }
   if (!has(1)) return out;
   const players = v.getUint8(o);
