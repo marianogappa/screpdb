@@ -7658,9 +7658,8 @@ h2 .featured-badge { font-size: 0.42em; vertical-align: middle; margin-left: 10p
 .engine-snapshot-screen::before {
   content: '';
   position: absolute;
-  inset: -24px;
-  background: var(--screen-backdrop) center / cover no-repeat;
-  filter: blur(18px) brightness(0.32) saturate(0.7);
+  inset: 0;
+  background: var(--screen-backdrop, none) center / cover no-repeat;
   pointer-events: none;
 }
 
@@ -7670,6 +7669,12 @@ h2 .featured-badge { font-size: 0.42em; vertical-align: middle; margin-left: 10p
 
 .engine-snapshot-screen > .engine-snapshot {
   max-height: 100%;
+}
+
+/* One rounded clip around the playing canvas is cheap; each one nested around it costs the compositor a pass a frame. */
+.workflow-event-stage:has(.engine-snapshot-screen),
+.engine-snapshot-screen .game-map {
+  border-radius: 0;
 }
 
 .hd-clip {
@@ -7685,6 +7690,15 @@ h2 .featured-badge { font-size: 0.42em; vertical-align: middle; margin-left: 10p
 
 .hd-clip--loading {
   visibility: hidden;
+}
+
+.hd-clip--fade {
+  animation: hd-clip-fade-in 450ms ease-in-out both;
+}
+
+@keyframes hd-clip-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 /* The turning point loops in the room the Summary row leaves right of the map and its column, and opens
@@ -8781,21 +8795,131 @@ button.skill-compare-marker:hover { color: #fff; }
 
 /* How the viewer plays sits at the foot of the side column. */
 .viewer-controls {
-  margin-top: auto;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  gap: 4px;
+}
+
+.viewer-controls .viewer-mode {
+  flex-basis: 100%;
+}
+
+.viewer-controls .viewer-mode-option {
+  flex: 1 1 auto;
+  padding: 4px 6px;
+  white-space: nowrap;
+}
+
+.viewer-mode.is-lit {
+  border-color: rgba(250, 204, 21, 0.6);
+}
+
+/* A control's hover card: a line on what it does, then its keys drawn as keys. It shows at once, and in the
+   right column it opens inwards: a view's card spans the row of views, a button's runs right from it. */
+.viewer-has-tip {
+  position: relative;
+}
+
+.viewer-mode {
+  position: relative;
+}
+
+.viewer-mode .viewer-has-tip {
+  position: static;
+}
+
+.viewer-tip {
+  display: none;
+  position: absolute;
+  bottom: calc(100% + 7px);
+  left: 0;
+  z-index: 200;
+  flex-direction: column;
+  gap: 6px;
+  width: max-content;
+  max-width: 260px;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 8px;
+  background: rgba(9, 10, 16, 0.97);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 0.74rem;
+  font-weight: 400;
+  line-height: 1.3;
+  text-align: left;
+  white-space: normal;
+  pointer-events: none;
+}
+
+.viewer-mode .viewer-tip {
+  right: 0;
+  width: auto;
+  max-width: none;
+}
+
+.viewer-has-tip:hover .viewer-tip,
+.viewer-has-tip:focus-visible .viewer-tip {
+  display: flex;
+}
+
+.viewer-tip-row {
+  display: flex;
+  align-items: center;
   gap: 8px;
-  padding-top: 10px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  color: rgba(226, 232, 240, 0.75);
+}
+
+.viewer-tip-keys {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.viewer-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  font-weight: 600;
+  font-size: 11px;
+}
+
+.viewer-key svg {
+  width: 12px;
+  height: 12px;
+}
+
+.viewer-side .viewer-button[data-tip]::after {
+  left: 0;
+  transform: translateY(3px);
+}
+
+.viewer-side .viewer-pov[data-tip]::after {
+  left: auto;
+  right: 0;
+}
+
+.viewer-side [data-tip]:hover::after,
+.viewer-side [data-tip]:focus-visible::after {
+  transform: translateY(0);
 }
 
 .viewer-mode {
   display: inline-flex;
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 7px;
-  overflow: hidden;
 }
+
+.viewer-mode-option:first-child { border-radius: 6px 0 0 6px; }
+.viewer-mode-option:last-child { border-radius: 0 6px 6px 0; }
 
 .viewer-mode-option {
   padding: 4px 10px;
@@ -8813,29 +8937,11 @@ button.skill-compare-marker:hover { color: #fff; }
   font-weight: 600;
 }
 
-.viewer-keys {
-  display: inline-flex;
-  gap: 2px;
-  margin-right: auto;
-}
-
-.viewer-controls kbd {
-  display: inline-block;
-  min-width: 18px;
-  padding: 1px 4px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-bottom-width: 2px;
-  border-radius: 4px;
-  font: 600 0.72rem/1.2 inherit;
-  text-align: center;
-  color: rgba(226, 232, 240, 0.75);
-}
-
 .viewer-button {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 4px 7px;
+  padding: 4px 6px;
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 7px;
   background: transparent;
@@ -8846,6 +8952,78 @@ button.skill-compare-marker:hover { color: #fff; }
 .viewer-button[aria-pressed="true"] {
   color: #facc15;
   border-color: rgba(250, 204, 21, 0.45);
+}
+
+.viewer-stage-buttons {
+  padding-top: 10px;
+}
+
+/* Whose eyes the Auto-cam sees through: the Observer's or a player's own, one fixed-width button each. */
+.viewer-povs {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.viewer-side .viewer-controls {
+  gap: 3px;
+}
+
+.viewer-side .viewer-button {
+  padding: 4px 3px;
+}
+
+.viewer-povs {
+  margin-left: auto;
+}
+
+.viewer-pov {
+  gap: 2px;
+  color: var(--pov-color, rgba(226, 232, 240, 0.85));
+}
+
+.viewer-pov.is-on,
+.viewer-pov[aria-pressed="true"] {
+  color: var(--pov-color, #facc15);
+  border-color: var(--pov-color, rgba(250, 204, 21, 0.7));
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.viewer-pov-obs {
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+/* The Auto-cam reviewer's tools: what the Observer is showing and why, and a note on it. */
+.autocam-review {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.78rem;
+  color: rgba(226, 232, 240, 0.8);
+}
+
+.autocam-review-shot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.autocam-review-note {
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 8px;
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.85);
+  color: #fff;
+  font: inherit;
+  resize: vertical;
+}
+
+.autocam-review-saved {
+  color: #86efac;
 }
 
 /* The step buttons flank the progress bar and the timeline under it, which both leave them room. */
@@ -8865,6 +9043,8 @@ button.skill-compare-marker:hover { color: #fff; }
 
 .event-timeline-row {
   position: relative;
+  background: rgba(30, 41, 59, 0.5);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 .event-step {
@@ -9189,4 +9369,272 @@ button.skill-compare-marker:hover { color: #fff; }
 .workflow-event-progress--seek {
   cursor: pointer;
   pointer-events: auto;
+}
+
+/* Star, download and reel buttons on the event stage */
+.stage-clip-actions { position: absolute; top: 10px; right: 10px; z-index: 6; display: flex; gap: 6px; }
+.stage-clip-btn { position: relative; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; padding: 0; background: rgba(16, 19, 27, 0.82); border: 1px solid rgba(255,255,255,0.22); color: rgba(255,255,255,0.85); cursor: pointer; backdrop-filter: blur(4px); }
+.stage-clip-btn:hover { background: #2a3142; color: #fff; border-color: rgba(147,197,253,0.6); }
+.stage-clip-btn:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+.stage-clip-btn.is-on { color: #fbbf24; border-color: rgba(251,191,36,0.6); }
+.stage-clip-reel { width: auto; padding: 0 10px 0 8px; border-radius: 16px; gap: 5px; }
+.stage-clip-count { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stage-clip-btn[data-tip]::after { left: auto; right: 0; bottom: auto; top: calc(100% + 7px); transform: translateY(-3px); max-width: 220px; }
+.stage-clip-btn[data-tip]:hover::after, .stage-clip-btn[data-tip]:focus-visible::after { transform: translateY(0); }
+
+/* Video export */
+.video-modal-overlay { padding: 2vh 2vw; }
+.video-modal { max-width: min(1400px, 96vw); width: 96vw; max-height: 96vh; display: flex; flex-direction: column; overflow: hidden; }
+.video-modal .modal-header { padding: 12px 18px; }
+.video-modal .modal-header h2 { font-size: 18px; }
+.video-modal-body { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; padding: 16px 18px 18px; min-height: 0; overflow: auto; }
+.video-modal-main { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.video-preview { position: relative; background: #000; border-radius: 8px; overflow: hidden; display: flex; align-items: center; justify-content: center; max-height: 62vh; }
+.video-preview--landscape { aspect-ratio: 16 / 9; width: min(100%, calc(62vh * 16 / 9)); align-self: center; }
+.video-preview--portrait { aspect-ratio: 9 / 16; height: 62vh; align-self: center; }
+.video-preview-canvas { width: 100%; height: 100%; object-fit: contain; display: block; cursor: pointer; }
+.video-preview-note { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,0.7); font-size: 14px; }
+.video-transport { display: flex; align-items: center; gap: 10px; }
+.video-play { width: 28px; height: 28px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.25); background: #232a38; color: #fff; cursor: pointer; font-size: 12px; flex: none; }
+.video-play:disabled { opacity: 0.4; cursor: default; }
+.video-scrub { flex: 1; -webkit-appearance: none; appearance: none; height: 14px; background: transparent; cursor: pointer; margin: 0; }
+.video-scrub::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: linear-gradient(#60a5fa, #60a5fa) 0 / var(--fill, 0%) 100% no-repeat, rgba(255,255,255,0.16); }
+.video-scrub::-webkit-slider-thumb { -webkit-appearance: none; width: 11px; height: 11px; margin-top: -4px; border-radius: 50%; background: #fff; border: none; box-shadow: 0 0 0 1px rgba(0,0,0,0.3); }
+.video-scrub::-moz-range-track { height: 3px; border-radius: 2px; background: rgba(255,255,255,0.16); }
+.video-scrub::-moz-range-progress { height: 3px; border-radius: 2px; background: #60a5fa; }
+.video-scrub::-moz-range-thumb { width: 11px; height: 11px; border-radius: 50%; background: #fff; border: none; }
+.video-clock { font-size: 12px; color: rgba(255,255,255,0.7); font-variant-numeric: tabular-nums; min-width: 84px; text-align: right; }
+.video-strip { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.video-strip-card { flex: none; width: 216px; display: flex; align-items: stretch; border-radius: 8px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); cursor: grab; transition: opacity 0.2s ease, border-color 0.2s ease, background 0.2s ease; }
+.video-strip-card.is-selected { border-color: rgba(96,165,250,0.8); background: rgba(96,165,250,0.1); }
+.video-strip-card.is-failed { opacity: 0.5; }
+.video-strip-card.is-skipped { opacity: 0.38; border-style: dashed; border-color: rgba(255,255,255,0.16); background: transparent; cursor: pointer; }
+.video-strip-card.is-skipped .video-strip-title { text-decoration: line-through; }
+.video-strip-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; padding: 7px 2px; }
+.video-strip-title { font-size: 12.5px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.video-strip-foot { display: flex; align-items: center; justify-content: space-between; }
+.video-strip-len { font-size: 11px; color: rgba(255,255,255,0.55); font-variant-numeric: tabular-nums; }
+.video-strip-move, .video-strip-skip { display: flex; align-items: center; justify-content: center; padding: 0; border: none; background: transparent; color: rgba(255,255,255,0.55); cursor: pointer; }
+.video-strip-move { width: 22px; flex: none; }
+.video-strip-move:first-child { border-radius: 7px 0 0 7px; }
+.video-strip-move:last-child { border-radius: 0 7px 7px 0; }
+.video-strip-skip { width: 22px; height: 22px; border-radius: 5px; }
+.video-strip-move:hover:not(:disabled), .video-strip-skip:hover:not(:disabled) { color: #fff; background: rgba(255,255,255,0.1); }
+.video-strip-skip:hover:not(:disabled) { color: #fca5a5; }
+.video-strip-card.is-skipped .video-strip-remove { color: rgba(255,255,255,0.7); }
+.video-strip-card.is-skipped:hover { opacity: 0.7; }
+.video-strip-foot .video-strip-len { margin-right: auto; }
+.video-strip-card.is-skipped .video-strip-skip { color: #93c5fd; }
+.video-strip-move:disabled { opacity: 0.2; cursor: default; }
+.video-strip-card.is-skipped .video-strip-move { visibility: hidden; }
+.video-trim { display: flex; flex-direction: column; gap: 3px; padding: 0 6px; }
+.video-trim-track { position: relative; height: 18px; border-radius: 4px; background: rgba(96,165,250,0.16); cursor: pointer; touch-action: none; }
+.video-trim-cut { position: absolute; top: 0; bottom: 0; background: rgba(8,10,16,0.72); pointer-events: none; }
+.video-trim-keep { position: absolute; top: 0; bottom: 0; border-top: 2px solid #fbbf24; border-bottom: 2px solid #fbbf24; pointer-events: none; }
+.video-trim-handle { position: absolute; top: 0; bottom: 0; width: 8px; padding: 0; border: none; background: #fbbf24; cursor: ew-resize; touch-action: none; }
+.video-trim-handle::after { content: ''; position: absolute; left: 3px; top: 5px; bottom: 5px; width: 2px; border-radius: 1px; background: rgba(0,0,0,0.45); }
+.video-trim-handle--in { margin-left: -8px; border-radius: 4px 0 0 4px; }
+.video-trim-handle--out { border-radius: 0 4px 4px 0; }
+.video-trim-handle:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.video-trim-playhead { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: #fff; box-shadow: 0 0 3px rgba(0,0,0,0.6); pointer-events: none; }
+.video-trim-legend { display: flex; justify-content: space-between; font-size: 10.5px; color: rgba(255,255,255,0.45); font-variant-numeric: tabular-nums; }
+.video-options { display: flex; flex-direction: column; gap: 16px; padding-left: 18px; border-left: 1px solid rgba(255,255,255,0.1); }
+.video-field { display: flex; flex-direction: column; gap: 6px; }
+.video-label { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: rgba(255,255,255,0.55); }
+.video-hint { font-size: 11.5px; color: rgba(255,255,255,0.55); line-height: 1.4; }
+.video-segmented { display: flex; border: 1px solid rgba(255,255,255,0.18); border-radius: 7px; overflow: hidden; }
+.video-segmented button { flex: 1; padding: 7px 8px; border: none; background: transparent; color: rgba(255,255,255,0.75); cursor: pointer; font-size: 13px; }
+.video-segmented button + button { border-left: 1px solid rgba(255,255,255,0.18); }
+.video-segmented button.is-on { background: rgba(96,165,250,0.22); color: #fff; }
+.video-check { display: flex; align-items: center; gap: 8px; color: #fff; font-size: 14px; cursor: pointer; }
+.video-check input { accent-color: #60a5fa; width: 16px; height: 16px; }
+.video-title-input, .video-select { width: 100%; padding: 7px 9px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.18); background: rgba(0,0,0,0.25); color: #fff; font-size: 13px; }
+.video-title-input:disabled { opacity: 0.5; }
+.video-actions { margin-top: auto; display: flex; flex-direction: column; gap: 8px; }
+.video-primary { align-self: flex-end; padding: 6px 16px; border-radius: 7px; border: 1px solid rgba(96,165,250,0.8); background: #2563eb; color: #fff; font-weight: 600; font-size: 13px; cursor: pointer; }
+.video-primary:hover:not(:disabled) { background: #1d4ed8; }
+.video-primary:disabled { opacity: 0.45; cursor: default; }
+.video-secondary { padding: 7px 12px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.22); background: transparent; color: rgba(255,255,255,0.85); cursor: pointer; font-size: 13px; }
+.video-secondary:hover { background: rgba(255,255,255,0.08); }
+.video-progress { height: 6px; border-radius: 3px; background: rgba(255,255,255,0.1); overflow: hidden; }
+.video-progress div { height: 100%; background: #60a5fa; transition: width 0.2s; }
+.video-error { color: #fca5a5; font-size: 12.5px; margin: 0; }
+@media (max-width: 900px) { .video-modal-body { grid-template-columns: 1fr; } }
+
+/* Pimpest Plays */
+.plays-card { display: flex; flex-direction: column; gap: 12px; }
+.plays-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.plays-note { margin: 0; color: rgba(255,255,255,0.7); font-size: 13.5px; }
+.plays-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; counter-reset: plays; }
+.plays-row { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 9px 12px; border-radius: 8px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.07); }
+.plays-row.is-on { border-color: rgba(251,191,36,0.45); background: rgba(251,191,36,0.06); }
+.plays-tick input { width: 17px; height: 17px; accent-color: #fbbf24; cursor: pointer; }
+.plays-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.plays-title { color: #fff; font-size: 14px; }
+.plays-meta { color: rgba(255,255,255,0.55); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Highlight ranking review */
+.plays-review-start { display: flex; gap: 6px; margin-left: auto; margin-right: 8px; }
+.plays-review { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 900; width: min(1100px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 10px; background: rgba(14, 17, 25, 0.96); border: 1px solid rgba(255,255,255,0.14); box-shadow: 0 10px 32px rgba(0,0,0,0.5); color: #fff; font-size: 13px; }
+.plays-review--note { flex-direction: row; align-items: center; justify-content: space-between; width: auto; }
+.plays-review-head, .plays-review-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.plays-review-pos { font-variant-numeric: tabular-nums; font-weight: 600; }
+.plays-review-step, .plays-review-close { width: 26px; height: 26px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.18); background: transparent; color: #fff; cursor: pointer; padding: 0; font-size: 15px; line-height: 1; }
+.plays-review-step:disabled { opacity: 0.3; cursor: default; }
+.plays-review-facts { display: flex; flex-wrap: wrap; gap: 4px 12px; min-width: 0; color: rgba(255,255,255,0.7); }
+.plays-review-facts b { color: #fff; }
+.plays-review-was { color: #fbbf24; }
+.plays-review-done { margin-left: auto; color: rgba(255,255,255,0.55); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.plays-review-verdict { display: flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.04); color: #fff; cursor: pointer; font-size: 13px; white-space: nowrap; }
+.plays-review-verdict:hover { background: rgba(255,255,255,0.1); }
+.plays-review-verdict kbd { font: inherit; font-size: 11px; font-weight: 700; min-width: 16px; padding: 0 4px; border-radius: 4px; background: rgba(255,255,255,0.14); text-align: center; }
+.plays-review-verdict--great { border-color: rgba(74,222,128,0.5); }
+.plays-review-verdict--not_a_highlight { border-color: rgba(248,113,113,0.45); }
+.plays-review-camera.is-on { background: rgba(251,191,36,0.2); border-color: rgba(251,191,36,0.7); }
+.plays-review-note { flex: 1; min-width: 120px; padding: 6px 9px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.18); background: rgba(0,0,0,0.3); color: #fff; font-size: 13px; }
+.app--reviewing { padding-bottom: 120px; }
+
+/* The bottom of the Replay Viewer's right column, level with the bottom of the event strip: the minimap, and
+   beside it the picked unit over the playback controls. */
+.viewer-side {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: stretch;
+  gap: 10px;
+  margin-top: auto;
+  flex-shrink: 0;
+}
+
+.viewer-side-main {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.viewer-minimap {
+  display: block;
+  align-self: end;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 4px;
+  background: #05070b;
+  cursor: crosshair;
+  touch-action: none;
+  image-rendering: pixelated;
+}
+
+/* The map's own height drives the row, not the column beside it, so the column ends where the event strip
+   does at any width. */
+@media (min-width: 1101px) {
+  .workflow-events-layout {
+    height: auto;
+    max-height: 100vh;
+  }
+
+  .workflow-events-details {
+    contain: size;
+    overflow-y: auto;
+    padding-bottom: 0;
+  }
+}
+
+/* Under a playing clip the snapshot's sprites and base outlines are hidden by it; their names and hovers
+   would describe a picture the reader no longer sees. */
+.engine-snapshot--hd .game-map-svg {
+  pointer-events: none;
+}
+
+/* Paused, the game goes grey, as StarCraft does; the picked unit's circle is in the picture and greys too. */
+.engine-snapshot--paused .game-map-svg,
+.engine-snapshot--paused .hd-clip-canvas {
+  filter: grayscale(1);
+}
+
+.viewer-unit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-sizing: border-box;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.6);
+  font-size: 12px;
+}
+
+
+
+
+.viewer-unit-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.viewer-unit-icon {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+}
+
+.viewer-unit-title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.viewer-unit-title strong {
+  font-size: 13px;
+}
+
+.viewer-unit-owner {
+  color: var(--owner, rgba(226, 232, 240, 0.75));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.viewer-unit-meter {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.viewer-unit-meter-label {
+  color: rgba(226, 232, 240, 0.65);
+}
+
+.viewer-unit-meter-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.viewer-unit-meter-bar > span {
+  display: block;
+  height: 100%;
+}
+
+.viewer-unit-meter--hp .viewer-unit-meter-bar > span { background: #22c55e; }
+.viewer-unit-meter--shields .viewer-unit-meter-bar > span { background: #60a5fa; }
+.viewer-unit-meter--energy .viewer-unit-meter-bar > span { background: #c084fc; }
+
+.viewer-unit-meter-value {
+  font-variant-numeric: tabular-nums;
+}
+
+.viewer-unit-kills {
+  display: flex;
+  justify-content: space-between;
+  color: rgba(226, 232, 240, 0.65);
+}
+
+.viewer-unit-kills strong {
+  color: #e2e8f0;
+  font-variant-numeric: tabular-nums;
 }

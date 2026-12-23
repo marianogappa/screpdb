@@ -28,9 +28,18 @@ import SummaryClip from './components/SummaryClip';
 import EventTimeline from './components/EventTimeline';
 import MomentDetails from './components/MomentDetails';
 import ViewerControls from './components/ViewerControls';
-import { clipWindow } from './lib/hdClip';
+import AutoCamReview from './components/AutoCamReview';
+import VideoExportModal from './components/VideoExportModal';
+import HighlightVideo from './components/HighlightVideo';
+import PlaysReview from './components/PlaysReview';
+import { clipSource, highlightSources, useHighlights } from './lib/highlights';
+import { eventHighlightKey, musicFor, reelTrack } from './lib/reel';
+import { clipWindow, secondAt } from './lib/hdClip';
 import { unlockAudio } from './lib/hdSound';
+import { createViewerMusic } from './lib/viewerMusic';
+import { ViewerMinimap, ViewerUnit } from './components/ViewerSide';
 import { freeDetailsWindow } from './lib/freeView';
+import { OBSERVER, createAutoCam } from './lib/autoCam';
 import { splitOpeners } from './lib/openerStops';
 import LanguageSwitcher from './components/LanguageSwitcher';
 import TimingExplorer from './components/charts/TimingExplorer';
@@ -117,6 +126,7 @@ import {
   saveShowFeaturedPros,
 } from './lib/dashboardStorage';
 import { useStoredSetting } from './lib/useStoredSetting';
+import { useScreenBackdrop } from './lib/screenBackdrop';
 import { formatLoadingShortWith, isLibraryLoading, stillLoadingCopyWith } from './lib/libraryProgress';
 import {
   formatDuration,
@@ -413,7 +423,7 @@ const playerGameSummarySignalParts = (player, gameEvents) => {
 
   const transport = { terran: 'dropship', protoss: 'shuttle', zerg: 'overlord' }[String(player?.race || '').toLowerCase()] || 'dropship';
   for (const [type, icon] of [
-    ['elevator', transport], ['eraser', 'sciencevessel'], ['defilers_irradiated', 'sciencevessel'],
+    ['elevator', transport], ['eraser', 'sciencevessel'], ['irradiates', 'sciencevessel'], ['defilers_irradiated', 'sciencevessel'],
     ['nydus_denied', 'nyduscanal'], ['lurker_contain', 'lurker'],
   ]) {
     if (playerIsActorForGameEventTypes(events, pid, [type])) {
@@ -440,7 +450,7 @@ const SUMMARY_FIT_MARGIN = 12;
 const SUMMARY_CLIP_ASPECT = 4 / 3;
 
 // GameProgress is how far into the game an event is, drawn as StarCraft draws progress. A playing clip's
-// stretch of the game (loop, in seconds) shows on it at scale, its playhead moved by the clip (--clip-at).
+// stretch of the game (loop, in seconds) shows on it at scale, its playhead moved by the clip (--clip-at on its fill).
 const GameProgress = ({ progress, duration, loop, onSeek }) => {
   const at = (second) => Math.min(1, Math.max(0, second / duration)) * 100;
   const looping = loop && duration > 0;
@@ -618,6 +628,8 @@ const INSIGHT_TYPES = new Set([
   'elevator', 'eraser', 'defilers_irradiated', 'nydus_denied', 'maelstrom',
   'undetected_cloak', 'undefended_air_harass', 'overlord_hunt', 'lurker_contain', 'overrun',
   'hydra_bust', 'vulture_runby', 'zergling_runby', 'hold_lurkers',
+  'worker_stolen', 'muta_flock', 'scourged_corsairs', 'scourged_vessels', 'irradiates',
+  'broodlings', 'mine_blast', 'muta_faceoff',
 ]);
 
 const insightUnitName = (event) => {
@@ -679,10 +691,29 @@ const insightSentence = (event, eventType, hasActor, location) => {
     }
     case 'maelstrom': {
       const killed = Number(o.killed_units || 0);
+      if (killed > 0 && event?.result === 'stormed') return { key: 'insight.sentence.maelstromStormed', params: { count, killed } };
       return killed > 0
         ? { key: 'insight.sentence.maelstrom', params: { count, killed } }
         : { key: 'insight.sentence.maelstromNoKills', params: { count } };
     }
+    case 'worker_stolen':
+      return event?.result === 'killed'
+        ? { key: 'insight.sentence.workerStolenKilled', params: {} }
+        : { key: 'insight.sentence.workerStolen', params: {} };
+    case 'muta_flock':
+      return { key: 'insight.sentence.mutaFlock', params: { count } };
+    case 'scourged_corsairs':
+      return { key: 'insight.sentence.scourgedCorsairs', params: { count } };
+    case 'scourged_vessels':
+      return { key: 'insight.sentence.scourgedVessels', params: { count } };
+    case 'irradiates':
+      return { key: 'insight.sentence.irradiates', params: { count } };
+    case 'broodlings':
+      return { key: 'insight.sentence.broodlings', params: { count } };
+    case 'mine_blast':
+      return { key: 'insight.sentence.mineBlast', params: { count } };
+    case 'muta_faceoff':
+      return { key: 'insight.sentence.mutaFaceoff', params: { count } };
     case 'hold_lurkers':
       return event?.result === 'failed'
         ? { key: 'insight.sentence.holdLurkers.failed', params: {} }
@@ -943,10 +974,11 @@ const recallCountFragment = (event) => {
 
 const recallOutcomeSuffix = (event) => {
   const hallucination = Number(event?.hallucinated) > 0 ? t('events.recall.hallucination') : '';
+  const chained = event?.chained ? t('events.recall.chained') : '';
   const workers = Number(event?.outcome?.workers) || 0;
   const razedWithWorkers = event?.result === 'razed' && workers >= RECALL_WORKERS_WORTH_NAMING;
   const key = razedWithWorkers ? 'events.recall.razedWorkers' : RECALL_RESULT_KEYS[event?.result];
-  return hallucination + (key ? t(key, { count: Number(event?.outcome?.buildings) || 0, workers }) : '');
+  return hallucination + chained + (key ? t(key, { count: Number(event?.outcome?.buildings) || 0, workers }) : '');
 };
 
 const CARRIER_SEEN_AT_ONCE = 20;
@@ -2573,6 +2605,13 @@ const findPatternEvent = (events, player, pattern) => {
     && Math.abs(Number(e?.second) - at) <= 30);
 };
 
+// urlEvent is the event a link to a game asks it to open at, as event=<type>@<second>.
+const urlEvent = () => {
+  if (typeof window === 'undefined') return null;
+  const [type, second] = String(new URLSearchParams(window.location.search).get('event') || '').split('@');
+  return type && Number.isFinite(Number(second)) ? { type, second: Number(second) } : null;
+};
+
 // pendingEventIndex finds, in a freshly opened game, the event a pill elsewhere stood for: one of its kinds,
 // counting folded parts, by the same player, nearest in time.
 const pendingEventIndex = (events, pending) => {
@@ -3133,7 +3172,7 @@ function App() {
     }
   };
 
-  const pendingGameEventRef = useRef(null);
+  const pendingGameEventRef = useRef(urlEvent());
   const openMainGame = async (replayId, options = {}) => {
     try {
       setMainGameDetailLoading(true);
@@ -3162,7 +3201,7 @@ function App() {
       const hasMutaliskTiming = Array.isArray(data?.mutalisk_timing_chart) && data.mutalisk_timing_chart.length > 0;
       const eventChart = chartOfEvent(options.initialEvent);
       if (options.initialEvent) nextTab = eventChart ? 'timings' : 'events';
-      pendingGameEventRef.current = eventChart ? null : options.initialEvent || null;
+      pendingGameEventRef.current = eventChart ? null : options.initialEvent || pendingGameEventRef.current;
       setMainGameTab(nextTab);
       setMainGameBuildOrder(nextTab === 'build-orders' ? (options.initialBuildOrder || '') : '');
       setMainSelectedGameEventKey('');
@@ -4675,6 +4714,7 @@ function App() {
   const mainMapVisualURL = String(mainMapVisual?.url || '').trim();
   const mainMapVisualThumbURL = String(mainMapVisual?.thumbnail_url || mainMapVisualURL).trim();
   const mainMapVisualAvailable = Boolean(mainMapVisual?.available && mainMapVisualURL);
+  const mainScreenBackdrop = useScreenBackdrop(mainMapVisualAvailable && mainEngineEventSeconds.length > 0 ? mainMapVisualURL : '');
   const mainEventMapBounds = useMemo(
     () =>
       mapBoundsFromDimensions(mainGame?.map_width_pixels, mainGame?.map_height_pixels) ||
@@ -5835,25 +5875,97 @@ function App() {
   const [mainPaused, setMainPaused] = useState(false);
   const [mainMuted, setMainMuted] = useState(true);
   const mainManual = Number.isFinite(mainFreeSecond);
+  // In Auto-cam the game plays on as in Manual, under a camera that moves itself: the Observer's, or a
+  // player's own (mainAutoPov is OBSERVER or that player's id). Leaving the free views leaves it.
+  const [mainAutoPov, setMainAutoPov] = useState(null);
+  const [mainAutoZoom, setMainAutoZoom] = useState(1);
+  useEffect(() => { if (!mainManual) setMainAutoPov(null); }, [mainManual]);
+  const mainViewMode = !mainManual ? 'events' : mainAutoPov != null ? 'auto' : 'manual';
+  const mainPovPlayers = useMemo(() => mainGamePlayers.map((p) => ({ id: p.player_id, name: p.name, css: playerColorToCss(p.color) })), [mainGamePlayers]);
+  const mainPlayerIdsKey = mainPovPlayers.map((p) => p.id).join(',');
+  const mainAutoCam = useMemo(
+    () => (mainAutoPov == null ? null : createAutoCam({ pov: mainAutoPov, playerIds: mainPlayerIdsKey ? mainPlayerIdsKey.split(',').map(Number) : [] })),
+    [mainAutoPov, mainPlayerIdsKey, mainGame?.replay_id],
+  );
+  const zoomMainAutoCam = useCallback((factor) => setMainAutoZoom((z) => Math.min(3, Math.max(0.5, z * factor))), []);
+  const [mainCycleLit, setMainCycleLit] = useState(false);
+  const mainCycleLitRelease = useRef(0);
+  useEffect(() => () => clearTimeout(mainCycleLitRelease.current), []);
+  const lightMainCycleKey = useCallback(() => {
+    setMainCycleLit(true);
+    clearTimeout(mainCycleLitRelease.current);
+    mainCycleLitRelease.current = setTimeout(() => setMainCycleLit(false), 700);
+  }, []);
   const toggleMainPaused = useCallback(() => setMainPaused((p) => !p), []);
   const toggleMainMuted = useCallback(() => {
     unlockAudio();
     setMainMuted((m) => !m);
   }, []);
-  // Manual plays the game on from where it is, under the reader's camera; Events goes back to the event nearest.
-  const setMainViewMode = useCallback((mode) => {
+  // The Replay Viewer's minimap and unit panel read what plays from mainStage; mainSelectedUnit is the unit
+  // picked on the map (its index + 1), for the game being watched.
+  const mainStage = useRef({});
+  const [mainSelectedUnit, setMainSelectedUnit] = useState(0);
+  useEffect(() => { setMainSelectedUnit(0); }, [mainGame?.replay_id]);
+  const clearMainSelectedUnit = useCallback(() => setMainSelectedUnit(0), []);
+  const [mainMusic, setMainMusic] = useState(false);
+  const toggleMainMusic = useCallback(() => {
+    unlockAudio();
+    setMainMusic((m) => !m);
+  }, []);
+  const viewerMusic = useRef(null);
+  useEffect(() => () => viewerMusic.current?.dispose(), []);
+  // Manual and Auto-cam play the game on from where it is, under the reader's camera or one that moves itself;
+  // Events goes back to the event nearest.
+  const setMainViewMode = useCallback((mode, pov = OBSERVER) => {
     const at = Number.isFinite(mainClipSecond) ? mainClipSecond : Number(selectedMainGameEvent?.second) || 0;
-    if (mode === 'manual') {
+    if (mode === 'manual' || mode === 'auto') {
+      setMainAutoPov(mode === 'auto' ? pov : null);
       if (!mainManual) enterMainFree(at);
       return;
     }
+    setMainAutoPov(null);
     if (!mainManual || mainEventStops.length === 0) return;
     const nearest = mainEventStops.reduce((best, stop) => (Math.abs(stop.second - at) < Math.abs(best.second - at) ? stop : best));
     setMainFreeSecond(null);
     setMainSelectedGameEventKey(nearest.key);
   }, [mainClipSecond, selectedMainGameEvent, mainManual, mainEventStops, enterMainFree]);
-  // In Events each event plays once and the next follows; the last one stays.
-  const mainAutoplay = mainMomentsOpen && !mainManual;
+  // V steps through every view: Events, the Observer, each player's own, then Manual; Shift+V goes back.
+  const mainViewStops = useMemo(() => [
+    { mode: 'events' },
+    { mode: 'auto', pov: OBSERVER },
+    ...mainPovPlayers.map((p) => ({ mode: 'auto', pov: p.id })),
+    { mode: 'manual' },
+  ], [mainPovPlayers]);
+  const cycleMainView = useCallback((dir) => {
+    const cur = mainViewStops.findIndex((v) => v.mode === mainViewMode && (v.mode !== 'auto' || v.pov === mainAutoPov));
+    const next = mainViewStops[(Math.max(0, cur) + dir + mainViewStops.length) % mainViewStops.length];
+    setMainViewMode(next.mode, next.pov);
+  }, [mainViewStops, mainViewMode, mainAutoPov, setMainViewMode]);
+  const pickMainView = useCallback((mode, pov) => {
+    setMainViewMode(mode, pov);
+    lightMainCycleKey();
+  }, [setMainViewMode, lightMainCycleKey]);
+  const [playsReview, setPlaysReview] = useState(null);
+  // A click on the minimap takes the camera there, leaving Auto-cam for the reader's own camera.
+  const lookMainMinimap = useCallback((pt) => {
+    if (mainAutoPov != null) setMainAutoPov(null);
+    mainStage.current.lookAt?.(pt);
+  }, [mainAutoPov]);
+  // The music is the race of the player Auto-cam follows, else the first player's, as the game plays it.
+  const mainMusicRace = (mainGamePlayers.find((p) => p.player_id === mainAutoPov) || mainGamePlayers[0])?.race || '';
+  const mainMusicOn = mainMusic && mainMomentsOpen && mainGameTab === 'events' && !mainPaused;
+  useEffect(() => {
+    if (!mainMusicOn) {
+      viewerMusic.current?.pause();
+      return;
+    }
+    if (!viewerMusic.current) viewerMusic.current = createViewerMusic();
+    viewerMusic.current.play(mainMusicRace, Number(mainGame?.replay_id) || 1);
+  }, [mainMusicOn, mainMusicRace, mainGame?.replay_id]);
+  // In Events each event plays once and the next follows; the last one stays. A play under review plays to its
+  // end and over again, so overlapping events cannot cut it short.
+  const reviewingPlay = Boolean(playsReview?.queue?.length);
+  const mainAutoplay = mainMomentsOpen && !mainManual && !reviewingPlay;
   const advanceMainEvent = useCallback(() => {
     if (!mainAutoplay) return;
     const cur = mainEventStops.findIndex((stop) => stop.key === selectedMainGameEventKeyResolved);
@@ -5865,8 +5977,11 @@ function App() {
     if (!mainAutoplay || mainPaused || !Number.isFinite(mainClipSecond)) return;
     const cur = mainEventStops.findIndex((stop) => stop.key === selectedMainGameEventKeyResolved);
     const next = cur >= 0 ? mainEventStops[cur + 1] : null;
+    const playing = clipWindow(selectedMainGameEvent);
+    // A second from past this event's own clip is the clip before it still reporting, not this one running on.
+    if (playing && mainClipSecond > secondAt(playing.to)) return;
     if (next && next.second > mainEventStops[cur].second && mainClipSecond >= next.second) advanceMainEvent();
-  }, [mainAutoplay, mainPaused, mainClipSecond, mainEventStops, selectedMainGameEventKeyResolved, advanceMainEvent]);
+  }, [mainAutoplay, mainPaused, mainClipSecond, mainEventStops, selectedMainGameEventKeyResolved, advanceMainEvent, selectedMainGameEvent]);
   const mainNextStopEvent = useMemo(() => {
     const cur = mainEventStops.findIndex((stop) => stop.key === selectedMainGameEventKeyResolved);
     return cur >= 0 ? mainEventStops[cur + 1]?.event || null : null;
@@ -5890,6 +6005,11 @@ function App() {
         toggleMainPaused();
         return;
       }
+      if ((e.key === 'v' || e.key === 'V') && mainMomentsOpen && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        cycleMainView(e.shiftKey ? -1 : 1);
+        return;
+      }
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
       if (mainManual) return;
       e.preventDefault();
@@ -5901,7 +6021,7 @@ function App() {
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [eventsTabOpen, stepMainEvent, mainManual, mainMomentsOpen, toggleMainPaused]);
+  }, [eventsTabOpen, stepMainEvent, mainManual, mainMomentsOpen, toggleMainPaused, cycleMainView]);
   // The event's title sits on its map; an event with no place of its own (a game phase, the openers) has it
   // in the middle. Game time is the progress bar along the stage, not part of the title.
   const stageEventType = normalizeEventType(selectedMainGameEvent?.type);
@@ -5914,6 +6034,68 @@ function App() {
     : allOpeners ? openersTitle
       : String(gameEventDescription(selectedMainGameEvent, markerRegistry) || '');
   const stageTitleCentered = allOpeners || !selectedMainGameEvent?.engine?.region;
+  const highlights = useHighlights(Boolean(featureFlags?.hd_clips));
+  const [videoModal, setVideoModal] = useState(null);
+  const clipTitleOf = (event) => String(gameEventDescription(event, markerRegistry) || '');
+  const mainPlayerShowsPlays = Boolean(featureFlags?.hd_clips) && String(mainPlayer?.player_name || '').endsWith(YOU_MARKER);
+  const stageClipEvent = Boolean(featureFlags?.hd_clips) && mainViewMode === 'events' && selectedMainGameEvent && clipWindow(selectedMainGameEvent) && mainGame?.map_width_pixels
+    && (mainGame.game_events || []).some((e) => eventHighlightKey(0, e) === eventHighlightKey(0, selectedMainGameEvent)) ? selectedMainGameEvent : null;
+  const stageClipStarred = stageClipEvent ? highlights.isStarred(mainGame.replay_id, stageClipEvent) : false;
+  const openVideo = (modal) => {
+    setVideoModal({ ...modal, wasPaused: mainPaused });
+    setMainPaused(true);
+  };
+  const closeVideo = () => {
+    setMainPaused(Boolean(videoModal?.wasPaused));
+    setVideoModal(null);
+  };
+  const downloadStageClip = () => {
+    const source = clipSource({ key: 'clip', replayId: mainGame.replay_id, event: stageClipEvent, game: mainGame, title: stageTitleText });
+    openVideo({ reel: false, sources: [source], track: musicFor(source.race) });
+  };
+  const removeFromReel = (item) => {
+    setVideoModal((m) => (m ? { ...m, sources: m.sources.filter((x) => x.key !== item.key) } : m));
+    highlights.star(item.replayId, item.event, false).catch(() => {});
+  };
+  const startPlaysReview = (order) => {
+    setPlaysReview({ order, loading: true, queue: [], index: 0 });
+    api.getPlaysReview({ order })
+      .then((queue) => {
+        const after = queue.findLastIndex((q) => q.verdict) + 1;
+        const index = after < queue.length ? after : Math.max(0, queue.findIndex((q) => !q.verdict));
+        setPlaysReview({ order, queue, index });
+      })
+      .catch(() => setPlaysReview({ order, queue: [], index: 0 }));
+  };
+  useEffect(() => {
+    const order = new URLSearchParams(window.location.search).get('review');
+    if (['top', 'random', 'kinds'].includes(order)) startPlaysReview(order);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const reviewItem = playsReview?.queue[playsReview.index];
+  useEffect(() => {
+    if (reviewItem) openMainGame(reviewItem.game.replay_id, { initialEvent: reviewItem.event });
+  }, [reviewItem?.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const judgePlay = (item, judged) => {
+    api.savePlayReview({
+      key: item.key,
+      ...judged,
+      order: playsReview?.order,
+      rank: item.rank,
+      score: item.score,
+      replay_id: item.game.replay_id,
+      map: item.game.map_name,
+      type: item.event.type,
+      second: item.event.second,
+      actor_player_id: item.event.actor?.player_id,
+      outcome: item.event.outcome || null,
+      camera_mode: mainViewMode,
+    }).catch(() => {});
+    setPlaysReview((r) => (r ? { ...r, queue: r.queue.map((q) => (q.key === item.key ? { ...q, verdict: judged.verdict } : q)) } : r));
+  };
+  const openReel = async () => {
+    const sources = await highlightSources(highlights.list, clipTitleOf);
+    openVideo({ reel: true, sources, track: reelTrack(sources) });
+  };
   const stageProgress = selectedMainGameEvent && Number(mainGame?.duration_seconds) > 0
     ? Math.min(1, Math.max(0, Number(selectedMainGameEvent.second || 0) / Number(mainGame.duration_seconds)))
     : null;
@@ -6038,7 +6220,35 @@ function App() {
 
   return (
     <CountryFlagOverrideContext.Provider value={countryCodeOverrides}>
-    <div className="app">
+    <div className={`app${playsReview?.queue.length ? ' app--reviewing' : ''}`}>
+      {playsReview?.loading || (playsReview && !playsReview.queue.length) ? (
+        <div className="plays-review plays-review--note">
+          <span>{t(playsReview.loading ? 'review.loading' : 'review.empty')}</span>
+          <button type="button" className="plays-review-close" onClick={() => setPlaysReview(null)} aria-label={t('review.close')}>×</button>
+        </div>
+      ) : null}
+      {playsReview?.queue.length ? (
+        <PlaysReview
+          queue={playsReview.queue}
+          index={playsReview.index}
+          onIndex={(index) => setPlaysReview((r) => (r ? { ...r, index } : r))}
+          onVerdict={judgePlay}
+          onClose={() => setPlaysReview(null)}
+        />
+      ) : null}
+      {videoModal ? (
+        <VideoExportModal
+          key={videoModal.reel ? 'reel' : 'clip'}
+          sources={videoModal.sources}
+          reel={videoModal.reel}
+          version={currentVersion}
+          defaultTrack={videoModal.track}
+          raceName={(race) => t(`race.${race}`)}
+          onClose={closeVideo}
+          onRemove={videoModal.reel ? removeFromReel : undefined}
+          onSave={videoModal.reel ? (items) => { highlights.save(items).catch(() => {}); } : undefined}
+        />
+      ) : null}
       <div className={`dashboard-container${activeView === 'games' ? ' dashboard-container--full' : ''}`}>
         <div className="workflow-nav workflow-nav-app">
           <div className="workflow-nav-group">
@@ -6790,16 +7000,22 @@ function App() {
                               onFree={featureFlags?.hd_clips ? enterMainFree : undefined}
                               durationSeconds={Number(mainGame?.duration_seconds) || 0}
                               maxHeight={mainEngineEventSeconds.length > 0 ? '100cqh' : `100vh - ${EVENT_TIMELINE_PX}px`}
-                              loop={!mainMomentsOpen}
+                              loop={!mainMomentsOpen || reviewingPlay}
                               paused={mainPaused}
                               muted={mainMuted}
                               onClipEnd={advanceMainEvent}
                               nextEvent={mainAutoplay ? mainNextStopEvent : null}
+                              autoCam={mainAutoCam}
+                              autoZoom={mainAutoZoom}
+                              onAutoZoom={zoomMainAutoCam}
+                              stage={mainStage}
+                              selectedUnit={mainSelectedUnit}
+                              onSelectUnit={setMainSelectedUnit}
                             />
                           ) : mainMapVisualAvailable ? (
                             <div
                               className={mainEngineEventSeconds.length > 0 ? 'engine-snapshot-screen' : 'workflow-event-plain-screen'}
-                              style={mainEngineEventSeconds.length > 0 ? { '--screen-backdrop': `url("${mainMapVisualURL}")` } : undefined}
+                              style={mainEngineEventSeconds.length > 0 && mainScreenBackdrop ? { '--screen-backdrop': mainScreenBackdrop } : undefined}
                             >
                               <GameMap
                                 className={`workflow-event-map-frame${selectedEventAnimCategory ? ` workflow-anim-${selectedEventAnimCategory}` : ''}`}
@@ -7157,6 +7373,33 @@ function App() {
                             </div>
                           )}
                           </div>
+                          {stageClipEvent || (featureFlags?.hd_clips && highlights.list.length) ? (
+                            <div className="stage-clip-actions">
+                              {stageClipEvent ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    className={`stage-clip-btn${stageClipStarred ? ' is-on' : ''}`}
+                                    aria-pressed={stageClipStarred}
+                                    data-tip={t(stageClipStarred ? 'video.unstar' : 'video.star')}
+                                    aria-label={t(stageClipStarred ? 'video.unstar' : 'video.star')}
+                                    onClick={() => highlights.star(mainGame.replay_id, stageClipEvent, !stageClipStarred).catch(() => {})}
+                                  >
+                                    <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" fill={stageClipStarred ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /></svg>
+                                  </button>
+                                  <button type="button" className="stage-clip-btn" data-tip={t('video.downloadClip')} aria-label={t('video.downloadClip')} onClick={downloadStageClip}>
+                                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 19h14" /></svg>
+                                  </button>
+                                </>
+                              ) : null}
+                              {highlights.list.length ? (
+                                <button type="button" className="stage-clip-btn stage-clip-reel" data-tip={t('video.openReel')} aria-label={t('video.openReel')} onClick={() => { openReel().catch(() => {}); }}>
+                                  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2" /><path d="M7.5 5v14M16.5 5v14M3.5 9.5h4M3.5 14.5h4M16.5 9.5h4M16.5 14.5h4" /></svg>
+                                  <span className="stage-clip-count">{highlights.list.length}</span>
+                                </button>
+                              ) : null}
+                            </div>
+                          ) : null}
                           {stageTitle && !Number.isFinite(mainFreeSecond) && !(mainMapVisualAvailable && selectedMainGameEvent?.engine && mainGame?.map_width_pixels) ? (
                             <div className={stageTitleCentered ? 'workflow-event-stage-title workflow-event-stage-title--center' : 'engine-title engine-title--tag'}>{stageTitle}</div>
                           ) : null}
@@ -7226,15 +7469,54 @@ function App() {
                               {t('events.narrativeWarning')}
                             </div>
                           )}
+                          {mainGame?.can_stage ? (
+                            <div className="workflow-game-stage-buttons viewer-stage-buttons">
+                              {mainGame?.own_copy_file_name
+                                ? [stageButton('own', 'game.stage.yourReplay', 'game.stage.tipOwn'), stageButton('complete', 'game.stage.completeReplay', 'game.stage.tipComplete')]
+                                : stageButton(undefined, 'game.stage.button', 'game.stage.tip')}
+                            </div>
+                          ) : null}
                           {mainMomentsOpen ? (
-                            <ViewerControls
-                              mode={mainManual ? 'manual' : 'events'}
-                              onMode={setMainViewMode}
-                              paused={mainPaused}
-                              onPause={toggleMainPaused}
-                              muted={mainMuted}
-                              onMute={toggleMainMuted}
-                            />
+                            <div className="viewer-side">
+                              {mainGame?.map_width_pixels ? (
+                                <ViewerMinimap
+                                  stage={mainStage}
+                                  mapUrl={mainMapVisualAvailable ? mainMapVisualURL : null}
+                                  mapWidth={mainGame.map_width_pixels}
+                                  mapHeight={mainGame.map_height_pixels}
+                                  onLook={lookMainMinimap}
+                                />
+                              ) : <span />}
+                              <div className="viewer-side-main">
+                                <ViewerUnit stage={mainStage} selected={mainSelectedUnit} players={mainPovPlayers} onGone={clearMainSelectedUnit} />
+                                <ViewerControls
+                                  mode={mainViewMode}
+                                  onMode={(m) => pickMainView(m, m === 'auto' ? (mainAutoPov ?? OBSERVER) : undefined)}
+                                  pov={mainAutoPov}
+                                  povs={mainPovPlayers}
+                                  onPov={(pov) => pickMainView('auto', pov)}
+                                  keyLit={mainCycleLit}
+                                  paused={mainPaused}
+                                  onPause={toggleMainPaused}
+                                  muted={mainMuted}
+                                  onMute={toggleMainMuted}
+                                  music={mainMusic}
+                                  onMusic={toggleMainMusic}
+                                  review={mainViewMode === 'auto' ? (
+                                    <AutoCamReview
+                                      autoCam={mainAutoCam}
+                                      replayId={mainGame.replay_id}
+                                      fileName={mainGame.file_name}
+                                      second={mainClipSecond}
+                                      zoom={mainAutoZoom}
+                                      players={mainPovPlayers}
+                                      paused={mainPaused}
+                                      setPaused={setMainPaused}
+                                    />
+                                  ) : null}
+                                />
+                              </div>
+                            </div>
                           ) : null}
                         </aside>
                       </div>
@@ -7504,6 +7786,13 @@ function App() {
                         className={`workflow-production-tab ${mainPlayerTab === 'chat-summary' ? 'workflow-production-tab-active' : ''}`}
                         onClick={() => { setMainPlayerTab('chat-summary'); setMainPlayerSubtab(''); }}>
                         {t('player.tabs.chatSummary')}
+                      </button>
+                    ) : null}
+                    {mainPlayerShowsPlays ? (
+                      <button type="button" role="tab" aria-selected={mainPlayerTab === 'plays'}
+                        className={`workflow-production-tab ${mainPlayerTab === 'plays' ? 'workflow-production-tab-active' : ''}`}
+                        onClick={() => { setMainPlayerTab('plays'); setMainPlayerSubtab(''); }}>
+                        {t('player.tabs.plays')}
                       </button>
                     ) : null}
                   </div>
@@ -7849,6 +8138,16 @@ function App() {
                     </div>
                   )}
 
+                  {mainPlayerTab === 'plays' && mainPlayerShowsPlays ? (
+                    <HighlightVideo
+                      playerKey={mainPlayer?.player_key || selectedPlayerKey}
+                      highlights={highlights}
+                      titleOf={clipTitleOf}
+                      onWatch={(p) => window.open(`${window.location.pathname}?${new URLSearchParams({ view: 'game', replay: String(p.game.replay_id), gameTab: 'events', event: `${p.event.type}@${p.event.second}` })}`, '_blank', 'noopener')}
+                      onReview={startPlaysReview}
+                      onMakeVideo={(sources) => setVideoModal({ reel: true, sources, track: reelTrack(sources) })}
+                    />
+                  ) : null}
                   {mainPlayerTab === 'chat-summary' && (
                     <div className="workflow-card workflow-card-chat-summary">
                       <div className="workflow-card-title"><span>{t('chat.title')}</span></div>

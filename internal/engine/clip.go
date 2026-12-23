@@ -8,6 +8,7 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/icza/screp/rep/repcmd"
 	openbw "github.com/marianogappa/openbw-go"
 	"github.com/marianogappa/openbw-go/bwgame"
 )
@@ -24,6 +25,8 @@ type Draw struct {
 	// burns orange, green or blue by race) it is the image's remapping.
 	ModData uint8
 	Owner   uint8
+	// Unit is the index + 1 of the unit the image shows, 0 for none (a bullet, a spell, a corpse).
+	Unit uint16
 }
 
 // Clip is every frame from From to From+len(Frames)-1, each in the game's draw order, back to front.
@@ -41,8 +44,31 @@ type Clip struct {
 	// Sounds are the sounds the game played in earshot of View, in order. A sound with no place is a player's
 	// own interface (an advisor's warning), not something heard on the map, and is left out.
 	Sounds []Sound
-	shots  [][]image.Point
+	// Looks are the players' commands in the clip and where they happened, for a camera that follows a player
+	// or decides who to watch.
+	Looks []Look
+	// Tracks sample the clip every TrackStep frames: the whole map for a minimap, and the stats of the units
+	// in view for whichever one is picked. Limits are the unit types' most hit points and shields.
+	Tracks   []Track
+	Limits   map[uint16]TypeLimits
+	shots    [][]image.Point
+	subjects []subjectFrame
 }
+
+// subjectFrame is where, on one frame, the subject's named units are, and its units of its types.
+type subjectFrame struct{ named, typed []image.Point }
+
+// Subject is the units an event is about, for a camera that follows them rather than whatever fight is near:
+// Owner's units of Types, and Units whoever owns them.
+type Subject struct {
+	Owner int8
+	Types map[uint16]bool
+	Units map[uint32]bool
+}
+
+// subjectReach is how near a named unit a unit of the subject's types must be to join it in frame: about
+// ten tiles, so a Shuttle beside a stolen worker joins it but the actor's other Shuttles do not.
+const subjectReach = 320
 
 // Sound is one sound the game played: Frame counts from Clip.From, ID is the sfxdata entry, X and Y are
 // where in map pixels.
@@ -64,6 +90,96 @@ func (c *Clip) FollowFightIn(focus image.Rectangle) {
 	c.Action = mainFights(c.shots, focus)
 }
 
+// subjectZone is how far around the event's focus its units count: about twenty tiles, room for a recall's
+// Arbiter or a drop's Shuttle to fly in, not for the same kind of unit elsewhere on the map.
+const subjectZone = 640
+
+// FollowSubject frames the event's own units in its zone (focus and subjectZone around it) on every frame where
+// any are there: its named units and its typed units beside them, or else the typed units' densest group
+// near where the subject last was. On frames with neither, such as while they ride in a transport, the fight
+// stays framed.
+func (c *Clip) FollowSubject(focus image.Rectangle) {
+	zone := focus.Inset(-subjectZone)
+	if focus.Empty() {
+		zone = c.View
+	}
+	in := func(pts []image.Point) []image.Point {
+		return slices.DeleteFunc(slices.Clone(pts), func(p image.Point) bool { return !p.In(zone) })
+	}
+	var last *image.Point
+	for i, f := range c.subjects {
+		if i >= len(c.Action) {
+			break
+		}
+		named, typed := in(f.named), in(f.typed)
+		pts := named
+		if len(pts) > 0 {
+			for _, p := range typed {
+				if slices.ContainsFunc(named, func(n image.Point) bool { return nearPoint(p, n, subjectReach) }) {
+					pts = append(pts, p)
+				}
+			}
+		} else {
+			pts = densestGroup(typed, subjectReach)
+			if last != nil && !slices.ContainsFunc(pts, func(p image.Point) bool { return nearPoint(p, *last, 2*subjectReach) }) {
+				pts = nil
+			}
+		}
+		if len(pts) == 0 {
+			continue
+		}
+		box := image.Rectangle{Min: pts[0], Max: pts[0].Add(image.Pt(1, 1))}
+		for _, p := range pts[1:] {
+			box = box.Union(image.Rectangle{Min: p, Max: p.Add(image.Pt(1, 1))})
+		}
+		c.Action[i] = box
+		centre := image.Pt((box.Min.X+box.Max.X)/2, (box.Min.Y+box.Max.Y)/2)
+		last = &centre
+	}
+}
+
+func nearPoint(a, b image.Point, reach int) bool {
+	d := a.Sub(b)
+	return d.X*d.X+d.Y*d.Y <= reach*reach
+}
+
+// densestGroup is the points within reach of the point that has the most of them so near.
+func densestGroup(pts []image.Point, reach int) []image.Point {
+	var best []image.Point
+	for _, c := range pts {
+		var group []image.Point
+		for _, p := range pts {
+			if nearPoint(p, c, reach) {
+				group = append(group, p)
+			}
+		}
+		if len(group) > len(best) {
+			best = group
+		}
+	}
+	return best
+}
+
+func subjectIn(e *openbw.Game, subject *Subject, view image.Rectangle) subjectFrame {
+	var f subjectFrame
+	for u := range e.Units() {
+		if u.Loaded || u.Dying {
+			continue
+		}
+		p := image.Pt(int(u.X), int(u.Y))
+		if !p.In(view) {
+			continue
+		}
+		switch {
+		case subject.Units[uint32(u.ID)]:
+			f.named = append(f.named, p)
+		case u.Owner == subject.Owner && subject.Types[uint16(u.Type)]:
+			f.typed = append(f.typed, p)
+		}
+	}
+	return f
+}
+
 // MaxClipFrames bounds one clip to a minute of game time.
 const MaxClipFrames = 24 * 60
 
@@ -75,6 +191,12 @@ const clipMargin = 160
 // from the latest of starts at or before from, so getting there replays only the gap; with none that
 // resumes, it plays from the start of the game.
 func RenderClip(ctx context.Context, replay []byte, data *Data, starts []Checkpoint, from, to int32, view image.Rectangle) (*Clip, error) {
+	return RenderSubjectClip(ctx, replay, data, starts, from, to, view, nil)
+}
+
+// RenderSubjectClip is RenderClip that also records where subject's units are in view on each frame, for
+// FollowSubject.
+func RenderSubjectClip(ctx context.Context, replay []byte, data *Data, starts []Checkpoint, from, to int32, view image.Rectangle, subject *Subject) (*Clip, error) {
 	if from < 0 || to < from || to-from >= MaxClipFrames {
 		return nil, fmt.Errorf("engine clip: bad frame range %d..%d", from, to)
 	}
@@ -90,7 +212,7 @@ func RenderClip(ctx context.Context, replay []byte, data *Data, starts []Checkpo
 		return nil, fmt.Errorf("engine clip: %w", err)
 	}
 	st := e.Engine().State()
-	clip := &Clip{From: from, View: view, Resumed: e.Frame()}
+	clip := &Clip{From: from, View: view, Resumed: e.Frame(), Limits: map[uint16]TypeLimits{}}
 	for i := range clip.Colors {
 		clip.Colors[i] = st.Players[i].Color
 	}
@@ -102,8 +224,15 @@ func RenderClip(ctx context.Context, replay []byte, data *Data, starts []Checkpo
 			return nil, fmt.Errorf("engine clip: %w", err)
 		}
 	}
+	looks := newLookTracker(replay, e.Info())
+	if looks != nil {
+		looks.skipTo(from)
+	}
 	var scratch []sortedSprite
 	var shots [][]image.Point
+	units := map[*bwgame.Sprite]*bwgame.Unit{}
+	var fog []FogTile
+	drawn := view.Inset(-clipMargin)
 	hearing := view.Inset(-earshot)
 	at := int32(0)
 	heard = func(id int32, p bwgame.Xy) {
@@ -128,13 +257,28 @@ func RenderClip(ctx context.Context, replay []byte, data *Data, starts []Checkpo
 		if err := e.AdvanceTo(frame); err != nil {
 			return nil, fmt.Errorf("engine clip: %w", err)
 		}
+		if looks != nil {
+			looks.placeAt(frame, from, func() map[repcmd.UnitTag]point { return unitsByTag(e, looks.scrTags) })
+		}
+		spriteUnits(st, drawn, units)
 		var draws []Draw
-		draws, scratch = drawList(st, view.Inset(-clipMargin), scratch[:0])
+		draws, scratch = drawList(st, drawn, scratch[:0], units)
 		clip.Frames = append(clip.Frames, draws)
+		if at%TrackStep == 0 {
+			tr := trackSample(st, at, drawn, clip.Limits)
+			tr.Fog, fog = fogChanges(st, fog)
+			clip.Tracks = append(clip.Tracks, tr)
+		}
 		shots = append(shots, shotsIn(st, view))
+		if subject != nil {
+			clip.subjects = append(clip.subjects, subjectIn(e, subject, view))
+		}
 	}
 	clip.shots = shots
 	clip.Action = mainFights(shots, image.Rectangle{})
+	if looks != nil {
+		clip.Looks = looks.looks
+	}
 	return clip, nil
 }
 
@@ -155,7 +299,8 @@ func openNear(replay []byte, opts openbw.Options, starts []Checkpoint, frame int
 }
 
 // shotsIn are the shots in flight in view and the units that fired them. Every weapon fires a bullet, melee
-// ones included, so they are where the fighting is.
+// ones included, so they are where the fighting is; a worker's at minerals, a refinery or its own buildings
+// is mining or building, not fighting.
 func shotsIn(st *bwgame.State, view image.Rectangle) []image.Point {
 	var pts []image.Point
 	add := func(p bwgame.Xy) {
@@ -164,6 +309,9 @@ func shotsIn(st *bwgame.State, view image.Rectangle) []image.Point {
 		}
 	}
 	for b := range st.ActiveBullets.All() {
+		if t := b.BulletTarget; t != nil && (t.Owner == b.Owner || t.Owner > maxPlayerSlot) {
+			continue
+		}
 		add(b.Position)
 		if b.BulletOwnerUnit != nil {
 			add(b.BulletOwnerUnit.Position)
@@ -272,7 +420,7 @@ type sortedSprite struct {
 
 // drawList mirrors OpenBW's draw_sprites: the sprites on the tile lines in view, ordered by elevation, then
 // by y for those on the ground, turrets above their base; each sprite's images from the last to the first.
-func drawList(st *bwgame.State, view image.Rectangle, scratch []sortedSprite) ([]Draw, []sortedSprite) {
+func drawList(st *bwgame.State, view image.Rectangle, scratch []sortedSprite, units map[*bwgame.Sprite]*bwgame.Unit) ([]Draw, []sortedSprite) {
 	lines := len(st.SpritesOnTileLine)
 	fromLine := max(0, view.Min.Y/32)
 	toLine := min(lines, (view.Max.Y+31)/32)
@@ -291,6 +439,10 @@ func drawList(st *bwgame.State, view image.Rectangle, scratch []sortedSprite) ([
 	var draws []Draw
 	for _, ss := range scratch {
 		s := ss.sprite
+		var unit uint16
+		if u := units[s]; u != nil {
+			unit = uint16(u.Index + 1)
+		}
 		for img := range s.Images.Backward() {
 			if img.Flags&bwgame.ImageFlagHidden != 0 || img.ImageType == nil {
 				continue
@@ -308,6 +460,7 @@ func drawList(st *bwgame.State, view image.Rectangle, scratch []sortedSprite) ([
 				Modifier: uint8(img.Modifier),
 				ModData:  modData,
 				Owner:    uint8(s.Owner),
+				Unit:     unit,
 			})
 		}
 	}
@@ -327,6 +480,39 @@ func depthOrder(s *bwgame.Sprite) uint32 {
 	return d
 }
 
+// heatCell is the patch, in map pixels, that Heat counts shots in.
+const (
+	heatCell   = 128
+	heatFrames = 24
+)
+
+// Heat is how many shots were in flight in one patch of the view over one second of the clip: where every
+// fight is, not only the main one. Frame counts from Clip.From and starts the second; X and Y are the patch's
+// middle.
+type Heat struct {
+	Frame int32
+	X, Y  int16
+	Shots uint16
+}
+
+// Heat counts the clip's shots per patch and per second.
+func (c *Clip) Heat() []Heat {
+	var out []Heat
+	for start := 0; start < len(c.shots); start += heatFrames {
+		counts := map[image.Point]int{}
+		for _, frame := range c.shots[start:min(len(c.shots), start+heatFrames)] {
+			for _, p := range frame {
+				counts[image.Pt(p.X/heatCell, p.Y/heatCell)]++
+			}
+		}
+		cells := slices.SortedFunc(maps.Keys(counts), func(a, b image.Point) int { return cmp.Or(cmp.Compare(a.Y, b.Y), cmp.Compare(a.X, b.X)) })
+		for _, cell := range cells {
+			out = append(out, Heat{Frame: int32(start), X: int16(cell.X*heatCell + heatCell/2), Y: int16(cell.Y*heatCell + heatCell/2), Shots: uint16(min(counts[cell], 0xffff))})
+		}
+	}
+	return out
+}
+
 // TrimQuietTail drops the frames after the fighting in view ends, pad frames on, but never one up to frame
 // keep: an event's clip asks for its longest span and plays only as long as it lasts.
 func (c *Clip) TrimQuietTail(keep, pad int32) {
@@ -341,5 +527,9 @@ func (c *Clip) TrimQuietTail(keep, pad int32) {
 		c.Frames = c.Frames[:max(1, end)]
 		c.Action = c.Action[:min(len(c.Action), len(c.Frames))]
 		c.Sounds = slices.DeleteFunc(c.Sounds, func(s Sound) bool { return s.Frame >= int32(len(c.Frames)) })
+		c.Looks = slices.DeleteFunc(c.Looks, func(l Look) bool { return l.Frame >= int32(len(c.Frames)) })
+		c.Tracks = slices.DeleteFunc(c.Tracks, func(tr Track) bool { return tr.Frame >= int32(len(c.Frames)) })
+		c.shots = c.shots[:min(len(c.shots), len(c.Frames))]
+		c.subjects = c.subjects[:min(len(c.subjects), len(c.Frames))]
 	}
 }

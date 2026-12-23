@@ -21,7 +21,7 @@ func TestEncodeClip(t *testing.T) {
 		From: 1000,
 		View: image.Rect(-8, 16, 640, 480),
 		Frames: [][]engine.Draw{
-			{{Image: 239, Frame: 13, X: -5, Y: 700, Flipped: true, Modifier: 10, ModData: 3, Owner: 1}},
+			{{Image: 239, Frame: 13, X: -5, Y: 700, Flipped: true, Modifier: 10, ModData: 3, Owner: 1, Unit: 0x0102}},
 			{},
 		},
 		Action: []image.Rectangle{image.Rect(10, 20, 30, 40)},
@@ -49,16 +49,38 @@ func TestEncodeClip(t *testing.T) {
 	if action := d[2:10]; !bytes.Equal(action, []byte{10, 0, 20, 0, 30, 0, 40, 0}) {
 		t.Fatalf("action % x", action)
 	}
-	want := []byte{239, 0, 13, 0, 0xfb, 0xff, 0xbc, 0x02, 1, 10, 3, 1}
-	if !bytes.Equal(d[10:22], want) {
-		t.Fatalf("draw % x, want % x", d[10:22], want)
+	want := []byte{239, 0, 13, 0, 0xfb, 0xff, 0xbc, 0x02, 1, 10, 3, 1, 2, 1}
+	if !bytes.Equal(d[10:24], want) {
+		t.Fatalf("draw % x, want % x", d[10:24], want)
 	}
-	if n := binary.LittleEndian.Uint16(d[22:]); n != 0 || !bytes.Equal(d[24:32], make([]byte, 8)) {
+	if n := binary.LittleEndian.Uint16(d[24:]); n != 0 || !bytes.Equal(d[26:34], make([]byte, 8)) {
 		t.Fatalf("second frame: %d draws", n)
 	}
-	sounds := d[32:]
+	sounds := d[34:]
 	if want := []byte{1, 0, 0, 0, 1, 0, 0x2c, 0x01, 0xfe, 0xff, 9, 0}; !bytes.Equal(sounds, want) {
 		t.Fatalf("sounds % x, want % x", sounds, want)
+	}
+}
+
+func TestAppendUnitTracks(t *testing.T) {
+	c := &engine.Clip{
+		Limits: map[uint16]engine.TypeLimits{0: {HP: 40, Circle: 1, CircleY: 7, MainImage: 239, NoKills: true}},
+		Tracks: []engine.Track{{
+			Frame: 8,
+			Dots:  []engine.Dot{{TX: 3, TY: 4, W: 1, H: 1, Owner: 2}},
+			Stats: []engine.UnitStat{{Unit: 7, Type: 0, Owner: 2, HP: 33, Energy: 0, Kills: 5}},
+			Fog:   []engine.FogTile{{Index: 258, Visible: 1, Explored: 3}},
+		}},
+	}
+	b := appendUnitTracks(nil, c)
+	name := "Marine"
+	want := []byte{1, 0, 0, 0, 40, 0, 0, 0, 1, 7, 239, 0, 1, byte(len(name))}
+	want = append(want, name...)
+	want = append(want, 1, 0, 0, 0, 8, 0, 1, 0, 1, 0, 3, 4, 1, 1, 2)
+	want = append(want, 7, 0, 0, 0, 2, 0, 33, 0, 0, 0, 0, 0, 0, 0, 5, 0)
+	want = append(want, 1, 0, 0, 0, 2, 1, 1, 3)
+	if !bytes.Equal(b, want) {
+		t.Fatalf("got % x\nwant % x", b, want)
 	}
 }
 
@@ -141,7 +163,7 @@ func TestHandlerHDAnim(t *testing.T) {
 		t.Fatalf("no install: %d", code)
 	}
 	d.hdArt = hdArtHolder{open: func() (*hdart.Library, error) {
-		return hdart.New(fakeArt{"arr/images.dat": make([]byte, 999*4), "arr/images.tbl": {0, 0}}, "b")
+		return hdart.New(fakeArt{"arr/images.dat": make([]byte, 999*10), "arr/images.tbl": {0, 0}}, "b")
 	}}
 	if code := get("/api/custom/hd/anim/x"); code != http.StatusBadRequest {
 		t.Fatalf("bad id: %d", code)
@@ -170,7 +192,7 @@ func TestHandlerHDSound(t *testing.T) {
 	dat := make([]byte, 1144*9)
 	dat[0] = 1
 	dat[1144*8] = 70
-	src := fakeArt{"arr/images.dat": make([]byte, 999*4), "arr/images.tbl": {0, 0}, "arr/sfxdata.dat": dat, "arr/sfxdata.tbl": tbl, "sound/a": []byte("RIFF")}
+	src := fakeArt{"arr/images.dat": make([]byte, 999*10), "arr/images.tbl": {0, 0}, "arr/sfxdata.dat": dat, "arr/sfxdata.tbl": tbl, "sound/a": []byte("RIFF")}
 	d.hdArt = hdArtHolder{open: func() (*hdart.Library, error) { return hdart.New(src, "b") }}
 	if code := get("/api/custom/hd/sound/x").Code; code != http.StatusBadRequest {
 		t.Fatalf("bad id: %d", code)
@@ -186,5 +208,31 @@ func TestHandlerHDSound(t *testing.T) {
 	d.hdArt = hdArtHolder{open: func() (*hdart.Library, error) { return hdart.New(src, "b") }}
 	if code := get("/api/custom/hd/sound/0").Code; code != http.StatusInternalServerError {
 		t.Fatalf("no tables: %d", code)
+	}
+}
+
+func TestHandlerHDMusic(t *testing.T) {
+	d := &Dashboard{}
+	r := d.setupRouter()
+	get := func(url string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, url, nil))
+		return rec
+	}
+	d.hdArt.open = func() (*hdart.Library, error) { return nil, errors.New("no install") }
+	if code := get("/api/custom/hd/music/zerg1").Code; code != http.StatusNotFound {
+		t.Fatalf("no install: %d", code)
+	}
+	src := fakeArt{"arr/images.dat": make([]byte, 999*10), "arr/images.tbl": {0, 0}, "music/zerg1.ogg": []byte("OggS")}
+	d.hdArt = hdArtHolder{open: func() (*hdart.Library, error) { return hdart.New(src, "b") }}
+	if code := get("/api/custom/hd/music/radiofreezerg").Code; code != http.StatusNotFound {
+		t.Fatalf("not a viewer track: %d", code)
+	}
+	rec := get("/api/custom/hd/music/zerg1")
+	if rec.Code != http.StatusOK || rec.Body.String() != "OggS" || rec.Header().Get("Content-Type") != "audio/ogg" {
+		t.Fatalf("music: %d %q %q", rec.Code, rec.Body.String(), rec.Header().Get("Content-Type"))
+	}
+	if code := get("/api/custom/hd/music/zerg2").Code; code != http.StatusInternalServerError {
+		t.Fatalf("unreadable track: %d", code)
 	}
 }

@@ -1,19 +1,20 @@
 // Reads a game clip (internal/dashboard encodeClip): per frame, the images the game draws, back to front.
 
 export const FRAME_MS = 42;
-const DRAW_BYTES = 12;
+const DRAW_BYTES = 14;
 // CLIP_VERSION tells the browser's cache a clip of the same frames is now recorded differently.
-const CLIP_VERSION = '6';
+const CLIP_VERSION = '12';
 
 export const frameAt = (second) => Math.ceil((Math.max(0, second) * 1000) / FRAME_MS);
 export const secondAt = (frame) => (frame * FRAME_MS) / 1000;
 
-export async function fetchClip(replayId, { from, to, keep, view, focus }) {
+export async function fetchClip(replayId, { from, to, keep, view, focus, subject }) {
   const params = new URLSearchParams({
     from: String(from), to: String(to), keep: String(keep ?? to), v: CLIP_VERSION,
     x: String(Math.round(view.x)), y: String(Math.round(view.y)), w: String(Math.round(view.w)), h: String(Math.round(view.h)),
   });
   if (focus) ['x', 'y', 'w', 'h'].forEach((k) => params.set(`f${k}`, String(Math.round(focus[k]))));
+  if (subject) params.set('subject', subject);
   const r = await fetch(`/api/custom/games/${encodeURIComponent(replayId)}/clip?${params}`);
   if (!r.ok) throw new Error((await r.text()) || 'clip unavailable');
   return parseClip(await r.arrayBuffer());
@@ -52,6 +53,7 @@ export function parseClip(buf) {
         modifier: v.getUint8(o + 9),
         modData: v.getUint8(o + 10),
         owner: v.getUint8(o + 11),
+        unit: v.getUint16(o + 12, true),
       };
     }
     frames.push(draws);
@@ -62,26 +64,152 @@ export function parseClip(buf) {
   for (let i = 0; i < soundCount && o + 8 <= buf.byteLength; i += 1, o += 8) {
     sounds.push({ frame: v.getUint16(o, true), id: v.getUint16(o + 2, true), x: v.getInt16(o + 4, true), y: v.getInt16(o + 6, true) });
   }
-  return { from, frames, actions, colors, images: [...images], sounds };
+  const cues = parseCameraCues(v, o);
+  const { end, ...camera } = cues;
+  return { from, frames, actions, colors, images: [...images], sounds, ...camera, ...parseUnitTracks(v, end) };
+}
+
+const DOT_BYTES = 5;
+const STAT_BYTES = 16;
+export const FOG_BYTES = 4;
+
+// parseUnitTracks reads what follows the camera cues (internal/dashboard appendUnitTracks): the unit types
+// seen up close, and every few frames the whole map for the minimap, the stats of the units in view and how
+// the fog of war changed. The
+// samples stay views into the clip's bytes: a big game has thousands of units a sample.
+export const SELECTION_CIRCLE = 561;
+
+export function parseUnitTracks(v, at) {
+  const out = { unitTypes: new Map(), tracks: [] };
+  let o = at;
+  const has = (n) => o + n <= v.byteLength;
+  if (!has(2)) return out;
+  const typeCount = v.getUint16(o, true);
+  o += 2;
+  for (let i = 0; i < typeCount && has(12); i += 1) {
+    const type = v.getUint16(o, true);
+    const hp = v.getUint16(o + 2, true);
+    const shields = v.getUint16(o + 4, true);
+    const circle = SELECTION_CIRCLE + v.getUint8(o + 6);
+    const circleY = v.getUint8(o + 7);
+    const mainImage = v.getUint16(o + 8, true);
+    const noKills = (v.getUint8(o + 10) & 1) !== 0;
+    const len = v.getUint8(o + 11);
+    o += 12;
+    if (!has(len)) return out;
+    const name = new TextDecoder().decode(new Uint8Array(v.buffer, v.byteOffset + o, len));
+    o += len;
+    out.unitTypes.set(type, { name, hp, shields, circle, circleY, mainImage, noKills });
+  }
+  if (!has(4)) return out;
+  const count = v.getUint32(o, true);
+  o += 4;
+  for (let i = 0; i < count && has(6); i += 1) {
+    const frame = v.getUint16(o, true);
+    const dots = v.getUint16(o + 2, true);
+    const stats = v.getUint16(o + 4, true);
+    o += 6;
+    if (!has(dots * DOT_BYTES + stats * STAT_BYTES)) return out;
+    out.tracks.push({ frame, dots: new Uint8Array(v.buffer, v.byteOffset + o, dots * DOT_BYTES), stats: new DataView(v.buffer, v.byteOffset + o + dots * DOT_BYTES, stats * STAT_BYTES), fog: null });
+    o += dots * DOT_BYTES + stats * STAT_BYTES;
+  }
+  for (const track of out.tracks) {
+    if (!has(4)) break;
+    const n = v.getUint32(o, true);
+    o += 4;
+    if (!has(n * FOG_BYTES)) break;
+    track.fog = new Uint8Array(v.buffer, v.byteOffset + o, n * FOG_BYTES);
+    o += n * FOG_BYTES;
+  }
+  return out;
+}
+
+// trackAt is the last sample at or before frame (counted from the clip's first).
+export function trackAt(tracks, frame) {
+  let lo = 0;
+  let hi = (tracks?.length || 0) - 1;
+  if (hi < 0 || tracks[0].frame > frame) return null;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (tracks[mid].frame <= frame) lo = mid;
+    else hi = mid - 1;
+  }
+  return tracks[lo];
+}
+
+// forEachDot calls fn(tileX, tileY, width, height, owner) for each unit on a sample's minimap.
+export function forEachDot(track, fn) {
+  const d = track.dots;
+  for (let o = 0; o < d.length; o += DOT_BYTES) fn(d[o], d[o + 1], d[o + 2], d[o + 3], d[o + 4]);
+}
+
+// statOf is what a sample knows of a unit (Draw unit, index + 1), or null when it was not in view.
+export function statOf(track, unit) {
+  const v = track?.stats;
+  if (!v || !unit) return null;
+  for (let o = 0; o < v.byteLength; o += STAT_BYTES) {
+    if (v.getUint16(o, true) !== unit) continue;
+    return {
+      unit,
+      type: v.getUint16(o + 2, true),
+      owner: v.getUint8(o + 4),
+      hp: v.getUint16(o + 6, true),
+      shields: v.getUint16(o + 8, true),
+      energy: v.getUint16(o + 10, true),
+      maxEnergy: v.getUint16(o + 12, true),
+      kills: v.getUint16(o + 14, true),
+    };
+  }
+  return null;
+}
+
+// parseCameraCues reads what follows a clip's sounds (internal/dashboard appendCameraCues): the players'
+// commands and where they happened (looks), the shots per patch and second (heat), what died, and which
+// player is in which slot. A clip without them has none.
+export function parseCameraCues(v, at) {
+  const out = { looks: [], heat: [], deaths: [], slots: new Map(), end: v.byteLength };
+  let o = at;
+  const has = (n) => o + n <= v.byteLength;
+  if (!has(4)) return out;
+  const lookCount = v.getUint32(o, true);
+  o += 4;
+  for (let i = 0; i < lookCount && has(14); i += 1, o += 14) {
+    out.looks.push({
+      frame: v.getUint16(o, true), owner: v.getUint8(o + 2), kind: v.getUint8(o + 3), group: v.getUint8(o + 4),
+      x: v.getInt16(o + 6, true), y: v.getInt16(o + 8, true), sx: v.getInt16(o + 10, true), sy: v.getInt16(o + 12, true),
+    });
+  }
+  if (!has(4)) return out;
+  const heatCount = v.getUint32(o, true);
+  o += 4;
+  for (let i = 0; i < heatCount && has(8); i += 1, o += 8) {
+    out.heat.push({ frame: v.getUint16(o, true), x: v.getInt16(o + 2, true), y: v.getInt16(o + 4, true), shots: v.getUint16(o + 6, true) });
+  }
+  if (!has(4)) return out;
+  const deathCount = v.getUint32(o, true);
+  o += 4;
+  for (let i = 0; i < deathCount && has(12); i += 1, o += 12) {
+    out.deaths.push({ frame: v.getUint16(o, true), owner: v.getUint8(o + 2), killer: v.getInt8(o + 3), x: v.getInt16(o + 4, true), y: v.getInt16(o + 6, true), value: v.getUint16(o + 8, true), type: v.getUint16(o + 10, true) });
+  }
+  if (!has(1)) return out;
+  const players = v.getUint8(o);
+  o += 1;
+  for (let i = 0; i < players && has(9); i += 1, o += 9) {
+    out.slots.set(Number(v.getBigInt64(o + 1, true)), v.getUint8(o));
+  }
+  out.end = o;
+  return out;
 }
 
 // Modes the clip shader knows; see drawMode.
-export const MODE = { NORMAL: 0, SHADOW: 1, CLOAK: 2, HALLUCINATION: 3, GLOW: 4, WARP: 5, GLOW_GREEN: 6, GLOW_BLUE: 7, SKIP: -1 };
-
-// images.dat remappings: the palette a remapped image (fire, some explosions) burns in.
-const REMAP_GREEN = 2;
-const REMAP_BLUE = 3;
-const REMAP_BLUE_EXPLOSION = 4;
+export const MODE = { NORMAL: 0, SHADOW: 1, CLOAK: 2, HALLUCINATION: 3, GLOW: 4, WARP: 5, SELECTION: 6, FOG: 7, SKIP: -1 };
 
 // drawMode maps images.dat's draw functions to the shader's modes. Selection circles and health bars are
-// the interface's, not the game's. A remapped image's art is orange; Protoss buildings burn white and blue.
-export function drawMode(modifier, modData = 0) {
+// the interface's, not the game's. A remapped image (fire, Dark Swarm, Irradiate, Glave Wurm hits) has its
+// colours painted into its HD art, so it is drawn as it is.
+export function drawMode(modifier) {
   switch (modifier) {
     case 2: case 3: case 4: case 5: case 6: case 7: return MODE.CLOAK;
-    case 9:
-      if (modData === REMAP_GREEN) return MODE.GLOW_GREEN;
-      if (modData === REMAP_BLUE || modData === REMAP_BLUE_EXPLOSION) return MODE.GLOW_BLUE;
-      return MODE.GLOW;
     case 17: return MODE.GLOW;
     case 10: return MODE.SHADOW;
     case 11: case 13: return MODE.SKIP;
@@ -91,13 +219,15 @@ export function drawMode(modifier, modData = 0) {
   }
 }
 
-// Events that are something happening: fights, drops, runbys, the insights. A base going up, a max out, an
+// Events that are something happening: fights, drops, runbys, building rushes, the insights. A base going up, a max out, an
 // upgrade or a marker in time reads as well from one still picture.
 const CLIP_TYPES = new Set([
   'attack', 'worker_kills', 'zergling_rush', 'drop', 'cliff_drop', 'dt_drop', 'reaver_drop', 'ht_drop', 'lurker_drop',
   'recall', 'nuke', 'nydus_attack', 'muta_arrival', 'hydra_bust', 'vulture_runby', 'zergling_runby', 'hold_lurkers',
   'undetected_cloak', 'undefended_air_harass', 'overlord_hunt', 'elevator', 'eraser', 'defilers_irradiated',
   'nydus_denied', 'lurker_contain', 'maelstrom', 'overrun',
+  'worker_stolen', 'muta_flock', 'scourged_corsairs', 'scourged_vessels', 'irradiates',
+  'broodlings', 'mine_blast', 'muta_faceoff', 'cannon_rush', 'bunker_rush',
 ]);
 
 const DROP_TYPES = new Set(['drop', 'cliff_drop', 'dt_drop', 'reaver_drop', 'ht_drop', 'lurker_drop']);
@@ -121,6 +251,20 @@ const LONGEST_SECONDS = 60;
 const MOMENT_AROUND = { expansion: [2, 6], leave_game: [6, 1], player_dropped: [6, 1], mass_disconnect: [6, 1], player_stopped_playing: [6, 1] };
 const MOMENT_DEFAULT = [4, 4];
 
+// How some kinds open and close where the defaults do not suit them. lead is the seconds before the event
+// the clip opens; atStart opens on the event's own first second rather than near its peak, for an event whose
+// start is the show (a runby slipping past, a Shuttle's first trip); endAfter closes the clip that many
+// seconds after the event's own end (endBy 'end') or after its killing stops (endBy 'action'), for an event
+// that runs on into something else.
+const CLIP_TIMING = {
+  zergling_runby: { lead: 8, atStart: true },
+  elevator: { lead: 4, atStart: true },
+  hold_lurkers: { lead: 5 },
+  muta_flock: { lead: 6 },
+  undetected_cloak: { lead: 15, endAfter: 4, endBy: 'action' },
+  broodlings: { endAfter: 3, endBy: 'end' },
+};
+
 // clipWindow is the frames an event's clip covers, or null for an event with no place on the map: a fight from
 // a little before it starts to as long as it lasts, keep being where the clip may stop once the fighting does;
 // any other event a few seconds around its moment, or engine.clip_seconds when it says.
@@ -137,42 +281,103 @@ export function clipWindow(event) {
     const from = Math.max(0, at - before);
     return { from: frameAt(from), to: frameAt(at + after), keep: frameAt(at + after) };
   }
+  const timing = CLIP_TIMING[event.type] || {};
+  const second = Number(event.second) || 0;
   const moment = Number(engine.snapshot_second ?? event.second) || 0;
-  const start = Math.max(moment - LONGEST_LEAD_SECONDS, Math.min(Number(event.second) || 0, moment));
-  const from = Math.max(0, start - (DROP_TYPES.has(event.type) ? DROP_LEAD_SECONDS : LEAD_SECONDS));
-  const spanEnd = Math.max(moment + AFTER_SECONDS, Number(engine.end_second) || 0, Number(engine.action_end_second) || 0, (Number(event.second) || 0) + (Number(event.duration_seconds) || 0));
+  const start = timing.atStart ? Math.min(second, moment) : Math.max(moment - LONGEST_LEAD_SECONDS, Math.min(second, moment));
+  const lead = timing.lead ?? (DROP_TYPES.has(event.type) ? DROP_LEAD_SECONDS : LEAD_SECONDS);
+  const leadUp = Number(engine.start_second) || Infinity;
+  let from = Math.max(0, Math.min(leadUp, start - lead));
+  // An event whose start is the show still plays to its peak (an elevator's last hop) when a minute allows,
+  // giving up some of its lead for it.
+  if (timing.atStart) from = Math.max(from, Math.min(start, moment + AFTER_SECONDS - LONGEST_SECONDS));
+  if (timing.endAfter != null) {
+    const end = timing.endBy === 'action'
+      ? Math.max(moment, Number(engine.action_end_second) || 0)
+      : Math.max(moment, Number(engine.end_second) || 0, second + (Number(event.duration_seconds) || 0));
+    const to = Math.min(from + LONGEST_SECONDS, end + timing.endAfter);
+    return { from: frameAt(from), to: frameAt(to), keep: frameAt(to) };
+  }
+  const spanEnd = Math.max(moment + AFTER_SECONDS, Number(engine.end_second) || 0, Number(engine.action_end_second) || 0, second + (Number(event.duration_seconds) || 0));
   const to = Math.min(from + LONGEST_SECONDS, spanEnd + RUN_ON_SECONDS);
   return { from: frameAt(from), to: frameAt(to), keep: frameAt(Math.min(spanEnd, to)) };
 }
 
+// clipSubject is the units an event's camera follows, as the clip request spells them: the actor's slot, the
+// unit types it follows of theirs, and the unit IDs it follows whoever owns them. '' follows the fighting.
+export function clipSubject(event) {
+  const s = event?.engine?.subject;
+  if (!s) return '';
+  return `${s.slot}:${(s.types || []).join('.')}:${(s.units || []).join('.')}`;
+}
+
 // fightFocus is where the camera looks for the event's fight: around its point when it has one, as its region
-// is a whole screen that can hold another fight nearby.
+// is a whole screen that can hold another fight nearby, and around its path too (an elevator's unloads, an
+// Eraser's kills across a base), so its units count wherever along it they are.
 export function fightFocus(event) {
   const engine = event?.engine;
   const point = engine?.point;
   if (!point) return engine?.region || null;
-  return { x: Math.max(0, point.x - FOCUS_BOX / 2), y: Math.max(0, point.y - FOCUS_BOX / 2), w: FOCUS_BOX, h: FOCUS_BOX };
+  let [x0, y0, x1, y1] = [point.x, point.y, point.x, point.y];
+  for (const p of event.path || []) {
+    x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y);
+  }
+  const x = Math.max(0, x0 - FOCUS_BOX / 2);
+  const y = Math.max(0, y0 - FOCUS_BOX / 2);
+  return { x, y, w: x1 + FOCUS_BOX / 2 - x, h: y1 + FOCUS_BOX / 2 - y };
 }
 
-// unloadHold is where the camera must look while a drop's transports arrive and unload, as frames and a box
-// around the drop point, or null for other events: the fighting only starts once they have.
-export function unloadHold(event) {
+// How the camera frames some kinds beyond following their units. spread frames, on each frame, where the
+// units were over that many seconds either side, so a Shuttle's trips show both ends and the next one;
+// closest is how near the camera comes, wider where the ground around the units matters (the mineral line an
+// irradiated Vessel flies over, where Broodlings run).
+const FRAMING = {
+  elevator: { spread: 3, closest: 1280 },
+  broodlings: { spread: 2, closest: 1280 },
+  eraser: { closest: 1400 },
+};
+
+// clipFraming is how the camera frames an event beyond following its units, or null: hold is a box it keeps in
+// view until a frame while a drop's transports or a recall arrive, around the drop point (only that box: an
+// earlier fight elsewhere is not the drop) or the recall's landing (with the Arbiter flying in).
+export function clipFraming(event) {
   const point = event?.engine?.point;
-  if (!DROP_TYPES.has(event?.type) || !point) return null;
-  const half = UNLOAD_BOX / 2;
-  return { until: frameAt((Number(event.second) || 0) + UNLOAD_SECONDS), box: { x: point.x - half, y: point.y - half, w: UNLOAD_BOX, h: UNLOAD_BOX } };
+  const framing = { ...FRAMING[event?.type] };
+  if (point && (DROP_TYPES.has(event.type) || event.type === 'recall')) {
+    const half = UNLOAD_BOX / 2;
+    framing.hold = {
+      until: frameAt((Number(event.second) || 0) + UNLOAD_SECONDS),
+      box: { x: point.x - half, y: point.y - half, w: UNLOAD_BOX, h: UNLOAD_BOX },
+      only: DROP_TYPES.has(event.type),
+    };
+  }
+  return Object.keys(framing).length ? framing : null;
 }
 
-// withHold widens each frame's action up to hold.until to take in hold.box.
-export function withHold(actions, from, hold) {
-  if (!hold) return actions;
-  return actions.map((a, i) => {
-    if (from + i > hold.until) return a;
-    if (!a) return hold.box;
-    const x = Math.min(a.x, hold.box.x);
-    const y = Math.min(a.y, hold.box.y);
-    return { x, y, w: Math.max(a.x + a.w, hold.box.x + hold.box.w) - x, h: Math.max(a.y + a.h, hold.box.y + hold.box.h) - y };
-  });
+const union = (a, b) => {
+  if (!a) return b;
+  if (!b) return a;
+  const x = Math.min(a.x, b.x);
+  const y = Math.min(a.y, b.y);
+  return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
+};
+
+// framedActions is what the camera frames on each frame of a clip that starts at frame from: its actions
+// spread and held as framing says.
+export function framedActions(actions, from, framing) {
+  if (!framing) return actions;
+  let out = actions;
+  const reach = Math.round(((framing.spread || 0) * 1000) / FRAME_MS);
+  if (reach > 0) {
+    out = actions.map((a, i) => {
+      let box = a;
+      for (let j = Math.max(0, i - reach); j <= Math.min(actions.length - 1, i + reach); j += 1) box = union(box, actions[j]);
+      return box;
+    });
+  }
+  const hold = framing.hold;
+  if (hold) out = out.map((a, i) => (from + i > hold.until ? a : hold.only ? hold.box : union(a, hold.box)));
+  return out;
 }
 
 // camerasBySecond is where a camera track looks at each whole second of a clip that starts at frame from.
@@ -203,20 +408,22 @@ const CAMERA_SECONDS = 0.8;
 // The camera comes in on a fight up to about one and a half screens across, never closer than view allows.
 const CLOSEST_CAMERA_W = 960;
 
-// cameraTrack is where the camera looks on each frame: at the fighting (actions), framed with some room,
-// never much further than view, which also sets its shape, and inside capture, leaving titleRoom of the
-// screen's height free above the fighting for a title. It eases there forwards and backwards in time so it
-// neither lags behind nor jumps ahead.
-export function cameraTrack(actions, view, capture, titleRoom = 0) {
+// cameraTrack is where the camera looks on each frame: at the fighting (actions), framed with some room, and
+// before it starts where it starts, never much further than view, which also sets its shape, never closer
+// than closest wide, and inside capture, leaving titleRoom of the screen's height free above the fighting for
+// a title. It eases there forwards and backwards in time so it neither lags behind nor jumps ahead.
+export function cameraTrack(actions, view, capture, titleRoom = 0, closest = CLOSEST_CAMERA_W) {
   const aspect = view.w / view.h;
   const maxW = Math.min(view.w * 1.6, capture.w, capture.h * aspect);
-  const minW = Math.min(maxW, view.w * 0.85, Math.max(CLOSEST_CAMERA_W, view.w * 0.4));
-  let target = { cx: view.x + view.w / 2, cy: view.y + view.h / 2, w: Math.min(Math.max(view.w, minW), maxW) };
+  const minW = Math.min(maxW, view.w * 0.85, Math.max(closest, view.w * 0.4));
+  const framing = (a) => {
+    const w = Math.max(a.w + 2 * CAMERA_PAD, (a.h + 2 * CAMERA_PAD) * aspect);
+    return { cx: a.x + a.w / 2, cy: a.y + a.h / 2, w: Math.min(maxW, Math.max(minW, w)) };
+  };
+  const first = actions.find(Boolean);
+  let target = first ? framing(first) : { cx: view.x + view.w / 2, cy: view.y + view.h / 2, w: Math.min(Math.max(view.w, minW), maxW) };
   const raw = actions.map((a) => {
-    if (a) {
-      const w = Math.max(a.w + 2 * CAMERA_PAD, (a.h + 2 * CAMERA_PAD) * aspect);
-      target = { cx: a.x + a.w / 2, cy: a.y + a.h / 2, w: Math.min(maxW, Math.max(minW, w)) };
-    }
+    if (a) target = framing(a);
     return { ...target };
   });
   const k = 1 - Math.exp(-FRAME_MS / 1000 / CAMERA_SECONDS);

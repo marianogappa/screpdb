@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MODE, cameraTrack, captureView, clipWindow, drawMode, frameAt, parseClip, unloadHold, withHold, fightFocus, frameLinks, lerpView } from './hdClip.js';
+import { MODE, cameraTrack, forEachDot, parseUnitTracks, statOf, trackAt, captureView, clipSubject, clipWindow, drawMode, frameAt, isFightEvent, parseClip, clipFraming, framedActions, fightFocus, frameLinks, lerpView } from './hdClip.js';
 import { decodeDXT, parseAnim } from './hdArt.js';
 
 function clipBytes() {
-  const b = new ArrayBuffer(4 + 8 + 16 + 48 + 10 + 12 + 4 + 8);
+  const b = new ArrayBuffer(4 + 8 + 16 + 48 + 10 + 14 + 4 + 8);
   const v = new DataView(b);
   'CLP3'.split('').forEach((c, i) => v.setUint8(i, c.charCodeAt(0)));
   v.setUint32(4, 500, true);
@@ -22,7 +22,8 @@ function clipBytes() {
   v.setUint8(o + 8, 1);
   v.setUint8(o + 9, 10);
   v.setUint8(o + 11, 0);
-  o += 12;
+  v.setUint16(o + 12, 42, true);
+  o += 14;
   v.setUint32(o, 1, true);
   v.setUint16(o + 4, 3, true);
   v.setUint16(o + 6, 300, true);
@@ -37,7 +38,7 @@ test('parseClip reads frames, draws and slot colours', () => {
   assert.deepEqual(clip.images, [239]);
   assert.deepEqual(clip.colors[0], [0xf4 / 255, 4 / 255, 4 / 255]);
   assert.deepEqual(clip.actions, [{ x: 10, y: 20, w: 20, h: 30 }]);
-  assert.deepEqual(clip.frames[0][0], { image: 239, frame: 13, x: -5, y: 700, flipped: true, modifier: 10, modData: 0, owner: 0 });
+  assert.deepEqual(clip.frames[0][0], { image: 239, frame: 13, x: -5, y: 700, flipped: true, modifier: 10, modData: 0, owner: 0, unit: 42 });
   assert.deepEqual(clip.sounds, [{ frame: 3, id: 300, x: -2, y: 9 }]);
 });
 
@@ -46,10 +47,7 @@ test('drawMode leaves out the interface and shades shadows', () => {
   assert.equal(drawMode(13), MODE.SKIP);
   assert.equal(drawMode(0), MODE.NORMAL);
   assert.equal(drawMode(16), MODE.HALLUCINATION);
-  assert.equal(drawMode(9, 1), MODE.GLOW);
-  assert.equal(drawMode(9, 2), MODE.GLOW_GREEN);
-  assert.equal(drawMode(9, 3), MODE.GLOW_BLUE);
-  assert.equal(drawMode(9, 4), MODE.GLOW_BLUE);
+  assert.equal(drawMode(9), MODE.NORMAL);
 });
 
 test('parseAnim reads the header, frames and layers', () => {
@@ -102,7 +100,7 @@ test('captureView grows the view inside the map', () => {
 test('cameraTrack eases towards the fighting and keeps the view shape inside the capture', () => {
   const view = { x: 400, y: 400, w: 400, h: 300 };
   const capture = { x: 0, y: 0, w: 1600, h: 1200 };
-  const actions = [...Array(60).fill(null), ...Array(60).fill({ x: 1100, y: 800, w: 40, h: 40 })];
+  const actions = [...Array(60).fill({ x: 580, y: 530, w: 40, h: 40 }), ...Array(60).fill({ x: 1100, y: 800, w: 40, h: 40 })];
   const track = cameraTrack(actions, view, capture);
   assert.equal(track.length, 120);
   const centre = (r) => [r.x + r.w / 2, r.y + r.h / 2];
@@ -121,16 +119,43 @@ test('clipWindow keeps playing while the killing an event started goes on', () =
   assert.ok(drop.to > frameAt(1150));
 });
 
-test('a drop clip watches the transports unload before the fighting starts', () => {
+test('a drop clip watches only the drop point while the transports unload, not an earlier fight elsewhere', () => {
   const drop = { type: 'drop', second: 100, engine: { point: { x: 1000, y: 2000 } } };
-  assert.equal(unloadHold({ ...drop, type: 'attack' }), null);
-  const hold = unloadHold(drop);
+  assert.equal(clipFraming({ ...drop, type: 'attack' }), null);
+  const { hold } = clipFraming(drop);
   const from = hold.until - 2;
   const fight = { x: 0, y: 0, w: 100, h: 100 };
-  const held = withHold([null, fight, fight, fight], from, hold);
+  const held = framedActions([null, fight, fight, fight], from, clipFraming(drop));
   assert.deepEqual(held[0], hold.box);
-  assert.deepEqual(held[1], { x: 0, y: 0, w: hold.box.x + hold.box.w, h: hold.box.y + hold.box.h });
+  assert.deepEqual(held[1], hold.box);
   assert.deepEqual(held[3], fight);
+});
+
+test('a recall clip frames the Arbiter flying in together with where the recall lands', () => {
+  const recall = { type: 'recall', second: 100, engine: { point: { x: 1000, y: 2000 } } };
+  const framing = clipFraming(recall);
+  const arbiter = { x: 0, y: 0, w: 10, h: 10 };
+  const [held] = framedActions([arbiter], framing.hold.until - 1, framing);
+  assert.deepEqual(held, { x: 0, y: 0, w: framing.hold.box.x + framing.hold.box.w, h: framing.hold.box.y + framing.hold.box.h });
+});
+
+test('an elevator clip frames both ends of a trip and stays wider than a fight', () => {
+  const framing = clipFraming({ type: 'elevator', second: 100, engine: { point: { x: 0, y: 0 } } });
+  const step = (frame) => ({ x: frame * 10, y: 0, w: 1, h: 1 });
+  const spread = framedActions([step(0), step(1), step(100)], 0, framing);
+  assert.deepEqual(spread[0], { x: 0, y: 0, w: 1001, h: 1 });
+  assert.ok(framing.closest > 960);
+  const track = cameraTrack([{ x: 1000, y: 1000, w: 10, h: 10 }], { x: 0, y: 0, w: 2048, h: 1536 }, { x: 0, y: 0, w: 4096, h: 4096 }, 0, framing.closest);
+  assert.equal(track[0].w, framing.closest);
+});
+
+test('cameraTrack opens where the fighting starts, not on the whole event region', () => {
+  const view = { x: 0, y: 0, w: 2048, h: 1536 };
+  const capture = { x: 0, y: 0, w: 4096, h: 4096 };
+  const nydus = { x: 700, y: 3000, w: 100, h: 60 };
+  const [first] = cameraTrack([null, null, nydus], view, capture);
+  assert.ok(Math.abs(first.x + first.w / 2 - 750) < 1 && Math.abs(first.y + first.h / 2 - 3030) < 1);
+  assert.equal(first.w, 960);
 });
 
 test('cameraTrack leaves room above the fighting for a title', () => {
@@ -139,6 +164,11 @@ test('cameraTrack leaves room above the fighting for a title', () => {
   const [plain] = cameraTrack([null], view, capture);
   const [roomy] = cameraTrack([null], view, capture, 0.1);
   assert.equal(Math.round(plain.y - roomy.y), Math.round(roomy.h * 0.1));
+});
+
+test('fightFocus takes in the whole path of an event that has one', () => {
+  const focus = fightFocus({ engine: { region, point: { x: 1000, y: 1000 } }, path: [{ x: 1000, y: 1000 }, { x: 3000, y: 600 }] });
+  assert.deepEqual(focus, { x: 616, y: 216, w: 2768, h: 1168 });
 });
 
 test('fightFocus looks around the event point, not across its whole region', () => {
@@ -159,4 +189,75 @@ test('lerpView glides a camera part of the way to the next', () => {
   const a = { x: 0, y: 0, w: 100, h: 75 };
   assert.deepEqual(lerpView(a, { x: 10, y: 20, w: 200, h: 150 }, 0.5), { x: 5, y: 10, w: 150, h: 112.5 });
   assert.equal(lerpView(a, null, 0.5), a);
+});
+
+test('clipSubject spells the units the camera follows, or nothing', () => {
+  assert.equal(clipSubject({ engine: { subject: { slot: 1, types: [61, 72], units: [9001] } } }), '1:61.72:9001');
+  assert.equal(clipSubject({ engine: { subject: { slot: 0, types: [43] } } }), '0:43:');
+  assert.equal(clipSubject({ engine: {} }), '');
+});
+
+test('clipWindow opens some kinds earlier and closes some sooner, as they play best', () => {
+  const at = (type, engine, extra = {}) => clipWindow({ type, second: 300, ...extra, engine: { region, snapshot_second: 300, ...engine } });
+  assert.equal(at('hold_lurkers', {}).from, frameAt(295));
+  assert.equal(at('muta_flock', {}).from, frameAt(294));
+  assert.equal(at('zergling_runby', { snapshot_second: 340 }).from, frameAt(292));
+  assert.equal(at('elevator', { snapshot_second: 340 }).from, frameAt(296));
+  assert.equal(at('elevator', { snapshot_second: 360 }).from, frameAt(300), 'gives up its lead to reach the last hop');
+  const fiveWaves = clipWindow({ type: 'elevator', second: 837, engine: { region, snapshot_second: 888, end_second: 837 } });
+  assert.deepEqual([fiveWaves.from, fiveWaves.keep], [frameAt(833), frameAt(891)]);
+  const cloak = at('undetected_cloak', { end_second: 508, action_end_second: 310 }, { duration_seconds: 208 });
+  assert.deepEqual(cloak, { from: frameAt(285), to: frameAt(314), keep: frameAt(314) });
+  const broodlings = at('broodlings', { end_second: 306, action_end_second: 316 }, { duration_seconds: 6 });
+  assert.deepEqual(broodlings, { from: frameAt(298), to: frameAt(309), keep: frameAt(309) });
+});
+
+test('a cannon rush plays as a fight, over the span its event sets', () => {
+  const rush = { type: 'cannon_rush', second: 180, engine: { region, snapshot_second: 182, clip_seconds: [224, 283] } };
+  assert.ok(isFightEvent(rush));
+  assert.deepEqual(clipWindow(rush), { from: frameAt(224), to: frameAt(283), keep: frameAt(283) });
+});
+
+test('clipWindow opens at the start second of an event with a lead up', () => {
+  const event = { type: 'recall', second: 300, engine: { region: { x: 0, y: 0, w: 1, h: 1 }, snapshot_second: 300, start_second: 290 } };
+  assert.equal(clipWindow(event).from, frameAt(290));
+  delete event.engine.start_second;
+  assert.equal(clipWindow(event).from, frameAt(298));
+});
+
+test('parseUnitTracks reads types, minimap dots and unit stats', () => {
+  const name = 'Marine';
+  const b = new ArrayBuffer(2 + 12 + name.length + 4 + 6 + 5 + 16);
+  const v = new DataView(b);
+  let o = 0;
+  v.setUint16(o, 1, true);
+  v.setUint16(o + 2, 0, true);
+  v.setUint16(o + 4, 40, true);
+  v.setUint8(o + 8, 1);
+  v.setUint8(o + 9, 7);
+  v.setUint16(o + 10, 239, true);
+  v.setUint8(o + 12, 1);
+  v.setUint8(o + 13, name.length);
+  name.split('').forEach((c, i) => v.setUint8(o + 14 + i, c.charCodeAt(0)));
+  o += 14 + name.length;
+  v.setUint32(o, 1, true);
+  v.setUint16(o + 4, 8, true);
+  v.setUint16(o + 6, 1, true);
+  v.setUint16(o + 8, 1, true);
+  o += 10;
+  [3, 4, 1, 1, 2].forEach((n, i) => v.setUint8(o + i, n));
+  o += 5;
+  v.setUint16(o, 7, true);
+  v.setUint8(o + 4, 2);
+  v.setUint16(o + 6, 33, true);
+  v.setUint16(o + 14, 5, true);
+  const got = parseUnitTracks(v, 0);
+  assert.deepEqual(got.unitTypes.get(0), { name: 'Marine', hp: 40, shields: 0, circle: 562, circleY: 7, mainImage: 239, noKills: true });
+  assert.equal(trackAt(got.tracks, 7), null);
+  const track = trackAt(got.tracks, 20);
+  const dots = [];
+  forEachDot(track, (...d) => dots.push(d));
+  assert.deepEqual(dots, [[3, 4, 1, 1, 2]]);
+  assert.deepEqual(statOf(track, 7), { unit: 7, type: 0, owner: 2, hp: 33, shields: 0, energy: 0, maxEnergy: 0, kills: 5 });
+  assert.equal(statOf(track, 8), null);
 });

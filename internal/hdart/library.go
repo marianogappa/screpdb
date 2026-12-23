@@ -1,9 +1,11 @@
 package hdart
 
 import (
+	"cmp"
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 
@@ -26,6 +28,7 @@ type Library struct {
 	src      Source
 	Build    string
 	grpNames []string
+	remaps   []byte
 
 	mu      sync.Mutex
 	cache   map[int][]byte
@@ -67,7 +70,7 @@ func New(src Source, build string) (*Library, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(dat) < imageCount*4 {
+	if len(dat) < imageCount*remapAt+imageCount {
 		return nil, fmt.Errorf("hdart: images.dat is %d bytes", len(dat))
 	}
 	grps := make([]string, imageCount)
@@ -77,7 +80,8 @@ func New(src Source, build string) (*Library, error) {
 			grps[i] = strings.ToLower(names[idx-1])
 		}
 	}
-	return &Library{src: src, Build: build, grpNames: grps, cache: map[int][]byte{}, limit: cacheLimit, loading: map[int]*sync.WaitGroup{}}, nil
+	remaps := slices.Clone(dat[imageCount*remapAt : imageCount*remapAt+imageCount])
+	return &Library{src: src, Build: build, grpNames: grps, remaps: remaps, cache: map[int][]byte{}, limit: cacheLimit, loading: map[int]*sync.WaitGroup{}}, nil
 }
 
 // Encoded is the wire form of an image's anim (see Encode), read once and kept while it is recent.
@@ -119,8 +123,14 @@ func (l *Library) Encoded(imageID int) ([]byte, error) {
 	return b, nil
 }
 
+// remapAt is where images.dat's remapping column starts, in columns of imageCount bytes: after the u32 grp
+// column and five u8 ones.
+const remapAt = 9
+
 // anim reads an image's anim, falling back to an image that shares its grp: several images.dat ids
 // share one grp and only one of them ships the anim (the Dark Templar's 933 and 129, the Lurker's 921 and 920).
+// A sibling burning in the same colours goes first: the HD art has each remapping's colours painted in, and a
+// Protoss building's blue flames share their grp with a Terran building's orange ones.
 func (l *Library) anim(imageID int) (*Anim, error) {
 	candidates := []int{imageID}
 	if grp := l.grpNames[imageID]; grp != "" {
@@ -130,6 +140,9 @@ func (l *Library) anim(imageID int) (*Anim, error) {
 			}
 		}
 	}
+	slices.SortStableFunc(candidates[1:], func(a, b int) int {
+		return cmp.Compare(l.remapRank(imageID, a), l.remapRank(imageID, b))
+	})
 	for _, id := range candidates {
 		raw, err := l.src.ReadFile(fmt.Sprintf("HD2/anim/main_%03d.anim", id))
 		if errors.Is(err, casc.ErrNotFound) {
@@ -148,6 +161,13 @@ func (l *Library) anim(imageID int) (*Anim, error) {
 		return a, nil
 	}
 	return nil, ErrNoArt
+}
+
+func (l *Library) remapRank(of, sibling int) int {
+	if len(l.remaps) > max(of, sibling) && l.remaps[of] == l.remaps[sibling] {
+		return 0
+	}
+	return 1
 }
 
 func (l *Library) touch(id int) {

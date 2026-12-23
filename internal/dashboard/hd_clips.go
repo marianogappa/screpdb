@@ -7,8 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"maps"
 	"net/http"
+	"slices"
 	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/gorilla/mux"
@@ -17,6 +20,7 @@ import (
 	"github.com/marianogappa/screpdb/internal/engine"
 	"github.com/marianogappa/screpdb/internal/gamedata"
 	"github.com/marianogappa/screpdb/internal/hdart"
+	"github.com/marianogappa/screpdb/internal/library"
 )
 
 // featureFlagHDClips turns on the animated HD game clips on game events.
@@ -107,6 +111,7 @@ type clipKey struct {
 	checksum       [32]byte
 	from, to, keep int32
 	view, focus    image.Rectangle
+	subject        string
 }
 
 // quietPadFrames is how long a clip runs on once the fighting in view stops: two seconds.
@@ -189,6 +194,11 @@ func (d *Dashboard) handlerGameClip(w http.ResponseWriter, r *http.Request) {
 		}
 		focus = image.Rect(f["fx"], f["fy"], f["fx"]+f["fw"], f["fy"]+f["fh"])
 	}
+	subject, err := parseClipSubject(q.Get("subject"))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
 	runner := d.enginePass.get()
 	if runner == nil || d.library == nil {
 		http.Error(w, "the engine is off", http.StatusServiceUnavailable)
@@ -199,20 +209,22 @@ func (d *Dashboard) handlerGameClip(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "no such game", http.StatusNotFound)
 		return
 	}
-	k := clipKey{focus: focus,
+	k := clipKey{focus: focus, subject: q.Get("subject"),
 		checksum: rec.Checksum, from: int32(nums["from"]), to: int32(nums["to"]), keep: int32(keep),
 		view: image.Rect(nums["x"], nums["y"], nums["x"]+nums["w"], nums["y"]+nums["h"]),
 	}
 	body, ok := d.clips.get(k)
 	if !ok {
-		clip, err := runner.Clip(r.Context(), k.checksum, rec.Path(), k.from, k.to, k.view)
+		clip, err := runner.Clip(r.Context(), k.checksum, rec.Path(), k.from, k.to, k.view, subject)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusServiceUnavailable)
 			return
 		}
 		clip.FollowFightIn(k.focus)
 		clip.TrimQuietTail(k.keep, quietPadFrames)
-		if body, err = gzipped(encodeClip(clip)); err != nil {
+		clip.FollowSubject(k.focus)
+		dg, _ := d.engineDigest(replayID)
+		if body, err = gzipped(appendUnitTracks(appendCameraCues(encodeClip(clip), clip, clipDeaths(dg, clip), clipPlayers(rec)), clip)); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
@@ -224,16 +236,43 @@ func (d *Dashboard) handlerGameClip(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(body)
 }
 
+// parseClipSubject reads a clip's subject as "slot:type.type:unit.unit" (workflowEngineSubject), or nil for "".
+func parseClipSubject(v string) (*engine.Subject, error) {
+	if v == "" {
+		return nil, nil
+	}
+	parts := strings.Split(v, ":")
+	if len(parts) != 3 {
+		return nil, fmt.Errorf("bad subject")
+	}
+	slot, err := strconv.Atoi(parts[0])
+	if err != nil {
+		return nil, fmt.Errorf("bad subject slot")
+	}
+	s := &engine.Subject{Owner: int8(slot), Types: map[uint16]bool{}, Units: map[uint32]bool{}}
+	for _, t := range strings.Split(parts[1], ".") {
+		if n, err := strconv.ParseUint(t, 10, 16); err == nil {
+			s.Types[uint16(n)] = true
+		}
+	}
+	for _, u := range strings.Split(parts[2], ".") {
+		if n, err := strconv.ParseUint(u, 10, 32); err == nil {
+			s.Units[uint32(n)] = true
+		}
+	}
+	return s, nil
+}
+
 // encodeClip lays a clip out for the clip player (hdClip.js reads it), little-endian:
 //
 //	"CLP3", u32 from frame, u16 frame count, u16 0, i32 view x0, y0, x1, y1, 12 × u32 slot RGB
 //	per frame: u16 draw count, i16 action x0, y0, x1, y1 (all 0: no action), then per draw: u16 image,
-//	u16 frame, i16 x, i16 y, u8 flags (1: flipped), u8 modifier, u8 modifier data, u8 owner
+//	u16 frame, i16 x, i16 y, u8 flags (1: flipped), u8 modifier, u8 modifier data, u8 owner, u16 unit
 //	then u32 sound count, per sound: u16 frame (from the clip's first), u16 sfxdata id, i16 x, i16 y
 func encodeClip(c *engine.Clip) []byte {
 	n := 4 + 8 + 16 + 48
 	for _, f := range c.Frames {
-		n += 10 + len(f)*12
+		n += 10 + len(f)*14
 	}
 	n += 4 + len(c.Sounds)*8
 	b := make([]byte, 0, n)
@@ -266,6 +305,7 @@ func encodeClip(c *engine.Clip) []byte {
 				flags = 1
 			}
 			b = append(b, flags, dr.Modifier, dr.ModData, dr.Owner)
+			b = binary.LittleEndian.AppendUint16(b, dr.Unit)
 		}
 	}
 	b = binary.LittleEndian.AppendUint32(b, uint32(len(c.Sounds)))
@@ -274,6 +314,147 @@ func encodeClip(c *engine.Clip) []byte {
 		b = binary.LittleEndian.AppendUint16(b, s.ID)
 		b = binary.LittleEndian.AppendUint16(b, uint16(s.X))
 		b = binary.LittleEndian.AppendUint16(b, uint16(s.Y))
+	}
+	return b
+}
+
+// cameraDeath is a unit that died in a clip: where, whose, by whose hand and what it cost.
+type cameraDeath struct {
+	frame         int32
+	owner, killer int8
+	x, y          int32
+	value         int32
+	unitType      uint16
+}
+
+type cameraPlayer struct {
+	slot     uint8
+	playerID int64
+}
+
+// clipDeaths are the deaths of units that cost something during the clip, from the game's digest.
+func clipDeaths(dg *engine.Digest, c *engine.Clip) []cameraDeath {
+	if dg == nil {
+		return nil
+	}
+	to := c.From + int32(len(c.Frames))
+	var out []cameraDeath
+	for _, x := range dg.Deaths {
+		if x.Frame < c.From || x.Frame >= to || x.Owner < 0 {
+			continue
+		}
+		if v := engine.CostOf(x.Type).Value(); v > 0 {
+			out = append(out, cameraDeath{frame: x.Frame - c.From, owner: x.Owner, killer: x.KillerOwner, x: x.X, y: x.Y, value: v, unitType: x.Type})
+		}
+	}
+	return out
+}
+
+func clipPlayers(rec *library.Replay) []cameraPlayer {
+	var out []cameraPlayer
+	for ordinal, p := range rec.Players {
+		out = append(out, cameraPlayer{slot: p.Slot, playerID: library.PlayerID(rec.ID, uint8(ordinal))})
+	}
+	return out
+}
+
+// appendCameraCues adds what a camera needs to decide where to look after a clip (hdClip.js reads it):
+//
+//	u32 look count, per look: u16 frame, u8 owner slot, u8 kind, u8 group, u8 0, i16 x, y, selection x, y
+//	u32 heat count, per patch and second: u16 frame, i16 x, i16 y, u16 shots
+//	u32 death count, per death: u16 frame, u8 owner slot, i8 killer slot, i16 x, i16 y, u16 value, u16 unit type
+//	u8 player count, per player: u8 slot, i64 player id
+func appendCameraCues(b []byte, c *engine.Clip, deaths []cameraDeath, players []cameraPlayer) []byte {
+	le := binary.LittleEndian
+	b = le.AppendUint32(b, uint32(len(c.Looks)))
+	for _, l := range c.Looks {
+		b = le.AppendUint16(b, uint16(l.Frame))
+		b = append(b, uint8(l.Owner), uint8(l.Kind), l.Group, 0)
+		for _, v := range []int16{l.X, l.Y, l.SX, l.SY} {
+			b = le.AppendUint16(b, uint16(v))
+		}
+	}
+	heat := c.Heat()
+	b = le.AppendUint32(b, uint32(len(heat)))
+	for _, h := range heat {
+		b = le.AppendUint16(b, uint16(h.Frame))
+		b = le.AppendUint16(b, uint16(h.X))
+		b = le.AppendUint16(b, uint16(h.Y))
+		b = le.AppendUint16(b, h.Shots)
+	}
+	b = le.AppendUint32(b, uint32(len(deaths)))
+	for _, x := range deaths {
+		b = le.AppendUint16(b, uint16(x.frame))
+		b = append(b, uint8(x.owner), uint8(x.killer))
+		b = le.AppendUint16(b, uint16(int16(x.x)))
+		b = le.AppendUint16(b, uint16(int16(x.y)))
+		b = le.AppendUint16(b, uint16(min(x.value, 0xffff)))
+		b = le.AppendUint16(b, x.unitType)
+	}
+	b = append(b, uint8(len(players)))
+	for _, p := range players {
+		b = append(b, p.slot)
+		b = le.AppendUint64(b, uint64(p.playerID))
+	}
+	return b
+}
+
+// appendUnitTracks adds the minimap and the stats of the units in view (hdClip.js reads them):
+//
+//	u16 type count, per type: u16 unit type, u16 most hit points, u16 most shields, u8 selection circle,
+//	u8 its vertical offset, u16 main image, u8 flags (1: shows no kills), u8 name length, name
+//	u32 sample count, per sample: u16 frame, u16 dot count, u16 stat count, then per dot: u8 tile x, u8 tile
+//	y, u8 width, u8 height in tiles, u8 owner slot; then per stat: u16 unit, u16 unit type, u8 owner slot,
+//	u8 0, u16 hit points, u16 shields, u16 energy, u16 most energy (0: none), u16 kills
+//	then the fog of war, a sample to each of the above: u32 changed tile count, per tile: u16 tile index, u8
+//	players who see it, u8 players who have explored it
+func appendUnitTracks(b []byte, c *engine.Clip) []byte {
+	le := binary.LittleEndian
+	types := slices.Sorted(maps.Keys(c.Limits))
+	b = le.AppendUint16(b, uint16(len(types)))
+	for _, t := range types {
+		l := c.Limits[t]
+		name := unitName(t)
+		if len(name) > 255 {
+			name = name[:255]
+		}
+		b = le.AppendUint16(b, t)
+		b = le.AppendUint16(b, l.HP)
+		b = le.AppendUint16(b, l.Shields)
+		b = append(b, l.Circle, l.CircleY)
+		b = le.AppendUint16(b, l.MainImage)
+		var flags byte
+		if l.NoKills {
+			flags |= 1
+		}
+		b = append(b, flags)
+		b = append(b, uint8(len(name)))
+		b = append(b, name...)
+	}
+	b = le.AppendUint32(b, uint32(len(c.Tracks)))
+	for _, tr := range c.Tracks {
+		dots, stats := tr.Dots[:min(len(tr.Dots), 0xffff)], tr.Stats[:min(len(tr.Stats), 0xffff)]
+		b = le.AppendUint16(b, uint16(tr.Frame))
+		b = le.AppendUint16(b, uint16(len(dots)))
+		b = le.AppendUint16(b, uint16(len(stats)))
+		for _, d := range dots {
+			b = append(b, d.TX, d.TY, d.W, d.H, d.Owner)
+		}
+		for _, s := range stats {
+			b = le.AppendUint16(b, s.Unit)
+			b = le.AppendUint16(b, s.Type)
+			b = append(b, s.Owner, 0)
+			for _, v := range []uint16{s.HP, s.Shields, s.Energy, s.MaxEnergy, s.Kills} {
+				b = le.AppendUint16(b, v)
+			}
+		}
+	}
+	for _, tr := range c.Tracks {
+		b = le.AppendUint32(b, uint32(len(tr.Fog)))
+		for _, f := range tr.Fog {
+			b = le.AppendUint16(b, f.Index)
+			b = append(b, f.Visible, f.Explored)
+		}
 	}
 	return b
 }
@@ -301,4 +482,24 @@ func gzipped(b []byte) ([]byte, error) {
 		return nil, err
 	}
 	return buf.Bytes(), nil
+}
+
+func (d *Dashboard) handlerHDMusic(w http.ResponseWriter, r *http.Request) {
+	lib, err := d.hdArt.get()
+	if err != nil {
+		http.Error(w, "no StarCraft: Remastered install", http.StatusNotFound)
+		return
+	}
+	b, kind, err := lib.Music(mux.Vars(r)["track"])
+	if errors.Is(err, hdart.ErrNoMusic) {
+		http.Error(w, err.Error(), http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", kind)
+	w.Header().Set("Cache-Control", "private, max-age=86400")
+	_, _ = w.Write(b)
 }

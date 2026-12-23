@@ -26,15 +26,16 @@ import (
 // step with disk, and the JSON files that hold the little state which is not
 // derivable from the replays themselves.
 type libraryRuntime struct {
-	root     string
-	lib      *library.Library
-	settings *dashboarddb.FileSettings
-	bnet     *persist.BnetCache
-	games    *persist.BnetGameArchive
-	store    *dashboarddb.LibStore
-	manager  *load.Manager
-	hub      *libraryHub
-	stars    *starStore
+	root       string
+	lib        *library.Library
+	settings   *dashboarddb.FileSettings
+	bnet       *persist.BnetCache
+	games      *persist.BnetGameArchive
+	store      *dashboarddb.LibStore
+	manager    *load.Manager
+	hub        *libraryHub
+	stars      *starStore
+	highlights *highlightStore
 
 	// sampleSetAutoLoaded records that no replay folder could be found and the
 	// bundled example replays were used instead, so the browser can say so.
@@ -91,14 +92,15 @@ func newLibraryRuntime(ctx context.Context, opts libraryRuntimeOptions) (*librar
 	store.SetGameArchive(games)
 
 	runtime := &libraryRuntime{
-		root:     root,
-		lib:      lib,
-		settings: settings,
-		bnet:     bnet,
-		games:    games,
-		store:    store,
-		hub:      opts.Hub,
-		stars:    newStarStore(root),
+		root:       root,
+		lib:        lib,
+		settings:   settings,
+		bnet:       bnet,
+		games:      games,
+		store:      store,
+		hub:        opts.Hub,
+		stars:      newStarStore(root),
+		highlights: newHighlightStore(root),
 	}
 
 	folder, err := runtime.resolveFolder(ctx, opts.ReplayDir)
@@ -109,7 +111,7 @@ func newLibraryRuntime(ctx context.Context, opts libraryRuntimeOptions) (*librar
 
 	runtime.manager = load.NewManager(lib, load.ManagerOptions{
 		Folder: folder,
-		Loader: load.Options{Log: runtime.log, MaxReplays: settings.Settings().MaxReplays, KeepPastCap: runtime.stars.hasPath},
+		Loader: load.Options{Log: runtime.log, MaxReplays: settings.Settings().MaxReplays, KeepPastCap: runtime.keepPastCap},
 		Watch:  watch.Options{},
 		Log:    runtime.log,
 	})
@@ -373,3 +375,7 @@ func removeAndMeasure(path string) int64 {
 func parseLegacyTime(value string) (time.Time, error) { return time.Parse(time.RFC3339, value) }
 
 func unixTime(seconds int64) time.Time { return time.Unix(seconds, 0).UTC() }
+
+func (rt *libraryRuntime) keepPastCap(path string) bool {
+	return rt.stars.hasPath(path) || rt.highlights.hasPath(path)
+}

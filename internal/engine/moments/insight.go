@@ -35,7 +35,7 @@ const (
 const (
 	orderIrradiate = 0x8f
 
-	cloakEpisodeGap  = 60
+	cloakEpisodeGap  = 20
 	cloakMinKills    = 4
 	cloakMinValue    = 600
 	cloakStaticReach = 8 * tile
@@ -81,7 +81,7 @@ const (
 	eraserWindow     = 40
 	eraserMinWorkers = 3
 	eraserOtherReach = 5 * tile
-	defilerBurstGap  = 90
+	defilerBurstGap  = 20
 	defilerMinBurst  = 3
 	nydusUseReach    = 8 * tile
 	nydusBaseReach   = 20 * tile
@@ -149,6 +149,17 @@ func DetectInsights(d *engine.Digest, bases []Base, players []Player) Insights {
 	out = append(out, g.hydraBusts()...)
 	out = append(out, g.runbys()...)
 	out = append(out, g.maelstroms()...)
+	g.stormMaelstroms(out)
+	out = append(out, g.workerSteals()...)
+	out = append(out, g.mutaFlocks()...)
+	out = append(out, g.scourged(corsair, InsightScourgedCorsairs)...)
+	out = append(out, g.scourged(vessel, InsightScourgedVessels)...)
+	out = append(out, g.broodlings()...)
+	out = append(out, g.mineBlasts()...)
+	out = append(out, g.mutaFaceoffs()...)
+	if d.CastTargetsKnown() {
+		out = append(out, withoutDefilerIrradiates(g.irradiates(), out)...)
+	}
 	if d.LurkerHoldsKnown() {
 		out = append(out, g.holdLurkers()...)
 	}
@@ -710,7 +721,8 @@ func segmentDist2(a, b [2]int32, x, y int32) int64 {
 }
 
 // erasers is a Science Vessel irradiated by its own side and flown over the enemy: the caster's kills of
-// biological units while it lasts, leaving out kills next to another Irradiate cast meanwhile.
+// biological units while it lasts, leaving out kills next to another Irradiate cast meanwhile. Its members are
+// the Vessels its side irradiated meanwhile.
 func (g *game) erasers() []Event {
 	var out []Event
 	last := map[int8]int{}
@@ -724,9 +736,17 @@ func (g *game) erasers() []Event {
 		}
 		last[c.Owner] = sec
 		var others [][2]int32
+		irradiated := []uint32{c.Target}
 		for _, o := range g.d.Casts {
-			if os := second(o.Frame); o.Owner == c.Owner && o.Order == orderIrradiate && o.TargetType != vessel && os >= sec && os <= sec+eraserWindow {
+			os := second(o.Frame)
+			if o.Owner != c.Owner || o.Order != orderIrradiate || os < sec || os > sec+eraserWindow {
+				continue
+			}
+			switch {
+			case o.TargetType != vessel:
 				others = append(others, [2]int32{o.X, o.Y})
+			case o.TargetOwner == c.Owner && !slices.Contains(irradiated, o.Target):
+				irradiated = append(irradiated, o.Target)
 			}
 		}
 		var ds []engine.Death
@@ -745,6 +765,8 @@ func (g *game) erasers() []Event {
 			continue
 		}
 		e := g.insight(InsightEraser, c.Owner, ds[0].Owner, ds, []uint16{vessel})
+		// The kills are the casters', but the irradiated Vessels are the ones over the enemy; the casters fly off.
+		e.Members = irradiated
 		for _, d := range ds {
 			e.Path = append(e.Path, [2]int32{d.X, d.Y})
 		}
@@ -753,7 +775,7 @@ func (g *game) erasers() []Event {
 	return out
 }
 
-// defilersIrradiated is three or more Defilers killed by Science Vessels with under 90 s between them; a
+// defilersIrradiated is three or more Defilers killed by Science Vessels with under 20 s between them; a
 // Science Vessel only kills with Irradiate.
 func (g *game) defilersIrradiated() []Event {
 	var out []Event
@@ -766,10 +788,41 @@ func (g *game) defilersIrradiated() []Event {
 			e := g.insight(InsightDefilersIrradiate, ep[0].KillerOwner, victim, ep, []uint16{vessel})
 			fight := g.fight(e.Actor, victim, NoBase, e.Second, e.Second+e.Seconds+fightFollowUp)
 			e.Outcome = g.outcome(e.Actor, fight)
+			g.timeAtIrradiates(&e, ep)
 			out = append(out, e)
 		}
 	}
 	return out
+}
+
+// withoutDefilerIrradiates drops Irradiates already told as Defilers irradiated by the same player.
+func withoutDefilerIrradiates(irradiates, others []Event) []Event {
+	return slices.DeleteFunc(irradiates, func(e Event) bool {
+		return slices.ContainsFunc(others, func(o Event) bool {
+			return o.Type == InsightDefilersIrradiate && o.Actor == e.Actor && o.Second <= e.Second+e.Seconds && e.Second <= o.Second+o.Seconds
+		})
+	})
+}
+
+// timeAtIrradiates moves a play timed by what Irradiate killed back to the casts: the victims die half a minute
+// after, when there is nothing left to see.
+func (g *game) timeAtIrradiates(e *Event, ds []engine.Death) {
+	victims := map[uint32]bool{}
+	for _, d := range ds {
+		victims[d.Unit] = true
+	}
+	first := -1
+	for _, c := range g.d.Casts {
+		if c.Order == orderIrradiate && c.Owner == e.Actor && victims[c.Target] {
+			first = second(c.Frame)
+			break
+		}
+	}
+	if first < 0 || first >= e.Second {
+		return
+	}
+	end := e.Second + e.Seconds
+	e.Second, e.Seconds, e.SnapshotSecond = first, end-first, first+1
 }
 
 // nydusDenied is a Nydus Canal the enemy killed before anything came through it, or right before taking the

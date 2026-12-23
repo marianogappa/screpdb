@@ -270,6 +270,44 @@ export const api = {
     return response.json();
   },
 
+  getHighlights: async () => {
+    const response = await fetch(`${API_BASE}/custom/highlights`);
+    if (!response.ok) throw new Error('Failed to get highlights');
+    return (await response.json()).highlights || [];
+  },
+  starHighlight: async ({ replayId, type, second, actorPlayerId, starred }) => {
+    const response = await fetch(`${API_BASE}/custom/highlights/star`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ replay_id: replayId, type, second, actor_player_id: actorPlayerId || 0, starred }),
+    });
+    if (!response.ok) throw new Error((await response.text()) || 'Failed to star');
+    return (await response.json()).highlights || [];
+  },
+  editHighlights: async (highlights) => {
+    const response = await fetch(`${API_BASE}/custom/highlights`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ highlights }),
+    });
+    if (!response.ok) throw new Error((await response.text()) || 'Failed to save the reel');
+    return (await response.json()).highlights || [];
+  },
+  getPlaysReview: async ({ games = 300, order = 'top' } = {}) => {
+    const response = await fetch(`${API_BASE}/custom/plays/review?${new URLSearchParams({ games: String(games), order })}`);
+    if (!response.ok) throw new Error((await response.text()) || 'Failed to find plays');
+    return (await response.json()).plays || [];
+  },
+  savePlayReview: async (note) => {
+    const response = await fetch(`${API_BASE}/custom/plays/review`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(note) });
+    if (!response.ok) throw new Error((await response.text()) || 'Failed to save the verdict');
+  },
+  getPlayerPlays: async (playerKey) => {
+    const response = await fetch(`${API_BASE}/custom/players/${encodeURIComponent(playerKey)}/plays`);
+    if (!response.ok) throw new Error((await response.text()) || 'Failed to find plays');
+    return (await response.json()).plays || [];
+  },
+
   getEngineSnapshot: async (replayId, second, { exact = false, seconds = [] } = {}) => {
     const params = new URLSearchParams({ second: String(second) });
     if (exact) {

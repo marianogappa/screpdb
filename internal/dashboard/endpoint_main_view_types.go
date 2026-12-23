@@ -681,6 +681,8 @@ type workflowGameEvent struct {
 	// UnitCount is how many units an engine recall brought; Hallucinated, the hallucinated Arbiters with it.
 	UnitCount    int64 `json:"unit_count,omitempty"`
 	Hallucinated int64 `json:"hallucinated,omitempty"`
+	// Chained marks a recall whose recalled Arbiter then recalled again.
+	Chained bool `json:"chained,omitempty"`
 	// Key events are the few the tab shows by default; the rest show on request.
 	Key bool `json:"key"`
 	// Why marks the insight that explains why the loser left.
@@ -724,6 +726,19 @@ type workflowEngineEvent struct {
 	// Focus is the part of Region the event is about; the map dims around it.
 	Focus *workflowEngineRegion   `json:"focus,omitempty"`
 	Point *workflowGameEventPoint `json:"point,omitempty"`
+	// Subject is the units the event is about, for the clip's camera to follow.
+	Subject *workflowEngineSubject `json:"subject,omitempty"`
+	// StartSecond is when the clip starts, when the event's own lead-up began before its second.
+	StartSecond int64 `json:"start_second,omitempty"`
+	// ClipSeconds is the clip's span when the event sets it outright, as from and to seconds.
+	ClipSeconds []int64 `json:"clip_seconds,omitempty"`
+}
+
+// workflowEngineSubject is the slot's units of Types and the units with IDs Units.
+type workflowEngineSubject struct {
+	Slot  int8     `json:"slot"`
+	Types []uint16 `json:"types,omitempty"`
+	Units []uint32 `json:"units,omitempty"`
 }
 
 // workflowEngineRegion is a rectangle of the map in pixels.
