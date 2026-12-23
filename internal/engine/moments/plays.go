@@ -14,9 +14,9 @@ const (
 	InsightMutaFlock        = "muta_flock"
 	InsightScourgedCorsairs = "scourged_corsairs"
 	InsightScourgedVessels  = "scourged_vessels"
-	InsightLingMicro        = "ling_micro"
 	InsightBroodlings       = "broodlings"
 	InsightMineBlast        = "mine_blast"
+	InsightIrradiates       = "irradiates"
 	InsightMutaFaceoff      = "muta_faceoff"
 
 	// WorkerStolenKilled is a stolen worker's Result when it died right after the Mind Control.
@@ -45,16 +45,6 @@ const (
 	scourgeHitFrames = 4
 	scourgeHitReach  = 3 * tile
 
-	// Ling micro is Zerglings beating Zealots that were not outnumbered: at least 3 Zealots dead to Zerglings, no
-	// more Zerglings dead than Zealots, and never more than 2.5 Zerglings per Zealot around the fight.
-	lingMicroReach      = 12 * tile
-	lingMicroGap        = 10
-	lingMicroZealots    = 3
-	lingMicroPerZealot  = 2.5
-	lingMicroOwnShare   = 0.7
-	lingMicroRepeat     = 60
-	lingMicroSampleBack = 10
-
 	// Broodlings is Queens killing 3 or more Siege Tanks or Goliaths with Spawn Broodlings within 8 s, on one screen.
 	broodlingsMin     = 3
 	broodlingsSeconds = 8
@@ -66,8 +56,15 @@ const (
 	mineBlastSeconds = 2
 	mineBlastReach   = 5 * tile
 
+	// Irradiates are four or more enemy units irradiated within 15 s on one screen.
+	irradiatesMin     = 4
+	irradiatesSeconds = 15
+	irradiatesReach   = 12 * tile
+	irradiatesKill    = 40
+
 	// A Muta faceoff is a Mutalisk fight one side wins by three to one or better, the loser losing 8 or more.
 	mutaFaceoffGap   = 8
+	mutaFaceoffReach = 8 * tile
 	mutaFaceoffLoser = 8
 	mutaFaceoffRatio = 3
 )
@@ -96,7 +93,7 @@ func workerRace(t uint16) openbw.Race {
 func (g *game) workerSteals() []Event {
 	var out []Event
 	for _, c := range g.d.OwnerChanges {
-		if c.Reason != uint8(openbw.OwnerMindControl) || !isWorker(c.Type) || second(c.Frame) >= g.trusted {
+		if c.Reason != uint8(openbw.OwnerMindControl) || !isWorker(c.Type) || second(c.Frame) >= g.trusted || !g.enemies(c.To, c.From) {
 			continue
 		}
 		if p, ok := g.players[c.To]; ok && p.Race == workerRace(c.Type) {
@@ -107,7 +104,11 @@ func (g *game) workerSteals() []Event {
 			continue
 		}
 		sec := second(c.Frame)
-		e := g.event(InsightWorkerStolen, sec, c.To, c.From, g.baseOf(x, y), x, y, []uint16{darkArchon, c.Type})
+		b := g.baseOf(x, y)
+		if b < 0 || g.holder(b, sec) != c.From {
+			continue
+		}
+		e := g.event(InsightWorkerStolen, sec, c.To, c.From, b, x, y, []uint16{darkArchon, c.Type})
 		e.Count = 1
 		if g.diesWithin(c.Unit, c.Frame, workerStolenSurvive) {
 			e.Result = WorkerStolenKilled
@@ -293,6 +294,37 @@ func bursts(ds []engine.Death, seconds int, reach int32) [][]engine.Death {
 	return out
 }
 
+// spots splits deaths into places: the death with the most others within reach and every death within reach
+// of it, then the same again over what is left. Two fights a screen apart in the same seconds are two scenes.
+func spots(ds []engine.Death, reach int32) [][]engine.Death {
+	var out [][]engine.Death
+	for len(ds) > 0 {
+		best, most := 0, -1
+		for i, a := range ds {
+			n := 0
+			for _, b := range ds {
+				if near(a.X, a.Y, b.X, b.Y, reach) {
+					n++
+				}
+			}
+			if n > most {
+				best, most = i, n
+			}
+		}
+		var spot, rest []engine.Death
+		for _, d := range ds {
+			if near(d.X, d.Y, ds[best].X, ds[best].Y, reach) {
+				spot = append(spot, d)
+			} else {
+				rest = append(rest, d)
+			}
+		}
+		out = append(out, spot)
+		ds = rest
+	}
+	return out
+}
+
 func centreOf(ds []engine.Death) (int32, int32) {
 	var x, y int64
 	for _, d := range ds {
@@ -320,98 +352,6 @@ func (g *game) diesWithin(unit uint32, from int32, seconds int) bool {
 	return slices.ContainsFunc(g.deaths, func(d engine.Death) bool {
 		return d.Unit == unit && d.Frame >= from && second(d.Frame) <= second(from)+seconds
 	})
-}
-
-// lingMicros is Zerglings beating Zealots that were not outnumbered: the Zealots lose half as much again as the
-// Zerglings do. Zerglings only win that by pulling hurt ones back.
-func (g *game) lingMicros() []Event {
-	type side struct{ zerg, protoss int8 }
-	fights := map[side][]engine.Death{}
-	for _, d := range g.deaths {
-		switch {
-		case d.Type == zealot && d.KillerType == zergling && g.enemies(d.Owner, d.KillerOwner):
-			fights[side{d.KillerOwner, d.Owner}] = append(fights[side{d.KillerOwner, d.Owner}], d)
-		case d.Type == zergling && d.KillerType == zealot && g.enemies(d.Owner, d.KillerOwner):
-			fights[side{d.Owner, d.KillerOwner}] = append(fights[side{d.Owner, d.KillerOwner}], d)
-		}
-	}
-	var out []Event
-	for s, ds := range fights {
-		last := -lingMicroRepeat
-		for i := 0; i < len(ds); {
-			j := i
-			for j+1 < len(ds) && second(ds[j+1].Frame)-second(ds[j].Frame) <= lingMicroGap && near(ds[j+1].X, ds[j+1].Y, ds[i].X, ds[i].Y, lingMicroReach) {
-				j++
-			}
-			fight := ds[i : j+1]
-			i = j + 1
-			if second(fight[0].Frame)-last < lingMicroRepeat {
-				continue
-			}
-			if e, ok := g.lingMicro(s.zerg, s.protoss, fight); ok {
-				last = e.Second
-				out = append(out, e)
-			}
-		}
-	}
-	return out
-}
-
-func (g *game) lingMicro(zerg, protoss int8, fight []engine.Death) (Event, bool) {
-	zealotsDead, lingsDead := 0, 0
-	var x, y int64
-	for _, d := range fight {
-		if d.Type == zealot {
-			zealotsDead++
-		} else {
-			lingsDead++
-		}
-		x, y = x+int64(d.X), y+int64(d.Y)
-	}
-	if zealotsDead < lingMicroZealots || lingsDead > zealotsDead {
-		return Event{}, false
-	}
-	cx, cy := int32(x/int64(len(fight))), int32(y/int64(len(fight)))
-	from, to := second(fight[0].Frame), second(fight[len(fight)-1].Frame)
-	lings, zealots := 0, 0
-	for _, snap := range g.d.Army {
-		if s := second(snap.Frame); s >= from-lingMicroSampleBack && s <= to {
-			lings = max(lings, g.unitsNear(snap, zerg, zergling, cx, cy, lingMicroReach))
-			zealots = max(zealots, g.unitsNear(snap, protoss, zealot, cx, cy, lingMicroReach))
-		}
-	}
-	if zealots < zealotsDead || float64(lings) > lingMicroPerZealot*float64(zealots) {
-		return Event{}, false
-	}
-	var all []engine.Death
-	for _, d := range g.deaths {
-		if s := second(d.Frame); s >= from && s <= to && near(d.X, d.Y, cx, cy, lingMicroReach) && !notAVictim[d.Type] &&
-			(d.Owner == zerg || d.Owner == protoss) {
-			all = append(all, d)
-		}
-	}
-	if float64(len(fight)) < lingMicroOwnShare*float64(len(all)) {
-		return Event{}, false
-	}
-	e := g.event(InsightLingMicro, from, zerg, protoss, g.baseOf(cx, cy), cx, cy, []uint16{zergling, zealot})
-	e.Seconds = to - from
-	e.Count = zealotsDead
-	e.Outcome = g.outcome(zerg, all)
-	e.Region = around(cx, cy, playView)
-	for _, d := range fight {
-		e.Path = append(e.Path, [2]int32{d.X, d.Y})
-	}
-	return e, true
-}
-
-func (g *game) unitsNear(snap engine.ArmySnapshot, owner int8, kind uint16, x, y, reach int32) int {
-	n := 0
-	for _, u := range snap.Units {
-		if ux, uy := cellCentre(u); u.Owner == owner && u.Type == kind && near(ux, uy, x, y, reach) {
-			n++
-		}
-	}
-	return n
 }
 
 // broodlings is Queens killing 3 or more Siege Tanks or Goliaths with Spawn Broodlings in a few seconds on one screen.
@@ -472,6 +412,63 @@ func (g *game) mineBlasts() []Event {
 	return out
 }
 
+// irradiates is one player's Science Vessels irradiating four or more enemy units on one screen within 15 s.
+func (g *game) irradiates() []Event {
+	byOwner := map[int8][]engine.Cast{}
+	for _, c := range g.d.Casts {
+		if c.Order == orderIrradiate && c.Target != 0 && g.enemies(c.Owner, c.TargetOwner) && second(c.Frame) < g.trusted {
+			byOwner[c.Owner] = append(byOwner[c.Owner], c)
+		}
+	}
+	var out []Event
+	for owner, cs := range byOwner {
+		for i := 0; i < len(cs); {
+			first := cs[i]
+			targets := map[uint32]bool{}
+			var run []engine.Cast
+			j := i
+			for ; j < len(cs) && second(cs[j].Frame)-second(first.Frame) <= irradiatesSeconds; j++ {
+				if near(cs[j].X, cs[j].Y, first.X, first.Y, irradiatesReach) && !targets[cs[j].Target] {
+					targets[cs[j].Target] = true
+					run = append(run, cs[j])
+				}
+			}
+			if len(run) < irradiatesMin {
+				i++
+				continue
+			}
+			i = j
+			out = append(out, g.irradiateEvent(owner, run, targets))
+		}
+	}
+	return out
+}
+
+func (g *game) irradiateEvent(owner int8, run []engine.Cast, targets map[uint32]bool) Event {
+	var x, y int64
+	for _, c := range run {
+		x, y = x+int64(c.X), y+int64(c.Y)
+	}
+	cx, cy := int32(x/int64(len(run))), int32(y/int64(len(run)))
+	from, to := second(run[0].Frame), second(run[len(run)-1].Frame)
+	var killed []engine.Death
+	for _, d := range g.deaths {
+		if s := second(d.Frame); targets[d.Unit] && d.KillerType == vessel && s >= from && s <= to+irradiatesKill {
+			killed = append(killed, d)
+		}
+	}
+	e := g.event(InsightIrradiates, from, owner, run[0].TargetOwner, g.baseOf(cx, cy), cx, cy, []uint16{vessel}).shownAt(from + 1)
+	e.Count = len(run)
+	e.Seconds = to - from
+	e.Outcome = g.outcome(owner, killed)
+	e.Region = around(cx, cy, playView)
+	for _, c := range run {
+		e.Path = append(e.Path, [2]int32{c.X, c.Y})
+		e.Members = append(e.Members, c.Target)
+	}
+	return e
+}
+
 // mutaFaceoffs is a Mutalisk fight one side wins by three to one or better.
 func (g *game) mutaFaceoffs() []Event {
 	var ds []engine.Death
@@ -481,7 +478,11 @@ func (g *game) mutaFaceoffs() []Event {
 		}
 	}
 	var out []Event
-	for _, fight := range bursts(ds, mutaFaceoffGap, 0) {
+	var fights [][]engine.Death
+	for _, b := range bursts(ds, mutaFaceoffGap, 0) {
+		fights = append(fights, spots(b, mutaFaceoffReach)...)
+	}
+	for _, fight := range fights {
 		lost := map[int8]int{}
 		for _, d := range fight {
 			lost[d.Owner]++

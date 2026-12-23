@@ -39,6 +39,18 @@ func TestWorkerStolenIsAMindControlledWorkerOfAnotherRace(t *testing.T) {
 	if es := insightsOf(t, d, InsightWorkerStolen); len(es) != 0 {
 		t.Fatalf("a Probe gives Protoss nothing new: %+v", es)
 	}
+
+	d.OwnerChanges[0].Type = ut(bwgame.UnitTypesZergDrone)
+	d.OwnerChanges[0].From = 11
+	if es := insightsOf(t, d, InsightWorkerStolen); len(es) != 0 {
+		t.Fatalf("a neutral worker belongs to no one: %+v", es)
+	}
+
+	d.OwnerChanges[0].From = 0
+	d.Casts[0].X, d.Casts[0].Y = 2000, 2000
+	if es := insightsOf(t, d, InsightWorkerStolen); len(es) != 0 {
+		t.Fatalf("a worker taken in the open is not kidnapped from a base: %+v", es)
+	}
 }
 
 func TestWorkerStolenSaysWhenTheWorkerDiesRightAway(t *testing.T) {
@@ -82,45 +94,6 @@ func TestScourgedCorsairsCountsScourgeThatDiedWithTheirHit(t *testing.T) {
 	}
 	if es := insightsOf(t, d, InsightScourgedCorsairs); len(es) != 1 || es[0].Actor != 0 || es[0].Count != 3 {
 		t.Fatalf("scourged %+v", es)
-	}
-}
-
-func TestLingMicroBeatsZealotsThatWereNotOutnumbered(t *testing.T) {
-	d := zvpDigest()
-	cell := func(v int32) int32 { return v / engine.ArmyCellPixels }
-	sample := engine.ArmySnapshot{Frame: f(690)}
-	for i := range 8 {
-		sample.Units = append(sample.Units, engine.ArmyUnit{Owner: 0, Type: zergling, X: cell(2000 + int32(i)*8), Y: cell(2000), ID: uint32(100 + i)})
-	}
-	for i := range 4 {
-		sample.Units = append(sample.Units, engine.ArmyUnit{Owner: 1, Type: zealot, X: cell(2050 + int32(i)*8), Y: cell(2000), ID: uint32(200 + i)})
-	}
-	d.Army = []engine.ArmySnapshot{sample}
-	d.Deaths = append(d.Deaths,
-		killed(700, 100, bwgame.UnitTypesZergZergling, 0, 2000, 2000, bwgame.UnitTypesProtossZealot, 1),
-		killed(701, 101, bwgame.UnitTypesZergZergling, 0, 2000, 2000, bwgame.UnitTypesProtossZealot, 1),
-		killed(702, 200, bwgame.UnitTypesProtossZealot, 1, 2010, 2000, bwgame.UnitTypesZergZergling, 0),
-		killed(704, 201, bwgame.UnitTypesProtossZealot, 1, 2020, 2000, bwgame.UnitTypesZergZergling, 0),
-		killed(706, 202, bwgame.UnitTypesProtossZealot, 1, 2030, 2000, bwgame.UnitTypesZergZergling, 0),
-	)
-	es := insightsOf(t, d, InsightLingMicro)
-	if len(es) != 1 || es[0].Actor != 0 || es[0].Target != 1 || es[0].Count != 3 {
-		t.Fatalf("ling micro %+v", es)
-	}
-
-	for i := range 20 {
-		d.Army[0].Units = append(d.Army[0].Units, engine.ArmyUnit{Owner: 0, Type: zergling, X: cell(2000), Y: cell(2010), ID: uint32(300 + i)})
-	}
-	if es := insightsOf(t, d, InsightLingMicro); len(es) != 0 {
-		t.Fatalf("28 Zerglings outnumber 4 Zealots: %+v", es)
-	}
-
-	d.Army[0].Units = d.Army[0].Units[:12]
-	d.Deaths = append(d.Deaths, killed(703, 102, bwgame.UnitTypesZergZergling, 0, 2000, 2000, bwgame.UnitTypesProtossZealot, 1),
-		killed(705, 103, bwgame.UnitTypesZergZergling, 0, 2000, 2000, bwgame.UnitTypesProtossZealot, 1))
-	slices.SortFunc(d.Deaths, func(a, b engine.Death) int { return int(a.Frame - b.Frame) })
-	if es := insightsOf(t, d, InsightLingMicro); len(es) != 0 {
-		t.Fatalf("4 Zerglings for 3 Zealots is a fair trade: %+v", es)
 	}
 }
 
@@ -190,6 +163,11 @@ func TestMutaFaceoffIsWonThreeToOne(t *testing.T) {
 	if es := insightsOf(t, d, InsightMutaFaceoff); len(es) != 0 {
 		t.Fatalf("9 for 4 is not lopsided enough: %+v", es)
 	}
+
+	d.Deaths[slices.IndexFunc(d.Deaths, func(x engine.Death) bool { return x.Unit == 700 })].X = 2400
+	if es := insightsOf(t, d, InsightMutaFaceoff); len(es) != 1 || es[0].Count != 9 {
+		t.Fatalf("a Mutalisk lost a screen away is another scene: %+v", es)
+	}
 }
 
 func TestMaelstromIsStormedWhenStormsFollowOntoTheMutalisks(t *testing.T) {
@@ -215,5 +193,77 @@ func TestMaelstromIsStormedWhenStormsFollowOntoTheMutalisks(t *testing.T) {
 	d.Casts = []engine.Cast{{Frame: f(602), Owner: 1, Order: uint8(bwgame.OrdersCastPsionicStorm), X: 2030, Y: 2010}}
 	if r := result(); r != MaelstromStormed {
 		t.Fatalf("stormed: %q", r)
+	}
+}
+
+func TestUndetectedCloakSplitsAttacksHalfAMinuteApart(t *testing.T) {
+	d := zvpDigest()
+	d.Deaths = append(d.Deaths, drones(500, 5, bwgame.UnitTypesProtossDarkTemplar)...)
+	later := drones(530, 5, bwgame.UnitTypesProtossDarkTemplar)
+	for i := range later {
+		later[i].Unit += 50
+	}
+	d.Deaths = append(d.Deaths, later...)
+	slices.SortFunc(d.Deaths, func(a, b engine.Death) int { return int(a.Frame - b.Frame) })
+	es := insightsOf(t, d, InsightUndetectedCloak)
+	if len(es) != 2 || es[0].Count != 5 || es[1].Second != 530 {
+		t.Fatalf("two attacks: %+v", es)
+	}
+}
+
+func TestDefilersIrradiatedIsTimedAtTheCasts(t *testing.T) {
+	d := tvzDigest()
+	for i := range 3 {
+		id := uint32(800 + i)
+		d.Casts = append(d.Casts, engine.Cast{Frame: f(600 + 2*i), Owner: 1, Order: orderIrradiate, Target: id, TargetType: defiler, TargetOwner: 0, X: 2000, Y: 2000})
+		d.Deaths = append(d.Deaths, killed(625+2*i, id, bwgame.UnitTypesZergDefiler, 0, 2000, 2000, bwgame.UnitTypesTerranScienceVessel, 1))
+	}
+	slices.SortFunc(d.Deaths, func(a, b engine.Death) int { return int(a.Frame - b.Frame) })
+	es := insightsOf(t, d, InsightDefilersIrradiate)
+	if len(es) != 1 || es[0].Second != 600 || es[0].SnapshotSecond != 601 || es[0].Seconds != 29 {
+		t.Fatalf("defilers %+v", es)
+	}
+}
+
+func TestRecallChainIsARecalledArbiterRecallingAgain(t *testing.T) {
+	d := digest()
+	arbiter := ut(bwgame.UnitTypesProtossArbiter)
+	cell := func(px int32) int32 { return px / engine.ArmyCellPixels }
+	d.Army = []engine.ArmySnapshot{
+		{Frame: f(695), Units: []engine.ArmyUnit{{Owner: 1, Type: arbiter, ID: 41, X: cell(3600), Y: cell(3600)}}},
+		{Frame: f(760), Units: []engine.ArmyUnit{{Owner: 1, Type: arbiter, ID: 41, X: cell(2000), Y: cell(400)}}},
+	}
+	d.Casts = []engine.Cast{{Frame: f(698), Owner: 1, Order: orderRecall, X: 3600, Y: 3600}, {Frame: f(758), Owner: 1, Order: orderRecall, X: 3000, Y: 3000}}
+	d.Teleports = []engine.Teleport{
+		{Frame: f(700), Owner: 1, FromX: 3600, FromY: 3600, ToX: 400, ToY: 400, Units: []uint16{65, 65, 66, arbiter}},
+		{Frame: f(760), Owner: 1, FromX: 3000, FromY: 3000, ToX: 2000, ToY: 400, Units: []uint16{65, 65, 66}},
+	}
+	got := Detect(d, testBases, zvp)
+	if len(got) != 1 || got[0].Type != "recall" || !got[0].Chained || got[0].Second != 700 || got[0].Count != 7 {
+		t.Fatalf("chain: %+v", got)
+	}
+
+	d.Army[1].Units[0].ID = 42
+	got = Detect(d, testBases, zvp)
+	if len(got) != 2 || got[0].Chained || got[1].Chained {
+		t.Fatalf("another Arbiter's recall is its own: %+v", types(got))
+	}
+}
+
+func TestIrradiatesAreFourOnOneScreenWithinFifteenSeconds(t *testing.T) {
+	d := tvzDigest()
+	for i, s := range []int{600, 603, 607, 612} {
+		id := uint32(900 + i)
+		d.Casts = append(d.Casts, engine.Cast{Frame: f(s), Owner: 1, Order: orderIrradiate, Target: id, TargetType: ut(bwgame.UnitTypesZergMutalisk), TargetOwner: 0, X: 2000 + int32(i)*40, Y: 2000})
+	}
+	d.Deaths = append(d.Deaths, killed(630, 900, bwgame.UnitTypesZergMutalisk, 0, 2000, 2000, bwgame.UnitTypesTerranScienceVessel, 1))
+	es := insightsOf(t, d, InsightIrradiates)
+	if len(es) != 1 || es[0].Count != 4 || es[0].Second != 600 || es[0].Seconds != 12 || es[0].Outcome.KilledUnits != 1 || len(es[0].Members) != 4 {
+		t.Fatalf("irradiates %+v", es)
+	}
+
+	d.Casts[3].Frame = f(616)
+	if es := insightsOf(t, d, InsightIrradiates); len(es) != 0 {
+		t.Fatalf("the fourth came 16 s after the first: %+v", es)
 	}
 }

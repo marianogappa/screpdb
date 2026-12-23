@@ -5,6 +5,7 @@
 package moments
 
 import (
+	"maps"
 	"math"
 	"slices"
 	"sort"
@@ -127,6 +128,8 @@ type Event struct {
 	Count int
 	// Hallucinated is how many hallucinated Arbiters went in with a recall.
 	Hallucinated int
+	// Chained marks a recall one of whose recalled Arbiters then recalled again.
+	Chained bool `json:",omitempty"`
 	// Path is the points that draw an insight on the map, in order: the hops of an elevator, the kills of an Eraser.
 	Path [][2]int32 `json:",omitempty"`
 	// Defenders is how many anti-air units of the victim's stood in the base an undefended air harass hit.
@@ -913,6 +916,7 @@ func (g *game) drops() []Event {
 		transport     uint16
 		transports    map[uint32]bool
 		members       []uint32
+		seen          map[uint32]bool
 	}
 	var clusters []*cluster
 	for _, u := range g.d.Unloads {
@@ -938,13 +942,24 @@ func (g *game) drops() []Event {
 			}
 		}
 		if c == nil {
-			c = &cluster{actor: u.Owner, target: target, base: b, first: sec, x: u.X, y: u.Y, transport: u.TransportType, transports: map[uint32]bool{}}
+			c = &cluster{actor: u.Owner, target: target, base: b, first: sec, x: u.X, y: u.Y, transport: u.TransportType, transports: map[uint32]bool{}, seen: map[uint32]bool{}}
 			clusters = append(clusters, c)
 		}
 		c.last = sec
-		c.cargo = append(c.cargo, combat...)
 		c.transports[u.Transport] = true
-		c.members = append(c.members, u.Units...)
+		// A Reaver dropped, picked up and dropped again is one Reaver: counting each unload made the cargo
+		// look bigger than the army already standing there.
+		fresh := len(u.Units) == 0
+		for _, id := range u.Units {
+			if !c.seen[id] {
+				c.seen[id] = true
+				c.members = append(c.members, id)
+				fresh = true
+			}
+		}
+		if fresh {
+			c.cargo = append(c.cargo, combat...)
+		}
 	}
 	var out []Event
 	for _, c := range clusters {
@@ -1030,15 +1045,27 @@ func (g *game) teleports() []Event {
 			if !g.recallCast(t.Owner, sec, t.FromX, t.FromY) {
 				continue
 			}
-			if r := openRecall(recalls, t, sec); r != nil {
+			var brought map[uint32]bool
+			if slices.Contains(t.Units, ut(bwgame.UnitTypesProtossArbiter)) {
+				brought = g.arbitersNear(t.Owner, t.Frame, t.FromX, t.FromY, true)
+			}
+			chain := g.chainedRecall(recalls, t, sec)
+			r := openRecall(recalls, t, sec)
+			if chain != nil {
+				r = chain
+				r.chained = true
+			}
+			if r != nil {
 				r.last = sec
 				r.units = append(r.units, t.Units...)
+				maps.Copy(r.arbiters, brought)
 				continue
 			}
 			if !g.enemies(t.Owner, target) {
 				target = NoPlayer
 			}
-			recalls = append(recalls, &recall{owner: t.Owner, target: target, to: to, from: g.baseOf(t.FromX, t.FromY), first: sec, last: sec, x: t.ToX, y: t.ToY, units: slices.Clone(t.Units)})
+			recalls = append(recalls, &recall{owner: t.Owner, target: target, to: to, from: g.baseOf(t.FromX, t.FromY), first: sec, last: sec, x: t.ToX, y: t.ToY, units: slices.Clone(t.Units), arbiters: map[uint32]bool{}})
+			maps.Copy(recalls[len(recalls)-1].arbiters, brought)
 		case openbw.RaceZerg:
 			if !g.enemies(t.Owner, target) {
 				continue
@@ -1056,6 +1083,7 @@ func (g *game) teleports() []Event {
 		e.SourceBase = r.from
 		e.Count = len(r.units)
 		e.Hallucinated = g.hallucinatedArbiters(r.owner, r.first)
+		e.Chained = r.chained
 		deaths := g.deathsNear(r.owner, r.x, r.y, recallReach, r.first, r.last+recallFollowUp)
 		e.Outcome = g.outcome(r.owner, deaths)
 		e.Result = recallResult(e.Outcome, unitsValue(r.units), g.lostBy(r.owner, deaths, r.last+recallQuickDeath))
@@ -1070,6 +1098,9 @@ const (
 	// spot right after: arrivals by one player within 30 s and 20 tiles are one recall.
 	recallMergeSeconds = 30
 	recallMergeReach   = 20 * tile
+	// A recalled Arbiter that recalls again within two minutes chains the two into one play, wherever it went.
+	recallChainSeconds = 120
+	recallArbiterReach = 10 * tile
 	// What a recall did is read from deaths within 16 tiles of the arrival in the 45 s after it.
 	recallReach      = 16 * tile
 	recallFollowUp   = 45
@@ -1085,6 +1116,10 @@ type recall struct {
 	first, last   int
 	x, y          int32
 	units         []uint16
+	// arbiters are the Arbiters this recall brought along, by unit ID; chained says one of them then
+	// recalled again.
+	arbiters map[uint32]bool
+	chained  bool
 }
 
 func openRecall(recalls []*recall, t engine.Teleport, sec int) *recall {
@@ -1094,6 +1129,50 @@ func openRecall(recalls []*recall, t engine.Teleport, sec int) *recall {
 		}
 	}
 	return nil
+}
+
+// chainedRecall is the earlier recall that brought along the Arbiter recalling now, or nil.
+func (g *game) chainedRecall(recalls []*recall, t engine.Teleport, sec int) *recall {
+	caster := g.arbitersNear(t.Owner, t.Frame, t.ToX, t.ToY, false)
+	for _, r := range recalls {
+		if r.owner != t.Owner || sec-r.last > recallChainSeconds || sec <= r.first {
+			continue
+		}
+		for id := range caster {
+			if r.arbiters[id] {
+				return r
+			}
+		}
+	}
+	return nil
+}
+
+// arbitersNear is the owner's Arbiters around a point, by unit ID: in the army sample before the frame, or the
+// one closest to it.
+func (g *game) arbitersNear(owner int8, frame int32, x, y int32, before bool) map[uint32]bool {
+	var snap *engine.ArmySnapshot
+	for i := range g.d.Army {
+		s := &g.d.Army[i]
+		if before && s.Frame > frame {
+			break
+		}
+		if snap == nil || before || abs(int(s.Frame-frame)) < abs(int(snap.Frame-frame)) {
+			snap = s
+		}
+	}
+	out := map[uint32]bool{}
+	if snap == nil {
+		return out
+	}
+	for _, u := range snap.Units {
+		if u.Owner != owner || u.Type != ut(bwgame.UnitTypesProtossArbiter) {
+			continue
+		}
+		if ux, uy := armyCell(u); within(ux, uy, x, y, recallArbiterReach) {
+			out[u.ID] = true
+		}
+	}
+	return out
 }
 
 func (g *game) recallCast(owner int8, sec int, x, y int32) bool {

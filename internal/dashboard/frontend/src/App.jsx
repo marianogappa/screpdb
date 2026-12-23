@@ -422,7 +422,7 @@ const playerGameSummarySignalParts = (player, gameEvents) => {
 
   const transport = { terran: 'dropship', protoss: 'shuttle', zerg: 'overlord' }[String(player?.race || '').toLowerCase()] || 'dropship';
   for (const [type, icon] of [
-    ['elevator', transport], ['eraser', 'sciencevessel'], ['defilers_irradiated', 'sciencevessel'],
+    ['elevator', transport], ['eraser', 'sciencevessel'], ['irradiates', 'sciencevessel'], ['defilers_irradiated', 'sciencevessel'],
     ['nydus_denied', 'nyduscanal'], ['lurker_contain', 'lurker'],
   ]) {
     if (playerIsActorForGameEventTypes(events, pid, [type])) {
@@ -627,7 +627,7 @@ const INSIGHT_TYPES = new Set([
   'elevator', 'eraser', 'defilers_irradiated', 'nydus_denied', 'maelstrom',
   'undetected_cloak', 'undefended_air_harass', 'overlord_hunt', 'lurker_contain', 'overrun',
   'hydra_bust', 'vulture_runby', 'zergling_runby', 'hold_lurkers',
-  'worker_stolen', 'muta_flock', 'scourged_corsairs', 'scourged_vessels', 'ling_micro',
+  'worker_stolen', 'muta_flock', 'scourged_corsairs', 'scourged_vessels', 'irradiates',
   'broodlings', 'mine_blast', 'muta_faceoff',
 ]);
 
@@ -705,8 +705,8 @@ const insightSentence = (event, eventType, hasActor, location) => {
       return { key: 'insight.sentence.scourgedCorsairs', params: { count } };
     case 'scourged_vessels':
       return { key: 'insight.sentence.scourgedVessels', params: { count } };
-    case 'ling_micro':
-      return { key: 'insight.sentence.lingMicro', params: { count } };
+    case 'irradiates':
+      return { key: 'insight.sentence.irradiates', params: { count } };
     case 'broodlings':
       return { key: 'insight.sentence.broodlings', params: { count } };
     case 'mine_blast':
@@ -973,10 +973,11 @@ const recallCountFragment = (event) => {
 
 const recallOutcomeSuffix = (event) => {
   const hallucination = Number(event?.hallucinated) > 0 ? t('events.recall.hallucination') : '';
+  const chained = event?.chained ? t('events.recall.chained') : '';
   const workers = Number(event?.outcome?.workers) || 0;
   const razedWithWorkers = event?.result === 'razed' && workers >= RECALL_WORKERS_WORTH_NAMING;
   const key = razedWithWorkers ? 'events.recall.razedWorkers' : RECALL_RESULT_KEYS[event?.result];
-  return hallucination + (key ? t(key, { count: Number(event?.outcome?.buildings) || 0, workers }) : '');
+  return hallucination + chained + (key ? t(key, { count: Number(event?.outcome?.buildings) || 0, workers }) : '');
 };
 
 const CARRIER_SEEN_AT_ONCE = 20;

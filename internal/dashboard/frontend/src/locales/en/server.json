@@ -740,7 +740,7 @@
   "server.game_event.worker_stolen.label": "Worker stolen",
   "server.game_event.muta_flock.label": "Muta flock",
   "server.game_event.scourged_corsairs.label": "Scourged Corsairs",
-  "server.game_event.ling_micro.label": "Zergling micro",
+  "server.game_event.irradiates.label": "Irradiates",
   "server.game_event.scourged_vessels.label": "Scourged Vessels",
   "server.game_event.broodlings.label": "Broodlings",
   "server.game_event.mine_blast.label": "Mine blast",

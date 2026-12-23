@@ -681,6 +681,8 @@ type workflowGameEvent struct {
 	// UnitCount is how many units an engine recall brought; Hallucinated, the hallucinated Arbiters with it.
 	UnitCount    int64 `json:"unit_count,omitempty"`
 	Hallucinated int64 `json:"hallucinated,omitempty"`
+	// Chained marks a recall whose recalled Arbiter then recalled again.
+	Chained bool `json:"chained,omitempty"`
 	// Key events are the few the tab shows by default; the rest show on request.
 	Key bool `json:"key"`
 	// Why marks the insight that explains why the loser left.

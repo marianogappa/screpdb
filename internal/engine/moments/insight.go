@@ -35,7 +35,7 @@ const (
 const (
 	orderIrradiate = 0x8f
 
-	cloakEpisodeGap  = 60
+	cloakEpisodeGap  = 20
 	cloakMinKills    = 4
 	cloakMinValue    = 600
 	cloakStaticReach = 8 * tile
@@ -157,7 +157,9 @@ func DetectInsights(d *engine.Digest, bases []Base, players []Player) Insights {
 	out = append(out, g.broodlings()...)
 	out = append(out, g.mineBlasts()...)
 	out = append(out, g.mutaFaceoffs()...)
-	out = append(out, g.lingMicros()...)
+	if d.CastTargetsKnown() {
+		out = append(out, withoutDefilerIrradiates(g.irradiates(), out)...)
+	}
 	if d.LurkerHoldsKnown() {
 		out = append(out, g.holdLurkers()...)
 	}
@@ -778,10 +780,41 @@ func (g *game) defilersIrradiated() []Event {
 			e := g.insight(InsightDefilersIrradiate, ep[0].KillerOwner, victim, ep, []uint16{vessel})
 			fight := g.fight(e.Actor, victim, NoBase, e.Second, e.Second+e.Seconds+fightFollowUp)
 			e.Outcome = g.outcome(e.Actor, fight)
+			g.timeAtIrradiates(&e, ep)
 			out = append(out, e)
 		}
 	}
 	return out
+}
+
+// withoutDefilerIrradiates drops Irradiates already told as Defilers irradiated by the same player.
+func withoutDefilerIrradiates(irradiates, others []Event) []Event {
+	return slices.DeleteFunc(irradiates, func(e Event) bool {
+		return slices.ContainsFunc(others, func(o Event) bool {
+			return o.Type == InsightDefilersIrradiate && o.Actor == e.Actor && o.Second <= e.Second+e.Seconds && e.Second <= o.Second+o.Seconds
+		})
+	})
+}
+
+// timeAtIrradiates moves a play timed by what Irradiate killed back to the casts: the victims die half a minute
+// after, when there is nothing left to see.
+func (g *game) timeAtIrradiates(e *Event, ds []engine.Death) {
+	victims := map[uint32]bool{}
+	for _, d := range ds {
+		victims[d.Unit] = true
+	}
+	first := -1
+	for _, c := range g.d.Casts {
+		if c.Order == orderIrradiate && c.Owner == e.Actor && victims[c.Target] {
+			first = second(c.Frame)
+			break
+		}
+	}
+	if first < 0 || first >= e.Second {
+		return
+	}
+	end := e.Second + e.Seconds
+	e.Second, e.Seconds, e.SnapshotSecond = first, end-first, first+1
 }
 
 // nydusDenied is a Nydus Canal the enemy killed before anything came through it, or right before taking the

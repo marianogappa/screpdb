@@ -22,12 +22,13 @@ import (
 var playKinds = map[string]float64{
 	"eraser": 9, "scourged_vessels": 9, "maelstrom": 8, "hold_lurkers": 8, "ht_drop": 8, "scourged_corsairs": 8,
 	"broodlings": 8, "mine_blast": 8, "reaver_drop": 7, "nydus_attack": 7, "worker_stolen": 7, "muta_faceoff": 7,
-	"defilers_irradiated": 6, "elevator": 6, "lurker_drop": 6, "recall": 6, "undetected_cloak": 6, "muta_flock": 6,
-	"ling_micro": 6, "razed_base": 5, "dt_drop": 5, "cliff_drop": 5, "zergling_runby": 4, "drop": 4,
+	"irradiates": 8, "defilers_irradiated": 6, "elevator": 6, "lurker_drop": 6, "recall": 6, "undetected_cloak": 6,
+	"muta_flock": 6, "razed_base": 5, "dt_drop": 5, "cliff_drop": 5, "zergling_runby": 4, "drop": 4,
 }
 
 const (
 	stormedMaelstromKind = 10
+	chainedRecallKind    = 9
 	// A recall is a play when it brings an army, not a few units to a corner.
 	largeRecall = 12
 )
@@ -46,6 +47,8 @@ func playScore(e workflowGameEvent) float64 {
 	switch {
 	case e.Type == "maelstrom" && e.Result == moments.MaelstromStormed:
 		base = stormedMaelstromKind
+	case e.Type == "recall" && e.Chained:
+		base = chainedRecallKind
 	case e.Type == "recall" && e.UnitCount < largeRecall, e.Type == "worker_stolen" && e.Result == moments.WorkerStolenKilled:
 		base = 0
 	}

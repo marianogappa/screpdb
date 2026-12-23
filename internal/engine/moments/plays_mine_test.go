@@ -23,7 +23,7 @@ import (
 // minedPlayKinds are the events worth reviewing as plays; recalls only count when they bring a large army.
 var minedPlayKinds = map[string]bool{
 	InsightWorkerStolen: true, InsightMutaFlock: true, InsightScourgedCorsairs: true, InsightScourgedVessels: true,
-	InsightLingMicro: true, InsightBroodlings: true, InsightMineBlast: true, InsightMutaFaceoff: true,
+	InsightIrradiates: true, InsightBroodlings: true, InsightMineBlast: true, InsightMutaFaceoff: true,
 	InsightMaelstrom: true, InsightEraser: true, InsightDefilersIrradiate: true, InsightUndetectedCloak: true, InsightHoldLurkers: true,
 	InsightElevator: true, "recall": true, "cliff_drop": true, "ht_drop": true, "reaver_drop": true, "dt_drop": true, "lurker_drop": true,
 	"nydus_attack": true, "drop": true, "razed_base": true, "zergling_runby": true,
@@ -126,23 +126,24 @@ type minedPlay struct {
 	Score    float64 `json:"-"`
 }
 
-func minePlays(digests cachedDigests, path string) ([]minedPlay, bool) {
+// mineGame is a harvested game's cached digest, bases, players, names (by slot), races, map and whether it read.
+func mineGame(digests cachedDigests, path string) (*engine.Digest, []Base, []Player, map[int8]string, map[int8]string, string, bool) {
 	b, err := os.ReadFile(path)
 	if err != nil {
-		return nil, false
+		return nil, nil, nil, nil, nil, "", false
 	}
 	d, ok := digests.get(b)
 	if !ok {
-		return nil, false
+		return nil, nil, nil, nil, nil, "", false
 	}
 	replay := parser.CreateReplayFromFileInfo(path, filepath.Base(path), int64(len(b)), "")
 	parsed, err := parser.ParseReplayWithOptions(path, replay, parser.Options{})
 	if err != nil {
-		return nil, false
+		return nil, nil, nil, nil, nil, "", false
 	}
 	rec, err := compact.FromReplayData(parsed, compact.FileMeta{Path: path, Size: int64(len(b))})
 	if err != nil || rec.Layout == nil {
-		return nil, false
+		return nil, nil, nil, nil, nil, "", false
 	}
 	var players []Player
 	names, races := map[int8]string{}, map[int8]string{}
@@ -164,13 +165,21 @@ func minePlays(digests cachedDigests, path string) ([]minedPlay, bool) {
 		players = append(players, Player{Slot: slot, Race: race, Human: true, Team: int(p.Team)})
 	}
 	bases := LayoutBases(rec.Layout)
+	return d, bases, players, names, races, library.Strings.Name(rec.Map), true
+}
+
+func minePlays(digests cachedDigests, path string) ([]minedPlay, bool) {
+	d, bases, players, names, races, mapName, ok := mineGame(digests, path)
+	if !ok {
+		return nil, false
+	}
 	events := append(Detect(d, bases, players), DetectInsights(d, bases, players).Events...)
 	var out []minedPlay
 	for _, e := range events {
 		if !minedPlayKinds[e.Type] {
 			continue
 		}
-		out = append(out, minedPlay{Path: path, Map: library.Strings.Name(rec.Map), Duration: second(d.LastFrame), Actor: names[e.Actor], Target: names[e.Target],
+		out = append(out, minedPlay{Path: path, Map: mapName, Duration: second(d.LastFrame), Actor: names[e.Actor], Target: names[e.Target],
 			Matchup: races[e.Actor] + "v" + races[e.Target], Event: e, Engine: d.EngineVersion, Humans: len(players)})
 	}
 	return out, true
