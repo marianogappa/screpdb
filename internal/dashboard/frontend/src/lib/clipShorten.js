@@ -1,4 +1,5 @@
 import { FRAME_MS } from './hdClip.js';
+import { pointInPolygon } from './labelPlacement.js';
 
 // A short clip is a highlight reel's cut of an event's clip: the moments that tell the play (how it arrives,
 // the unload or the cast, the killing that matters) joined by quick dips to black, without the travel, the
@@ -50,6 +51,33 @@ export const DIP_OUT = 0.12;
 export const DIP_IN = 0.3;
 
 const TOWN_HALLS = new Set([106, 131, 132, 133, 154]);
+const TRANSPORTS = new Set([11, 42, 69]);
+// A drop opens on its transports crossing into the base, from a little before; the flight there is cut.
+const CROSSING_BEFORE = 1.5;
+const CROSSING_AFTER = 1;
+
+// cutsShort says whether an event's kind has a short cut at all.
+export const cutsShort = (type) => Boolean(KINDS[DROPS.has(type) ? 'drop' : type]);
+
+// crossing is the first frame one of slot's transports is inside the base the event hits, or -1.
+function crossing(event, clip, slot) {
+  const polygon = event.base?.polygon;
+  if (!DROPS.has(event.type) || !polygon?.length || !clip.tracks?.length) return -1;
+  const transports = new Set();
+  for (const track of clip.tracks) {
+    const v = track.stats;
+    for (let o = 0; o + 16 <= v.byteLength; o += 16) {
+      if (v.getUint8(o + 4) === slot && TRANSPORTS.has(v.getUint16(o + 2, true))) transports.add(v.getUint16(o, true));
+    }
+  }
+  if (!transports.size) return -1;
+  for (let f = 0; f < clip.frames.length; f += 1) {
+    for (const d of clip.frames[f]) {
+      if (transports.has(d.unit) && pointInPolygon(polygon, d.x, d.y)) return f;
+    }
+  }
+  return -1;
+}
 
 // shortPlan is the parts of a clip (clip frames, [from, to)) a short version plays, in order, and how long it
 // lasts; null when the event's kind plays in full, nothing it killed tells where the play is, or cutting
@@ -75,7 +103,9 @@ export function shortPlan(event, clip) {
   const end = Math.min(count, enough + at(SETTLE) + 1);
 
   const moment = at(Number(event.second) || 0) - clip.from;
-  const windows = [[0, at(kind.open)], [moment - at(kind.key[0]), moment + at(kind.key[1])]];
+  const entry = crossing(event, clip, slot);
+  const opening = entry > 0 ? [entry - at(CROSSING_BEFORE), entry + at(CROSSING_AFTER)] : [0, at(kind.open)];
+  const windows = [opening, [moment - at(kind.key[0]), moment + at(kind.key[1])]];
   for (const d of kills) windows.push([d.frame - at(KILL_BEFORE), d.frame + at(KILL_AFTER)]);
   for (const d of losses) windows.push([d.frame - at(LOSS_BEFORE), d.frame + at(LOSS_AFTER)]);
   windows.push([enough - at(KILL_BEFORE), end]);
@@ -131,4 +161,23 @@ export function shortJump(plan, frame) {
     if (frame < b) return frame;
   }
   return -1;
+}
+
+const SHORT_REVIEW_EACH = 3;
+
+// shortReviewQueue picks plays to judge short cuts on: a few of each kind that has one, taking turns between
+// kinds so the queue stays varied, judged afresh.
+export function shortReviewQueue(plays) {
+  const byKind = new Map();
+  for (const p of plays) {
+    const type = p.event?.type;
+    if (!cutsShort(type)) continue;
+    if (!byKind.has(type)) byKind.set(type, []);
+    if (byKind.get(type).length < SHORT_REVIEW_EACH) byKind.get(type).push({ ...p, key: `short:${p.key}`, verdict: undefined, note: undefined });
+  }
+  const out = [];
+  for (let i = 0; i < SHORT_REVIEW_EACH; i += 1) {
+    for (const list of byKind.values()) if (list[i]) out.push(list[i]);
+  }
+  return out;
 }

@@ -362,11 +362,15 @@ function fill(track, count) {
   return out;
 }
 
+// The closest any camera comes, in map pixels wide: twice as close as the viewer's usual 960, as the game's
+// HD art turns soft beyond it.
+export const CLOSEST_VIEW_W = 480;
+
 // autoViews turns camera centres into views of aspect, zoom times as wide, kept inside the map.
 export function autoViews(centres, aspect, zoom, mapWidth, mapHeight) {
   return centres.map((c) => {
     if (!c) return null;
-    const w = Math.min(mapWidth, mapHeight * aspect, Math.max(320, c.w * zoom));
+    const w = Math.min(mapWidth, mapHeight * aspect, Math.max(CLOSEST_VIEW_W, c.w * zoom));
     const h = w / aspect;
     return {
       x: Math.max(0, Math.min(mapWidth - w, c.x - w / 2)),

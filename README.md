@@ -293,18 +293,18 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 
 <!-- IO-AUDIT:START -->
 ```
-2026-12-23  OK. Short cuts of event clips for highlight videos and the Replay Viewer, computed in the browser from the clip already loaded; a highlight now saves which cut it plays in the existing highlights file; win chance removed (its embedded model file deleted). No new I/O paths.
+2026-12-23  OK. Short drop clips open on the transports crossing into the base; a short cut review queue (?review=short) reuses the plays review store; auto-cam zooms in at most twice the usual view. No new I/O paths.
 ```
 
 <details>
 <summary>Older I/O safety audit entries (click to expand, five most recent)</summary>
 
 ```
+2026-12-23  OK. Short cuts of event clips for highlight videos and the Replay Viewer, computed in the browser from the clip already loaded; a highlight now saves which cut it plays in the existing highlights file; win chance removed (its embedded model file deleted). No new I/O paths.
 2026-12-23  OK. Replay Viewer and video export overlays: kill count badges beside the units that made them, placed clear of other units, optional in exports, and the clip pass counts kills itself (the simulator never did); computed from the clip already in memory, no new I/O.
 2026-12-23  OK. Highlight review round 4 learnings: plays gated on what they kill, tighter Irradiates, cloak plays need no detector in range and the cloaked units doing the killing, recall chains and erasers read more strictly, viewer hides the army in fights and auto-cam options outside Auto-cam; all from the engine digest in memory, no new I/O.
 2026-12-23  OK. Replay Viewer health bars and transport cargo: clips carry each unit type's health bar width and what the units in view carry, read from the engine state already in memory; no new reads, writes, paths or network calls.
 2026-12-23  OK. Highlight review round 4: cloak and elevator clips pick their units and start from the engine digest already in memory, drops name the town hall they killed, and the review queue scrolls the screen into view; no new I/O.
-2026-12-23  OK. Frontend only: a Replay Viewer clip waits for the exact engine snapshot of its moment, which carries the creep, before it plays; no new reads, writes, paths or network calls.
 ```
 
 </details>

@@ -34,6 +34,7 @@ import HighlightVideo from './components/HighlightVideo';
 import PlaysReview from './components/PlaysReview';
 import { clipSource, highlightSources, useHighlights } from './lib/highlights';
 import { eventHighlightKey, musicFor, reelTrack } from './lib/reel';
+import { shortReviewQueue } from './lib/clipShorten';
 import { clipWindow, secondAt } from './lib/hdClip';
 import { unlockAudio } from './lib/hdSound';
 import { createViewerMusic } from './lib/viewerMusic';
@@ -6070,8 +6071,10 @@ function App() {
   };
   const startPlaysReview = (order) => {
     setPlaysReview({ order, loading: true, queue: [], index: 0 });
-    api.getPlaysReview({ order })
-      .then((queue) => {
+    if (order === 'short') setMainShort(true);
+    api.getPlaysReview({ order: order === 'short' ? 'kinds' : order })
+      .then((all) => {
+        const queue = order === 'short' ? shortReviewQueue(all) : all;
         const after = queue.findLastIndex((q) => q.verdict) + 1;
         const index = after < queue.length ? after : Math.max(0, queue.findIndex((q) => !q.verdict));
         setPlaysReview({ order, queue, index });
@@ -6080,7 +6083,7 @@ function App() {
   };
   useEffect(() => {
     const order = new URLSearchParams(window.location.search).get('review');
-    if (['top', 'random', 'kinds'].includes(order)) startPlaysReview(order);
+    if (['top', 'random', 'kinds', 'short'].includes(order)) startPlaysReview(order);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const reviewItem = playsReview?.queue[playsReview.index];
   useEffect(() => {

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FRAME_MS } from './hdClip.js';
-import { DIP_IN, shortJump, shortPlace, shortPlan, shortSecond } from './clipShorten.js';
+import { DIP_IN, shortJump, shortPlace, shortPlan, shortReviewQueue, shortSecond } from './clipShorten.js';
 
 const at = (s) => Math.round((s * 1000) / FRAME_MS);
 const clipOf = (seconds, deaths) => ({ from: at(1000), frames: new Array(at(seconds)).fill([]), slots: new Map([[7, 2], [8, 1]]), deaths });
@@ -41,4 +41,24 @@ test('a short clip maps its seconds onto the clip and dips to black at each join
   assert.equal(shortJump(plan, 150), 300);
   assert.equal(shortJump(plan, 50), 50);
   assert.equal(shortJump(plan, 400), -1);
+});
+
+test('a drop opens on its Shuttle crossing into the base, not on the flight there', () => {
+  const stats = new DataView(new ArrayBuffer(16));
+  stats.setUint16(0, 5, true);
+  stats.setUint16(2, 69, true);
+  stats.setUint8(4, 2);
+  const clip = clipOf(40, [kill(25), kill(26)]);
+  clip.frames = clip.frames.map((_, f) => [{ unit: 5, x: f < at(20) ? 100 : 600, y: 600 }]);
+  clip.tracks = [{ frame: 0, stats }];
+  const base = { polygon: [{ x: 500, y: 500 }, { x: 900, y: 500 }, { x: 900, y: 900 }, { x: 500, y: 900 }] };
+  const plan = shortPlan({ ...drop, second: 1024, base }, clip);
+  assert.equal(plan.segments[0][0], at(20) - at(1.5));
+});
+
+test('the short review takes turns between kinds that have a cut', () => {
+  const play = (type, n) => ({ key: `${type}${n}`, event: { type }, verdict: 'great' });
+  const queue = shortReviewQueue([play('reaver_drop', 1), play('reaver_drop', 2), play('elevator', 1), play('maelstrom', 1)]);
+  assert.deepEqual(queue.map((q) => q.key), ['short:reaver_drop1', 'short:maelstrom1', 'short:reaver_drop2']);
+  assert.equal(queue[0].verdict, undefined);
 });
