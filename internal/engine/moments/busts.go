@@ -295,7 +295,7 @@ func (g *game) hydraBusts() []Event {
 		e := g.event(InsightHydraBust, arrival, zerg.Slot, prot.Slot, nat, nb.X, nb.Y, []uint16{hydralisk}).shownAt(peakOf(deaths))
 		e.Outcome = o
 		e.Result = result
-		e.Count = hydras
+		e.Count = g.hydrasCommitted(zerg.Slot, there, arrival, second(deaths[len(deaths)-1].Frame), hydras)
 		e.Seconds = max(0, second(deaths[len(deaths)-1].Frame)-arrival)
 		e.Region = fightRegion(deaths, g.regionOfBase(nat, nb.X, nb.Y), nb.X, nb.Y)
 		e.Hydra = g.hydraTimings(zerg.Slot, prot.Slot, there, arrival, e.SnapshotSecond, arrival+e.Seconds, deaths)
@@ -303,6 +303,26 @@ func (g *game) hydraBusts() []Event {
 		return []Event{e}
 	}
 	return nil
+}
+
+// hydrasCommitted is how many Hydralisks the bust sent to the front by its last death: the waves that follow a
+// first one that died are the same bust. Digests that do not know unit IDs only know the first wave.
+func (g *game) hydrasCommitted(zerg int8, there func(x, y int32) bool, from, to, first int) int {
+	if !g.d.UnitOrdersKnown() {
+		return first
+	}
+	ids := map[uint32]bool{}
+	for _, snap := range g.d.Army {
+		if s := second(snap.Frame); s < from || s > to {
+			continue
+		}
+		for _, u := range snap.Units {
+			if u.Owner == zerg && u.Type == hydralisk && there(armyCell(u)) {
+				ids[u.ID] = true
+			}
+		}
+	}
+	return max(first, len(ids))
 }
 
 // containOf is when the Zerg's Lurker contain on the Protoss that started after a bust's arrival began, if any:

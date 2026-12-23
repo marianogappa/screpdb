@@ -168,3 +168,18 @@ func TestHydraliskDropIsNotABust(t *testing.T) {
 		t.Fatalf("Hydralisks unloaded at the natural are a drop: %+v", got)
 	}
 }
+
+func TestHydraBustCountsEveryWave(t *testing.T) {
+	d := hydraBustWithLaterDrop(700)
+	d.EngineVersion = 8
+	for i := range d.Army {
+		for j := range d.Army[i].Units {
+			d.Army[i].Units[j].ID = uint32(100*i + j)
+		}
+	}
+	addDeath(d, 335, 1, bwgame.UnitTypesProtossProbe, 1200, 500, 0, bwgame.UnitTypesZergHydralisk)
+	got := newGame(d, bustBases(), zvp).hydraBusts()
+	if len(got) != 1 || got[0].Count != 20 {
+		t.Fatalf("a first wave of 10 and a second of 10 before the last death: %+v", got)
+	}
+}
