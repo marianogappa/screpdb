@@ -4,7 +4,7 @@ import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
 import { api } from '../api';
 import { fetchAnim, uploadAnim } from './hdArt';
 import { createRenderer, drawFrame, loadTerrain, unitBoxes } from './hdRender';
-import { killTallies, killsAt, overlaySpec, placeBadge } from './clipOverlay';
+import { killTallies, killsAt, overlaySpec, placeBadge, tollAt } from './clipOverlay';
 import { shortPlace, shortPlan, shortSecond } from './clipShorten';
 import { FRAME_MS, cameraTrack, captureView, clipSubject, clipWindow, fetchClip, fightFocus, framedActions, lerpView, clipFraming } from './hdClip';
 import { MUSIC_DUCKED, MUSIC_LEVEL, SFX_LEVEL, loadSound, soundMix } from './hdSound';
@@ -254,6 +254,8 @@ function drawBadges(stage, item, frame, camera, alpha, x, titled) {
   const spec = overlaySpec(item.event);
   if (!spec || alpha <= 0) return;
   const { clip } = item.data;
+  const toll = tollAt(clip, spec, frame);
+  if (toll) drawToll(stage, toll, tollAt(clip, spec, frame - BADGE_FLASH_FRAMES) < toll, alpha, x);
   const units = killTallies(clip, spec);
   const now = killsAt(units, frame);
   if (!now.length) return;
@@ -297,6 +299,34 @@ function drawBadges(stage, item, frame, camera, alpha, x, titled) {
     ctx.fillStyle = '#f2efe9';
     ctx.fillText(text, bx + pad * 1.6 + icon, by + h / 2 + u);
   }
+  ctx.restore();
+}
+
+// drawToll is the play's total in the bottom right corner, above the watermark.
+function drawToll(stage, toll, fresh, alpha, x) {
+  const { ctx, width, height } = stage;
+  const u = unitOf(stage);
+  const size = Math.round(32 * u);
+  const h = Math.round(size * 1.35);
+  const icon = size * 0.8;
+  const pad = size * 0.45;
+  ctx.save();
+  ctx.font = `700 ${size}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+  ctx.textBaseline = 'middle';
+  const text = String(toll);
+  const w = Math.round(pad * 2.4 + icon + ctx.measureText(text).width);
+  const bx = x + width - 30 * u - w;
+  const by = height - 70 * u - h;
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = fresh ? 'rgba(196, 58, 46, 0.95)' : 'rgba(12, 14, 20, 0.78)';
+  roundRect(ctx, bx, by, w, h, h / 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+  ctx.lineWidth = Math.max(1, u);
+  ctx.stroke();
+  drawSkull(ctx, bx + pad + icon / 2, by + h / 2, icon);
+  ctx.fillStyle = '#f2efe9';
+  ctx.fillText(text, bx + pad * 1.6 + icon, by + h / 2 + u);
   ctx.restore();
 }
 

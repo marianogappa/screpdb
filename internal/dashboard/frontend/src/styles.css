@@ -7721,6 +7721,20 @@ h2 .featured-badge { font-size: 0.42em; vertical-align: middle; margin-left: 10p
   will-change: transform;
 }
 
+.hd-clip-toll {
+  left: auto;
+  top: auto;
+  right: 12px;
+  bottom: 12px;
+  padding: 3px 10px 3px 26px;
+  border-radius: 14px;
+  background-position: 8px center;
+  background-size: 14px;
+  font-size: 17px;
+  line-height: 22px;
+  transition: none;
+}
+
 .hd-clip-badge.is-new {
   animation: hd-clip-badge-pop 320ms ease-out;
 }

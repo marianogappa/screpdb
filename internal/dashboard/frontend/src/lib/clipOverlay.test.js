@@ -41,3 +41,16 @@ test('a badge goes above its unit unless something is there, and stays put while
   const edge = placeBadge({ x0: 100, y0: 0, x1: 120, y1: 20 }, 30, 16, [], bounds);
   assert.ok(edge.box.y0 >= 0);
 });
+
+test('a raid counts the workers it killed near its focus, a Queen every unit she turned', async () => {
+  const { overlaySpec, tollAt } = await import('./clipOverlay.js');
+  const event = { type: 'zergling_runby', engine: { subject: { slot: 2 }, focus: { x: 0, y: 0, w: 640, h: 640 } } };
+  const d = (frame, type, x = 100) => ({ frame, type, killer: 2, owner: 1, x, y: 100 });
+  const clip = { frames: new Array(100).fill([]), deaths: [d(10, 41), d(20, 37), d(30, 41), d(40, 41, 5000)] };
+  const spec = overlaySpec(event);
+  assert.equal(tollAt(clip, spec, 5), 0);
+  assert.equal(tollAt(clip, spec, 99), 2);
+  const brood = { ...event, type: 'broodlings' };
+  assert.equal(tollAt({ ...clip }, overlaySpec(brood), 99), 3);
+  assert.equal(overlaySpec({ ...event, type: 'elevator' }), null);
+});

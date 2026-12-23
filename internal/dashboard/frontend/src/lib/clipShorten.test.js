@@ -8,9 +8,9 @@ const clipOf = (seconds, deaths) => ({ from: at(1000), frames: new Array(at(seco
 const kill = (s, value = 100, type = 64) => ({ frame: at(s), owner: 1, killer: 2, value, type });
 const drop = { type: 'reaver_drop', second: 1010, actor: { player_id: 7 } };
 
-test('a drop keeps the unload, a few seconds of killing, and cuts the trip and the rest of the raid', () => {
+test('a drop keeps the unload, its burst of killing, and a last look at its final kill', () => {
   const plan = shortPlan(drop, clipOf(60, [kill(12), kill(13), kill(30), kill(31), kill(50, 50)]));
-  assert.deepEqual(plan.segments, [[0, at(2.5)], [at(10) - at(2.5), at(12) + at(4.5) + 1]]);
+  assert.deepEqual(plan.segments, [[at(10) - at(2), at(13) + at(2) + 1], [at(50) - at(1), at(50) + at(1.5) + 1]]);
 });
 
 test('after its few seconds of killing, a drop jumps to its town hall falling', () => {
@@ -21,7 +21,7 @@ test('after its few seconds of killing, a drop jumps to its town hall falling', 
 test('kinds whose whole length is the show, and plays that killed nothing, play in full', () => {
   assert.equal(shortPlan({ ...drop, type: 'elevator' }, clipOf(60, [kill(12)])), null);
   assert.equal(shortPlan(drop, clipOf(60, [{ ...kill(12), killer: 1, owner: 2 }])), null);
-  assert.equal(shortPlan(drop, clipOf(6, [kill(4)])), null);
+  assert.equal(shortPlan(drop, clipOf(4, [kill(2.5)])), null);
 });
 
 test('a short clip maps its seconds onto the clip and dips to black at each join', () => {
@@ -49,8 +49,8 @@ test('a drop opens on its Shuttle crossing into the base, not on the flight ther
   cargo.setUint16(0, 5, true);
   clip.tracks = [{ frame: 0, stats, cargo }];
   const base = { polygon: [{ x: 500, y: 500 }, { x: 900, y: 500 }, { x: 900, y: 900 }, { x: 500, y: 900 }] };
-  const plan = shortPlan({ ...drop, second: 1024, base }, clip);
-  assert.equal(plan.segments[0][0], at(20) - at(1));
+  const plan = shortPlan({ ...drop, second: 1022, base }, clip);
+  assert.equal(plan.segments[0][0], at(20) - at(0.5));
 });
 
 test('the short review takes turns between kinds that have a cut', () => {
@@ -74,4 +74,12 @@ test('a Maelstrom ends with the air units it caught, not the ground fight after'
   const muta = (s) => ({ ...kill(s), type: 43 });
   const plan = shortPlan({ type: 'maelstrom', second: 1005, actor: { player_id: 7 } }, clipOf(40, [muta(7), muta(8), kill(20), kill(30)]));
   assert.equal(plan.segments[plan.segments.length - 1][1], at(8) + at(1.5) + 1);
+});
+
+test('kills away from the event focus are not the play kills', () => {
+  const far = { ...kill(12), x: 3000, y: 3000 };
+  const near = { ...kill(13), x: 100, y: 100 };
+  const event = { ...drop, engine: { focus: { x: 0, y: 0, w: 640, h: 640 } } };
+  const plan = shortPlan(event, clipOf(40, [far, near]));
+  assert.equal(plan.segments[0][1], at(13) + at(2) + 1);
 });

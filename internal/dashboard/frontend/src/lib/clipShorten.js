@@ -18,27 +18,31 @@ const AIR_BIO = new Set([42, 43, 44, 45, 47, 62]);
 // - key: the seconds kept before and after the event's own moment (an unload, a recall, a cast).
 // - budget: the seconds of killing shown, from its first kill on, before the cut moves on to a town hall falling
 //   or ends; without one, the killing plays until most of the damage is done.
+//   The killing stops early, a couple of seconds after its last kill, when it is over before the budget is.
+// - climax: a town hall falling after the budget is shown, from a little before it goes down.
+// - toll: the killing that runs on after the budget ends on a short last look, its final kills with the
+//   play's total (clipOverlay's toll badge).
 // - victims: the unit types whose deaths count, when the play only hits some (a Maelstrom's Mutalisks).
 // Kinds not here play in full: their whole length is the show (an elevator's hops, a flock, a face-off).
 const KINDS = {
-  drop: { open: 2.5, arrival: TRANSPORTS, key: [2.5, 2.5], budget: 4.5 },
-  recall: { open: 3, arrival: [ARBITER], key: [1, 4], budget: 4 },
+  drop: { open: 0, arrival: TRANSPORTS, key: [2, 2.5], budget: 4.5, climax: true, toll: true },
+  recall: { open: 3, arrival: [ARBITER], key: [1, 4], budget: 4, climax: true },
   maelstrom: { open: 0, key: [1, 1.5], victims: AIR_BIO },
   nuke: { open: 2, key: [2, 3] },
   eraser: { open: 2, key: [1, 1], budget: 5 },
   undetected_cloak: { open: 2, key: [1, 1] },
   hold_lurkers: { open: 2.5, key: [1, 1], budget: 5 },
-  irradiates: { open: 0, key: [1, 1] },
-  attack: { open: 2, key: [1, 1], budget: 6 },
-  worker_kills: { open: 2, key: [1, 1], budget: 5 },
-  overrun: { open: 2, key: [1, 1], budget: 5 },
-  hydra_bust: { open: 2, key: [1, 1], budget: 5 },
-  vulture_runby: { open: 2, key: [1, 1], budget: 4.5 },
-  zergling_runby: { open: 3, key: [1, 1], budget: 4.5 },
-  muta_arrival: { open: 2, key: [1, 1], budget: 5 },
-  undefended_air_harass: { open: 2, key: [1, 1], budget: 5 },
-  nydus_attack: { open: 2, key: [1.5, 1.5], budget: 5 },
-  mine_blast: { open: 1.5, key: [1, 1] },
+  irradiates: { open: 0, key: [1, 1], budget: 6 },
+  attack: { open: 2, key: [1, 1], budget: 6, climax: true },
+  worker_kills: { open: 2, key: [1, 1], budget: 5, toll: true },
+  overrun: { open: 2, key: [1, 1], budget: 5, climax: true },
+  hydra_bust: { open: 2, key: [1, 1], budget: 5, climax: true },
+  vulture_runby: { open: 2, key: [1, 1], budget: 4.5, toll: true },
+  zergling_runby: { open: 3, key: [1, 1], budget: 4.5, climax: true, toll: true },
+  muta_arrival: { open: 2, key: [1, 1], budget: 5, toll: true },
+  undefended_air_harass: { open: 2, key: [1, 1], budget: 5, toll: true },
+  nydus_attack: { open: 2, key: [1.5, 1.5], budget: 5, climax: true },
+  mine_blast: { open: 1.5, key: [1, 1], budget: 5 },
   broodlings: { open: 1.5, key: [1, 1] },
 };
 
@@ -61,11 +65,21 @@ export const DIP_OUT = 0.12;
 export const DIP_IN = 0.3;
 
 const TOWN_HALLS = new Set([106, 131, 132, 133, 154]);
+// Only kills around the event's focus are its own: a fight elsewhere in the clip is not.
+const FOCUS_MARGIN = 192;
+// After its last kill the killing settles for this long.
+const AFTER_LAST_KILL = 2;
+// A toll's last look: from a little before the play's last kill to a little after, when it comes this much after
+// the budget.
+const TOLL_GAP = 3;
+const TOLL_BEFORE = 1;
+// The crossing is shown only when it comes this soon before the event's moment; earlier, the trip is cut.
+const ARRIVAL_NEAR = 3;
 // A play arrives from a little before its units cross into the base it hits or, with no base, come this near
 // its point (about half a screen); the trip there is cut.
 const ARRIVAL_REACH = 480;
-const ARRIVAL_BEFORE = 1;
-const ARRIVAL_AFTER = 1.5;
+const ARRIVAL_BEFORE = 0.5;
+const ARRIVAL_AFTER = 1;
 // A recall's units arrive this long after its command.
 const RECALL_DELAY = 1.4;
 const LOOK_RECALL = 4;
@@ -114,6 +128,13 @@ function arrival(event, clip, slot, types) {
   return -1;
 }
 
+// playKills are the deaths slot caused around the event's focus, in order.
+export function playKills(event, clip, slot) {
+  const f = event.engine?.focus;
+  const near = (d) => !f || (d.x >= f.x - FOCUS_MARGIN && d.x <= f.x + f.w + FOCUS_MARGIN && d.y >= f.y - FOCUS_MARGIN && d.y <= f.y + f.h + FOCUS_MARGIN);
+  return (clip.deaths || []).filter((d) => d.killer === slot && d.owner !== slot && d.frame < clip.frames.length && near(d));
+}
+
 // keyMoments are the frames of the event's own moment and, for a chained recall, the next recall its player
 // casts after it (the recalled Arbiter recalling again).
 function keyMoments(event, clip, slot, moment) {
@@ -132,24 +153,33 @@ export function shortPlan(event, clip) {
   const slot = clip.slots?.get(Number(event.actor?.player_id)) ?? event.engine?.subject?.slot;
   if (slot == null) return null;
   const moment = at(Number(event.second) || 0) - clip.from;
-  const kills = (clip.deaths || []).filter((d) => d.killer === slot && d.owner !== slot && d.frame < count
-    && (!kind.victims || (kind.victims.has(d.type) && d.frame >= moment)));
+  const kills = playKills(event, clip, slot).filter((d) => !kind.victims || (kind.victims.has(d.type) && d.frame >= moment));
   if (!kills.length) return null;
 
   const entry = arrival(event, clip, slot, kind.arrival);
-  const opening = entry > 0 ? [entry - at(ARRIVAL_BEFORE), entry + at(ARRIVAL_AFTER)] : [0, at(kind.open)];
   const keys = keyMoments(event, clip, slot, moment);
-  const windows = [opening, ...keys.map((k) => [k - at(kind.key[0]), k + at(kind.key[1])])];
+  const windows = keys.map((k) => [k - at(kind.key[0]), k + at(kind.key[1])]);
+  if (entry > 0 && (!DROPS.has(event.type) || entry >= moment - at(ARRIVAL_NEAR))) windows.push([entry - at(ARRIVAL_BEFORE), entry + at(ARRIVAL_AFTER)]);
+  else if (entry < 0 && kind.open) windows.push([0, at(kind.open)]);
   let end;
   if (kind.budget) {
     const last = keys[keys.length - 1];
-    const first = (kills.find((d) => d.frame >= last - at(KILL_BEFORE)) || kills[0]).frame;
-    const until = first + at(kind.budget);
+    const first = (kills.find((d) => d.frame >= last - at(KILL_AFTER)) || kills[0]).frame;
+    const within = kills.filter((d) => d.frame >= first && d.frame <= first + at(kind.budget));
+    const until = Math.min(first + at(kind.budget), within[within.length - 1].frame + at(AFTER_LAST_KILL));
     windows.push([first - at(KILL_BEFORE), until + 1]);
-    const halls = kills.filter((d) => TOWN_HALLS.has(d.type));
+    end = until + 1;
+    const halls = kind.climax ? kills.filter((d) => TOWN_HALLS.has(d.type)) : [];
     const climax = halls.length ? halls[halls.length - 1].frame : -1;
-    if (climax > until) windows.push([climax - at(CLIMAX_BEFORE), climax + at(SETTLE) + 1]);
-    end = Math.min(count, Math.max(until, climax + at(SETTLE)) + 1);
+    const lastKill = kills[kills.length - 1].frame;
+    if (climax > until) {
+      windows.push([climax - at(CLIMAX_BEFORE), climax + at(SETTLE) + 1]);
+      end = climax + at(SETTLE) + 1;
+    } else if (kind.toll && lastKill > until + at(TOLL_GAP)) {
+      windows.push([lastKill - at(TOLL_BEFORE), lastKill + at(SETTLE) + 1]);
+      end = lastKill + at(SETTLE) + 1;
+    }
+    end = Math.min(count, end);
   } else {
     const total = kills.reduce((sum, d) => sum + d.value, 0);
     let sum = 0;

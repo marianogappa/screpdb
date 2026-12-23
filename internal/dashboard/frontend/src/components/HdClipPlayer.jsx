@@ -4,7 +4,7 @@ import { createFogTexture, createRenderer, drawFrame, loadTerrain, pickUnit, uni
 import { FRAME_MS, cameraTrack, camerasBySecond, fetchClip, framedActions, lerpView, statOf, trackAt } from '../lib/hdClip';
 import { FREE_SECONDS } from '../lib/freeView';
 import { OBSERVER, autoViews } from '../lib/autoCam';
-import { killTallies, killsAt, placeBadge } from '../lib/clipOverlay';
+import { killTallies, killsAt, placeBadge, tollAt } from '../lib/clipOverlay';
 import { DIP_IN, shortJump, shortPlan } from '../lib/clipShorten';
 import { createFog } from '../lib/hdFog';
 import { loadSound, playSound, soundsBetween } from '../lib/hdSound';
@@ -246,6 +246,7 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
       // and only moved (a transform) when the camera moves between frames.
       const badges = new Map();
       let laidFor = null;
+      let tollBadge = null;
       const layBadges = () => {
         const layer = overlayRef.current;
         const spec = overlaySpecRef.current;
@@ -258,6 +259,20 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
         const look = `${clip.from + frame}|${Math.round(cam?.x)}|${Math.round(cam?.y)}|${Math.round(cam?.w)}|${width}`;
         if (look === laidFor) return;
         laidFor = look;
+        const toll = spec ? tollAt(clip, spec, frame) : 0;
+        if (toll && !tollBadge) {
+          tollBadge = { el: document.createElement('span'), count: 0 };
+          tollBadge.el.className = 'hd-clip-badge hd-clip-toll';
+          layer.appendChild(tollBadge.el);
+        }
+        if (tollBadge && tollBadge.count !== toll) {
+          tollBadge.el.textContent = String(toll);
+          tollBadge.el.hidden = !toll;
+          tollBadge.el.classList.remove('is-new');
+          void tollBadge.el.offsetWidth;
+          if (toll > tollBadge.count) tollBadge.el.classList.add('is-new');
+          tollBadge.count = toll;
+        }
         const live = new Set();
         if (shownKills.length) {
           const all = boxesNow();
