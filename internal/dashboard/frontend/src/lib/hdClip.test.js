@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MODE, cameraTrack, forEachDot, parseUnitTracks, statOf, trackAt, captureView, clipSubject, clipWindow, drawMode, frameAt, parseClip, clipFraming, framedActions, fightFocus, frameLinks, lerpView } from './hdClip.js';
+import { MODE, cameraTrack, forEachDot, parseUnitTracks, statOf, trackAt, captureView, clipSubject, clipWindow, drawMode, frameAt, isFightEvent, parseClip, clipFraming, framedActions, fightFocus, frameLinks, lerpView } from './hdClip.js';
 import { decodeDXT, parseAnim } from './hdArt.js';
 
 function clipBytes() {
@@ -210,6 +210,12 @@ test('clipWindow opens some kinds earlier and closes some sooner, as they play b
   assert.deepEqual(cloak, { from: frameAt(285), to: frameAt(314), keep: frameAt(314) });
   const broodlings = at('broodlings', { end_second: 306, action_end_second: 316 }, { duration_seconds: 6 });
   assert.deepEqual(broodlings, { from: frameAt(298), to: frameAt(309), keep: frameAt(309) });
+});
+
+test('a cannon rush plays as a fight, over the span its event sets', () => {
+  const rush = { type: 'cannon_rush', second: 180, engine: { region, snapshot_second: 182, clip_seconds: [224, 283] } };
+  assert.ok(isFightEvent(rush));
+  assert.deepEqual(clipWindow(rush), { from: frameAt(224), to: frameAt(283), keep: frameAt(283) });
 });
 
 test('clipWindow opens at the start second of an event with a lead up', () => {

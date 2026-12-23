@@ -293,7 +293,7 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 
 <!-- IO-AUDIT:START -->
 ```
-2026-12-22  OK. Highlight clip camera and timing, round 2: per kind clip windows and framing in the frontend, the recall, Eraser and Broodlings camera subjects, and the Mutalisk flock lead are read from the engine digest already in memory; the Eraser records its irradiated Vessels as members. No new reads, writes, paths or network calls.
+2026-12-22  OK. Highlight clip camera and timing, round 2: per kind clip windows and framing in the frontend, the recall, Eraser and Broodlings camera subjects, the Mutalisk flock lead and a building rush's clip span (to its last kill) are read from the engine digest already in memory; the Eraser records its irradiated Vessels as members. No new reads, writes, paths or network calls.
 ```
 
 <details>

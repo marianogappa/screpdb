@@ -20,6 +20,13 @@ const (
 	// it flies in on camera, at most 30 s before the flock is seen there.
 	mutaArrivalReach  = 15 * 32
 	mutaArrivalWithin = 30
+	// A building rush pays off well after it is placed: a Cannon warps in for half a minute before it fires.
+	// Its clip ends on the last kill of the rush buildings near it in the next two and a half minutes.
+	rushKillReach     = 10 * 32
+	rushPayoffWithin  = 150
+	rushLeadSeconds   = 2
+	rushAfterSeconds  = 3
+	longestClipSecond = 59
 	subjectShuttleType = uint16(bwgame.UnitTypesProtossShuttle)
 )
 
@@ -117,4 +124,29 @@ func mutaArrival(dg *engine.Digest, m moments.Event) int64 {
 		}
 	}
 	return 0
+}
+
+// clipSeconds is an event's clip span when it is set outright, else nil: a building rush from its placing to
+// the last kill of its buildings, opening later when that is over a minute after, so the clip ends on what
+// the rush did rather than on a Cannon warping in.
+func clipSeconds(dg *engine.Digest, m moments.Event) []int64 {
+	if dg == nil || (m.Type != "cannon_rush" && m.Type != "bunker_rush") || len(m.Units) == 0 {
+		return nil
+	}
+	last := -1
+	for _, x := range dg.Deaths {
+		sec := engine.Second(x.Frame)
+		if sec < m.Second || sec > m.Second+rushPayoffWithin || x.KillerOwner != m.Actor || x.KillerType != m.Units[0] {
+			continue
+		}
+		dx, dy := int64(x.X-m.X), int64(x.Y-m.Y)
+		if dx*dx+dy*dy <= rushKillReach*rushKillReach {
+			last = max(last, sec)
+		}
+	}
+	if last < 0 {
+		return nil
+	}
+	to := last + rushAfterSeconds
+	return []int64{int64(max(m.Second-rushLeadSeconds, to-longestClipSecond)), int64(to)}
 }

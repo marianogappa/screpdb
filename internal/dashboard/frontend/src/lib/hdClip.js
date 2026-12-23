@@ -219,7 +219,7 @@ export function drawMode(modifier) {
   }
 }
 
-// Events that are something happening: fights, drops, runbys, the insights. A base going up, a max out, an
+// Events that are something happening: fights, drops, runbys, building rushes, the insights. A base going up, a max out, an
 // upgrade or a marker in time reads as well from one still picture.
 const CLIP_TYPES = new Set([
   'attack', 'worker_kills', 'zergling_rush', 'drop', 'cliff_drop', 'dt_drop', 'reaver_drop', 'ht_drop', 'lurker_drop',
@@ -227,7 +227,7 @@ const CLIP_TYPES = new Set([
   'undetected_cloak', 'undefended_air_harass', 'overlord_hunt', 'elevator', 'eraser', 'defilers_irradiated',
   'nydus_denied', 'lurker_contain', 'maelstrom', 'overrun',
   'worker_stolen', 'muta_flock', 'scourged_corsairs', 'scourged_vessels', 'ling_micro',
-  'broodlings', 'mine_blast', 'muta_faceoff',
+  'broodlings', 'mine_blast', 'muta_faceoff', 'cannon_rush', 'bunker_rush',
 ]);
 
 const DROP_TYPES = new Set(['drop', 'cliff_drop', 'dt_drop', 'reaver_drop', 'ht_drop', 'lurker_drop']);

@@ -52,6 +52,25 @@ func TestClipStartOpensOnTheMutalisksFlyingIn(t *testing.T) {
 	}
 }
 
+func TestClipSecondsEndsACannonRushOnWhatItKilled(t *testing.T) {
+	cannon, hatchery := uint16(bwgame.UnitTypesProtossPhotonCannon), uint16(bwgame.UnitTypesZergHatchery)
+	kill := func(sec int, x int32) engine.Death {
+		return engine.Death{Frame: engine.FrameAt(sec), Type: hatchery, Owner: 1, X: x, Y: 4000, KillerType: cannon, KillerOwner: 0}
+	}
+	rush := moments.Event{Type: "cannon_rush", Actor: 0, Second: 180, X: 2720, Y: 4000, Units: []uint16{cannon}}
+	dg := &engine.Digest{Deaths: []engine.Death{kill(217, 2800), kill(280, 2944), kill(290, 3900)}}
+	if got := clipSeconds(dg, rush); !slices.Equal(got, []int64{224, 283}) {
+		t.Fatalf("a rush whose payoff is over a minute after it is placed ends on its last kill: %v", got)
+	}
+	dg.Deaths = dg.Deaths[:1]
+	if got := clipSeconds(dg, rush); !slices.Equal(got, []int64{178, 220}) {
+		t.Fatalf("span %v", got)
+	}
+	if got := clipSeconds(&engine.Digest{}, rush); got != nil {
+		t.Fatalf("a rush that killed nothing keeps the default clip: %v", got)
+	}
+}
+
 func TestClipStartOpensOnTheNydusJustBeforeItFinishes(t *testing.T) {
 	nydus := uint16(bwgame.UnitTypesZergNydusCanal)
 	dg := &engine.Digest{Productions: []engine.Production{
