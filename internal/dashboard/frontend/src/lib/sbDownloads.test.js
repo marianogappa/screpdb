@@ -60,3 +60,20 @@ test('rows from the server seed the view until the page learns more', () => {
   assert.deepEqual(store.view('b', { download_error: 'no_replay' }), { state: 'failed', error: 'no_replay', permanent: true });
   assert.deepEqual(store.view('c', {}), { state: 'idle' });
 });
+
+test('Open asks the server first and never opens a replay the library cannot show', async () => {
+  const store = createSBDownloadStore({ now: () => 0 });
+  const opened = [];
+  const filtered = { sbGameDownloadStatus: async () => ({ status: 200, body: { state: 'failed', error: 'filtered', permanent: true } }) };
+  await store.open('a', 5, filtered, (id) => opened.push(id));
+  assert.deepEqual(opened, []);
+  assert.deepEqual(store.view('a', { replay_id: 5 }), { state: 'failed', error: 'filtered', permanent: true });
+
+  const fine = { sbGameDownloadStatus: async () => ({ status: 200, body: { state: 'done', replay_id: 9 } }) };
+  await store.open('b', 9, fine, (id) => opened.push(id));
+  await store.open('c', 4, { sbGameDownloadStatus: async () => { throw new Error('offline'); } }, (id) => opened.push(id));
+  assert.deepEqual(opened, [9, 4]);
+
+  await store.open('d', 6, { sbGameDownloadStatus: async () => ({ status: 200, body: { state: 'idle' } }) }, (id) => opened.push(id));
+  assert.deepEqual(store.view('d', { replay_id: 6 }), { state: 'idle' });
+});

@@ -47,6 +47,9 @@ const (
 	sbDownloadErrRateLimit  = "rate_limited"
 	sbDownloadErrNetwork    = "network"
 	sbDownloadErrWriteLocal = "write_failed"
+	// sbDownloadErrFiltered is a replay the library holds but the global replay filter hides, so it has
+	// no page. It is worked out on every read, so loosening the filter brings Open back.
+	sbDownloadErrFiltered = "filtered"
 )
 
 var sbFilenameUnsafe = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
@@ -98,14 +101,17 @@ func (s *sbDownloader) cooldownLocked(now time.Time) time.Duration {
 }
 
 // status reports a game's download state without contacting ShieldBattery.
-func (s *sbDownloader) status(gameID string, replayID int64) sbDownloadStatus {
+func (s *sbDownloader) status(gameID string, entry sbLibraryEntry) sbDownloadStatus {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	st := sbDownloadStatus{State: sbDownloadIdle, CooldownMs: s.cooldownLocked(s.now()).Milliseconds()}
 	switch {
-	case replayID != 0:
+	case entry.ID != 0 && entry.Visible:
 		delete(s.placed, gameID)
-		st.State, st.ReplayID = sbDownloadDone, replayID
+		st.State, st.ReplayID = sbDownloadDone, entry.ID
+	case entry.ID != 0:
+		delete(s.placed, gameID)
+		st.State, st.Error, st.Permanent = sbDownloadFailed, sbDownloadErrFiltered, true
 	case s.failed[gameID] != "":
 		st.State, st.Error, st.Permanent = sbDownloadFailed, s.failed[gameID], true
 	case s.placed[gameID]:
@@ -193,26 +199,33 @@ func sbDownloadFilename(game *sbfacade.Game) string {
 	return stem + ".rep"
 }
 
+// sbLibraryEntry is a ShieldBattery game's replay in the library. Visible says the global replay
+// filter lets it through: game pages read the filtered view, so only a visible replay can be opened.
+type sbLibraryEntry struct {
+	ID      int64
+	Visible bool
+}
+
 // sbReplayIDs maps each ShieldBattery game id in the library to its replay. The replay file is the
 // whole mapping: it carries its game id, so a download survives restarts with nothing else stored.
-func sbReplayIDs(snapshot *library.Snapshot) map[string]int64 {
-	ids := map[string]int64{}
-	if snapshot == nil {
+func sbReplayIDs(view *library.View) map[string]sbLibraryEntry {
+	ids := map[string]sbLibraryEntry{}
+	if view == nil {
 		return ids
 	}
-	for _, r := range snapshot.Replays {
+	for _, r := range view.Snapshot().Replays {
 		if r.ShieldBattery != nil && r.ShieldBattery.GameID != "" {
-			ids[r.ShieldBattery.GameID] = r.ID
+			ids[r.ShieldBattery.GameID] = sbLibraryEntry{ID: r.ID, Visible: view.Contains(r.ID)}
 		}
 	}
 	return ids
 }
 
-func (d *Dashboard) sbReplayID(gameID string) int64 {
+func (d *Dashboard) sbReplayID(gameID string) sbLibraryEntry {
 	if d.library == nil {
-		return 0
+		return sbLibraryEntry{}
 	}
-	return sbReplayIDs(d.library.lib.Snapshot())[gameID]
+	return sbReplayIDs(d.library.lib.View())[gameID]
 }
 
 // annotateSBDownloads tells each recent game row whether it is already in the library or cannot be
@@ -221,7 +234,7 @@ func (d *Dashboard) annotateSBDownloads(rows []sbRecentGame) {
 	if d.library == nil || d.sbDownloads == nil {
 		return
 	}
-	ids := sbReplayIDs(d.library.lib.Snapshot())
+	ids := sbReplayIDs(d.library.lib.View())
 	for i := range rows {
 		st := d.sbDownloads.status(rows[i].ID, ids[rows[i].ID])
 		rows[i].ReplayID = st.ReplayID
@@ -252,7 +265,7 @@ func (d *Dashboard) handlerSBDownload(w http.ResponseWriter, r *http.Request) {
 	}
 	s := d.sbDownloads
 	if !sbfacade.ValidGameID(gameID) {
-		st := s.status(gameID, 0)
+		st := s.status(gameID, sbLibraryEntry{})
 		st.State, st.Error, st.Permanent = sbDownloadFailed, sbDownloadErrBadGame, true
 		writeSBDownload(w, http.StatusBadRequest, st)
 		return
@@ -279,7 +292,7 @@ func (d *Dashboard) handlerSBDownload(w http.ResponseWriter, r *http.Request) {
 	}
 	s.release(gameID, permanentErr, errCode == "")
 	if errCode != "" {
-		st := s.status(gameID, 0)
+		st := s.status(gameID, sbLibraryEntry{})
 		st.State, st.Error, st.Permanent = sbDownloadFailed, errCode, permanent
 		status := http.StatusBadGateway
 		if permanent {

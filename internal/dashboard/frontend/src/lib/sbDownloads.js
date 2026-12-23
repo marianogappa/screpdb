@@ -54,10 +54,10 @@ export const createSBDownloadStore = ({ now = () => Date.now() } = {}) => {
 
   const view = (id, row = {}) => {
     const entry = games.get(id);
-    if (entry && entry.state !== 'idle') return entry;
+    if (entry) return entry;
     if (row.replay_id) return { state: 'done', replayId: row.replay_id };
     if (row.download_error) return { state: 'failed', error: row.download_error, permanent: true };
-    return entry || { state: 'idle' };
+    return { state: 'idle' };
   };
 
   const cooldownMs = () => Math.max(0, cooldownUntil - now());
@@ -88,7 +88,24 @@ export const createSBDownloadStore = ({ now = () => Date.now() } = {}) => {
     if (games.get(id)?.state === 'ingesting') await pollIngest(id, client, wait);
   };
 
+  // Asks again before opening: the replay may have left the library, or the global replay filter may
+  // hide it, since the page last looked.
+  const open = async (id, replayId, client, onOpen) => {
+    try {
+      const { status, body } = await client.sbGameDownloadStatus(id);
+      if (body?.state === 'done' && body.replay_id) {
+        apply(id, status, body);
+        onOpen(body.replay_id);
+        return;
+      }
+      apply(id, status, body);
+    } catch {
+      onOpen(replayId);
+    }
+  };
+
   return {
+    open,
     subscribe: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
     version: () => version,
     view,

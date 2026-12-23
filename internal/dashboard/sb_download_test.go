@@ -246,18 +246,32 @@ func TestSBDownloadFilename(t *testing.T) {
 func TestSBReplayIDsMapsGamesInTheLibrary(t *testing.T) {
 	lib := library.New(library.Options{CoalesceRecords: 1, CoalesceDelay: time.Millisecond})
 	t.Cleanup(lib.Close)
+	if err := lib.SetFilter(library.DefaultFilterConfig()); err != nil {
+		t.Fatal(err)
+	}
 	lib.Reset(1)
-	sb := librarytest.Replay(librarytest.WithPlayer("Bisu"), librarytest.WithPlayer("Flash"))
+	sb := librarytest.Replay(librarytest.WithPlayer("Bisu"), librarytest.WithPlayer("Flash"), librarytest.WithDuration(600))
 	sb.ShieldBattery = &models.ShieldBatteryGame{GameID: testSBGameID}
-	lib.Add(1, sb, librarytest.Replay(librarytest.WithPlayer("Jaedong"), librarytest.WithPlayer("Stork")))
+	short := librarytest.Replay(librarytest.WithPlayer("Soulkey"), librarytest.WithPlayer("Jaedong"), librarytest.WithDuration(40))
+	short.ShieldBattery = &models.ShieldBatteryGame{GameID: "short"}
+	lib.Add(1, sb, short, librarytest.Replay(librarytest.WithPlayer("Jaedong"), librarytest.WithPlayer("Stork")))
 	lib.Flush()
-	ids := sbReplayIDs(lib.Snapshot())
-	want, ok := lib.Snapshot().ByChecksum(sb.Checksum)
-	if !ok || len(ids) != 1 || ids[testSBGameID] != want.ID {
-		t.Fatalf("ids %v, want only the ShieldBattery game", ids)
+	ids := sbReplayIDs(lib.View())
+	want, _ := lib.Snapshot().ByChecksum(sb.Checksum)
+	hidden, _ := lib.Snapshot().ByChecksum(short.Checksum)
+	if len(ids) != 2 || ids[testSBGameID] != (sbLibraryEntry{ID: want.ID, Visible: true}) || ids["short"] != (sbLibraryEntry{ID: hidden.ID}) {
+		t.Fatalf("ids %v, want the long game visible and the short one hidden by the filter", ids)
 	}
 	if ids := sbReplayIDs(nil); len(ids) != 0 {
-		t.Fatalf("nil snapshot: %v", ids)
+		t.Fatalf("nil view: %v", ids)
+	}
+
+	s := newSBDownloader()
+	if st := s.status("short", ids["short"]); st.State != sbDownloadFailed || st.Error != sbDownloadErrFiltered || st.ReplayID != 0 {
+		t.Fatalf("hidden game status %+v, want filtered and no replay to open", st)
+	}
+	if st := s.status(testSBGameID, ids[testSBGameID]); st.State != sbDownloadDone || st.ReplayID != want.ID {
+		t.Fatalf("visible game status %+v", st)
 	}
 }
 

@@ -23,14 +23,14 @@ export default function SBDownloadButton({ game, onOpen }) {
 
   if (view.state === 'done') {
     return (
-      <button type="button" className="wbg-dl-button wbg-dl-open" onClick={() => onOpen(view.replayId)}>
+      <button type="button" className="btn-switch wbg-dl-button" onClick={() => sbDownloads.open(game.id, view.replayId, api, onOpen)}>
         {t('player.sb.download.open')}
       </button>
     );
   }
   if (view.state === 'downloading' || view.state === 'ingesting') {
     return (
-      <button type="button" className="wbg-dl-button" disabled aria-label={t('player.sb.download.downloading')} title={t('player.sb.download.downloading')}>
+      <button type="button" className="btn-switch wbg-dl-button" disabled aria-label={t('player.sb.download.downloading')} title={t('player.sb.download.downloading')}>
         <span className="wbg-dl-spinner" />
       </button>
     );
@@ -44,7 +44,7 @@ export default function SBDownloadButton({ game, onOpen }) {
   return (
     <button
       type="button"
-      className="wbg-dl-button"
+      className="btn-switch wbg-dl-button"
       disabled={calm > 0}
       title={retry ? errorText : undefined}
       onClick={() => sbDownloads.start(game.id, api)}

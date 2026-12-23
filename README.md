@@ -293,18 +293,18 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 
 <!-- IO-AUDIT:START -->
 ```
-2026-12-23  OK. ShieldBattery replay download from a pro profile: one game record and one replay GET through sbfacade (shared pacer, cdn host allowlist, sha256 and magic check) behind a process wide 10s cooldown; the file is written only via placeInReplayFolder (iofacade, or on Windows the existing place-replay broker, whose validator now also admits exactly ShieldBatteryReplays/<safe name>.rep, never overwriting); no new write path.
+2026-12-23  OK. ShieldBattery download fixes: Open now follows the filtered library view and the button style matches the app; the status check reads the in memory library only, no new I/O.
 ```
 
 <details>
 <summary>Older I/O safety audit entries (click to expand, five most recent)</summary>
 
 ```
+2026-12-23  OK. ShieldBattery replay download from a pro profile: one game record and one replay GET through sbfacade (shared pacer, cdn host allowlist, sha256 and magic check) behind a process wide 10s cooldown; the file is written only via placeInReplayFolder (iofacade, or on Windows the existing place-replay broker, whose validator now also admits exactly ShieldBatteryReplays/<safe name>.rep, never overwriting); no new write path.
 2026-12-22  OK. Highlight detectors only: chained recalls, many Irradiates at once, Reaver drop and cloak and Muta faceoff fixes read the engine digest already in memory; no new I/O.
 2026-12-22  OK. Highlight clip camera and timing, round 2: per kind clip windows and framing in the frontend, the recall, Eraser and Broodlings camera subjects, the Mutalisk flock lead and a building rush's clip span (to its last kill) are read from the engine digest already in memory; the Eraser records its irradiated Vessels as members. No new reads, writes, paths or network calls.
 2026-12-22  OK. Frontend only: the Replay Viewer screen's blurred backdrop is made once in the browser from the map image already served, and the clip playhead is set on the progress bar alone; no new reads, writes, paths or network calls.
 2026-12-22  OK. Merge of the Replay Viewer parity work with the highlight review: no new I/O. The review queue writes plays-review.jsonl only inside the app-data directory through iofacade, and the clip endpoint's new subject parameter only picks which units the camera follows from engine state already in memory.
-2026-12-22  OK. Replay Viewer minimap, unit panel and music: clips carry unit tracks, each unit type's selection circle and the fog of war, computed from the engine state already in memory, art reads the images.dat remap column from the already allowlisted install through internal/casc, and music streams from the existing read-only music endpoint; no new writes, paths, network calls or subprocesses.
 ```
 
 </details>
