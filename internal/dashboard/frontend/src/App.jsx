@@ -23,6 +23,7 @@ import EngineSnapshotMap from './components/EngineSnapshotMap';
 import GameMap from './components/GameMap';
 import GamingSessionPanel from './components/GamingSessionPanel';
 import NoValue from './components/NoValue';
+import SBDownloadButton from './components/SBDownloadButton';
 import { StarButton, StarNoteInput } from './components/GameStar';
 import SummaryClip from './components/SummaryClip';
 import EventTimeline from './components/EventTimeline';
@@ -1369,6 +1370,9 @@ const mergeServerRecentGames = (bnetGames, sbGames) => [
   ...(sbGames || []).map((g) => ({
     key: `sb:${g.id}`,
     server: 'sb',
+    id: g.id,
+    replay_id: g.replay_id,
+    download_error: g.download_error,
     url: g.url,
     race: g.race,
     playedAt: g.played_at,
@@ -7954,7 +7958,8 @@ function App() {
                           const recentGames = mergeServerRecentGames(bnetHasAnswer ? bnetRecent : [], sbRecent);
                           const showServer = new Set(recentGames.map((g) => g.server)).size > 1;
                           const showApm = recentGames.some((g) => g.apm);
-                          const rowClass = `workflow-bnet-game-row${showServer ? ' wbg-with-server' : ''}`;
+                          const showDownload = recentGames.some((g) => g.server === 'sb');
+                          const rowClass = `workflow-bnet-game-row${showServer ? ' wbg-with-server' : ''}${showDownload ? ' wbg-with-download' : ''}`;
                           return (
                           <div className="wps-section">
                             <div className="workflow-card-title wps-section-title"><span>{t('player.bnet.recentGames')}</span></div>
@@ -7972,6 +7977,7 @@ function App() {
                                   <span className="wbg-result">{t('common.winLoss')}</span>
                                   <span className="wbg-apm">{showApm ? 'APM' : ''}</span>
                                   <span className="wbg-opp">{t('player.bnet.table.opponent')}</span>
+                                  {showDownload ? <span className="wbg-dl" /> : null}
                                 </div>
                                 {recentGames.map((g) => {
                                   const raceIcon = getWorkerIconForRace(g.race);
@@ -8009,6 +8015,11 @@ function App() {
                                           </span>
                                         ))}
                                       </span>
+                                      {showDownload ? (
+                                        <span className="wbg-dl">
+                                          {g.server === 'sb' ? <SBDownloadButton game={g} onOpen={(replayId) => openMainGame(replayId)} /> : null}
+                                        </span>
+                                      ) : null}
                                     </div>
                                   );
                                 })}

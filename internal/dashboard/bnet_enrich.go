@@ -799,23 +799,37 @@ func fileMD5AndSize(path string) (string, int64, error) {
 }
 
 // placeCompleteReplay writes a downloaded complete copy beside the user's own
-// file. The Low-integrity Windows worker cannot write to the replays folder,
-// so it stages the bytes under app-data and asks the Medium launcher to copy
-// them over (issue #237).
+// file.
 func placeCompleteReplay(dest string, data []byte) error {
+	return placeInReplayFolder(filepath.Dir(dest), filepath.Base(dest), data)
+}
+
+// placeInReplayFolder writes a downloaded replay to folder/rel, never over an
+// existing file. The Low-integrity Windows worker cannot write to the replays
+// folder, so it stages the bytes under app-data and asks the Medium launcher
+// to copy them over (issue #237).
+func placeInReplayFolder(folder, rel string, data []byte) error {
+	dest := filepath.Join(folder, filepath.FromSlash(rel))
+	if _, err := iofacade.Stat(dest); err == nil {
+		return fmt.Errorf("%s already exists", dest)
+	}
 	if !winsandbox.IsWorker() {
+		if err := iofacade.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+			return err
+		}
 		return iofacade.WriteFile(dest, data, 0o644)
 	}
 	appDir, err := appdata.Dir()
 	if err != nil {
 		return err
 	}
-	temp := filepath.Join(appDir, "complete_download.tmp")
+	// Unique per call: the Battle.net and ShieldBattery downloaders can stage at once.
+	temp := filepath.Join(appDir, fmt.Sprintf("download_%d.tmp", time.Now().UnixNano()))
 	if err := iofacade.WriteFile(temp, data, 0o644); err != nil {
 		return err
 	}
 	defer func() { _ = iofacade.Remove(temp) }()
-	_, err = winsandbox.BrokerPlaceReplay(appDir, temp, filepath.Dir(dest), filepath.Base(dest))
+	_, err = winsandbox.BrokerPlaceReplay(appDir, temp, folder, rel)
 	return err
 }
 

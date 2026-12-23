@@ -56,6 +56,9 @@ type sbRecentGame struct {
 	Race            string           `json:"race,omitempty"`
 	Result          string           `json:"result,omitempty"`
 	Opponents       []sbRecentPlayer `json:"opponents"`
+	// ReplayID is set once the game's replay is in the library, downloaded or not.
+	ReplayID      int64  `json:"replay_id,omitempty"`
+	DownloadError string `json:"download_error,omitempty"`
 }
 
 // sbProfileDetail is the ShieldBattery section of a ShieldBattery player's page.

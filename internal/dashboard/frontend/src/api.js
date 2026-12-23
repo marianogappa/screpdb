@@ -270,6 +270,20 @@ export const api = {
     return response.json();
   },
 
+  downloadSBGame: async (gameId) => {
+    const response = await fetch(`${API_BASE}/custom/sb/games/${encodeURIComponent(gameId)}/download`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    return { status: response.status, body: await response.json().catch(() => null) };
+  },
+
+  sbGameDownloadStatus: async (gameId) => {
+    const response = await fetch(`${API_BASE}/custom/sb/games/${encodeURIComponent(gameId)}/download`);
+    return { status: response.status, body: await response.json().catch(() => null) };
+  },
+
   getHighlights: async () => {
     const response = await fetch(`${API_BASE}/custom/highlights`);
     if (!response.ok) throw new Error('Failed to get highlights');
