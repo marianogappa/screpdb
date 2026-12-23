@@ -7658,9 +7658,8 @@ h2 .featured-badge { font-size: 0.42em; vertical-align: middle; margin-left: 10p
 .engine-snapshot-screen::before {
   content: '';
   position: absolute;
-  inset: -24px;
-  background: var(--screen-backdrop) center / cover no-repeat;
-  filter: blur(18px) brightness(0.32) saturate(0.7);
+  inset: 0;
+  background: var(--screen-backdrop, none) center / cover no-repeat;
   pointer-events: none;
 }
 
@@ -7670,6 +7669,12 @@ h2 .featured-badge { font-size: 0.42em; vertical-align: middle; margin-left: 10p
 
 .engine-snapshot-screen > .engine-snapshot {
   max-height: 100%;
+}
+
+/* One rounded clip around the playing canvas is cheap; each one nested around it costs the compositor a pass a frame. */
+.workflow-event-stage:has(.engine-snapshot-screen),
+.engine-snapshot-screen .game-map {
+  border-radius: 0;
 }
 
 .hd-clip {
