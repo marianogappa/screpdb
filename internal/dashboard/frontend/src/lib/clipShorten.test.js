@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FRAME_MS } from './hdClip.js';
-import { DIP_IN, shortJump, shortPlace, shortPlan, shortReviewQueue, shortSecond } from './clipShorten.js';
+import { DIP_IN, heldView, shortJump, shortPlace, shortPlan, shortReviewQueue, shortSecond } from './clipShorten.js';
 
 const at = (s) => Math.round((s * 1000) / FRAME_MS);
 const clipOf = (seconds, deaths) => ({ from: at(1000), frames: new Array(at(seconds)).fill([]), slots: new Map([[7, 2], [8, 1]]), deaths });
@@ -88,4 +88,11 @@ test('a raid that kills on ends on a jump to its last kill, even a short way on'
   const plan = shortPlan(drop, clipOf(40, [kill(12), kill(13), kill(14), kill(16), kill(17.5), kill(22)]));
   assert.equal(plan.segments.length, 2);
   assert.equal(plan.segments[1][0], at(22) - at(1));
+});
+
+test('a last look holds the camera on the last kills', () => {
+  const plan = shortPlan(drop, clipOf(40, [kill(12), kill(13), kill(14), kill(16), kill(17.5), { ...kill(22), x: 900, y: 700 }]));
+  const cam = { x: 0, y: 0, w: 400, h: 300 };
+  assert.deepEqual(heldView(plan, plan.segments[1][0] + 5, cam), { x: 700, y: 550, w: 400, h: 300 });
+  assert.equal(heldView(plan, plan.segments[0][0], cam), cam);
 });

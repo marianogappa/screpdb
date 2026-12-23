@@ -3,9 +3,9 @@
 import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
 import { api } from '../api';
 import { fetchAnim, uploadAnim } from './hdArt';
-import { createRenderer, drawFrame, loadTerrain, unitBoxes } from './hdRender';
-import { killTallies, killsAt, overlaySpec, placeBadge, tollAt } from './clipOverlay';
-import { shortPlace, shortPlan, shortSecond } from './clipShorten';
+import { createRenderer, drawFrame, loadTerrain } from './hdRender';
+import { overlaySpec, tollAt, tollIcon } from './clipOverlay';
+import { heldView, shortPlace, shortPlan, shortSecond } from './clipShorten';
 import { FRAME_MS, cameraTrack, captureView, clipSubject, clipWindow, fetchClip, fightFocus, framedActions, lerpView, clipFraming } from './hdClip';
 import { MUSIC_DUCKED, MUSIC_LEVEL, SFX_LEVEL, loadSound, soundMix } from './hdSound';
 import { ASPECTS, CLOSEST, FPS, bitrate, clipPlace, layersAt, shapedView, titleAlpha } from './reel';
@@ -32,6 +32,19 @@ const sourceKey = (src) => `${src.replayId}:${src.event.type}:${src.event.second
 
 // loadClipData is what a clip needs that is the same at any size: its frames, sounds and camera. Kept for
 // the page's life, so the preview and the export, or a second export, do not fetch it again.
+// loadTollImage is the picture a play's total is counted with in exports, or null for the skull (also when
+// it fails to load: the total still shows).
+function loadTollImage(spec) {
+  const url = tollIcon(spec);
+  if (!url) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = url;
+  });
+}
+
 export function loadClipData(src) {
   const key = sourceKey(src);
   if (!clipData.has(key)) {
@@ -68,6 +81,7 @@ export function loadClipData(src) {
         cameras,
         narrowest,
         plan: shortPlan(event, clip),
+        tollImage: await loadTollImage(overlaySpec(event)),
       };
     })());
     clipData.get(key).catch(() => clipData.delete(key));
@@ -146,7 +160,8 @@ const shapeOf = (stage) => (stage.height > stage.width ? 'portrait' : 'landscape
 const cameraOf = (item, frame, along, titled, shape) => {
   const tracks = item.data.cameras[shape];
   const track = titled && item.title ? tracks.titled : tracks.plain;
-  return lerpView(track[frame], along > 0 ? track[frame + 1] : null, along);
+  const view = lerpView(track[frame], along > 0 ? track[frame + 1] : null, along);
+  return item.short ? heldView(item.data.plan, frame, view) : view;
 };
 
 function wrapLines(ctx, text, maxWidth) {
@@ -244,66 +259,20 @@ function drawWatermark(stage, left, right) {
   ctx.restore();
 }
 
-// A badge flashes red this long after its unit kills again, as the Replay Viewer's does.
+// The total flashes red this long after the play kills again, as the Replay Viewer's does.
 const BADGE_FLASH_FRAMES = 8;
-const badgeSpots = new WeakMap();
 
-// drawBadges draws the clip's overlay badges over a clip drawn with camera at x: each counted unit's kills in
-// the play, beside it and clear of the other units and the title.
-function drawBadges(stage, item, frame, camera, alpha, x, titled) {
+// drawBadges draws the play's total over a clip drawn at x.
+function drawBadges(stage, item, frame, alpha, x) {
   const spec = overlaySpec(item.event);
   if (!spec || alpha <= 0) return;
-  const { clip } = item.data;
+  const { clip, tollImage } = item.data;
   const toll = tollAt(clip, spec, frame);
-  if (toll) drawToll(stage, toll, tollAt(clip, spec, frame - BADGE_FLASH_FRAMES) < toll, alpha, x);
-  const units = killTallies(clip, spec);
-  const now = killsAt(units, frame);
-  if (!now.length) return;
-  const before = new Map(killsAt(units, frame - BADGE_FLASH_FRAMES).map((k) => [k.unit, k.kills]));
-  const { ctx, width, height } = stage;
-  const u = unitOf(stage);
-  const toScreen = (b) => ({ x0: ((b.x0 - camera.x) / camera.w) * width, y0: ((b.y0 - camera.y) / camera.h) * height, x1: ((b.x1 - camera.x) / camera.w) * width, y1: ((b.y1 - camera.y) / camera.h) * height });
-  const boxes = unitBoxes(clip, frame, stage.art);
-  const obstacles = [];
-  for (const [, b] of boxes) obstacles.push(toScreen(b));
-  const bounds = { x0: 0, y0: titled ? height * TITLE_ROOM : 0, x1: width, y1: height };
-  if (!badgeSpots.has(item.data)) badgeSpots.set(item.data, new Map());
-  const spots = badgeSpots.get(item.data);
-  const size = Math.round(22 * u);
-  const h = Math.round(size * 1.35);
-  const icon = size * 0.8;
-  const pad = size * 0.4;
-  ctx.save();
-  ctx.font = `700 ${size}px system-ui, -apple-system, "Segoe UI", sans-serif`;
-  ctx.textBaseline = 'middle';
-  for (const { unit, kills } of now) {
-    const b = boxes.get(unit);
-    if (!b) continue;
-    const anchor = toScreen(b);
-    const text = String(kills);
-    const w = Math.round(pad * 2.4 + icon + ctx.measureText(text).width);
-    const placed = placeBadge(anchor, w, h, obstacles.filter((o) => o.x0 !== anchor.x0 || o.y0 !== anchor.y0), bounds, spots.get(unit) ?? -1);
-    spots.set(unit, placed.spot);
-    obstacles.push(placed.box);
-    const bx = placed.x + x;
-    const by = placed.y;
-    const fresh = (before.get(unit) || 0) < kills;
-    ctx.globalAlpha = alpha;
-    ctx.fillStyle = fresh ? 'rgba(196, 58, 46, 0.95)' : 'rgba(12, 14, 20, 0.78)';
-    roundRect(ctx, bx, by, w, h, h / 2);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
-    ctx.lineWidth = Math.max(1, u);
-    ctx.stroke();
-    drawSkull(ctx, bx + pad + icon / 2, by + h / 2, icon);
-    ctx.fillStyle = '#f2efe9';
-    ctx.fillText(text, bx + pad * 1.6 + icon, by + h / 2 + u);
-  }
-  ctx.restore();
+  if (toll) drawToll(stage, toll, tollAt(clip, spec, frame - BADGE_FLASH_FRAMES) < toll, alpha, x, tollImage);
 }
 
 // drawToll is the play's total in the bottom right corner, above the watermark.
-function drawToll(stage, toll, fresh, alpha, x) {
+function drawToll(stage, toll, fresh, alpha, x, image) {
   const { ctx, width, height } = stage;
   const u = unitOf(stage);
   const size = Math.round(32 * u);
@@ -324,7 +293,8 @@ function drawToll(stage, toll, fresh, alpha, x) {
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
   ctx.lineWidth = Math.max(1, u);
   ctx.stroke();
-  drawSkull(ctx, bx + pad + icon / 2, by + h / 2, icon);
+  if (image) ctx.drawImage(image, bx + pad, by + (h - icon) / 2, icon, icon);
+  else drawSkull(ctx, bx + pad + icon / 2, by + h / 2, icon);
   ctx.fillStyle = '#f2efe9';
   ctx.fillText(text, bx + pad * 1.6 + icon, by + h / 2 + u);
   ctx.restore();
@@ -368,7 +338,7 @@ export function drawReel(stage, items, line, t, opts) {
     }
     ctx.drawImage(glCanvas, x, 0);
     ctx.restore();
-    if (opts.overlays) drawBadges(stage, item, frame, camera, layer.alpha * (1 - layer.black), x, opts.titles && Boolean(item.title));
+    if (opts.overlays) drawBadges(stage, item, frame, layer.alpha * (1 - layer.black), x);
     if (black > 0) {
       ctx.fillStyle = `rgba(0, 0, 0, ${Math.min(1, black * layer.alpha)})`;
       ctx.fillRect(x, 0, width, height);

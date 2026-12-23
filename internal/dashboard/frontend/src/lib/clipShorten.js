@@ -165,6 +165,7 @@ export function shortPlan(event, clip) {
   if (entry > 0 && (!DROPS.has(event.type) || entry >= moment - at(ARRIVAL_NEAR))) windows.push([entry - at(ARRIVAL_BEFORE), entry + at(ARRIVAL_AFTER)]);
   else if (entry < 0 && kind.open) windows.push([0, at(kind.open)]);
   let end;
+  let held = null;
   if (kind.budget) {
     const last = keys[keys.length - 1];
     const first = (kills.find((d) => d.frame >= last - at(KILL_AFTER)) || kills[0]).frame;
@@ -179,7 +180,10 @@ export function shortPlan(event, clip) {
       windows.push([climax - at(CLIMAX_BEFORE), climax + at(SETTLE) + 1]);
       end = climax + at(SETTLE) + 1;
     } else if (kind.toll && lastKill > until + at(TOLL_GAP)) {
-      windows.push(Object.assign([lastKill - at(TOLL_BEFORE), lastKill + at(SETTLE) + 1], { jump: true }));
+      const from = lastKill - at(TOLL_BEFORE);
+      windows.push(Object.assign([from, lastKill + at(SETTLE) + 1], { jump: true }));
+      const near = kills.filter((d) => d.frame >= from - at(TOLL_BEFORE));
+      held = { from, x: near.reduce((s, d) => s + d.x, 0) / near.length, y: near.reduce((s, d) => s + d.y, 0) / near.length };
       end = lastKill + at(SETTLE) + 1;
     }
     end = Math.min(count, end);
@@ -206,7 +210,15 @@ export function shortPlan(event, clip) {
   }
   const frames = segments.reduce((n, [a, b]) => n + b - a, 0);
   if (!frames || count - frames < at(LEAST_SAVED)) return null;
-  return { segments, seconds: (frames * FRAME_MS) / 1000 };
+  return { segments, seconds: (frames * FRAME_MS) / 1000, held };
+}
+
+// heldView is camera kept on the play's last kills while a short cut's last look plays: the event's camera
+// may have moved on to other fighting by then.
+export function heldView(plan, frame, camera) {
+  const held = plan?.held;
+  if (!held || !camera || frame < held.from) return camera;
+  return { ...camera, x: Math.max(0, held.x - camera.w / 2), y: Math.max(0, held.y - camera.h / 2) };
 }
 
 // shortPlace is where second t of a short clip falls in its clip: the frame, how far along to the next, and
