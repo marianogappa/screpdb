@@ -313,6 +313,8 @@ type MapContextLayout struct {
 	Bases       []MapContextBase `json:"-"`
 	WidthTiles  int              `json:"-"` // Map width in map-tiles (1 tile = 32 px = 4 minitiles)
 	HeightTiles int              `json:"-"` // Map height in map-tiles
+	// Resources are the map's mineral fields and geysers in pixels.
+	Resources []MapResourcePosition `json:"-"`
 }
 
 // ReplayMapContext stores runtime-only map geometry/resource info used by detectors.

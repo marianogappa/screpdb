@@ -15,6 +15,7 @@ import (
 	"github.com/marianogappa/screpdb/internal/engine"
 	"github.com/marianogappa/screpdb/internal/engine/moments"
 	"github.com/marianogappa/screpdb/internal/library"
+	"github.com/marianogappa/screpdb/internal/mineline"
 	"github.com/marianogappa/screpdb/internal/models"
 )
 
@@ -62,7 +63,7 @@ func (d *Dashboard) applyEngineEvents(detail *workflowGameDetail, layout *models
 		return nil
 	}
 	metas := overlayBaseMetasFromLayout(layout)
-	bases := withChokes(momentBases(metas), layout)
+	bases := withResources(withChokes(momentBases(metas), layout), layout)
 	base := func(i int) *workflowGameEventBase {
 		if i == moments.NoBase || i >= len(metas) {
 			return nil
@@ -366,6 +367,21 @@ func withChokes(bases []moments.Base, layout *models.MapContextLayout) []moments
 				to = moments.NoBase
 			}
 			bases[i].Chokes = append(bases[i].Chokes, moments.Choke{X: int32(c.X), Y: int32(c.Y), To: to})
+		}
+	}
+	return bases
+}
+
+// withResources gives each base the layout's mineral fields and geysers within mining reach of it.
+func withResources(bases []moments.Base, layout *models.MapContextLayout) []moments.Base {
+	if layout == nil {
+		return bases
+	}
+	for i := range bases {
+		for _, r := range layout.Resources {
+			if math.Hypot(float64(r.X)-float64(bases[i].X), float64(r.Y)-float64(bases[i].Y)) <= mineline.Reach {
+				bases[i].Resources = append(bases[i].Resources, [2]int32{int32(r.X), int32(r.Y)})
+			}
 		}
 	}
 	return bases
