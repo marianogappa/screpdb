@@ -206,6 +206,7 @@ const buildPlayersOmnibarStateLabels = (t) => ({
 const PLAYERS_OMNIBAR_STATE_ORDER = ['races', 'apm', 'games', 'lastPlayed'];
 
 
+const DROP_TRANSPORT_NAMES = { reaver_drop: 'shuttle', dt_drop: 'shuttle', ht_drop: 'shuttle', lurker_drop: 'overlord' };
 const DROP_EVENT_TYPES = ['drop', 'cliff_drop', 'reaver_drop', 'dt_drop', 'ht_drop', 'lurker_drop'];
 const DROP_ACTOR_EVENT_TYPES = DROP_EVENT_TYPES;
 
@@ -1141,8 +1142,11 @@ const gameEventLeadDescription = (event, registry) => {
     const sourceLabel = ownedBaseWords(event?.source_base?.name, event, { actorFirst: true });
     const count = Number(event?.drop_count || 0) > 1 ? t('events.fragment.transports', { count: event.drop_count }) : '';
     const from = sourceLabel ? t('events.fragment.from', { location: sourceLabel }) : '';
-    const params = { actor, target, location, icon: '', count, from };
-    if (event?.result === 'devastating') return t(count ? 'events.sentence.devastatingDrop' : 'events.sentence.devastatingDropBare', { ...params, kind: t(`events.dropKind.${eventType}`) }) + townHallSuffix(event);
+    // Words stand in for the transport's icon, which a plain sentence (a title, a tooltip) cannot show.
+    const transport = DROP_TRANSPORT_NAMES[eventType];
+    const icon = ` ${transport ? t.server(`server.name.${transport}`, transport) : t('events.transportAlt')}`;
+    const params = { actor, target, location, icon, count, from };
+    if (event?.result === 'devastating') return t('events.sentence.devastatingDrop', { ...params, kind: t(`events.dropKind.${eventType}`) }) + townHallSuffix(event);
     return t(DROP_TEXT[eventType].sentence, params) + dropOutcomeSuffix(event);
   }
   if (eventType === 'recall') {
@@ -1865,7 +1869,7 @@ const renderGameEventLeadDescription = (event, registry, playerRaceByID) => {
       <img src={vesselURL} alt={vesselName} title={vesselName} className="workflow-event-row-recall-arbiter" />
     ) : null;
     const parts = { actor: actorSpan, target: targetSpan, location, icon: vesselIcon, count, from };
-    if (event?.result === 'devastating') return <>{fill(count || vesselIcon ? 'events.sentence.devastatingDrop' : 'events.sentence.devastatingDropBare', { ...parts, kind: t(`events.dropKind.${eventType}`) })}{townHallSuffix(event)}</>;
+    if (event?.result === 'devastating') return <>{fill('events.sentence.devastatingDrop', { ...parts, kind: t(`events.dropKind.${eventType}`) })}{townHallSuffix(event)}</>;
     return <>{fill(DROP_TEXT[eventType].sentence, parts)}{dropOutcomeSuffix(event)}</>;
   }
   if (eventType === 'recall') {

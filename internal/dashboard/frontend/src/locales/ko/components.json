@@ -281,6 +281,7 @@
   "video.small": "작게",
   "video.about": "약 {size}",
   "video.showTitle": "제목",
+  "video.overlays": "오버레이 표시",
   "video.titleLabel": "제목 문구",
   "video.sound": "게임 효과음",
   "video.music": "스타크래프트 음악",

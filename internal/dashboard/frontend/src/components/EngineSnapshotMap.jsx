@@ -10,6 +10,7 @@ import GameMap from './GameMap';
 import HdClipPlayer from './HdClipPlayer';
 import { useScreenBackdrop } from '../lib/screenBackdrop';
 import { captureView, clipWindow, fetchClip, frameAt, isFightEvent, secondAt, clipFraming, fightFocus, clipSubject } from '../lib/hdClip';
+import { overlaySpec } from '../lib/clipOverlay';
 import { baseView, clampView, focusView, QUIET_W, freeWindow, panView, wheelIntent, zoomView } from '../lib/freeView';
 
 const TILE = 32;
@@ -699,6 +700,7 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
     capture,
     focus: free ? null : fightFocus(event) || region,
     subject: free ? '' : clipSubject(event),
+    overlay: free ? null : overlaySpec(event),
     framing: free ? null : clipFraming(event),
     titleRoom: tagged && !free ? TITLE_ROOM_SHARE : 0,
     follow: !free && isFightEvent(event),

@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { killTallies, killsAt, overlaySpec, placeBadge } from './clipOverlay.js';
+
+const stats = (rows) => {
+  const v = new DataView(new ArrayBuffer(rows.length * 16));
+  rows.forEach(([unit, type, owner, kills], i) => {
+    v.setUint16(i * 16, unit, true);
+    v.setUint16(i * 16 + 2, type, true);
+    v.setUint8(i * 16 + 4, owner);
+    v.setUint16(i * 16 + 14, kills, true);
+  });
+  return v;
+};
+
+test('a drop counts its Reavers kills in the clip, not before it', () => {
+  const spec = overlaySpec({ type: 'reaver_drop', engine: { subject: { slot: 1 } } });
+  const clip = { tracks: [
+    { frame: 0, stats: stats([[5, 83, 1, 12], [6, 83, 0, 3], [7, 65, 1, 9]]) },
+    { frame: 24, stats: stats([[5, 83, 1, 15], [6, 83, 0, 8], [7, 65, 1, 11]]) },
+  ] };
+  const units = killTallies(clip, spec);
+  assert.deepEqual(killsAt(units, 10), []);
+  assert.deepEqual(killsAt(units, 30), [{ unit: 5, kills: 3 }]);
+});
+
+test('an event with nothing to count has no overlay', () => {
+  assert.equal(overlaySpec({ type: 'elevator', engine: { subject: { slot: 1 } } }), null);
+});
+
+test('a badge goes above its unit unless something is there, and stays put while it can', () => {
+  const unit = { x0: 100, y0: 100, x1: 120, y1: 120 };
+  const bounds = { x0: 0, y0: 0, x1: 400, y1: 300 };
+  const free = placeBadge(unit, 30, 16, [], bounds);
+  assert.equal(free.spot, 0);
+  assert.ok(free.box.y1 <= unit.y0);
+  const blocked = placeBadge(unit, 30, 16, [{ x0: 90, y0: 70, x1: 130, y1: 98 }], bounds);
+  assert.notEqual(blocked.spot, 0);
+  const kept = placeBadge(unit, 30, 16, [{ x0: 128, y0: 86, x1: 132, y1: 90 }], bounds, blocked.spot);
+  assert.equal(kept.spot, blocked.spot);
+  const edge = placeBadge({ x0: 100, y0: 0, x1: 120, y1: 20 }, 30, 16, [], bounds);
+  assert.ok(edge.box.y0 >= 0);
+});

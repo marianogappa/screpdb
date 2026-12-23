@@ -3,7 +3,7 @@
 export const FRAME_MS = 42;
 const DRAW_BYTES = 14;
 // CLIP_VERSION tells the browser's cache a clip of the same frames is now recorded differently.
-const CLIP_VERSION = '13';
+const CLIP_VERSION = '14';
 
 export const frameAt = (second) => Math.ceil((Math.max(0, second) * 1000) / FRAME_MS);
 export const secondAt = (frame) => (frame * FRAME_MS) / 1000;
@@ -70,7 +70,7 @@ export function parseClip(buf) {
 }
 
 const DOT_BYTES = 5;
-const STAT_BYTES = 16;
+export const STAT_BYTES = 16;
 export const FOG_BYTES = 4;
 const CARGO_BYTES = 8;
 

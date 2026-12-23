@@ -103,6 +103,7 @@ export default function VideoExportModal({ sources, reel = false, version, defau
   const [shape, setShape] = useState('landscape');
   const [quality, setQuality] = useState('high');
   const [titles, setTitles] = useState(true);
+  const [overlays, setOverlays] = useState(true);
   const [sound, setSound] = useState(false);
   const [music, setMusic] = useState(true);
   const [track, setTrack] = useState(defaultTrack || MUSIC_TRACKS[0]);
@@ -131,7 +132,7 @@ export default function VideoExportModal({ sources, reel = false, version, defau
 
   const playable = useMemo(() => items.filter((i) => i.data && !i.skip), [items]);
   const line = useMemo(() => timeline(playable.map((i) => clipSeconds(i.data.seconds, i.trimIn, i.trimOut)), transition), [playable, transition]);
-  const opts = useMemo(() => ({ titles, notice: BLIZZARD_NOTICE, brand: /^v?\d/.test(String(version || '')) ? `screpdb v${String(version).replace(/^v/, '')}` : 'screpdb' }), [titles, version]);
+  const opts = useMemo(() => ({ titles, overlays, notice: BLIZZARD_NOTICE, brand: /^v?\d/.test(String(version || '')) ? `screpdb v${String(version).replace(/^v/, '')}` : 'screpdb' }), [titles, overlays, version]);
   const narrowest = useMemo(() => Math.min(...playable.map((i) => i.data.narrowest[shape])), [playable, shape]);
   const size = videoSize(quality, shape, Number.isFinite(narrowest) ? narrowest : 0);
   const estimate = megabytes((bitrate(quality, size) + (sound || music ? AUDIO_BITRATE : 0)) * line.total);
@@ -426,6 +427,10 @@ export default function VideoExportModal({ sources, reel = false, version, defau
                 />
               ) : null}
             </div>
+            <label className="video-check">
+              <input type="checkbox" checked={overlays} disabled={busy} onChange={(e) => setOverlays(e.target.checked)} />
+              <span>{t('video.overlays')}</span>
+            </label>
             <label className="video-check">
               <input type="checkbox" checked={sound} disabled={busy} onChange={(e) => setSound(e.target.checked)} />
               <span>{t('video.sound')}</span>

@@ -62,7 +62,7 @@ func TestTrackSample(t *testing.T) {
 	}
 
 	limits := map[uint16]TypeLimits{}
-	tr := trackSample(st, 16, view, limits)
+	tr := trackSample(st, 16, view, limits, func(*bwgame.Unit) int32 { return 0 })
 	if tr.Frame != 16 || len(tr.Dots) != 6 {
 		t.Fatalf("frame %d, dots %d", tr.Frame, len(tr.Dots))
 	}
@@ -147,12 +147,32 @@ func TestTrackSampleCargo(t *testing.T) {
 	shuttle.LoadedUnits[1] = bwgame.NewUnitID(5, 4)
 	shuttle.LoadedUnits[3] = load(6, 1, dying, 1)
 	limits := map[uint16]TypeLimits{}
-	tr := trackSample(st, 0, image.Rect(0, 0, 640, 480), limits)
+	tr := trackSample(st, 0, image.Rect(0, 0, 640, 480), limits, func(*bwgame.Unit) int32 { return 0 })
 	want := []Cargo{{Transport: 3, Type: uint16(bwgame.UnitTypesProtossZealot), HP: 40, Shields: 20}}
 	if !slices.Equal(tr.Cargo, want) {
 		t.Fatalf("cargo %+v, want %+v (a stale generation or a dead unit is gone)", tr.Cargo, want)
 	}
 	if l := limits[uint16(bwgame.UnitTypesProtossZealot)]; l.HP != 100 || l.Shields != 60 || l.HealthBar != 22 {
 		t.Fatalf("a carried unit's limits are noted: %+v", l)
+	}
+}
+
+func TestClipKillsCreditTheReaverForItsScarabsAndSkipOwnUnits(t *testing.T) {
+	reaver := &bwgame.Unit{Owner: 1}
+	reaver.Index = 7
+	scarab := &bwgame.Unit{Owner: 1, ConnectedUnit: reaver}
+	scarab.UnitType = &bwgame.UnitTypeT{ID: bwgame.UnitTypesProtossScarab}
+	drone := &bwgame.Unit{Owner: 0}
+	drone.Index = 20
+	own := &bwgame.Unit{Owner: 1}
+	own.Index = 21
+	var k clipKills
+	k.note(drone, bwgame.KillContext{Killer: scarab})
+	k.counting = true
+	k.note(drone, bwgame.KillContext{Killer: scarab})
+	k.note(drone, bwgame.KillContext{Killer: scarab})
+	k.note(own, bwgame.KillContext{Killer: scarab})
+	if got := k.of(reaver); got != 2 {
+		t.Fatalf("kills %d", got)
 	}
 }

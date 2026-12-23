@@ -111,7 +111,7 @@ func spriteUnits(st *bwgame.State, view image.Rectangle, into map[*bwgame.Sprite
 }
 
 // trackSample reads the whole map for the minimap and the stats of the units in view.
-func trackSample(st *bwgame.State, frame int32, view image.Rectangle, limits map[uint16]TypeLimits) Track {
+func trackSample(st *bwgame.State, frame int32, view image.Rectangle, limits map[uint16]TypeLimits, killsOf func(*bwgame.Unit) int32) Track {
 	tr := Track{Frame: frame}
 	for owner := range st.PlayerUnits {
 		for u := range st.PlayerUnits[owner].All() {
@@ -128,7 +128,7 @@ func trackSample(st *bwgame.State, frame int32, view image.Rectangle, limits map
 				HP:      hitPoints(u),
 				Shields: shields(u),
 				Energy:  clampU16(u.Energy.RawValue >> 8),
-				Kills:   clampU16(u.KillCount),
+				Kills:   clampU16(u.KillCount + killsOf(u)),
 			}
 			if u.UnitType.Flags&bwgame.UnitTypeTFlagHasEnergy != 0 {
 				s.MaxEnergy = maxEnergy(st, u)
@@ -232,3 +232,29 @@ func maxEnergy(st *bwgame.State, u *bwgame.Unit) uint16 {
 }
 
 func clampU16(v int32) uint16 { return uint16(max(0, min(0xffff, v))) }
+
+// clipKills counts the kills each unit makes while a clip plays, by unit index, crediting a Scarab's to its
+// Reaver and an Interceptor's to its Carrier as the game does. A unit's own side is not counted.
+type clipKills struct {
+	counting bool
+	byIndex  map[int]int32
+}
+
+func (k *clipKills) note(u *bwgame.Unit, kill bwgame.KillContext) {
+	if k.byIndex == nil {
+		k.byIndex = map[int]int32{}
+	}
+	delete(k.byIndex, int(u.Index))
+	killer := kill.Killer
+	if killer != nil && killer.UnitType != nil && (killer.UnitType.ID == bwgame.UnitTypesProtossScarab || killer.UnitType.ID == bwgame.UnitTypesProtossInterceptor) {
+		killer = killer.ConnectedUnit
+	}
+	if !k.counting || killer == nil || killer.Owner == u.Owner {
+		return
+	}
+	k.byIndex[int(killer.Index)]++
+}
+
+func (k *clipKills) of(u *bwgame.Unit) int32 {
+	return k.byIndex[int(u.Index)]
+}

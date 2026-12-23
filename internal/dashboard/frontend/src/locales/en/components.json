@@ -281,6 +281,7 @@
   "video.small": "Small",
   "video.about": "about {size}",
   "video.showTitle": "Title",
+  "video.overlays": "Show overlays",
   "video.titleLabel": "Title text",
   "video.sound": "Game sounds",
   "video.music": "StarCraft music",

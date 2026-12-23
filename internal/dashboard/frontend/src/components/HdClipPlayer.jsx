@@ -4,6 +4,7 @@ import { createFogTexture, createRenderer, drawFrame, loadTerrain, pickUnit, uni
 import { FRAME_MS, cameraTrack, camerasBySecond, fetchClip, framedActions, lerpView, statOf, trackAt } from '../lib/hdClip';
 import { FREE_SECONDS } from '../lib/freeView';
 import { OBSERVER, autoViews } from '../lib/autoCam';
+import { killTallies, killsAt, placeBadge } from '../lib/clipOverlay';
 import { createFog } from '../lib/hdFog';
 import { loadSound, playSound, soundsBetween } from '../lib/hdSound';
 
@@ -19,10 +20,14 @@ import { loadSound, playSound, soundsBetween } from '../lib/hdSound';
 // is painted on the terrain.
 // stage, a ref, is told what plays (clip, frame, camera) and how to pick the unit under a point, for a minimap
 // and a unit panel beside it; the newest player that plays tells it. selected (a unit, index + 1) is ringed.
+// overlay (clipOverlay's overlaySpec) puts badges beside units, clear of what the picture shows.
 let players = 0;
 
-export default function HdClipPlayer({ replayId, window: span, view, capture, focus, subject = '', framing = null, titleRoom = 0, terrain, creep = null, follow = true, autoCam = null, zoom = 1, loop = true, paused = false, muted = true, startFrame = 0, streamUntil = 0, mapWidth, mapHeight, style, stage = null, selected = 0, fade = false, onReady, onFrame, onCameras, onEnd, onFail }) {
+export default function HdClipPlayer({ replayId, window: span, view, capture, focus, subject = '', framing = null, titleRoom = 0, terrain, creep = null, follow = true, autoCam = null, zoom = 1, loop = true, paused = false, muted = true, startFrame = 0, streamUntil = 0, mapWidth, mapHeight, style, stage = null, selected = 0, overlay = null, fade = false, onReady, onFrame, onCameras, onEnd, onFail }) {
   const canvasRef = useRef(null);
+  const overlayRef = useRef(null);
+  const overlaySpecRef = useRef(overlay);
+  overlaySpecRef.current = overlay;
   const selectedRef = useRef(selected);
   selectedRef.current = selected;
   const stageRef = useRef(stage);
@@ -231,10 +236,69 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
         if (fog.state.at(clip.tracks, frame)) uploadFog(renderer, fog.tex, fog.state);
         return fog;
       };
+      // Badges are DOM over the canvas, so the GPU draws nothing more; they are laid out once a game frame
+      // and only moved (a transform) when the camera moves between frames.
+      const badges = new Map();
+      let laidFor = null;
+      const layBadges = () => {
+        const layer = overlayRef.current;
+        const spec = overlaySpecRef.current;
+        if (!layer) return;
+        const shownKills = spec && shownCamera ? killsAt(killTallies(clip, spec), frame) : [];
+        const width = canvas.clientWidth;
+        const height = canvas.clientHeight;
+        const cam = shownCamera;
+        const toScreen = (b) => ({ x0: ((b.x0 - cam.x) / cam.w) * width, y0: ((b.y0 - cam.y) / cam.h) * height, x1: ((b.x1 - cam.x) / cam.w) * width, y1: ((b.y1 - cam.y) / cam.h) * height });
+        const look = `${clip.from + frame}|${Math.round(cam?.x)}|${Math.round(cam?.y)}|${Math.round(cam?.w)}|${width}`;
+        if (look === laidFor) return;
+        laidFor = look;
+        const live = new Set();
+        if (shownKills.length) {
+          const all = boxesNow();
+          const bounds = { x0: 0, y0: height * titleRoomRef.current, x1: width, y1: height };
+          const obstacles = [];
+          for (const [, b] of all) {
+            if (b.x1 < cam.x || b.x0 > cam.x + cam.w || b.y1 < cam.y || b.y0 > cam.y + cam.h) continue;
+            obstacles.push(toScreen(b));
+          }
+          for (const { unit, kills } of shownKills) {
+            const b = all.get(unit);
+            if (!b) continue;
+            let badge = badges.get(unit);
+            if (!badge) {
+              const el = document.createElement('span');
+              el.className = 'hd-clip-badge';
+              layer.appendChild(el);
+              badges.set(unit, (badge = { el, kills: 0, spot: -1, w: 0, h: 0 }));
+            }
+            if (badge.kills !== kills) {
+              badge.el.textContent = String(kills);
+              badge.el.classList.remove('is-new');
+              void badge.el.offsetWidth;
+              badge.el.classList.add('is-new');
+              badge.kills = kills;
+              badge.w = badge.el.offsetWidth;
+              badge.h = badge.el.offsetHeight;
+            }
+            const anchor = toScreen(b);
+            const placed = placeBadge(anchor, badge.w, badge.h, obstacles.filter((o) => o.x0 !== anchor.x0 || o.y0 !== anchor.y0), bounds, badge.spot);
+            badge.spot = placed.spot;
+            obstacles.push(placed.box);
+            badge.el.style.transform = `translate3d(${Math.round(placed.x)}px, ${Math.round(placed.y)}px, 0)`;
+            live.add(unit);
+          }
+        }
+        for (const [unit, badge] of badges) {
+          if (live.has(unit)) continue;
+          badge.el.remove();
+          badges.delete(unit);
+        }
+      };
       draw = () => {
         shownCamera = camera();
         if (shownCamera) fitCanvas(shownCamera.w);
         drawFrame(renderer, clip, frame, along, shownCamera, art, ground, selection(), fogNow());
+        layBadges();
         publish();
       };
       redraw.current = draw;
@@ -307,6 +371,7 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
       cancelled = true;
       cancelAnimationFrame(raf);
       ro.disconnect();
+      overlayRef.current?.replaceChildren();
       const s = stageRef.current;
       if (s && s.current.player === playerId.current) s.current.player = 0;
       renderer.gl.getExtension('WEBGL_lose_context')?.loseContext();
@@ -326,6 +391,7 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
   return (
     <div className={`hd-clip${ready ? '' : ' hd-clip--loading'}${fade && ready ? ' hd-clip--fade' : ''}`} style={box} aria-hidden="true">
       <canvas ref={canvasRef} className="hd-clip-canvas" />
+      <div ref={overlayRef} className="hd-clip-overlay" />
     </div>
   );
 }

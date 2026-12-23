@@ -644,7 +644,6 @@
   "insight.sentence.hydraBust.darkTemplar.none": ". {time}에 다크 템플러가 찌르기를 끊음, {actor}는 디텍팅 없음",
   "insight.sentence.hydraBust.darkTemplar.elsewhere": ". {time}에 다크 템플러가 찌르기를 끊음, {actor}의 디텍터는 다른 곳에 있음",
   "events.sentence.devastatingDrop": "{actor}, {target} {location}에 치명적인 {kind}{icon}{count}{from}",
-  "events.sentence.devastatingDropBare": "{actor}, {target} {location}에 치명적인 {kind}{from}",
   "events.dropKind.drop": "드랍",
   "events.dropKind.cliff_drop": "절벽 드랍",
   "events.dropKind.reaver_drop": "리버 드랍",
