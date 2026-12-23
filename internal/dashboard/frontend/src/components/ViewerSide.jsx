@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useT } from '../lib/i18nContext';
-import { forEachDot, statOf, trackAt } from '../lib/hdClip';
+import { cargoOf, forEachDot, statOf, trackAt } from '../lib/hdClip';
 import { unitName } from '../lib/boStory';
 import { getUnitIcon } from '../lib/gameAssets';
 
@@ -127,8 +127,24 @@ function Meter({ label, value, most, kind }) {
   );
 }
 
+const hpClass = (share) => (share > 2 / 3 ? 'high' : share > 1 / 3 ? 'mid' : 'low');
+
+// CargoSlot is one unit in a transport, as the game's panel shows it: its picture and how much of it is left.
+function CargoSlot({ unit, color }) {
+  const icon = unit.typeName ? getUnitIcon(unit.typeName, { color }) : null;
+  const hp = unit.mostHp > 0 ? Math.max(0, Math.min(1, unit.hp / unit.mostHp)) : 0;
+  const shields = unit.mostShields > 0 ? Math.max(0, Math.min(1, unit.shields / unit.mostShields)) : null;
+  return (
+    <div className="viewer-unit-cargo-slot">
+      {icon ? <img src={icon} alt="" /> : null}
+      {shields != null ? <span className="viewer-unit-cargo-bar viewer-unit-cargo-bar--shields"><span style={{ width: `${shields * 100}%` }} /></span> : null}
+      <span className={`viewer-unit-cargo-bar viewer-unit-cargo-bar--${hpClass(hp)}`}><span style={{ width: `${hp * 100}%` }} /></span>
+    </div>
+  );
+}
+
 // ViewerUnit is what the game shows of the unit picked on the map: its name and owner, hit points, shields,
-// energy and kills, kept up as the game plays. Its box keeps its size with nothing in it, before a unit is
+// energy and kills, and what it carries, kept up as the game plays. Its box keeps its size with nothing in it, before a unit is
 // picked and once the unit dies or leaves the view, so nothing around it moves.
 export function ViewerUnit({ stage, selected, players, onGone }) {
   const onGoneRef = useRef(onGone);
@@ -145,7 +161,11 @@ export function ViewerUnit({ stage, selected, players, onGone }) {
       const stat = statOf(track, selected);
       const type = stat ? s.clip.unitTypes.get(stat.type) : null;
       const owner = stat ? [...(s.clip.slots || new Map())].find(([, slot]) => slot === stat.owner)?.[0] : null;
-      const next = stat ? { ...stat, typeName: type?.name || '', most: type || { hp: 0, shields: 0 }, noKills: Boolean(type?.noKills), owner, color: cssOf(s.clip.colors[stat.owner]) } : null;
+      const cargo = stat ? cargoOf(track, selected).map((c) => {
+        const kind = s.clip.unitTypes.get(c.type);
+        return { ...c, typeName: kind?.name || '', mostHp: kind?.hp || 0, mostShields: kind?.shields || 0 };
+      }) : [];
+      const next = stat ? { ...stat, typeName: type?.name || '', most: type || { hp: 0, shields: 0 }, noKills: Boolean(type?.noKills), owner, color: cssOf(s.clip.colors[stat.owner]), cargo } : null;
       const key = next ? JSON.stringify(next) : 'gone';
       if (key === lastKey) return;
       lastKey = key;
@@ -173,6 +193,11 @@ export function ViewerUnit({ stage, selected, players, onGone }) {
       {shown.most.shields > 0 ? <Meter label={t('viewer.shields')} value={shown.shields} most={shown.most.shields} kind="shields" /> : null}
       {shown.maxEnergy > 0 ? <Meter label={t('viewer.energy')} value={shown.energy} most={shown.maxEnergy} kind="energy" /> : null}
       {shown.noKills ? null : <div className="viewer-unit-kills"><span>{t('viewer.kills')}</span><strong>{shown.kills}</strong></div>}
+      {shown.cargo.length ? (
+        <div className="viewer-unit-cargo">
+          {shown.cargo.map((c, i) => <CargoSlot key={i} unit={c} color={player?.css || shown.color} />)}
+        </div>
+      ) : null}
     </div>
   );
 }

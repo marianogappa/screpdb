@@ -9638,3 +9638,42 @@ button.skill-compare-marker:hover { color: #fff; }
   color: #e2e8f0;
   font-variant-numeric: tabular-nums;
 }
+
+.viewer-unit-cargo {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.viewer-unit-cargo-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.viewer-unit-cargo-slot img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+
+.viewer-unit-cargo-bar {
+  align-self: stretch;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.viewer-unit-cargo-bar > span {
+  display: block;
+  height: 100%;
+}
+
+.viewer-unit-cargo-bar--high > span { background: #22c55e; }
+.viewer-unit-cargo-bar--mid > span { background: #eab308; }
+.viewer-unit-cargo-bar--low > span { background: #ef4444; }
+.viewer-unit-cargo-bar--shields > span { background: #60a5fa; }

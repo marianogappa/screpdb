@@ -402,12 +402,15 @@ func appendCameraCues(b []byte, c *engine.Clip, deaths []cameraDeath, players []
 // appendUnitTracks adds the minimap and the stats of the units in view (hdClip.js reads them):
 //
 //	u16 type count, per type: u16 unit type, u16 most hit points, u16 most shields, u8 selection circle,
-//	u8 its vertical offset, u16 main image, u8 flags (1: shows no kills), u8 name length, name
+//	u8 its vertical offset, u16 main image, u8 flags (1: shows no kills), u8 health bar width, u8 name
+//	length, name
 //	u32 sample count, per sample: u16 frame, u16 dot count, u16 stat count, then per dot: u8 tile x, u8 tile
 //	y, u8 width, u8 height in tiles, u8 owner slot; then per stat: u16 unit, u16 unit type, u8 owner slot,
 //	u8 0, u16 hit points, u16 shields, u16 energy, u16 most energy (0: none), u16 kills
 //	then the fog of war, a sample to each of the above: u32 changed tile count, per tile: u16 tile index, u8
 //	players who see it, u8 players who have explored it
+//	then the cargo, a sample to each: u16 count, per unit carried: u16 carrier, u16 unit type, u16 hit
+//	points, u16 shields
 func appendUnitTracks(b []byte, c *engine.Clip) []byte {
 	le := binary.LittleEndian
 	types := slices.Sorted(maps.Keys(c.Limits))
@@ -427,7 +430,7 @@ func appendUnitTracks(b []byte, c *engine.Clip) []byte {
 		if l.NoKills {
 			flags |= 1
 		}
-		b = append(b, flags)
+		b = append(b, flags, l.HealthBar)
 		b = append(b, uint8(len(name)))
 		b = append(b, name...)
 	}
@@ -454,6 +457,15 @@ func appendUnitTracks(b []byte, c *engine.Clip) []byte {
 		for _, f := range tr.Fog {
 			b = le.AppendUint16(b, f.Index)
 			b = append(b, f.Visible, f.Explored)
+		}
+	}
+	for _, tr := range c.Tracks {
+		cargo := tr.Cargo[:min(len(tr.Cargo), 0xffff)]
+		b = le.AppendUint16(b, uint16(len(cargo)))
+		for _, x := range cargo {
+			for _, v := range []uint16{x.Transport, x.Type, x.HP, x.Shields} {
+				b = le.AppendUint16(b, v)
+			}
 		}
 	}
 	return b
