@@ -267,3 +267,15 @@ func TestIrradiatesAreFourOnOneScreenWithinFifteenSeconds(t *testing.T) {
 		t.Fatalf("the fourth came 16 s after the first: %+v", es)
 	}
 }
+
+func TestOutcomeNamesTheFirstTownHallKilled(t *testing.T) {
+	g := newGame(zvpDigest(), testBases, zvp)
+	o := g.outcome(1, []engine.Death{
+		killed(600, 1, bwgame.UnitTypesZergDrone, 0, 300, 300, bwgame.UnitTypesProtossDarkTemplar, 1),
+		killed(610, 2, bwgame.UnitTypesZergLair, 0, 300, 300, bwgame.UnitTypesProtossDarkTemplar, 1),
+		killed(620, 3, bwgame.UnitTypesZergHatchery, 0, 900, 400, bwgame.UnitTypesProtossDarkTemplar, 1),
+	})
+	if !o.TownHall || o.TownHallType != ut(bwgame.UnitTypesZergLair) {
+		t.Fatalf("outcome %+v", o)
+	}
+}

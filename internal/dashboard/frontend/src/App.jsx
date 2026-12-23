@@ -956,7 +956,13 @@ const DROP_RESULT_KEYS = {
   traded_poorly: 'events.drop.tradedPoorly',
 };
 
-const dropOutcomeSuffix = (event) => (DROP_RESULT_KEYS[event?.result] ? t(DROP_RESULT_KEYS[event.result]) : '');
+// A drop that killed a town hall names it: a Lair down says more than a devastating drop.
+const townHallSuffix = (event) => {
+  const raw = String(event?.outcome?.town_hall_unit || '').trim();
+  return raw ? t('events.drop.townHall', { unit: t.server(`server.name.${slugKey(raw)}`, raw) }) : '';
+};
+
+const dropOutcomeSuffix = (event) => townHallSuffix(event) + (DROP_RESULT_KEYS[event?.result] ? t(DROP_RESULT_KEYS[event.result]) : '');
 
 const RECALL_RESULT_KEYS = {
   razed_base: 'events.recall.razedBase',
@@ -1136,7 +1142,7 @@ const gameEventLeadDescription = (event, registry) => {
     const count = Number(event?.drop_count || 0) > 1 ? t('events.fragment.transports', { count: event.drop_count }) : '';
     const from = sourceLabel ? t('events.fragment.from', { location: sourceLabel }) : '';
     const params = { actor, target, location, icon: '', count, from };
-    if (event?.result === 'devastating') return t('events.sentence.devastatingDrop', { ...params, kind: t(`events.dropKind.${eventType}`) });
+    if (event?.result === 'devastating') return t('events.sentence.devastatingDrop', { ...params, kind: t(`events.dropKind.${eventType}`) }) + townHallSuffix(event);
     return t(DROP_TEXT[eventType].sentence, params) + dropOutcomeSuffix(event);
   }
   if (eventType === 'recall') {
@@ -1859,7 +1865,7 @@ const renderGameEventLeadDescription = (event, registry, playerRaceByID) => {
       <img src={vesselURL} alt={vesselName} title={vesselName} className="workflow-event-row-recall-arbiter" />
     ) : null;
     const parts = { actor: actorSpan, target: targetSpan, location, icon: vesselIcon, count, from };
-    if (event?.result === 'devastating') return fill('events.sentence.devastatingDrop', { ...parts, kind: t(`events.dropKind.${eventType}`) });
+    if (event?.result === 'devastating') return <>{fill('events.sentence.devastatingDrop', { ...parts, kind: t(`events.dropKind.${eventType}`) })}{townHallSuffix(event)}</>;
     return <>{fill(DROP_TEXT[eventType].sentence, parts)}{dropOutcomeSuffix(event)}</>;
   }
   if (eventType === 'recall') {
@@ -6073,7 +6079,18 @@ function App() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const reviewItem = playsReview?.queue[playsReview.index];
   useEffect(() => {
-    if (reviewItem) openMainGame(reviewItem.game.replay_id, { initialEvent: reviewItem.event });
+    if (!reviewItem) return undefined;
+    openMainGame(reviewItem.game.replay_id, { initialEvent: reviewItem.event });
+    // The game page renders after its data loads; the reviewer wants the screen in view, not the page top.
+    const until = Date.now() + 5000;
+    let timer = 0;
+    const reveal = () => {
+      const screen = document.querySelector('.workflow-events-layout');
+      if (screen) screen.scrollIntoView({ block: 'start' });
+      else if (Date.now() < until) timer = window.setTimeout(reveal, 100);
+    };
+    timer = window.setTimeout(reveal, 100);
+    return () => window.clearTimeout(timer);
   }, [reviewItem?.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const judgePlay = (item, judged) => {
     api.savePlayReview({

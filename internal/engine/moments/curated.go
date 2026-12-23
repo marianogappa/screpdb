@@ -171,6 +171,8 @@ type Outcome struct {
 	Workers      int
 	Buildings    int
 	TownHall     bool
+	// TownHallType is the first town hall killed, for naming it: a Lair says more than "a base".
+	TownHallType uint16
 	// First is the actor's first attack on that target.
 	First bool
 	// KilledUnits is how many of the target's units died.
@@ -1630,6 +1632,9 @@ func (g *game) outcome(actor int8, deaths []engine.Death) Outcome {
 		case isWorker(x.Type):
 			o.Workers++
 		case IsTownHall(x.Type):
+			if !o.TownHall {
+				o.TownHallType = x.Type
+			}
 			o.TownHall = true
 			o.Buildings++
 		case building:

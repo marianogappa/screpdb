@@ -116,6 +116,9 @@ func fold(lead, part Event) Event {
 	o, q := &lead.Outcome, part.Outcome
 	o.Killed, o.Lost = max(o.Killed, q.Killed), max(o.Lost, q.Lost)
 	o.Workers, o.Buildings, o.KilledUnits = max(o.Workers, q.Workers), max(o.Buildings, q.Buildings), max(o.KilledUnits, q.KilledUnits)
+	if !o.TownHall {
+		o.TownHallType = q.TownHallType
+	}
 	o.TownHall = o.TownHall || q.TownHall
 	lead.Insight = lead.Insight || part.Insight
 	for _, u := range part.Members {
@@ -196,6 +199,9 @@ func push(lead, part Event) Event {
 	o, q := &lead.Outcome, part.Outcome
 	o.Killed, o.Lost = o.Killed+q.Killed, o.Lost+q.Lost
 	o.Workers, o.Buildings, o.KilledUnits = o.Workers+q.Workers, o.Buildings+q.Buildings, o.KilledUnits+q.KilledUnits
+	if !o.TownHall {
+		o.TownHallType = q.TownHallType
+	}
 	o.TownHall = o.TownHall || q.TownHall
 	for _, t := range part.Units {
 		if !slices.Contains(lead.Units, t) {

@@ -117,12 +117,15 @@ func (d *Dashboard) applyEngineEvents(detail *workflowGameDetail, layout *models
 		e.ActorStartClock, e.TargetStartClock = startClock(e.Actor), startClock(e.Target)
 		if o := m.Outcome; o != (moments.Outcome{}) {
 			e.Outcome = &workflowGameEventOutcome{Killed: int64(o.Killed), Lost: int64(o.Lost), Workers: int64(o.Workers), Buildings: int64(o.Buildings), TownHall: o.TownHall, First: o.First, KilledUnits: int64(o.KilledUnits)}
+			if u := repcmd.UnitByID(o.TownHallType); o.TownHall && u != nil {
+				e.Outcome.TownHallUnit = u.Name
+			}
 		}
 		e.DurationSeconds = int64(m.Seconds)
 		if end := actionEndSecond(dg, m.Actor, m.Region, m.Second); end > m.Second {
 			e.Engine.ActionEndSecond = int64(end)
 		}
-		e.Engine.Subject, e.Engine.StartSecond, e.Engine.ClipSeconds = clipSubject(m), clipStart(dg, m), clipSeconds(dg, m)
+		e.Engine.Subject, e.Engine.StartSecond, e.Engine.ClipSeconds = clipSubject(dg, m), clipStart(dg, m), clipSeconds(dg, m)
 		e.Result, e.UnitCount, e.Hallucinated, e.Chained = m.Result, int64(m.Count), int64(m.Hallucinated), m.Chained
 		switch m.Type {
 		case "recall":

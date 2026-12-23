@@ -12,26 +12,26 @@ import (
 
 func TestClipSubjectFollowsTheActorsTypesAndTheNamedUnits(t *testing.T) {
 	darkArchon, scv := uint16(bwgame.UnitTypesProtossDarkArchon), uint16(bwgame.UnitTypesTerranSCV)
-	s := clipSubject(moments.Event{Type: "worker_stolen", Actor: 1, Units: []uint16{darkArchon, scv}, Members: []uint32{77}})
+	s := clipSubject(nil, moments.Event{Type: "worker_stolen", Actor: 1, Units: []uint16{darkArchon, scv}, Members: []uint32{77}})
 	if s.Slot != 1 || !slices.Equal(s.Types, []uint16{darkArchon, scv, subjectShuttleType}) || !slices.Equal(s.Units, []uint32{77}) {
 		t.Fatalf("subject %+v", s)
 	}
-	if s := clipSubject(moments.Event{Type: "mine_blast", Units: []uint16{uint16(bwgame.UnitTypesTerranVultureSpiderMine)}}); s != nil {
+	if s := clipSubject(nil, moments.Event{Type: "mine_blast", Units: []uint16{uint16(bwgame.UnitTypesTerranVultureSpiderMine)}}); s != nil {
 		t.Fatalf("Spider Mines lie all over: %+v", s)
 	}
 }
 
 func TestClipSubjectFollowsTheRecallsArbiterAndTheErasersIrradiatedVessels(t *testing.T) {
 	arbiter, dragoon := uint16(bwgame.UnitTypesProtossArbiter), uint16(bwgame.UnitTypesProtossDragoon)
-	if s := clipSubject(moments.Event{Type: "recall", Units: []uint16{arbiter, dragoon}}); !slices.Equal(s.Types, []uint16{arbiter}) {
+	if s := clipSubject(nil, moments.Event{Type: "recall", Units: []uint16{arbiter, dragoon}}); !slices.Equal(s.Types, []uint16{arbiter}) {
 		t.Fatalf("a recall's camera follows its Arbiter, not Dragoons walking nearby: %+v", s)
 	}
 	vessel := uint16(bwgame.UnitTypesTerranScienceVessel)
-	if s := clipSubject(moments.Event{Type: "eraser", Units: []uint16{vessel}, Members: []uint32{7}}); len(s.Types) != 0 || !slices.Equal(s.Units, []uint32{7}) {
+	if s := clipSubject(nil, moments.Event{Type: "eraser", Units: []uint16{vessel}, Members: []uint32{7}}); len(s.Types) != 0 || !slices.Equal(s.Units, []uint32{7}) {
 		t.Fatalf("an Eraser's camera follows only the irradiated Vessels: %+v", s)
 	}
 	queen := uint16(bwgame.UnitTypesZergQueen)
-	if s := clipSubject(moments.Event{Type: "broodlings", Units: []uint16{queen}}); !slices.Contains(s.Types, uint16(bwgame.UnitTypesZergBroodling)) {
+	if s := clipSubject(nil, moments.Event{Type: "broodlings", Units: []uint16{queen}}); !slices.Contains(s.Types, uint16(bwgame.UnitTypesZergBroodling)) {
 		t.Fatalf("a Spawn Broodlings camera follows the Broodlings: %+v", s)
 	}
 }
@@ -98,5 +98,42 @@ func TestParseClipSubject(t *testing.T) {
 	}
 	if _, err := parseClipSubject("x"); err == nil {
 		t.Fatal("bad subject")
+	}
+}
+
+func TestCloakClipsFollowTheKillersAndOpenOnThemWalkingIn(t *testing.T) {
+	lurker := uint16(bwgame.UnitTypesZergLurker)
+	kill := func(sec int, killer uint32, x, y int32) engine.Death {
+		return engine.Death{Frame: engine.FrameAt(sec), Owner: 0, X: x, Y: y, Killer: killer, KillerOwner: 1, KillerType: lurker}
+	}
+	cell := int32(engine.ArmyCellPixels)
+	dg := &engine.Digest{
+		Deaths: []engine.Death{kill(660, 21, 1000, 1000), kill(661, 22, 1040, 1000), kill(662, 21, 1000, 1040), kill(664, 22, 1020, 1020), kill(665, 30, 2200, 1000)},
+		Army: []engine.ArmySnapshot{
+			{Frame: engine.FrameAt(630), Units: []engine.ArmyUnit{{ID: 21, X: 1700 / cell, Y: 1000 / cell}, {ID: 22, X: 1700 / cell, Y: 1000 / cell}}},
+			{Frame: engine.FrameAt(650), Units: []engine.ArmyUnit{{ID: 21, X: 1050 / cell, Y: 1000 / cell}, {ID: 22, X: 1050 / cell, Y: 1000 / cell}}},
+		},
+	}
+	cloak := moments.Event{Type: "undetected_cloak", Actor: 1, Target: 0, Second: 660, Seconds: 5, X: 1000, Y: 1000, Units: []uint16{lurker}, Members: []uint32{901}}
+	s := clipSubject(dg, cloak)
+	if s == nil || len(s.Types) != 0 || !slices.Equal(s.Units, []uint32{21, 22, 901}) {
+		t.Fatalf("the Lurker killing apart across the base is not followed: %+v", s)
+	}
+	if got := clipStart(dg, cloak); got != 630 {
+		t.Fatalf("start %d", got)
+	}
+}
+
+func TestElevatorClipsOpenOnTheFirstLoad(t *testing.T) {
+	dg := &engine.Digest{Unloads: []engine.Unload{
+		{Frame: engine.FrameAt(837), Owner: 0, Units: []uint32{5}, LoadFrame: engine.FrameAt(832)},
+		{Frame: engine.FrameAt(849), Owner: 0, Units: []uint32{6}, LoadFrame: engine.FrameAt(845)},
+		{Frame: engine.FrameAt(840), Owner: 0, Units: []uint32{99}, LoadFrame: engine.FrameAt(800)},
+	}}
+	if got := clipStart(dg, moments.Event{Type: "elevator", Actor: 0, Second: 837, Members: []uint32{5, 6}}); got != 830 {
+		t.Fatalf("start %d", got)
+	}
+	if s := clipSubject(nil, moments.Event{Type: "elevator", Units: []uint16{subjectShuttleType, uint16(bwgame.UnitTypesProtossDragoon)}}); slices.Contains(s.Types, uint16(bwgame.UnitTypesProtossDragoon)) {
+		t.Fatalf("a Dragoon far off is not the elevator: %+v", s)
 	}
 }
