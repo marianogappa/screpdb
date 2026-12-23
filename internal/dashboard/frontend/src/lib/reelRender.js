@@ -4,7 +4,7 @@ import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
 import { api } from '../api';
 import { fetchAnim, uploadAnim } from './hdArt';
 import { createRenderer, drawFrame, loadTerrain } from './hdRender';
-import { FRAME_MS, cameraTrack, captureView, clipSubject, clipWindow, fetchClip, fightFocus, lerpView, unloadHold, withHold } from './hdClip';
+import { FRAME_MS, cameraTrack, captureView, clipSubject, clipWindow, fetchClip, fightFocus, framedActions, lerpView, clipFraming } from './hdClip';
 import { MUSIC_DUCKED, MUSIC_LEVEL, SFX_LEVEL, loadSound, soundMix } from './hdSound';
 import { ASPECTS, CLOSEST, FPS, bitrate, clipPlace, layersAt, shapedView, titleAlpha } from './reel';
 import { CLIP_CAPTURE, eventRegion, terrainCrop } from '../components/EngineSnapshotMap';
@@ -46,13 +46,15 @@ export function loadClipData(src) {
       if (!clip.frames.length) throw new Error('no clip');
       const second = event.engine?.snapshot_second ?? event.second;
       const snapshot = await snapshotWithRetries(replayId, second);
-      const actions = withHold(clip.actions, clip.from, unloadHold(event));
+      const framing = clipFraming(event);
+      const actions = framedActions(clip.actions, clip.from, framing);
       const cameras = {};
       const narrowest = {};
       for (const shape of Object.keys(ASPECTS)) {
         const shown = shapedView(region, ASPECTS[shape], mapW, mapH);
-        const plain = cameraTrack(actions, shown, capture, 0, CLOSEST[shape]);
-        cameras[shape] = { plain, titled: cameraTrack(actions, shown, capture, TITLE_ROOM, CLOSEST[shape]) };
+        const closest = Math.max(CLOSEST[shape], framing?.closest || 0);
+        const plain = cameraTrack(actions, shown, capture, 0, closest);
+        cameras[shape] = { plain, titled: cameraTrack(actions, shown, capture, TITLE_ROOM, closest) };
         narrowest[shape] = Math.min(...plain.map((v) => v.w));
       }
       return {

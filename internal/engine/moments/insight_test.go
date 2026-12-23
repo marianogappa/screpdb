@@ -46,6 +46,23 @@ func TestEraserNeedsAVesselIrradiatedByItsOwnSide(t *testing.T) {
 	}
 }
 
+func TestEraserMembersAreTheIrradiatedVesselsNotTheCasters(t *testing.T) {
+	d := tvzDigest()
+	d.Deaths = drones(605, 6, bwgame.UnitTypesTerranScienceVessel)
+	for i := range d.Deaths {
+		d.Deaths[i].Killer = 55
+	}
+	d.Casts = []engine.Cast{
+		{Frame: f(600), Owner: 1, Order: orderIrradiate, X: 300, Y: 300, CasterType: vessel, Target: 7, TargetType: vessel, TargetOwner: 1},
+		{Frame: f(610), Owner: 1, Order: orderIrradiate, X: 300, Y: 300, CasterType: vessel, Target: 8, TargetType: vessel, TargetOwner: 1},
+	}
+	in := DetectInsights(d, testBases, tvz)
+	i := slices.IndexFunc(in.Events, func(e Event) bool { return e.Type == InsightEraser })
+	if i < 0 || !slices.Equal(in.Events[i].Members, []uint32{7, 8}) {
+		t.Fatalf("eraser %+v", in.Events)
+	}
+}
+
 func TestEraserNeedsCastTargets(t *testing.T) {
 	d := tvzDigest()
 	d.EngineVersion = 11

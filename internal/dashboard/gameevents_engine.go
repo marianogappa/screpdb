@@ -122,7 +122,7 @@ func (d *Dashboard) applyEngineEvents(detail *workflowGameDetail, layout *models
 		if end := actionEndSecond(dg, m.Actor, m.Region, m.Second); end > m.Second {
 			e.Engine.ActionEndSecond = int64(end)
 		}
-		e.Engine.Subject, e.Engine.StartSecond = clipSubject(m), clipStart(dg, m)
+		e.Engine.Subject, e.Engine.StartSecond, e.Engine.ClipSeconds = clipSubject(m), clipStart(dg, m), clipSeconds(dg, m)
 		e.Result, e.UnitCount, e.Hallucinated, e.Chained = m.Result, int64(m.Count), int64(m.Hallucinated), m.Chained
 		switch m.Type {
 		case "recall":

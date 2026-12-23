@@ -219,7 +219,7 @@ export function drawMode(modifier) {
   }
 }
 
-// Events that are something happening: fights, drops, runbys, the insights. A base going up, a max out, an
+// Events that are something happening: fights, drops, runbys, building rushes, the insights. A base going up, a max out, an
 // upgrade or a marker in time reads as well from one still picture.
 const CLIP_TYPES = new Set([
   'attack', 'worker_kills', 'zergling_rush', 'drop', 'cliff_drop', 'dt_drop', 'reaver_drop', 'ht_drop', 'lurker_drop',
@@ -227,7 +227,7 @@ const CLIP_TYPES = new Set([
   'undetected_cloak', 'undefended_air_harass', 'overlord_hunt', 'elevator', 'eraser', 'defilers_irradiated',
   'nydus_denied', 'lurker_contain', 'maelstrom', 'overrun',
   'worker_stolen', 'muta_flock', 'scourged_corsairs', 'scourged_vessels', 'irradiates',
-  'broodlings', 'mine_blast', 'muta_faceoff',
+  'broodlings', 'mine_blast', 'muta_faceoff', 'cannon_rush', 'bunker_rush',
 ]);
 
 const DROP_TYPES = new Set(['drop', 'cliff_drop', 'dt_drop', 'reaver_drop', 'ht_drop', 'lurker_drop']);
@@ -251,6 +251,20 @@ const LONGEST_SECONDS = 60;
 const MOMENT_AROUND = { expansion: [2, 6], leave_game: [6, 1], player_dropped: [6, 1], mass_disconnect: [6, 1], player_stopped_playing: [6, 1] };
 const MOMENT_DEFAULT = [4, 4];
 
+// How some kinds open and close where the defaults do not suit them. lead is the seconds before the event
+// the clip opens; atStart opens on the event's own first second rather than near its peak, for an event whose
+// start is the show (a runby slipping past, a Shuttle's first trip); endAfter closes the clip that many
+// seconds after the event's own end (endBy 'end') or after its killing stops (endBy 'action'), for an event
+// that runs on into something else.
+const CLIP_TIMING = {
+  zergling_runby: { lead: 8, atStart: true },
+  elevator: { lead: 4, atStart: true },
+  hold_lurkers: { lead: 5 },
+  muta_flock: { lead: 6 },
+  undetected_cloak: { lead: 15, endAfter: 4, endBy: 'action' },
+  broodlings: { endAfter: 3, endBy: 'end' },
+};
+
 // clipWindow is the frames an event's clip covers, or null for an event with no place on the map: a fight from
 // a little before it starts to as long as it lasts, keep being where the clip may stop once the fighting does;
 // any other event a few seconds around its moment, or engine.clip_seconds when it says.
@@ -267,11 +281,24 @@ export function clipWindow(event) {
     const from = Math.max(0, at - before);
     return { from: frameAt(from), to: frameAt(at + after), keep: frameAt(at + after) };
   }
+  const timing = CLIP_TIMING[event.type] || {};
+  const second = Number(event.second) || 0;
   const moment = Number(engine.snapshot_second ?? event.second) || 0;
-  const start = Math.max(moment - LONGEST_LEAD_SECONDS, Math.min(Number(event.second) || 0, moment));
+  const start = timing.atStart ? Math.min(second, moment) : Math.max(moment - LONGEST_LEAD_SECONDS, Math.min(second, moment));
+  const lead = timing.lead ?? (DROP_TYPES.has(event.type) ? DROP_LEAD_SECONDS : LEAD_SECONDS);
   const leadUp = Number(engine.start_second) || Infinity;
-  const from = Math.max(0, Math.min(leadUp, start - (DROP_TYPES.has(event.type) ? DROP_LEAD_SECONDS : LEAD_SECONDS)));
-  const spanEnd = Math.max(moment + AFTER_SECONDS, Number(engine.end_second) || 0, Number(engine.action_end_second) || 0, (Number(event.second) || 0) + (Number(event.duration_seconds) || 0));
+  let from = Math.max(0, Math.min(leadUp, start - lead));
+  // An event whose start is the show still plays to its peak (an elevator's last hop) when a minute allows,
+  // giving up some of its lead for it.
+  if (timing.atStart) from = Math.max(from, Math.min(start, moment + AFTER_SECONDS - LONGEST_SECONDS));
+  if (timing.endAfter != null) {
+    const end = timing.endBy === 'action'
+      ? Math.max(moment, Number(engine.action_end_second) || 0)
+      : Math.max(moment, Number(engine.end_second) || 0, second + (Number(event.duration_seconds) || 0));
+    const to = Math.min(from + LONGEST_SECONDS, end + timing.endAfter);
+    return { from: frameAt(from), to: frameAt(to), keep: frameAt(to) };
+  }
+  const spanEnd = Math.max(moment + AFTER_SECONDS, Number(engine.end_second) || 0, Number(engine.action_end_second) || 0, second + (Number(event.duration_seconds) || 0));
   const to = Math.min(from + LONGEST_SECONDS, spanEnd + RUN_ON_SECONDS);
   return { from: frameAt(from), to: frameAt(to), keep: frameAt(Math.min(spanEnd, to)) };
 }
@@ -285,33 +312,72 @@ export function clipSubject(event) {
 }
 
 // fightFocus is where the camera looks for the event's fight: around its point when it has one, as its region
-// is a whole screen that can hold another fight nearby.
+// is a whole screen that can hold another fight nearby, and around its path too (an elevator's unloads, an
+// Eraser's kills across a base), so its units count wherever along it they are.
 export function fightFocus(event) {
   const engine = event?.engine;
   const point = engine?.point;
   if (!point) return engine?.region || null;
-  return { x: Math.max(0, point.x - FOCUS_BOX / 2), y: Math.max(0, point.y - FOCUS_BOX / 2), w: FOCUS_BOX, h: FOCUS_BOX };
+  let [x0, y0, x1, y1] = [point.x, point.y, point.x, point.y];
+  for (const p of event.path || []) {
+    x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y);
+  }
+  const x = Math.max(0, x0 - FOCUS_BOX / 2);
+  const y = Math.max(0, y0 - FOCUS_BOX / 2);
+  return { x, y, w: x1 + FOCUS_BOX / 2 - x, h: y1 + FOCUS_BOX / 2 - y };
 }
 
-// unloadHold is where the camera must look while a drop's transports arrive and unload, as frames and a box
-// around the drop point, or null for other events: the fighting only starts once they have.
-export function unloadHold(event) {
+// How the camera frames some kinds beyond following their units. spread frames, on each frame, where the
+// units were over that many seconds either side, so a Shuttle's trips show both ends and the next one;
+// closest is how near the camera comes, wider where the ground around the units matters (the mineral line an
+// irradiated Vessel flies over, where Broodlings run).
+const FRAMING = {
+  elevator: { spread: 3, closest: 1280 },
+  broodlings: { spread: 2, closest: 1280 },
+  eraser: { closest: 1400 },
+};
+
+// clipFraming is how the camera frames an event beyond following its units, or null: hold is a box it keeps in
+// view until a frame while a drop's transports or a recall arrive, around the drop point (only that box: an
+// earlier fight elsewhere is not the drop) or the recall's landing (with the Arbiter flying in).
+export function clipFraming(event) {
   const point = event?.engine?.point;
-  if (!DROP_TYPES.has(event?.type) || !point) return null;
-  const half = UNLOAD_BOX / 2;
-  return { until: frameAt((Number(event.second) || 0) + UNLOAD_SECONDS), box: { x: point.x - half, y: point.y - half, w: UNLOAD_BOX, h: UNLOAD_BOX } };
+  const framing = { ...FRAMING[event?.type] };
+  if (point && (DROP_TYPES.has(event.type) || event.type === 'recall')) {
+    const half = UNLOAD_BOX / 2;
+    framing.hold = {
+      until: frameAt((Number(event.second) || 0) + UNLOAD_SECONDS),
+      box: { x: point.x - half, y: point.y - half, w: UNLOAD_BOX, h: UNLOAD_BOX },
+      only: DROP_TYPES.has(event.type),
+    };
+  }
+  return Object.keys(framing).length ? framing : null;
 }
 
-// withHold widens each frame's action up to hold.until to take in hold.box.
-export function withHold(actions, from, hold) {
-  if (!hold) return actions;
-  return actions.map((a, i) => {
-    if (from + i > hold.until) return a;
-    if (!a) return hold.box;
-    const x = Math.min(a.x, hold.box.x);
-    const y = Math.min(a.y, hold.box.y);
-    return { x, y, w: Math.max(a.x + a.w, hold.box.x + hold.box.w) - x, h: Math.max(a.y + a.h, hold.box.y + hold.box.h) - y };
-  });
+const union = (a, b) => {
+  if (!a) return b;
+  if (!b) return a;
+  const x = Math.min(a.x, b.x);
+  const y = Math.min(a.y, b.y);
+  return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
+};
+
+// framedActions is what the camera frames on each frame of a clip that starts at frame from: its actions
+// spread and held as framing says.
+export function framedActions(actions, from, framing) {
+  if (!framing) return actions;
+  let out = actions;
+  const reach = Math.round(((framing.spread || 0) * 1000) / FRAME_MS);
+  if (reach > 0) {
+    out = actions.map((a, i) => {
+      let box = a;
+      for (let j = Math.max(0, i - reach); j <= Math.min(actions.length - 1, i + reach); j += 1) box = union(box, actions[j]);
+      return box;
+    });
+  }
+  const hold = framing.hold;
+  if (hold) out = out.map((a, i) => (from + i > hold.until ? a : hold.only ? hold.box : union(a, hold.box)));
+  return out;
 }
 
 // camerasBySecond is where a camera track looks at each whole second of a clip that starts at frame from.
@@ -342,20 +408,22 @@ const CAMERA_SECONDS = 0.8;
 // The camera comes in on a fight up to about one and a half screens across, never closer than view allows.
 const CLOSEST_CAMERA_W = 960;
 
-// cameraTrack is where the camera looks on each frame: at the fighting (actions), framed with some room,
-// never much further than view, which also sets its shape, never closer than closest wide, and inside
-// capture, leaving titleRoom of the screen's height free above the fighting for a title. It eases there
-// forwards and backwards in time so it neither lags behind nor jumps ahead.
+// cameraTrack is where the camera looks on each frame: at the fighting (actions), framed with some room, and
+// before it starts where it starts, never much further than view, which also sets its shape, never closer
+// than closest wide, and inside capture, leaving titleRoom of the screen's height free above the fighting for
+// a title. It eases there forwards and backwards in time so it neither lags behind nor jumps ahead.
 export function cameraTrack(actions, view, capture, titleRoom = 0, closest = CLOSEST_CAMERA_W) {
   const aspect = view.w / view.h;
   const maxW = Math.min(view.w * 1.6, capture.w, capture.h * aspect);
   const minW = Math.min(maxW, view.w * 0.85, Math.max(closest, view.w * 0.4));
-  let target = { cx: view.x + view.w / 2, cy: view.y + view.h / 2, w: Math.min(Math.max(view.w, minW), maxW) };
+  const framing = (a) => {
+    const w = Math.max(a.w + 2 * CAMERA_PAD, (a.h + 2 * CAMERA_PAD) * aspect);
+    return { cx: a.x + a.w / 2, cy: a.y + a.h / 2, w: Math.min(maxW, Math.max(minW, w)) };
+  };
+  const first = actions.find(Boolean);
+  let target = first ? framing(first) : { cx: view.x + view.w / 2, cy: view.y + view.h / 2, w: Math.min(Math.max(view.w, minW), maxW) };
   const raw = actions.map((a) => {
-    if (a) {
-      const w = Math.max(a.w + 2 * CAMERA_PAD, (a.h + 2 * CAMERA_PAD) * aspect);
-      target = { cx: a.x + a.w / 2, cy: a.y + a.h / 2, w: Math.min(maxW, Math.max(minW, w)) };
-    }
+    if (a) target = framing(a);
     return { ...target };
   });
   const k = 1 - Math.exp(-FRAME_MS / 1000 / CAMERA_SECONDS);

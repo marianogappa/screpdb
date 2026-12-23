@@ -27,3 +27,14 @@ func TestFollowSubjectFramesTheSubjectAndKeepsTheFightWithoutOne(t *testing.T) {
 		t.Fatalf("typed units far from where the subject was do not take the camera: %v", c.Action[3])
 	}
 }
+
+func TestFollowSubjectFollowsNamedUnitsAcrossTheirZone(t *testing.T) {
+	c := &Clip{View: image.Rect(0, 0, 4000, 4000), Action: []image.Rectangle{{}, {}}, subjects: []subjectFrame{
+		{named: []image.Point{{1000, 1000}}},
+		{named: []image.Point{{2500, 1000}}},
+	}}
+	c.FollowSubject(image.Rect(800, 800, 2700, 1200))
+	if c.Action[1] != image.Rect(2500, 1000, 2501, 1001) {
+		t.Fatalf("an irradiated Vessel flown across a path-wide focus stays framed: %v", c.Action[1])
+	}
+}

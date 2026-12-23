@@ -9,7 +9,7 @@ import { highlightedItems } from '../lib/eventHighlight';
 import GameMap from './GameMap';
 import HdClipPlayer from './HdClipPlayer';
 import { useScreenBackdrop } from '../lib/screenBackdrop';
-import { captureView, clipWindow, fetchClip, frameAt, isFightEvent, secondAt, unloadHold, fightFocus, clipSubject } from '../lib/hdClip';
+import { captureView, clipWindow, fetchClip, frameAt, isFightEvent, secondAt, clipFraming, fightFocus, clipSubject } from '../lib/hdClip';
 import { baseView, clampView, focusView, QUIET_W, freeWindow, panView, wheelIntent, zoomView } from '../lib/freeView';
 
 const TILE = 32;
@@ -694,7 +694,7 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
     capture,
     focus: free ? null : fightFocus(event) || region,
     subject: free ? '' : clipSubject(event),
-    hold: free ? null : unloadHold(event),
+    framing: free ? null : clipFraming(event),
     titleRoom: tagged && !free ? TITLE_ROOM_SHARE : 0,
     follow: !free && isFightEvent(event),
     autoCam: free ? autoCam : null,

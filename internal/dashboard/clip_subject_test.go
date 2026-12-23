@@ -21,6 +21,56 @@ func TestClipSubjectFollowsTheActorsTypesAndTheNamedUnits(t *testing.T) {
 	}
 }
 
+func TestClipSubjectFollowsTheRecallsArbiterAndTheErasersIrradiatedVessels(t *testing.T) {
+	arbiter, dragoon := uint16(bwgame.UnitTypesProtossArbiter), uint16(bwgame.UnitTypesProtossDragoon)
+	if s := clipSubject(moments.Event{Type: "recall", Units: []uint16{arbiter, dragoon}}); !slices.Equal(s.Types, []uint16{arbiter}) {
+		t.Fatalf("a recall's camera follows its Arbiter, not Dragoons walking nearby: %+v", s)
+	}
+	vessel := uint16(bwgame.UnitTypesTerranScienceVessel)
+	if s := clipSubject(moments.Event{Type: "eraser", Units: []uint16{vessel}, Members: []uint32{7}}); len(s.Types) != 0 || !slices.Equal(s.Units, []uint32{7}) {
+		t.Fatalf("an Eraser's camera follows only the irradiated Vessels: %+v", s)
+	}
+	queen := uint16(bwgame.UnitTypesZergQueen)
+	if s := clipSubject(moments.Event{Type: "broodlings", Units: []uint16{queen}}); !slices.Contains(s.Types, uint16(bwgame.UnitTypesZergBroodling)) {
+		t.Fatalf("a Spawn Broodlings camera follows the Broodlings: %+v", s)
+	}
+}
+
+func TestClipStartOpensOnTheMutalisksFlyingIn(t *testing.T) {
+	cell := int32(engine.ArmyCellPixels)
+	at := func(sec int, x, y int32) engine.ArmySnapshot {
+		return engine.ArmySnapshot{Frame: engine.FrameAt(sec), Units: []engine.ArmyUnit{{ID: 5, X: x / cell, Y: y / cell}, {ID: 6, X: x / cell, Y: y / cell}, {ID: 9, X: 0, Y: 0}}}
+	}
+	dg := &engine.Digest{Army: []engine.ArmySnapshot{at(900, 2000, 2000), at(910, 1000, 1700), at(920, 1000, 1200), at(930, 1000, 1000)}}
+	flock := moments.Event{Type: "muta_flock", Second: 930, X: 1000, Y: 1000, Members: []uint32{5, 6}}
+	if got := clipStart(dg, flock); got != 910 {
+		t.Fatalf("start %d", got)
+	}
+	flock.Second = 960
+	if got := clipStart(dg, flock); got != 0 {
+		t.Fatalf("Mutalisks in the base all the half minute before: %d", got)
+	}
+}
+
+func TestClipSecondsEndsACannonRushOnWhatItKilled(t *testing.T) {
+	cannon, hatchery := uint16(bwgame.UnitTypesProtossPhotonCannon), uint16(bwgame.UnitTypesZergHatchery)
+	kill := func(sec int, x int32) engine.Death {
+		return engine.Death{Frame: engine.FrameAt(sec), Type: hatchery, Owner: 1, X: x, Y: 4000, KillerType: cannon, KillerOwner: 0}
+	}
+	rush := moments.Event{Type: "cannon_rush", Actor: 0, Second: 180, X: 2720, Y: 4000, Units: []uint16{cannon}}
+	dg := &engine.Digest{Deaths: []engine.Death{kill(217, 2800), kill(280, 2944), kill(290, 3900)}}
+	if got := clipSeconds(dg, rush); !slices.Equal(got, []int64{224, 283}) {
+		t.Fatalf("a rush whose payoff is over a minute after it is placed ends on its last kill: %v", got)
+	}
+	dg.Deaths = dg.Deaths[:1]
+	if got := clipSeconds(dg, rush); !slices.Equal(got, []int64{178, 220}) {
+		t.Fatalf("span %v", got)
+	}
+	if got := clipSeconds(&engine.Digest{}, rush); got != nil {
+		t.Fatalf("a rush that killed nothing keeps the default clip: %v", got)
+	}
+}
+
 func TestClipStartOpensOnTheNydusJustBeforeItFinishes(t *testing.T) {
 	nydus := uint16(bwgame.UnitTypesZergNydusCanal)
 	dg := &engine.Digest{Productions: []engine.Production{

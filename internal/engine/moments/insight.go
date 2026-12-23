@@ -721,7 +721,8 @@ func segmentDist2(a, b [2]int32, x, y int32) int64 {
 }
 
 // erasers is a Science Vessel irradiated by its own side and flown over the enemy: the caster's kills of
-// biological units while it lasts, leaving out kills next to another Irradiate cast meanwhile.
+// biological units while it lasts, leaving out kills next to another Irradiate cast meanwhile. Its members are
+// the Vessels its side irradiated meanwhile.
 func (g *game) erasers() []Event {
 	var out []Event
 	last := map[int8]int{}
@@ -735,9 +736,17 @@ func (g *game) erasers() []Event {
 		}
 		last[c.Owner] = sec
 		var others [][2]int32
+		irradiated := []uint32{c.Target}
 		for _, o := range g.d.Casts {
-			if os := second(o.Frame); o.Owner == c.Owner && o.Order == orderIrradiate && o.TargetType != vessel && os >= sec && os <= sec+eraserWindow {
+			os := second(o.Frame)
+			if o.Owner != c.Owner || o.Order != orderIrradiate || os < sec || os > sec+eraserWindow {
+				continue
+			}
+			switch {
+			case o.TargetType != vessel:
 				others = append(others, [2]int32{o.X, o.Y})
+			case o.TargetOwner == c.Owner && !slices.Contains(irradiated, o.Target):
+				irradiated = append(irradiated, o.Target)
 			}
 		}
 		var ds []engine.Death
@@ -756,9 +765,8 @@ func (g *game) erasers() []Event {
 			continue
 		}
 		e := g.insight(InsightEraser, c.Owner, ds[0].Owner, ds, []uint16{vessel})
-		if !slices.Contains(e.Members, c.Target) {
-			e.Members = append(e.Members, c.Target)
-		}
+		// The kills are the casters', but the irradiated Vessels are the ones over the enemy; the casters fly off.
+		e.Members = irradiated
 		for _, d := range ds {
 			e.Path = append(e.Path, [2]int32{d.X, d.Y})
 		}

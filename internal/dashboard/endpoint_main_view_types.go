@@ -730,6 +730,8 @@ type workflowEngineEvent struct {
 	Subject *workflowEngineSubject `json:"subject,omitempty"`
 	// StartSecond is when the clip starts, when the event's own lead-up began before its second.
 	StartSecond int64 `json:"start_second,omitempty"`
+	// ClipSeconds is the clip's span when the event sets it outright, as from and to seconds.
+	ClipSeconds []int64 `json:"clip_seconds,omitempty"`
 }
 
 // workflowEngineSubject is the slot's units of Types and the units with IDs Units.
