@@ -5750,7 +5750,7 @@ function App() {
   const [mainAutoZoom, setMainAutoZoom] = useState(1);
   useEffect(() => { if (!mainManual) setMainAutoPov(null); }, [mainManual]);
   const mainViewMode = !mainManual ? 'events' : mainAutoPov != null ? 'auto' : 'manual';
-  const mainPovPlayers = useMemo(() => mainGamePlayers.map((p) => ({ id: p.player_id, name: p.name, css: playerColorToCss(p.color) })), [mainGamePlayers]);
+  const mainPovPlayers = useMemo(() => mainGamePlayers.map((p) => ({ id: p.player_id, name: p.name, race: p.race, css: playerColorToCss(p.color) })), [mainGamePlayers]);
   const mainPlayerIdsKey = mainPovPlayers.map((p) => p.id).join(',');
   const mainAutoCam = useMemo(
     () => (mainAutoPov == null ? null : createAutoCam({ pov: mainAutoPov, playerIds: mainPlayerIdsKey ? mainPlayerIdsKey.split(',').map(Number) : [] })),

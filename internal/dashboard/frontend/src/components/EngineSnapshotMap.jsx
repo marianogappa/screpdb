@@ -725,6 +725,7 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
     outgoing.current = was.ready && was.replayId === replayId ? {
       key: was.key,
       props: was.props,
+      look: was.view,
       onFrame: (frame) => {
         headFrame.current = from + frame;
         const sec = Math.floor(secondAt(from + frame));
@@ -736,7 +737,7 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
     } : null;
     lastPlayer.current = null;
   }
-  if (player) lastPlayer.current = { key: spanKey, props: player, ready: Boolean(clip?.ready), replayId };
+  if (player) lastPlayer.current = { key: spanKey, props: player, ready: Boolean(clip?.ready), replayId, view };
   const going = outgoing.current && outgoing.current.key !== spanKey ? outgoing.current : null;
   const hdShown = Boolean(clip?.ready || going);
   if (!width || !height) return null;
@@ -959,7 +960,7 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
           </>
         )}
       >
-        {going ? <HdClipPlayer key={going.key} {...going.props} view={view} paused={paused} muted={muted} stage={stage} selected={selectedUnit} onFrame={going.onFrame} /> : null}
+        {going ? <HdClipPlayer key={going.key} {...going.props} view={view} look={going.look} paused={paused} muted={muted} stage={stage} selected={selectedUnit} onFrame={going.onFrame} /> : null}
         {player ? <HdClipPlayer key={spanKey} {...player} view={view} paused={paused} muted={muted} stage={stage} selected={selectedUnit} startFrame={startFrame.current} fade={fadeIn.current && Boolean(going)} {...clipCallbacks} /> : null}
         {leaveMarker && leavePoint ? (
           <div className="workflow-event-map-leave-marker" style={{ left: `${(leavePoint.x / width) * 100}%`, top: `${(leavePoint.y / height) * 100}%` }}>

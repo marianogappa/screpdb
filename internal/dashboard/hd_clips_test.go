@@ -71,6 +71,7 @@ func TestAppendUnitTracks(t *testing.T) {
 			Stats: []engine.UnitStat{{Unit: 7, Type: 0, Owner: 2, HP: 33, Energy: 0, Kills: 5}},
 			Cargo: []engine.Cargo{{Transport: 7, Type: 0, HP: 20, Shields: 0}},
 			Fog:   []engine.FogTile{{Index: 258, Visible: 1, Explored: 3}},
+			Work:  []engine.UnitWork{{Unit: 7, Kind: engine.WorkTrain, What: 0, Done: 500, Queue: [engine.WorkQueue]uint16{0, engine.NoWork, engine.NoWork, engine.NoWork}}},
 		}},
 	}
 	b := appendUnitTracks(nil, c)
@@ -81,6 +82,9 @@ func TestAppendUnitTracks(t *testing.T) {
 	want = append(want, 7, 0, 0, 0, 2, 0, 33, 0, 0, 0, 0, 0, 0, 0, 5, 0)
 	want = append(want, 1, 0, 0, 0, 2, 1, 1, 3)
 	want = append(want, 1, 0, 7, 0, 0, 0, 20, 0, 0, 0)
+	want = append(want, 1, 0, 0, 0, 0, byte(len(name)))
+	want = append(want, name...)
+	want = append(want, 1, 0, 7, 0, 3, 0, 0, 0, 0xf4, 0x01, 0, 0, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff)
 	if !bytes.Equal(b, want) {
 		t.Fatalf("got % x\nwant % x", b, want)
 	}

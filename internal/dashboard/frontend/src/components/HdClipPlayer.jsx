@@ -23,9 +23,17 @@ import { loadSound, playSound, soundsBetween } from '../lib/hdSound';
 // and a unit panel beside it; the newest player that plays tells it. selected (a unit, index + 1) is ringed.
 // overlay (clipOverlay's overlaySpec) counts the play's victims in a corner.
 // short (the event) plays the event's short cut (clipShorten), dipping to black where it skips.
+// look, when the box shows another place than the clip recorded (an outgoing clip while the next one loads),
+// is the place it keeps looking at instead, in the box's shape: past what it recorded there is only black.
 let players = 0;
 
-export default function HdClipPlayer({ replayId, window: span, view, capture, focus, subject = '', framing = null, titleRoom = 0, terrain, creep = null, follow = true, autoCam = null, zoom = 1, loop = true, paused = false, muted = true, startFrame = 0, streamUntil = 0, mapWidth, mapHeight, style, stage = null, selected = 0, overlay = null, short = null, fade = false, onReady, onFrame, onCameras, onEnd, onFail }) {
+const boxShaped = (place, box) => {
+  if (!box?.w || !box?.h) return place;
+  const h = (place.w * box.h) / box.w;
+  return { x: place.x, y: place.y + (place.h - h) / 2, w: place.w, h };
+};
+
+export default function HdClipPlayer({ replayId, window: span, view, capture, focus, subject = '', framing = null, titleRoom = 0, terrain, creep = null, follow = true, autoCam = null, zoom = 1, loop = true, paused = false, muted = true, startFrame = 0, streamUntil = 0, mapWidth, mapHeight, style, stage = null, selected = 0, overlay = null, short = null, fade = false, look = null, onReady, onFrame, onCameras, onEnd, onFail }) {
   const canvasRef = useRef(null);
   const overlayRef = useRef(null);
   const dipRef = useRef(null);
@@ -63,6 +71,8 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
   const titleRoomRef = useRef(titleRoom);
   titleRoomRef.current = titleRoom;
   viewRef.current = view;
+  const lookRef = useRef(look);
+  lookRef.current = look;
   const key = [span.from, span.to, span.keep, capture.x, capture.y, capture.w, capture.h, focus?.x ?? 0, focus?.y ?? 0, focus?.w ?? 0, focus?.h ?? 0].map(Math.round).join(',') + '|' + JSON.stringify(framing);
   const viewKey = [view.x, view.y, view.w, view.h].map(Math.round).join(',');
   const redraw = useRef(null);
@@ -183,7 +193,7 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
       let jumped = -1;
       const camera = () => {
         if (autoCamRef.current) return lerpView(cameraAt(frame), along > 0 ? cameraAt(frame + 1) : null, along);
-        if (!follow) return viewRef.current;
+        if (!follow) return lookRef.current ? boxShaped(lookRef.current, viewRef.current) : viewRef.current;
         return heldView(planNow(), frame, lerpView(cameraAt(frame), along > 0 ? cameraAt(frame + 1) : null, along), capture);
       };
       let shownCamera = null;
@@ -204,7 +214,7 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
         if (!type) return null;
         loadArt(type.circle);
         const share = (value, most) => (most > 0 ? Math.max(0, Math.min(1, value / most)) : 0);
-        const bars = type.healthBar ? {
+        const bars = type.healthBar && !type.noHp ? {
           width: type.healthBar,
           hp: share(stat.hp, type.hp),
           shields: type.shields > 0 ? share(stat.shields, type.shields) : null,

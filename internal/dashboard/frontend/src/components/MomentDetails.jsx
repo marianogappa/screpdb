@@ -14,12 +14,20 @@ const LONE_BANK_SHARE = 45;
 const raceKey = (race) => String(race || '').toLowerCase();
 const inside = (box, p) => Boolean(box) && p.x >= box.x && p.x <= box.x + box.w && p.y >= box.y && p.y <= box.y + box.h;
 
-function Supply({ used, max, race, blocked, tip }) {
-  const icon = getUnitIcon(SUPPLY_UNIT[raceKey(race)] || 'Supply Depot');
+// Stock is what the game's top bar shows a player has: minerals, gas and supply, the numbers in fixed widths
+// so they do not shift as they count.
+function Stock({ p, tip }) {
+  const race = raceKey(p.race);
+  const supply = getUnitIcon(SUPPLY_UNIT[race] || 'Supply Depot');
+  const num = (value, digits) => <span className="moment-stock-num" style={{ minWidth: `${digits}ch` }}>{value}</span>;
   return (
-    <span className={`moment-supply${blocked ? ' moment-supply--blocked' : ''}`} data-tip={tip}>
-      {icon ? <img src={icon} alt="" /> : null}
-      <span>{Math.floor(used / 2)}/{Math.floor(max / 2)}</span>
+    <span className="moment-stock">
+      <span className="moment-stock-item"><img src={getResourceIcon('minerals', race)} alt="" />{num(p.minerals ?? 0, 4)}</span>
+      <span className="moment-stock-item"><img src={getResourceIcon('gas', race)} alt="" />{num(p.gas ?? 0, 4)}</span>
+      <span className={`moment-stock-item moment-supply${p.blocked ? ' moment-supply--blocked' : ''}`} data-tip={tip}>
+        {supply ? <img src={supply} alt="" /> : null}
+        {num(`${Math.floor(p.supply_used / 2)}/${Math.floor(p.supply_max / 2)}`, 7)}
+      </span>
     </span>
   );
 }
@@ -177,13 +185,7 @@ export default function MomentDetails({ replayId, event, second, cameras, span, 
                 {worker ? <img className="moment-race" src={worker} alt="" /> : null}
                 <span className="moment-player-label">{byId.get(p.player_id).name}</span>
               </span>
-              <Supply
-                used={p.supply_used}
-                max={p.supply_max}
-                race={p.race}
-                blocked={p.blocked}
-                tip={`${t('details.supply')} ${Math.floor(p.supply_used / 2)}/${Math.floor(p.supply_max / 2)}${p.blocked ? ` · ${t('details.blocked')}` : ''}`}
-              />
+              <Stock p={p} tip={`${t('details.supply')} ${Math.floor(p.supply_used / 2)}/${Math.floor(p.supply_max / 2)}${p.blocked ? ` · ${t('details.blocked')}` : ''}`} />
             </div>
           );
         })}

@@ -9240,6 +9240,32 @@ button.skill-compare-marker:hover { color: #fff; }
   color: #f87171;
 }
 
+.moment-stock {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.moment-stock-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.moment-stock-item img {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+}
+
+.moment-stock-num {
+  display: inline-block;
+  text-align: left;
+}
+
 .moment-section {
   display: flex;
   flex-direction: column;
@@ -9732,3 +9758,86 @@ button.skill-compare-marker:hover { color: #fff; }
 .viewer-unit-cargo-bar--mid > span { background: #eab308; }
 .viewer-unit-cargo-bar--low > span { background: #ef4444; }
 .viewer-unit-cargo-bar--shields > span { background: #60a5fa; }
+
+.viewer-unit-resource {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: rgba(226, 232, 240, 0.65);
+}
+
+.viewer-unit-resource img {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+}
+
+.viewer-unit-resource strong {
+  margin-left: auto;
+  color: #e2e8f0;
+  font-variant-numeric: tabular-nums;
+}
+
+.viewer-unit-work {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.viewer-unit-work-now {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.viewer-unit-work-now img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+}
+
+.viewer-unit-work-now strong {
+  font-variant-numeric: tabular-nums;
+  min-width: 4ch;
+  text-align: right;
+}
+
+.viewer-unit-work-what {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.viewer-unit-work-what > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.viewer-unit-work-bar > span { background: #eab308; }
+
+.viewer-unit-work-queue {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.viewer-unit-work-slot {
+  display: flex;
+  justify-content: center;
+  padding: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.viewer-unit-work-slot img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+.plays-review-row .plays-review-note { flex: none; min-width: 0; }

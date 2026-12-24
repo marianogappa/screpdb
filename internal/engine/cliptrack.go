@@ -42,7 +42,54 @@ type TypeLimits struct {
 	NoKills bool
 	// HealthBar is how wide, in map pixels, the game draws the unit's health bar.
 	HealthBar uint8
+	// Resource is what the game counts in its panel instead of hit points (a mineral field or a geyser), or what
+	// a Refinery holds besides them.
+	Resource Resource
+	// NoHP is a type the game shows no hit points for: a mineral field or a bare geyser.
+	NoHP bool
 }
+
+// Resource is what a unit holds for gathering.
+type Resource uint8
+
+const (
+	ResourceNone Resource = iota
+	ResourceMinerals
+	ResourceGas
+)
+
+// WorkKind is what a unit's panel shows it busy with.
+type WorkKind uint8
+
+const (
+	WorkNone WorkKind = iota
+	// WorkResources is what is left to gather: Done holds the amount.
+	WorkResources
+	// WorkBuild is a unit still being built or morphed into What.
+	WorkBuild
+	// WorkTrain is a building making What, with more queued.
+	WorkTrain
+	WorkResearch
+	WorkUpgrade
+)
+
+// WorkQueue is how many queued units after the current one a panel shows: the game queues five in all.
+const WorkQueue = 4
+
+// UnitWork is what a unit in view is busy with, as the game's panel shows it. What is a unit type, a tech or an
+// upgrade by Kind; Done is how far along it is in thousandths, or the amount for WorkResources; Level is the
+// upgrade level being reached. Queue holds unit types queued after What, 0xffff for none.
+type UnitWork struct {
+	Unit  uint16
+	Kind  WorkKind
+	Level uint8
+	What  uint16
+	Done  uint16
+	Queue [WorkQueue]uint16
+}
+
+// NoWork marks an empty queue slot.
+const NoWork = 0xffff
 
 // Cargo is one unit inside a transport or a Bunker: Transport is the carrier's index + 1, as UnitStat.Unit.
 type Cargo struct {
@@ -58,6 +105,8 @@ type Track struct {
 	Stats []UnitStat
 	// Cargo is what the units in view carry, in the order they were loaded.
 	Cargo []Cargo
+	// Work is what the units in view are busy with: resources left, building, training or researching.
+	Work []UnitWork
 	// Fog is how the fog of war changed since the sample before: the tiles whose seeing or explored players
 	// changed. The clip's first sample lists every tile anyone has seen.
 	Fog []FogTile
@@ -134,6 +183,9 @@ func trackSample(st *bwgame.State, frame int32, view image.Rectangle, limits map
 				s.MaxEnergy = maxEnergy(st, u)
 			}
 			tr.Stats = append(tr.Stats, s)
+			if w, ok := workOf(u, s.Unit); ok {
+				tr.Work = append(tr.Work, w)
+			}
 			for _, id := range u.LoadedUnits {
 				if c := loadedUnit(st, id); c != nil {
 					tr.Cargo = append(tr.Cargo, Cargo{Transport: s.Unit, Type: noteLimits(c, limits), HP: hitPoints(c), Shields: shields(c)})
@@ -163,8 +215,81 @@ func noteLimits(u *bwgame.Unit, limits map[uint16]TypeLimits) uint16 {
 		l.MainImage = uint16(sp.Image.ID)
 		l.HealthBar = uint8(max(0, min(255, sp.HealthBarSize)))
 	}
+	switch u.UnitType.ID {
+	case bwgame.UnitTypesResourceMineralField, bwgame.UnitTypesResourceMineralFieldType2, bwgame.UnitTypesResourceMineralFieldType3:
+		l.Resource, l.NoHP, l.NoKills = ResourceMinerals, true, true
+	case bwgame.UnitTypesResourceVespeneGeyser:
+		l.Resource, l.NoHP, l.NoKills = ResourceGas, true, true
+	case bwgame.UnitTypesTerranRefinery, bwgame.UnitTypesZergExtractor, bwgame.UnitTypesProtossAssimilator:
+		l.Resource = ResourceGas
+	}
+	if !l.NoKills && cannotKill(u.UnitType) {
+		l.NoKills = true
+	}
 	limits[t] = l
 	return t
+}
+
+// cannotKill is a unit with no weapon and no spells, which the game shows no kill count for: an Overlord, a
+// transport, an Observer, an Egg. A Carrier or a Reaver kills through what it launches.
+func cannotKill(ut *bwgame.UnitTypeT) bool {
+	if ut.GroundWeapon.ID != bwgame.WeaponTypesNone || ut.AirWeapon.ID != bwgame.WeaponTypesNone || ut.Flags&bwgame.UnitTypeTFlagHasEnergy != 0 {
+		return false
+	}
+	switch ut.ID {
+	case bwgame.UnitTypesProtossCarrier, bwgame.UnitTypesProtossReaver, bwgame.UnitTypesTerranBunker:
+		return false
+	}
+	return true
+}
+
+// workOf is what u's panel shows it busy with, if anything.
+func workOf(u *bwgame.Unit, unit uint16) (UnitWork, bool) {
+	w := UnitWork{Unit: unit, Queue: [WorkQueue]uint16{NoWork, NoWork, NoWork, NoWork}}
+	switch u.UnitType.ID {
+	case bwgame.UnitTypesResourceMineralField, bwgame.UnitTypesResourceMineralFieldType2, bwgame.UnitTypesResourceMineralFieldType3, bwgame.UnitTypesResourceVespeneGeyser,
+		bwgame.UnitTypesTerranRefinery, bwgame.UnitTypesZergExtractor, bwgame.UnitTypesProtossAssimilator:
+		if u.StatusFlags&bwgame.UnitStatusFlagCompleted != 0 {
+			w.Kind, w.Done = WorkResources, clampU16(u.Building.Resource.ResourceCount)
+			return w, true
+		}
+	}
+	if p := progress(u); p != ProgressDone {
+		w.Kind, w.What, w.Done = WorkBuild, uint16(u.UnitType.ID), permille(int32(p), 254)
+		if !u.BuildQueue.Empty() && u.BuildQueue.Front() != nil && (u.OrderType != nil && (u.OrderType.ID == bwgame.OrdersIncompleteMorphing || u.OrderType.ID == bwgame.OrdersZergUnitMorph)) {
+			w.What = uint16(u.BuildQueue.Front().ID)
+		}
+		return w, true
+	}
+	if r := u.Building.ResearchingType; r != nil {
+		w.Kind, w.What, w.Done = WorkResearch, uint16(r.ID), permille(r.ResearchTime-u.Building.UpgradeResearchTime, r.ResearchTime)
+		return w, true
+	}
+	if g := u.Building.UpgradingType; g != nil {
+		total := g.TimeCostBase + g.TimeCostFactor*max(0, u.Building.UpgradingLevel-1)
+		w.Kind, w.What, w.Level, w.Done = WorkUpgrade, uint16(g.ID), uint8(max(0, min(255, u.Building.UpgradingLevel))), permille(total-u.Building.UpgradeResearchTime, total)
+		return w, true
+	}
+	if u.BuildQueue.Empty() || u.BuildQueue.Front() == nil {
+		return w, false
+	}
+	w.Kind, w.What = WorkTrain, uint16(u.BuildQueue.Front().ID)
+	if b := u.CurrentBuildUnit; b != nil && b.UnitType != nil && b.UnitType.BuildTime > 0 {
+		w.Done = permille(b.UnitType.BuildTime-b.RemainingBuildTime, b.UnitType.BuildTime)
+	}
+	for i := 1; i < u.BuildQueue.Size() && i <= WorkQueue; i++ {
+		if q := u.BuildQueue.At(i); q != nil {
+			w.Queue[i-1] = uint16(q.ID)
+		}
+	}
+	return w, true
+}
+
+func permille(done, total int32) uint16 {
+	if total <= 0 {
+		return 0
+	}
+	return uint16(max(0, min(1000, int64(done)*1000/int64(total))))
 }
 
 func hitPoints(u *bwgame.Unit) uint16 { return clampU16((u.Hp.RawValue + 255) >> 8) }
