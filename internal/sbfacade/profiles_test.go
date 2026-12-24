@@ -27,8 +27,19 @@ const profileSample = `{
   {"id":"01a1da1c-0000-7801-827d-b56d61fe89e8","startTime":1794660000000,"mapId":"unknown","config":{"teams":[[{"id":17185,"race":"p","isComputer":false},{"id":0,"race":"z","isComputer":true}]],"gameSource":"LOBBY","gameSourceExtra":null},"gameLength":null,"results":null,"canceledAt":1794661395994}],
  "maps":[{"id":"m1","hash":"a5","name":"Fighting Spirit 1.4"},{"id":"m2","name":"Backrooms 1.1"}],
  "users":[{"id":14596,"name":"A"},{"id":14009,"name":"B"},{"id":17292,"name":"C"},{"id":18606,"name":"D"}],
- "replays":[]},
+ "replays":[{"gameId":"01a1e176-07ff-7825-b3df-0de400d512f4","id":"r1","url":"https://cdn.shieldbattery.net/replays/r1.rep","hash":"ab"}]},
 "seasons":[{"id":11,"name":"2026 - Season 2"}]}`
+
+func TestProfileWithoutReplayListLeavesReplaysUnknown(t *testing.T) {
+	p, err := fetchProfileFrom(context.Background(), serve(t, http.StatusOK,
+		`{"user":{"id":1,"name":"x"},"matchHistory":{"games":[{"id":"g","config":{"teams":[[{"id":1,"race":"z"}]]}}]}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.RecentGames) != 1 || p.RecentGames[0].NoReplay {
+		t.Fatalf("games %+v, want the replay left unknown", p.RecentGames)
+	}
+}
 
 func TestFetchProfile(t *testing.T) {
 	p, err := fetchProfileFrom(context.Background(), serve(t, http.StatusOK, profileSample))
@@ -76,6 +87,10 @@ func TestFetchProfile(t *testing.T) {
 	unsettled := p.RecentGames[1]
 	if unsettled.GameLength != 0 || unsettled.MapName != "Backrooms 1.1" || unsettled.Players[1] != (RecentPlayer{UserID: 18606, Name: "D", Race: "r"}) {
 		t.Fatalf("unsettled %+v", unsettled)
+	}
+
+	if settled.NoReplay || !unsettled.NoReplay {
+		t.Fatalf("NoReplay settled=%v unsettled=%v, want only the game missing from replays flagged", settled.NoReplay, unsettled.NoReplay)
 	}
 
 	canceled := p.RecentGames[2]

@@ -16,8 +16,10 @@ func TestValidSeeReplayDestName(t *testing.T) {
 }
 
 func TestValidPlaceReplayDestName(t *testing.T) {
-	if !validPlaceReplayDestName("bgh-complete.rep") {
-		t.Error("valid name rejected")
+	for _, name := range []string{"bgh-complete.rep", "ShieldBatteryReplays/SB-1v1-Marigold_0.86-1796820878.rep"} {
+		if !validPlaceReplayDestName(name) {
+			t.Errorf("%q rejected", name)
+		}
 	}
 	for _, name := range []string{
 		"",
@@ -27,6 +29,15 @@ func TestValidPlaceReplayDestName(t *testing.T) {
 		`sub\bgh-complete.rep`,
 		"..-complete.rep",
 		"../bgh-complete.rep",
+		"ShieldBatteryReplays/",
+		"ShieldBatteryReplays/.rep",
+		"ShieldBatteryReplays/a.exe",
+		"ShieldBatteryReplays/sub/a.rep",
+		`ShieldBatteryReplays/sub\a.rep`,
+		"ShieldBatteryReplays/../a.rep",
+		"ShieldBatteryReplays/a..rep",
+		`ShieldBatteryReplays\a.rep`,
+		"Other/a.rep",
 	} {
 		if validPlaceReplayDestName(name) {
 			t.Errorf("%q accepted", name)

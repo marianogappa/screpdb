@@ -23,6 +23,7 @@ import EngineSnapshotMap from './components/EngineSnapshotMap';
 import GameMap from './components/GameMap';
 import GamingSessionPanel from './components/GamingSessionPanel';
 import NoValue from './components/NoValue';
+import SBDownloadButton from './components/SBDownloadButton';
 import { StarButton, StarNoteInput } from './components/GameStar';
 import SummaryClip from './components/SummaryClip';
 import EventTimeline from './components/EventTimeline';
@@ -1379,6 +1380,10 @@ const mergeServerRecentGames = (bnetGames, sbGames) => [
   ...(sbGames || []).map((g) => ({
     key: `sb:${g.id}`,
     server: 'sb',
+    id: g.id,
+    replay_id: g.replay_id,
+    download_error: g.download_error,
+    no_replay: !!g.no_replay,
     url: g.url,
     race: g.race,
     playedAt: g.played_at,
@@ -7967,7 +7972,12 @@ function App() {
                           const recentGames = mergeServerRecentGames(bnetHasAnswer ? bnetRecent : [], sbRecent);
                           const showServer = new Set(recentGames.map((g) => g.server)).size > 1;
                           const showApm = recentGames.some((g) => g.apm);
-                          const rowClass = `workflow-bnet-game-row${showServer ? ' wbg-with-server' : ''}`;
+                          const showDownload = recentGames.some((g) => g.server === 'sb');
+                          const rowClass = 'workflow-bnet-game-row';
+                          const rowStyle = {
+                            gridTemplateColumns: ['26px', '110px', showServer ? '110px' : null, 'minmax(140px, 230px)', '64px', '44px', '34px',
+                              showApm ? '44px' : null, 'minmax(0, 1fr)', showDownload ? '150px' : null].filter(Boolean).join(' '),
+                          };
                           return (
                           <div className="wps-section">
                             <div className="workflow-card-title wps-section-title"><span>{t('player.bnet.recentGames')}</span></div>
@@ -7975,7 +7985,7 @@ function App() {
                               <div className="chart-empty">{!bnetHasAnswer && !mainPlayer?.sb_profile ? bnetAbsenceMessage : t('player.bnet.noRecentGames')}</div>
                             ) : (
                               <div className="workflow-bnet-games">
-                                <div className={`${rowClass} wbg-head`}>
+                                <div className={`${rowClass} wbg-head`} style={rowStyle}>
                                   <span className="wbg-race" />
                                   <span className="wbg-when">{t('player.bnet.table.when')}</span>
                                   {showServer ? <span className="wbg-server">{t('player.bnet.table.server')}</span> : null}
@@ -7983,8 +7993,9 @@ function App() {
                                   <span className="wbg-type">{t('player.lastGames.type')}</span>
                                   <span className="wbg-length">{t('common.time')}</span>
                                   <span className="wbg-result">{t('common.winLoss')}</span>
-                                  <span className="wbg-apm">{showApm ? 'APM' : ''}</span>
+                                  {showApm ? <span className="wbg-apm">APM</span> : null}
                                   <span className="wbg-opp">{t('player.bnet.table.opponent')}</span>
+                                  {showDownload ? <span className="wbg-dl" /> : null}
                                 </div>
                                 {recentGames.map((g) => {
                                   const raceIcon = getWorkerIconForRace(g.race);
@@ -7997,7 +8008,7 @@ function App() {
                                     : result === 'loss' ? t('player.result.loss')
                                     : t('player.result.undetermined');
                                   return (
-                                    <div key={g.key} className={rowClass} {...externalGameRowProps(g.url)}>
+                                    <div key={g.key} className={rowClass} style={rowStyle} {...externalGameRowProps(g.url)}>
                                       <span className="wbg-race">{raceIcon ? <img src={raceIcon} alt={raceLabel(g.race)} title={raceLabel(g.race)} /> : null}</span>
                                       <span className="wbg-when" title={g.playedAt}>{formatRelativeReplayDate(g.playedAt)}</span>
                                       {showServer ? <span className="wbg-server">{t(g.server === 'sb' ? 'player.sb.title' : 'player.bnet.title')}</span> : null}
@@ -8010,7 +8021,7 @@ function App() {
                                       </span>
                                       <span className="wbg-length">{g.durationSeconds ? formatDuration(g.durationSeconds) : ''}</span>
                                       <span className="wbg-result" title={resultTitle}>{resultEmoji}</span>
-                                      <span className="wbg-apm">{g.apm || ''}</span>
+                                      {showApm ? <span className="wbg-apm">{g.apm || ''}</span> : null}
                                       <span className="wbg-opp">
                                         {g.opponents.map((o, i) => (
                                           <span key={`${o.playerKey || o.name}-${i}`}>
@@ -8022,6 +8033,11 @@ function App() {
                                           </span>
                                         ))}
                                       </span>
+                                      {showDownload ? (
+                                        <span className="wbg-dl">
+                                          {g.server === 'sb' ? <SBDownloadButton game={g} onOpen={(replayId) => openMainGame(replayId)} /> : null}
+                                        </span>
+                                      ) : null}
                                     </div>
                                   );
                                 })}

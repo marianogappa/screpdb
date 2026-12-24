@@ -126,8 +126,9 @@ func BrokerSeeReplay(appDataDir, source, replayFolder, destName string) (string,
 }
 
 // BrokerPlaceReplay (worker side) asks the launcher to copy a downloaded
-// complete replay (source, inside app-data) into the user's replay folder as
-// destName ("<stem>-complete.rep"). Returns the destination path on success.
+// replay (source, inside app-data) into the user's replay folder as destName:
+// "<stem>-complete.rep", or "ShieldBatteryReplays/<name>.rep" for a
+// ShieldBattery download. Returns the destination path on success.
 func BrokerPlaceReplay(appDataDir, source, replayFolder, destName string) (string, error) {
 	resp, err := brokerRoundtrip(appDataDir, brokerRequest{
 		Kind:         kindPlaceReplay,
@@ -266,13 +267,17 @@ func handlePlaceRequest(req brokerRequest) brokerResponse {
 		return resp
 	}
 	// A compromised worker may only ever create "<stem>-complete.rep" files
-	// directly inside the replay folder, and never overwrite one.
+	// directly inside the replay folder or ShieldBattery downloads inside their
+	// own folder, and never overwrite one.
 	if !validPlaceReplayDestName(req.DestName) {
 		return brokerResponse{Error: "invalid place-replay destination name"}
 	}
-	dest := filepath.Join(replayFolder, req.DestName)
+	dest := filepath.Join(replayFolder, filepath.FromSlash(req.DestName))
 	if _, err := os.Stat(dest); err == nil {
 		return brokerResponse{Error: "destination already exists"}
+	}
+	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+		return brokerResponse{Error: "create dest dir: " + err.Error()}
 	}
 	return copyBrokerFile(req.Source, dest)
 }

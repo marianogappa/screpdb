@@ -293,18 +293,18 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 
 <!-- IO-AUDIT:START -->
 ```
-2026-12-23  OK. The short cut review queue and review panel layout stay out of the shipped app; review tooling only. No new I/O paths.
+2026-12-24  OK. ShieldBattery downloads: the profile response already fetched now also says which games have a replay, and too short games are refused before any replay download; no new request, file or write path.
 ```
 
 <details>
 <summary>Older I/O safety audit entries (click to expand, five most recent)</summary>
 
 ```
-2026-12-23  OK. A drop along an earlier elevator route is told as an elevator; event combining only. No new I/O paths.
-2026-12-23  OK. Clip overlays become one play total with game icons (existing game asset endpoint), short cut last looks hold the camera, and the clip loading spinner moves to the centre. No new I/O paths.
-2026-12-23  OK. The plays review panel moves to a column at the right edge; styles only. No new I/O paths.
-2026-12-23  OK. Clip deaths carry the killer unit type (CLIP_VERSION 15) for mine blast totals; short cut round 4 rules and a small Zergling runby gate. Clip bytes are built in memory as before. No new I/O paths.
-2026-12-23  OK. Short cut round 3 (focus-bound kills, burst endings, final death toll look) and a play total badge in the viewer and exports; computed from clips already loaded. No new I/O paths.
+2026-12-23  OK. The short cut review queue and review panel layout stay out of the shipped app; review tooling only. No new I/O paths.
+2026-12-23  OK. ShieldBattery download fixes: Open now follows the filtered library view, the button style matches the app and the ShieldBattery download cooldown is 30s; the status check reads the in memory library only, no new I/O.
+2026-12-23  OK. ShieldBattery replay download from a pro profile: one game record and one replay GET through sbfacade (shared pacer, cdn host allowlist, sha256 and magic check) behind a process wide 10s cooldown; the file is written only via placeInReplayFolder (iofacade, or on Windows the existing place-replay broker, whose validator now also admits exactly ShieldBatteryReplays/<safe name>.rep, never overwriting); no new write path.
+2026-12-22  OK. Highlight detectors only: chained recalls, many Irradiates at once, Reaver drop and cloak and Muta faceoff fixes read the engine digest already in memory; no new I/O.
+2026-12-22  OK. Highlight clip camera and timing, round 2: per kind clip windows and framing in the frontend, the recall, Eraser and Broodlings camera subjects, the Mutalisk flock lead and a building rush's clip span (to its last kill) are read from the engine digest already in memory; the Eraser records its irradiated Vessels as members. No new reads, writes, paths or network calls.
 ```
 
 </details>

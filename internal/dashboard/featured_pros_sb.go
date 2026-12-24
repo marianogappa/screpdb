@@ -117,6 +117,7 @@ func (d *Dashboard) sbAccountsDetail(ids []uint32, now time.Time) *sbProfileDeta
 		detail.LastPlayedAt = newest.UTC().Format(time.RFC3339)
 	}
 	d.markLocalSBPlayers(d.ctx, detail)
+	d.annotateSBDownloads(detail.RecentGames)
 	return detail
 }
 

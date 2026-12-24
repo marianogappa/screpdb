@@ -19,3 +19,8 @@ func InStarCraftReplays(dir string) bool {
 	}
 	return false
 }
+
+// SBDownloadsDirName is the folder inside the user's replay directory where
+// replays downloaded from ShieldBattery land. Unlike the watch folder it is
+// part of the corpus: the point of a download is to analyse the game.
+const SBDownloadsDirName = "ShieldBatteryReplays"

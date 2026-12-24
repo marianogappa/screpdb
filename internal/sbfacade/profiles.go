@@ -50,6 +50,9 @@ type RecentGame struct {
 	MatchmakingType string
 	Canceled        bool
 	Players         []RecentPlayer
+	// NoReplay says the profile listed the replays ShieldBattery keeps and this game was not among
+	// them. False when unknown, so games cached before the profile was read this way stay offered.
+	NoReplay bool
 }
 
 // Profile is a player's public ShieldBattery profile.
@@ -113,7 +116,10 @@ type profileResponse struct {
 			ID   string `json:"id"`
 			Name string `json:"name"`
 		} `json:"maps"`
-		Users []userInfo `json:"users"`
+		Users   []userInfo `json:"users"`
+		Replays *[]struct {
+			GameID string `json:"gameId"`
+		} `json:"replays"`
 	} `json:"matchHistory"`
 }
 
@@ -169,11 +175,19 @@ func parseProfile(body []byte) (*Profile, error) {
 		names[u.ID] = u.Name
 	}
 	names[resp.User.ID] = resp.User.Name
+	var kept map[string]bool
+	if resp.MatchHistory.Replays != nil {
+		kept = make(map[string]bool, len(*resp.MatchHistory.Replays))
+		for _, r := range *resp.MatchHistory.Replays {
+			kept[r.GameID] = true
+		}
+	}
 	for _, g := range resp.MatchHistory.Games {
 		game, err := recentGame(g, mapNames, names)
 		if err != nil {
 			return nil, err
 		}
+		game.NoReplay = kept != nil && !kept[g.ID]
 		profile.RecentGames = append(profile.RecentGames, game)
 	}
 	return profile, nil

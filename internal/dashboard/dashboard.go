@@ -94,7 +94,9 @@ type Dashboard struct {
 	youSetMu    sync.Mutex
 	// sbProfiles serves ShieldBattery players' profiles; nil without a library.
 	sbProfiles *sbProfiles
-	presence   atomic.Pointer[serverPresence]
+	// sbDownloads downloads replays from ShieldBattery; nil without a library.
+	sbDownloads *sbDownloader
+	presence    atomic.Pointer[serverPresence]
 	// featuredExcl caches which built-in progamer profiles are the user (see
 	// excludedProIDs); refreshed after featuredExclusionTTL.
 	featuredExclMu sync.Mutex
@@ -152,6 +154,7 @@ func New(ctx context.Context, opts Options) (*Dashboard, error) {
 	}
 	dashboard.library = runtime
 	dashboard.sbProfiles = newSBProfiles(runtime.root)
+	dashboard.sbDownloads = newSBDownloader()
 	dashboard.dbStore = runtime.store
 	dashboard.sampleSetAutoLoaded.Store(runtime.sampleSetAutoLoaded.Load())
 	dashboard.refreshYouKeysBestEffort(ctx)
@@ -307,6 +310,8 @@ func (d *Dashboard) setupRouter() *mux.Router {
 	r.HandleFunc("/api/custom/games/{replayID}/moment", d.handlerEngineMoment).Methods(http.MethodGet)
 	r.HandleFunc("/api/custom/games/{replayID}/where", d.handlerEngineWhere).Methods(http.MethodGet)
 	r.HandleFunc("/api/custom/games/{replayID}/clip", d.handlerGameClip).Methods(http.MethodGet)
+	r.HandleFunc("/api/custom/sb/games/{gameID}/download", d.handlerSBDownloadStatus).Methods(http.MethodGet)
+	r.HandleFunc("/api/custom/sb/games/{gameID}/download", d.handlerSBDownload).Methods(http.MethodPost)
 	r.HandleFunc("/api/custom/autocam-notes", d.handlerAutoCamNote).Methods(http.MethodPost)
 	r.HandleFunc("/api/custom/plays/review", d.handlerPlaysReview).Methods(http.MethodGet)
 	r.HandleFunc("/api/custom/plays/review", d.handlerPlaysReviewVerdict).Methods(http.MethodPost)

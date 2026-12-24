@@ -143,9 +143,12 @@ type gameResponse struct {
 	Replay *replayRecord `json:"replay"`
 }
 
+// ValidGameID reports whether gameID is shaped like a ShieldBattery game id.
+func ValidGameID(gameID string) bool { return gameIDPattern.MatchString(gameID) }
+
 // FetchGame fetches one game's record.
 func FetchGame(ctx context.Context, gameID string) (*Game, error) {
-	if !gameIDPattern.MatchString(gameID) {
+	if !ValidGameID(gameID) {
 		return nil, fmt.Errorf("%w: %q", ErrBadGameID, gameID)
 	}
 	if err := thePacer.wait(ctx); err != nil {
