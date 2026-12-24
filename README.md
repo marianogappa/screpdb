@@ -293,18 +293,18 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 
 <!-- IO-AUDIT:START -->
 ```
-2026-12-23  OK. A drop along an earlier elevator route is told as an elevator; event combining only. No new I/O paths.
+2026-12-23  OK. The short cut review queue and review panel layout stay out of the shipped app; review tooling only. No new I/O paths.
 ```
 
 <details>
 <summary>Older I/O safety audit entries (click to expand, five most recent)</summary>
 
 ```
+2026-12-23  OK. A drop along an earlier elevator route is told as an elevator; event combining only. No new I/O paths.
 2026-12-23  OK. Clip overlays become one play total with game icons (existing game asset endpoint), short cut last looks hold the camera, and the clip loading spinner moves to the centre. No new I/O paths.
 2026-12-23  OK. The plays review panel moves to a column at the right edge; styles only. No new I/O paths.
 2026-12-23  OK. Clip deaths carry the killer unit type (CLIP_VERSION 15) for mine blast totals; short cut round 4 rules and a small Zergling runby gate. Clip bytes are built in memory as before. No new I/O paths.
 2026-12-23  OK. Short cut round 3 (focus-bound kills, burst endings, final death toll look) and a play total badge in the viewer and exports; computed from clips already loaded. No new I/O paths.
-2026-12-23  OK. Short cut round 2 rules (damage budget, town hall climax, chained recall, loaded transports, Maelstrom air victims) and review rounds; computed in the browser from clips already loaded. No new I/O paths.
 ```
 
 </details>

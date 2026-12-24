@@ -264,24 +264,3 @@ export function shortJump(plan, frame) {
 }
 
 const SHORT_REVIEW_EACH = 3;
-
-// shortReviewQueue picks plays to judge short cuts on: a few of each kind that has one, taking turns between
-// kinds so the queue stays varied, judged afresh. Each round (from 1) takes the next few of each kind.
-export function shortReviewQueue(plays, round = 1) {
-  const skip = (Math.max(1, round) - 1) * SHORT_REVIEW_EACH;
-  const seen = new Map();
-  const byKind = new Map();
-  for (const p of plays) {
-    const type = p.event?.type;
-    if (!cutsShort(type)) continue;
-    seen.set(type, (seen.get(type) || 0) + 1);
-    if (seen.get(type) <= skip) continue;
-    if (!byKind.has(type)) byKind.set(type, []);
-    if (byKind.get(type).length < SHORT_REVIEW_EACH) byKind.get(type).push({ ...p, key: `short${round > 1 ? round : ''}:${p.key}`, verdict: undefined, note: undefined });
-  }
-  const out = [];
-  for (let i = 0; i < SHORT_REVIEW_EACH; i += 1) {
-    for (const list of byKind.values()) if (list[i]) out.push(list[i]);
-  }
-  return out;
-}

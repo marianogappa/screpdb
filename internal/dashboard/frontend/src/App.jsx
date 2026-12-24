@@ -34,7 +34,6 @@ import HighlightVideo from './components/HighlightVideo';
 import PlaysReview from './components/PlaysReview';
 import { clipSource, highlightSources, useHighlights } from './lib/highlights';
 import { eventHighlightKey, musicFor, reelTrack } from './lib/reel';
-import { shortReviewQueue } from './lib/clipShorten';
 import { clipWindow, secondAt } from './lib/hdClip';
 import { unlockAudio } from './lib/hdSound';
 import { createViewerMusic } from './lib/viewerMusic';
@@ -6071,10 +6070,8 @@ function App() {
   };
   const startPlaysReview = (order) => {
     setPlaysReview({ order, loading: true, queue: [], index: 0 });
-    if (order === 'short') setMainShort(true);
-    api.getPlaysReview({ order: order === 'short' ? 'kinds' : order })
-      .then((all) => {
-        const queue = order === 'short' ? shortReviewQueue(all, Number(new URLSearchParams(window.location.search).get('round')) || 1) : all;
+    api.getPlaysReview({ order })
+      .then((queue) => {
         const after = queue.findLastIndex((q) => q.verdict) + 1;
         const index = after < queue.length ? after : Math.max(0, queue.findIndex((q) => !q.verdict));
         setPlaysReview({ order, queue, index });
@@ -6083,22 +6080,11 @@ function App() {
   };
   useEffect(() => {
     const order = new URLSearchParams(window.location.search).get('review');
-    if (['top', 'random', 'kinds', 'short'].includes(order)) startPlaysReview(order);
+    if (['top', 'random', 'kinds'].includes(order)) startPlaysReview(order);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const reviewItem = playsReview?.queue[playsReview.index];
   useEffect(() => {
-    if (!reviewItem) return undefined;
-    openMainGame(reviewItem.game.replay_id, { initialEvent: reviewItem.event });
-    // The game page renders after its data loads; the reviewer wants the screen in view, not the page top.
-    const until = Date.now() + 5000;
-    let timer = 0;
-    const reveal = () => {
-      const screen = document.querySelector('.workflow-events-layout');
-      if (screen) screen.scrollIntoView({ block: 'start' });
-      else if (Date.now() < until) timer = window.setTimeout(reveal, 100);
-    };
-    timer = window.setTimeout(reveal, 100);
-    return () => window.clearTimeout(timer);
+    if (reviewItem) openMainGame(reviewItem.game.replay_id, { initialEvent: reviewItem.event });
   }, [reviewItem?.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const judgePlay = (item, judged) => {
     api.savePlayReview({

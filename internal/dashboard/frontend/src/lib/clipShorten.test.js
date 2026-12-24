@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FRAME_MS } from './hdClip.js';
-import { DIP_IN, heldView, shortJump, shortPlace, shortPlan, shortReviewQueue, shortSecond } from './clipShorten.js';
+import { DIP_IN, heldView, shortJump, shortPlace, shortPlan, shortSecond, cutsShort } from './clipShorten.js';
 
 const at = (s) => Math.round((s * 1000) / FRAME_MS);
 const clipOf = (seconds, deaths) => ({ from: at(1000), frames: new Array(at(seconds)).fill([]), slots: new Map([[7, 2], [8, 1]]), deaths });
@@ -53,12 +53,10 @@ test('a drop opens on its Shuttle crossing into the base, not on the flight ther
   assert.equal(plan.segments[0][0], at(20) - at(0.5));
 });
 
-test('the short review takes turns between kinds that have a cut', () => {
-  const play = (type, n) => ({ key: `${type}${n}`, event: { type }, verdict: 'great' });
-  const queue = shortReviewQueue([play('reaver_drop', 1), play('reaver_drop', 2), play('elevator', 1), play('maelstrom', 1)]);
-  assert.deepEqual(queue.map((q) => q.key), ['short:reaver_drop1', 'short:maelstrom1', 'short:reaver_drop2']);
-  assert.equal(queue[0].verdict, undefined);
-  assert.deepEqual(shortReviewQueue([play('reaver_drop', 1), play('reaver_drop', 2), play('reaver_drop', 3), play('reaver_drop', 4)], 2).map((q) => q.key), ['short2:reaver_drop4']);
+test('only the kinds with a cut are cut short', () => {
+  assert.equal(cutsShort('reaver_drop'), true);
+  assert.equal(cutsShort('maelstrom'), true);
+  assert.equal(cutsShort('elevator'), false);
 });
 
 test('a recall keeps a few seconds after each recall, the second one included', () => {

@@ -9519,11 +9519,9 @@ button.skill-compare-marker:hover { color: #fff; }
 
 /* Highlight ranking review */
 .plays-review-start { display: flex; gap: 6px; margin-left: auto; margin-right: 8px; }
-.plays-review { position: fixed; right: 10px; top: 50%; transform: translateY(-50%); z-index: 900; width: 230px; max-height: calc(100vh - 20px); overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 10px; border-radius: 10px; background: rgba(14, 17, 25, 0.96); border: 1px solid rgba(255,255,255,0.14); box-shadow: 0 10px 32px rgba(0,0,0,0.5); color: #fff; font-size: 13px; }
+.plays-review { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 900; width: min(1100px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 10px; background: rgba(14, 17, 25, 0.96); border: 1px solid rgba(255,255,255,0.14); box-shadow: 0 10px 32px rgba(0,0,0,0.5); color: #fff; font-size: 13px; }
 .plays-review--note { flex-direction: row; align-items: center; justify-content: space-between; width: auto; }
-.plays-review-head, .plays-review-row { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
-.plays-review-row { flex-direction: column; align-items: stretch; }
-.plays-review .plays-review-facts { flex-direction: column; flex-basis: 100%; order: 1; }
+.plays-review-head, .plays-review-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .plays-review-pos { font-variant-numeric: tabular-nums; font-weight: 600; }
 .plays-review-step, .plays-review-close { width: 26px; height: 26px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.18); background: transparent; color: #fff; cursor: pointer; padding: 0; font-size: 15px; line-height: 1; }
 .plays-review-step:disabled { opacity: 0.3; cursor: default; }
@@ -9538,7 +9536,7 @@ button.skill-compare-marker:hover { color: #fff; }
 .plays-review-verdict--not_a_highlight { border-color: rgba(248,113,113,0.45); }
 .plays-review-camera.is-on { background: rgba(251,191,36,0.2); border-color: rgba(251,191,36,0.7); }
 .plays-review-note { flex: 1; min-width: 120px; padding: 6px 9px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.18); background: rgba(0,0,0,0.3); color: #fff; font-size: 13px; }
-.app--reviewing { padding-right: 250px; }
+.app--reviewing { padding-bottom: 120px; }
 
 /* The bottom of the Replay Viewer's right column, level with the bottom of the event strip: the minimap, and
    beside it the picked unit over the playback controls. */
@@ -9723,4 +9721,3 @@ button.skill-compare-marker:hover { color: #fff; }
 .viewer-unit-cargo-bar--mid > span { background: #eab308; }
 .viewer-unit-cargo-bar--low > span { background: #ef4444; }
 .viewer-unit-cargo-bar--shields > span { background: #60a5fa; }
-.plays-review-row .plays-review-note { flex: none; min-width: 0; }
