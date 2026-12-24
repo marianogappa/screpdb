@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LOOK, OBSERVER, DOUBLE_TAP, MIN_DWELL, PLAYER_DWELL, createAutoCam, engagements, fightSeconds, glide, observerShots, povJumps } from './autoCam.js';
+import { LOOK, OBSERVER, DOUBLE_TAP, MIN_DWELL, PLAYER_DWELL, attackLooks, createAutoCam, engagements, fightSeconds, glide, observerShots, povJumps, scrollTrack } from './autoCam.js';
 
 const look = (frame, kind, x, y, extra = {}) => ({ frame, owner: 1, kind, group: 0, x, y, sx: -1, sy: -1, ...extra });
 
@@ -58,7 +58,7 @@ test('the Observer goes to a fight, stays at least MIN_DWELL, and shows players 
   const count = 24 * 20;
   const heat = [];
   for (let s = 4; s < 8; s += 1) heat.push(heatAt(s, 2000, 2000, 600));
-  heat.push(heatAt(9, 300, 300, 2000));
+  heat.push(heatAt(9, 300, 300, 300));
   const fights = engagements(fightSeconds(heat, [], count));
   const povs = new Map([[1, still(100, 100, count)], [2, still(3800, 3800, count)]]);
   const { shots } = observerShots({ count, fights, povs, players: [1, 2] });
@@ -87,4 +87,38 @@ test('createAutoCam follows a player across stretches and restarts after a jump'
   const o = obs.centres(clip(0, [look(0, LOOK.SELECT, 700, 700)]));
   assert.equal(o[10].x, 700);
   assert.equal(obs.shotAt(10).kind, 'player');
+});
+
+test('scrollTrack scrolls ahead of a near move and cuts just before a far one', () => {
+  const track = scrollTrack([{ frame: 0, x: 0, y: 0, w: 800 }, { frame: 60, x: 640, y: 0, w: 800 }, { frame: 100, x: 9000, y: 0, w: 800 }], 120, null);
+  assert.equal(track[45].x, 0, 'it waits until scrolling there takes the time left');
+  assert.ok(track[55].x > 0 && track[55].x < 640, 'and is on its way before the command');
+  assert.equal(track[60].x, 640, 'arriving as the command lands');
+  assert.equal(track[93].x, 640);
+  assert.equal(track[95].x, 9000, 'a far move cuts a moment early');
+});
+
+test('attackLooks watches a quiet player\'s fight from their side', () => {
+  const dots = new Uint8Array([10, 10, 1, 1, 0, 20, 10, 1, 1, 1]);
+  const tracks = [{ frame: 0, dots }];
+  const fight = { x: 480, y: 336, r: 64, score: 100 };
+  const fightsPerSecond = [[], [], [fight]];
+  const looks = attackLooks({ looks: [{ owner: 0, frame: 0 }], slot: 0, fightsPerSecond, tracks, count: 200 });
+  assert.equal(looks.length, 1);
+  assert.equal(looks[0].frame, 48);
+  assert.equal(Math.round(looks[0].x), Math.round(336 + (656 - 336) * 0.35));
+  const busy = attackLooks({ looks: [{ owner: 0, frame: 40 }], slot: 0, fightsPerSecond, tracks, count: 200 });
+  assert.equal(busy.length, 0, 'a player still giving commands was looking where they gave them');
+});
+
+test('the Observer holds its shot while a fight stays inside it, and reframes once it spills out', () => {
+  const count = 24 * 16;
+  const heat = [];
+  for (let s = 2; s < 12; s += 1) heat.push(heatAt(s, s < 8 ? 2000 + s * 10 : 2450, 2000, 600));
+  const fights = engagements(fightSeconds(heat, [], count));
+  const povs = new Map([[1, still(100, 100, count)]]);
+  const { shots } = observerShots({ count, fights, povs, players: [1] });
+  const follows = shots.filter((x) => x.kind === 'fight' && x.follow);
+  assert.equal(follows.length, 1, 'one reframe when the fight moves away, none while it shuffles in place');
+  assert.ok(follows[0].frame >= 7.5 * 24, "not before the fight moves");
 });
