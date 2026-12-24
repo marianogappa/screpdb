@@ -2,7 +2,7 @@
 // button and the cooldown survive switching profiles. The server enforces the
 // cooldown too; this copy only drives the buttons.
 
-export const SB_DOWNLOAD_COOLDOWN_MS = 10000;
+export const SB_DOWNLOAD_COOLDOWN_MS = 30000;
 const INGEST_POLL_MS = 2000;
 const INGEST_POLL_LIMIT = 30;
 

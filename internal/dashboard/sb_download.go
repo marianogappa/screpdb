@@ -21,7 +21,7 @@ import (
 // sbDownloadCooldown spaces out the replays a user downloads from ShieldBattery. Downloads are
 // welcome there as long as nobody hammers their servers, so the gap holds for the whole process,
 // whichever page or client asks.
-const sbDownloadCooldown = 10 * time.Second
+const sbDownloadCooldown = 30 * time.Second
 
 const (
 	sbDownloadTimeout    = 90 * time.Second

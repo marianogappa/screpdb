@@ -293,7 +293,7 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 
 <!-- IO-AUDIT:START -->
 ```
-2026-12-23  OK. ShieldBattery download fixes: Open now follows the filtered library view and the button style matches the app; the status check reads the in memory library only, no new I/O.
+2026-12-23  OK. ShieldBattery download fixes: Open now follows the filtered library view, the button style matches the app and the ShieldBattery download cooldown is 30s; the status check reads the in memory library only, no new I/O.
 ```
 
 <details>
