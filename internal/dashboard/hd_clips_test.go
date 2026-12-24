@@ -64,21 +64,23 @@ func TestEncodeClip(t *testing.T) {
 
 func TestAppendUnitTracks(t *testing.T) {
 	c := &engine.Clip{
-		Limits: map[uint16]engine.TypeLimits{0: {HP: 40, Circle: 1, CircleY: 7, MainImage: 239, NoKills: true}},
+		Limits: map[uint16]engine.TypeLimits{0: {HP: 40, Circle: 1, CircleY: 7, MainImage: 239, NoKills: true, HealthBar: 19}},
 		Tracks: []engine.Track{{
 			Frame: 8,
 			Dots:  []engine.Dot{{TX: 3, TY: 4, W: 1, H: 1, Owner: 2}},
 			Stats: []engine.UnitStat{{Unit: 7, Type: 0, Owner: 2, HP: 33, Energy: 0, Kills: 5}},
+			Cargo: []engine.Cargo{{Transport: 7, Type: 0, HP: 20, Shields: 0}},
 			Fog:   []engine.FogTile{{Index: 258, Visible: 1, Explored: 3}},
 		}},
 	}
 	b := appendUnitTracks(nil, c)
 	name := "Marine"
-	want := []byte{1, 0, 0, 0, 40, 0, 0, 0, 1, 7, 239, 0, 1, byte(len(name))}
+	want := []byte{1, 0, 0, 0, 40, 0, 0, 0, 1, 7, 239, 0, 1, 19, byte(len(name))}
 	want = append(want, name...)
 	want = append(want, 1, 0, 0, 0, 8, 0, 1, 0, 1, 0, 3, 4, 1, 1, 2)
 	want = append(want, 7, 0, 0, 0, 2, 0, 33, 0, 0, 0, 0, 0, 0, 0, 5, 0)
 	want = append(want, 1, 0, 0, 0, 2, 1, 1, 3)
+	want = append(want, 1, 0, 7, 0, 0, 0, 20, 0, 0, 0)
 	if !bytes.Equal(b, want) {
 		t.Fatalf("got % x\nwant % x", b, want)
 	}

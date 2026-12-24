@@ -4,6 +4,8 @@ import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
 import { api } from '../api';
 import { fetchAnim, uploadAnim } from './hdArt';
 import { createRenderer, drawFrame, loadTerrain } from './hdRender';
+import { overlaySpec, tollAt, tollIcon } from './clipOverlay';
+import { heldView, shortPlace, shortPlan, shortSecond } from './clipShorten';
 import { FRAME_MS, cameraTrack, captureView, clipSubject, clipWindow, fetchClip, fightFocus, framedActions, lerpView, clipFraming } from './hdClip';
 import { MUSIC_DUCKED, MUSIC_LEVEL, SFX_LEVEL, loadSound, soundMix } from './hdSound';
 import { ASPECTS, CLOSEST, FPS, bitrate, clipPlace, layersAt, shapedView, titleAlpha } from './reel';
@@ -30,6 +32,19 @@ const sourceKey = (src) => `${src.replayId}:${src.event.type}:${src.event.second
 
 // loadClipData is what a clip needs that is the same at any size: its frames, sounds and camera. Kept for
 // the page's life, so the preview and the export, or a second export, do not fetch it again.
+// loadTollImage is the picture a play's total is counted with in exports, or null for the skull (also when
+// it fails to load: the total still shows).
+function loadTollImage(spec) {
+  const url = tollIcon(spec);
+  if (!url) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = url;
+  });
+}
+
 export function loadClipData(src) {
   const key = sourceKey(src);
   if (!clipData.has(key)) {
@@ -65,6 +80,8 @@ export function loadClipData(src) {
         creep: snapshot?.creep || null,
         cameras,
         narrowest,
+        plan: shortPlan(event, clip),
+        tollImage: await loadTollImage(overlaySpec(event)),
       };
     })());
     clipData.get(key).catch(() => clipData.delete(key));
@@ -125,12 +142,26 @@ export function createStage(width, height, { export: exporting = false } = {}) {
   };
 }
 
+// itemSeconds is how long an item's clip lasts in its cut, before its trims.
+export const itemSeconds = (item) => (item.short && item.data.plan ? item.data.plan.seconds : item.data.seconds);
+
+// itemPlace is where second local of an item's trimmed clip falls: the frame, how far along, and the black of
+// a short cut's join.
+export function itemPlace(item, local) {
+  if (item.short && item.data.plan) return shortPlace(item.data.plan, item.trimIn + local);
+  return { ...clipPlace(local, item.trimIn, item.data.frames, FRAME_MS), black: 0 };
+}
+
+// itemSecond is when a clip frame plays in an item's cut, before its trims, or null when the cut skips it.
+const itemSecond = (item, frame) => (item.short && item.data.plan ? shortSecond(item.data.plan, frame) : (frame * FRAME_MS) / 1000);
+
 const shapeOf = (stage) => (stage.height > stage.width ? 'portrait' : 'landscape');
 
 const cameraOf = (item, frame, along, titled, shape) => {
   const tracks = item.data.cameras[shape];
   const track = titled && item.title ? tracks.titled : tracks.plain;
-  return lerpView(track[frame], along > 0 ? track[frame + 1] : null, along);
+  const view = lerpView(track[frame], along > 0 ? track[frame + 1] : null, along);
+  return item.short ? heldView(item.data.plan, frame, view) : view;
 };
 
 function wrapLines(ctx, text, maxWidth) {
@@ -228,6 +259,61 @@ function drawWatermark(stage, left, right) {
   ctx.restore();
 }
 
+// The total flashes red this long after the play kills again, as the Replay Viewer's does.
+const BADGE_FLASH_FRAMES = 8;
+
+// drawBadges draws the play's total over a clip drawn at x.
+function drawBadges(stage, item, frame, alpha, x) {
+  const spec = overlaySpec(item.event);
+  if (!spec || alpha <= 0) return;
+  const { clip, tollImage } = item.data;
+  const toll = tollAt(clip, spec, frame);
+  if (toll) drawToll(stage, toll, tollAt(clip, spec, frame - BADGE_FLASH_FRAMES) < toll, alpha, x, tollImage);
+}
+
+// drawToll is the play's total in the bottom right corner, above the watermark.
+function drawToll(stage, toll, fresh, alpha, x, image) {
+  const { ctx, width, height } = stage;
+  const u = unitOf(stage);
+  const size = Math.round(32 * u);
+  const h = Math.round(size * 1.35);
+  const icon = size * 0.8;
+  const pad = size * 0.45;
+  ctx.save();
+  ctx.font = `700 ${size}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+  ctx.textBaseline = 'middle';
+  const text = String(toll);
+  const w = Math.round(pad * 2.4 + icon + ctx.measureText(text).width);
+  const bx = x + width - 30 * u - w;
+  const by = height - 70 * u - h;
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = fresh ? 'rgba(196, 58, 46, 0.95)' : 'rgba(12, 14, 20, 0.78)';
+  roundRect(ctx, bx, by, w, h, h / 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+  ctx.lineWidth = Math.max(1, u);
+  ctx.stroke();
+  if (image) ctx.drawImage(image, bx + pad, by + (h - icon) / 2, icon, icon);
+  else drawSkull(ctx, bx + pad + icon / 2, by + h / 2, icon);
+  ctx.fillStyle = '#f2efe9';
+  ctx.fillText(text, bx + pad * 1.6 + icon, by + h / 2 + u);
+  ctx.restore();
+}
+
+function drawSkull(ctx, cx, cy, s) {
+  const r = s * 0.36;
+  ctx.fillStyle = '#e8e6e3';
+  ctx.beginPath();
+  ctx.arc(cx, cy - s * 0.08, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillRect(cx - r * 0.62, cy, r * 1.24, s * 0.4);
+  ctx.fillStyle = '#0c0e14';
+  ctx.beginPath();
+  ctx.arc(cx - r * 0.42, cy - s * 0.06, r * 0.26, 0, Math.PI * 2);
+  ctx.arc(cx + r * 0.42, cy - s * 0.06, r * 0.26, 0, Math.PI * 2);
+  ctx.fill();
+}
+
 // drawReel draws second t of the video: each clip on screen as the transition has it, its title, then the
 // watermark.
 export function drawReel(stage, items, line, t, opts) {
@@ -239,8 +325,9 @@ export function drawReel(stage, items, line, t, opts) {
     const item = items[layer.index];
     const ground = item?.data && stage.ground(item.data);
     if (ground === undefined) continue;
-    const { frame, along } = clipPlace(layer.local, item.trimIn, item.data.frames, FRAME_MS);
-    drawFrame(stage.renderer, item.data.clip, frame, along, cameraOf(item, frame, along, opts.titles, shape), stage.art, ground);
+    const { frame, along, black } = itemPlace(item, layer.local);
+    const camera = cameraOf(item, frame, along, opts.titles, shape);
+    drawFrame(stage.renderer, item.data.clip, frame, along, camera, stage.art, ground);
     ctx.save();
     ctx.globalAlpha = layer.alpha;
     const x = layer.dx * width;
@@ -251,6 +338,11 @@ export function drawReel(stage, items, line, t, opts) {
     }
     ctx.drawImage(glCanvas, x, 0);
     ctx.restore();
+    if (opts.overlays) drawBadges(stage, item, frame, layer.alpha * (1 - layer.black), x);
+    if (black > 0) {
+      ctx.fillStyle = `rgba(0, 0, 0, ${Math.min(1, black * layer.alpha)})`;
+      ctx.fillRect(x, 0, width, height);
+    }
     if (opts.titles) drawTitle(stage, item.title, layer.alpha * titleAlpha(layer.local, line.durations[layer.index]) * (1 - layer.black));
     if (layer.black > 0) {
       ctx.fillStyle = `rgba(0, 0, 0, ${Math.min(1, layer.black)})`;
@@ -369,7 +461,9 @@ async function gatherSounds(items, line) {
   const plays = [];
   items.forEach((item, index) => {
     for (const s of item.data.clip.sounds || []) {
-      const local = (s.frame * FRAME_MS) / 1000 - item.trimIn;
+      const second = itemSecond(item, s.frame);
+      if (second == null) continue;
+      const local = second - item.trimIn;
       if (local < 0 || local >= line.durations[index]) continue;
       plays.push({ s, item, index, at: line.starts[index] + local });
     }

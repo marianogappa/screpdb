@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MODE, cameraTrack, forEachDot, parseUnitTracks, statOf, trackAt, captureView, clipSubject, clipWindow, drawMode, frameAt, isFightEvent, parseClip, clipFraming, framedActions, fightFocus, frameLinks, lerpView } from './hdClip.js';
+import { MODE, cameraTrack, cargoOf, forEachDot, parseUnitTracks, statOf, trackAt, captureView, clipSubject, clipWindow, drawMode, frameAt, isFightEvent, parseClip, clipFraming, framedActions, fightFocus, frameLinks, lerpView } from './hdClip.js';
 import { decodeDXT, parseAnim } from './hdArt.js';
 
 function clipBytes() {
@@ -225,9 +225,9 @@ test('clipWindow opens at the start second of an event with a lead up', () => {
   assert.equal(clipWindow(event).from, frameAt(298));
 });
 
-test('parseUnitTracks reads types, minimap dots and unit stats', () => {
+test('parseUnitTracks reads types, minimap dots, unit stats and cargo', () => {
   const name = 'Marine';
-  const b = new ArrayBuffer(2 + 12 + name.length + 4 + 6 + 5 + 16);
+  const b = new ArrayBuffer(2 + 13 + name.length + 4 + 6 + 5 + 16 + 4 + 2 + 16);
   const v = new DataView(b);
   let o = 0;
   v.setUint16(o, 1, true);
@@ -237,9 +237,10 @@ test('parseUnitTracks reads types, minimap dots and unit stats', () => {
   v.setUint8(o + 9, 7);
   v.setUint16(o + 10, 239, true);
   v.setUint8(o + 12, 1);
-  v.setUint8(o + 13, name.length);
-  name.split('').forEach((c, i) => v.setUint8(o + 14 + i, c.charCodeAt(0)));
-  o += 14 + name.length;
+  v.setUint8(o + 13, 19);
+  v.setUint8(o + 14, name.length);
+  name.split('').forEach((c, i) => v.setUint8(o + 15 + i, c.charCodeAt(0)));
+  o += 15 + name.length;
   v.setUint32(o, 1, true);
   v.setUint16(o + 4, 8, true);
   v.setUint16(o + 6, 1, true);
@@ -251,8 +252,11 @@ test('parseUnitTracks reads types, minimap dots and unit stats', () => {
   v.setUint8(o + 4, 2);
   v.setUint16(o + 6, 33, true);
   v.setUint16(o + 14, 5, true);
+  o += 16 + 4;
+  v.setUint16(o, 2, true);
+  [[7, 0, 20, 0], [7, 65, 40, 60]].forEach((row, i) => row.forEach((n, j) => v.setUint16(o + 2 + i * 8 + j * 2, n, true)));
   const got = parseUnitTracks(v, 0);
-  assert.deepEqual(got.unitTypes.get(0), { name: 'Marine', hp: 40, shields: 0, circle: 562, circleY: 7, mainImage: 239, noKills: true });
+  assert.deepEqual(got.unitTypes.get(0), { name: 'Marine', hp: 40, shields: 0, circle: 562, circleY: 7, mainImage: 239, noKills: true, healthBar: 19 });
   assert.equal(trackAt(got.tracks, 7), null);
   const track = trackAt(got.tracks, 20);
   const dots = [];
@@ -260,4 +264,6 @@ test('parseUnitTracks reads types, minimap dots and unit stats', () => {
   assert.deepEqual(dots, [[3, 4, 1, 1, 2]]);
   assert.deepEqual(statOf(track, 7), { unit: 7, type: 0, owner: 2, hp: 33, shields: 0, energy: 0, maxEnergy: 0, kills: 5 });
   assert.equal(statOf(track, 8), null);
+  assert.deepEqual(cargoOf(track, 7), [{ type: 0, hp: 20, shields: 0 }, { type: 65, hp: 40, shields: 60 }]);
+  assert.deepEqual(cargoOf(track, 8), []);
 });

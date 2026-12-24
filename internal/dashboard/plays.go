@@ -22,7 +22,7 @@ import (
 var playKinds = map[string]float64{
 	"eraser": 9, "scourged_vessels": 9, "maelstrom": 8, "hold_lurkers": 8, "ht_drop": 8, "scourged_corsairs": 8,
 	"broodlings": 8, "mine_blast": 8, "reaver_drop": 7, "nydus_attack": 7, "worker_stolen": 7, "muta_faceoff": 7,
-	"irradiates": 8, "defilers_irradiated": 6, "elevator": 6, "lurker_drop": 6, "recall": 6, "undetected_cloak": 6,
+	"irradiates": 8, "elevator": 6, "lurker_drop": 6, "recall": 6, "undetected_cloak": 6,
 	"muta_flock": 6, "razed_base": 5, "dt_drop": 5, "cliff_drop": 5, "zergling_runby": 4, "drop": 4,
 }
 
@@ -32,6 +32,13 @@ const (
 	// A recall is a play when it brings an army, not a few units to a corner.
 	largeRecall = 12
 )
+
+// playsNeedingKills are plays only worth watching for what they kill; minKilled is how much, in resources,
+// below which reviewers judged them not highlights.
+var playsNeedingKills = map[string]int64{
+	"maelstrom": 1, "eraser": 1, "undetected_cloak": 1, "ht_drop": 1, "reaver_drop": 1, "lurker_drop": 1, "drop": 1,
+	"cliff_drop": 1, "razed_base": 1, "dt_drop": 500, "irradiates": 900, "recall": 1000, "zergling_runby": 500,
+}
 
 const (
 	playsGamesScanned   = 120
@@ -56,6 +63,9 @@ func playScore(e workflowGameEvent) float64 {
 		return 0
 	}
 	o := e.Outcome
+	if need, ok := playsNeedingKills[e.Type]; ok && (o == nil || o.Killed < need) {
+		return 0
+	}
 	if o == nil {
 		return base
 	}

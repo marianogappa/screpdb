@@ -53,8 +53,6 @@ type momentUnit struct {
 type momentSecond struct {
 	Second  int            `json:"second"`
 	Players []momentPlayer `json:"players"`
-	// Win is the first player's chance to win a 1v1 from this second's state; nil in other games.
-	Win *float64 `json:"win,omitempty"`
 }
 
 type momentDeath struct {
@@ -128,10 +126,6 @@ func momentsOf(dg *engine.Digest, slots []int8, playerBySlot map[int8]int64, win
 	for _, s := range dg.Economy {
 		econ[s.Owner] = append(econ[s.Owner], s)
 	}
-	var states *winStates
-	if len(slots) == 2 && loadWinModel() != nil {
-		states = newWinStates(dg, econ)
-	}
 	var out engineMoments
 	for sec := win.from; sec <= win.to; sec++ {
 		frame := engine.FrameAt(sec)
@@ -161,11 +155,6 @@ func momentsOf(dg *engine.Digest, slots []int8, playerBySlot map[int8]int64, win
 			}
 			m.Players = append(m.Players, p)
 		}
-		if states != nil && len(m.Players) == 2 {
-			if p, ok := winChance(states.at(slots[0], frame), states.at(slots[1], frame), sec); ok {
-				m.Win = &p
-			}
-		}
 		out.Seconds = append(out.Seconds, m)
 	}
 	if win.hasArea {
@@ -182,6 +171,9 @@ func overbanked(bank, minuteIncome int32) bool {
 func armyOf(units map[uint16]int) []momentUnit {
 	var out []momentUnit
 	for t, n := range units {
+		if engine.CostOf(t).Value() == 0 {
+			continue
+		}
 		out = append(out, momentUnit{Unit: unitName(t), Count: n})
 	}
 	slices.SortFunc(out, func(a, b momentUnit) int {

@@ -17,16 +17,18 @@ const HighlightsFileName = "highlights.json"
 // checksum, so it survives renames, and keeps the path so the loader still reads the file past the cap.
 // The event is found again by its type, second and actor slot.
 type Highlight struct {
-	ID        string    `json:"id"`
-	Checksum  string    `json:"checksum"`
-	Path      string    `json:"path"`
-	Type      string    `json:"type"`
-	Second    int64     `json:"second"`
-	Actor     int       `json:"actor"`
-	Title     string    `json:"title,omitempty"`
-	TrimIn    float64   `json:"trim_in,omitempty"`
-	TrimOut   float64   `json:"trim_out,omitempty"`
-	Skip      bool      `json:"skip,omitempty"`
+	ID       string  `json:"id"`
+	Checksum string  `json:"checksum"`
+	Path     string  `json:"path"`
+	Type     string  `json:"type"`
+	Second   int64   `json:"second"`
+	Actor    int     `json:"actor"`
+	Title    string  `json:"title,omitempty"`
+	TrimIn   float64 `json:"trim_in,omitempty"`
+	TrimOut  float64 `json:"trim_out,omitempty"`
+	Skip     bool    `json:"skip,omitempty"`
+	// Cut is the cut a video plays: "short" or "full"; empty for one saved before videos had cuts.
+	Cut       string    `json:"cut,omitempty"`
 	Order     int       `json:"order"`
 	StarredAt time.Time `json:"starred_at"`
 }

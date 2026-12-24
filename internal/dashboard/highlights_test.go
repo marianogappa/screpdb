@@ -34,7 +34,7 @@ func TestHighlightStoreStarsEditsAndSurvivesRestarts(t *testing.T) {
 		t.Error("the loader must keep a file with a highlight")
 	}
 	items := s.list()
-	edits := []highlightEdit{{ID: items[2].ID, Title: " " + strings.Repeat("x", highlightTitleMaxRunes+3), TrimIn: 2, TrimOut: -1}, {ID: items[0].ID}}
+	edits := []highlightEdit{{ID: items[2].ID, Title: " " + strings.Repeat("x", highlightTitleMaxRunes+3), TrimIn: 2, TrimOut: -1, Cut: "full"}, {ID: items[0].ID, Cut: "sideways"}}
 	if err := s.edit(edits); err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +42,7 @@ func TestHighlightStoreStarsEditsAndSurvivesRestarts(t *testing.T) {
 	if got[0].Second != 300 || got[1].Second != 100 || got[2].Second != 200 {
 		t.Fatalf("order: %+v", got)
 	}
-	if len(got[0].Title) != highlightTitleMaxRunes || got[0].TrimIn != 2 || got[0].TrimOut != 0 {
+	if len(got[0].Title) != highlightTitleMaxRunes || got[0].TrimIn != 2 || got[0].TrimOut != 0 || got[0].Cut != "full" || got[1].Cut != "" {
 		t.Errorf("edit: %+v", got[0])
 	}
 	if err := s.star(r, "attack", 300, 1, false); err != nil || len(s.list()) != 2 || s.list()[0].Second != 100 {

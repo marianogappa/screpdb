@@ -171,6 +171,8 @@ type Outcome struct {
 	Workers      int
 	Buildings    int
 	TownHall     bool
+	// TownHallType is the first town hall killed, for naming it: a Lair says more than "a base".
+	TownHallType uint16
 	// First is the actor's first attack on that target.
 	First bool
 	// KilledUnits is how many of the target's units died.
@@ -1047,13 +1049,15 @@ func (g *game) teleports() []Event {
 			}
 			var brought map[uint32]bool
 			if slices.Contains(t.Units, ut(bwgame.UnitTypesProtossArbiter)) {
-				brought = g.arbitersNear(t.Owner, t.Frame, t.FromX, t.FromY, true)
+				brought = g.arbitersNear(t.Owner, g.armyBefore(t.Frame), t.FromX, t.FromY)
+				arrived := g.arbitersNear(t.Owner, g.armyAfter(t.Frame), t.ToX, t.ToY)
+				maps.DeleteFunc(brought, func(id uint32, _ bool) bool { return !arrived[id] })
 			}
-			chain := g.chainedRecall(recalls, t, sec)
 			r := openRecall(recalls, t, sec)
-			if chain != nil {
-				r = chain
-				r.chained = true
+			if r == nil {
+				if r = g.chainedRecall(recalls, t, sec); r != nil {
+					r.chained = true
+				}
 			}
 			if r != nil {
 				r.last = sec
@@ -1131,35 +1135,43 @@ func openRecall(recalls []*recall, t engine.Teleport, sec int) *recall {
 	return nil
 }
 
-// chainedRecall is the earlier recall that brought along the Arbiter recalling now, or nil.
+// chainedRecall is the earlier recall that brought along the Arbiter recalling now, or nil. The caster is the
+// Arbiter closest to where the units land, before they land: after, the Arbiters they brought are there too.
 func (g *game) chainedRecall(recalls []*recall, t engine.Teleport, sec int) *recall {
-	caster := g.arbitersNear(t.Owner, t.Frame, t.ToX, t.ToY, false)
+	caster, ok := g.closestArbiter(t.Owner, g.armyBefore(t.Frame), t.ToX, t.ToY)
+	if !ok {
+		return nil
+	}
 	for _, r := range recalls {
-		if r.owner != t.Owner || sec-r.last > recallChainSeconds || sec <= r.first {
-			continue
-		}
-		for id := range caster {
-			if r.arbiters[id] {
-				return r
-			}
+		if r.owner == t.Owner && sec-r.last <= recallChainSeconds && sec > r.first && r.arbiters[caster] {
+			return r
 		}
 	}
 	return nil
 }
 
-// arbitersNear is the owner's Arbiters around a point, by unit ID: in the army sample before the frame, or the
-// one closest to it.
-func (g *game) arbitersNear(owner int8, frame int32, x, y int32, before bool) map[uint32]bool {
+func (g *game) armyBefore(frame int32) *engine.ArmySnapshot {
 	var snap *engine.ArmySnapshot
 	for i := range g.d.Army {
-		s := &g.d.Army[i]
-		if before && s.Frame > frame {
+		if g.d.Army[i].Frame > frame {
 			break
 		}
-		if snap == nil || before || abs(int(s.Frame-frame)) < abs(int(snap.Frame-frame)) {
-			snap = s
+		snap = &g.d.Army[i]
+	}
+	return snap
+}
+
+func (g *game) armyAfter(frame int32) *engine.ArmySnapshot {
+	for i := range g.d.Army {
+		if g.d.Army[i].Frame > frame {
+			return &g.d.Army[i]
 		}
 	}
+	return nil
+}
+
+// arbitersNear is the owner's Arbiters around a point in an army sample, by unit ID.
+func (g *game) arbitersNear(owner int8, snap *engine.ArmySnapshot, x, y int32) map[uint32]bool {
 	out := map[uint32]bool{}
 	if snap == nil {
 		return out
@@ -1173,6 +1185,25 @@ func (g *game) arbitersNear(owner int8, frame int32, x, y int32, before bool) ma
 		}
 	}
 	return out
+}
+
+func (g *game) closestArbiter(owner int8, snap *engine.ArmySnapshot, x, y int32) (uint32, bool) {
+	var best uint32
+	bestD := int64(recallArbiterReach) * int64(recallArbiterReach)
+	found := false
+	if snap == nil {
+		return 0, false
+	}
+	for _, u := range snap.Units {
+		if u.Owner != owner || u.Type != ut(bwgame.UnitTypesProtossArbiter) {
+			continue
+		}
+		ux, uy := armyCell(u)
+		if d := dist2(ux, uy, x, y); d <= bestD {
+			best, bestD, found = u.ID, d, true
+		}
+	}
+	return best, found
 }
 
 func (g *game) recallCast(owner int8, sec int, x, y int32) bool {
@@ -1630,6 +1661,9 @@ func (g *game) outcome(actor int8, deaths []engine.Death) Outcome {
 		case isWorker(x.Type):
 			o.Workers++
 		case IsTownHall(x.Type):
+			if !o.TownHall {
+				o.TownHallType = x.Type
+			}
 			o.TownHall = true
 			o.Buildings++
 		case building:

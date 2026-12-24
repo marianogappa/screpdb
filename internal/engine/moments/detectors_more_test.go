@@ -438,7 +438,7 @@ func TestAttackOutcomeAndLateFightingMovesTheSecond(t *testing.T) {
 		t.Fatalf("one attack: %+v", got)
 	}
 	e := got[0]
-	want := Outcome{Killed: 4*50 + 300, Lost: 100, Workers: 4, Buildings: 1, TownHall: true, First: true, KilledUnits: 5}
+	want := Outcome{Killed: 4*50 + 300, Lost: 100, Workers: 4, Buildings: 1, TownHall: true, TownHallType: ut(bwgame.UnitTypesZergHatchery), First: true, KilledUnits: 5}
 	if e.Outcome != want {
 		t.Fatalf("outcome %+v, want %+v", e.Outcome, want)
 	}

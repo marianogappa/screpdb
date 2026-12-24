@@ -1,0 +1,96 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { FRAME_MS } from './hdClip.js';
+import { DIP_IN, heldView, shortJump, shortPlace, shortPlan, shortSecond, cutsShort } from './clipShorten.js';
+
+const at = (s) => Math.round((s * 1000) / FRAME_MS);
+const clipOf = (seconds, deaths) => ({ from: at(1000), frames: new Array(at(seconds)).fill([]), slots: new Map([[7, 2], [8, 1]]), deaths });
+const kill = (s, value = 100, type = 64) => ({ frame: at(s), owner: 1, killer: 2, value, type });
+const drop = { type: 'reaver_drop', second: 1010, actor: { player_id: 7 } };
+
+test('a drop keeps the unload, its burst of killing, and a last look at its final kill', () => {
+  const plan = shortPlan(drop, clipOf(60, [kill(12), kill(13), kill(30), kill(31), kill(50, 50)]));
+  assert.deepEqual(plan.segments, [[at(10) - at(2), at(13) + at(2) + 1], [at(50) - at(1), at(50) + at(1.5) + 1]]);
+});
+
+test('after its few seconds of killing, a drop jumps to its town hall falling', () => {
+  const plan = shortPlan(drop, clipOf(60, [kill(12, 400), kill(13, 400), kill(45, 100, 154)]));
+  assert.equal(plan.segments[plan.segments.length - 1][1], at(45) + at(1.5) + 1);
+});
+
+test('kinds whose whole length is the show, and plays that killed nothing, play in full', () => {
+  assert.equal(shortPlan({ ...drop, type: 'elevator' }, clipOf(60, [kill(12)])), null);
+  assert.equal(shortPlan(drop, clipOf(60, [{ ...kill(12), killer: 1, owner: 2 }])), null);
+  assert.equal(shortPlan(drop, clipOf(4, [kill(2.5)])), null);
+});
+
+test('a short clip maps its seconds onto the clip and dips to black at each join', () => {
+  const plan = { segments: [[0, 100], [300, 400]], seconds: (200 * FRAME_MS) / 1000 };
+  const join = (100 * FRAME_MS) / 1000;
+  assert.equal(shortPlace(plan, 0).frame, 0);
+  assert.equal(shortPlace(plan, join).frame, 300);
+  assert.equal(shortPlace(plan, join).black, 1);
+  assert.ok(shortPlace(plan, join + DIP_IN).black < 1e-9);
+  assert.equal(shortSecond(plan, 150), null);
+  assert.equal(shortSecond(plan, 300), join);
+  assert.equal(shortJump(plan, 150), 300);
+  assert.equal(shortJump(plan, 50), 50);
+  assert.equal(shortJump(plan, 400), -1);
+});
+
+test('a drop opens on its Shuttle crossing into the base, not on the flight there', () => {
+  const stats = new DataView(new ArrayBuffer(16));
+  stats.setUint16(0, 5, true);
+  stats.setUint16(2, 69, true);
+  stats.setUint8(4, 2);
+  const clip = clipOf(40, [kill(25), kill(26)]);
+  clip.frames = clip.frames.map((_, f) => [{ unit: 5, x: f < at(20) ? 100 : 600, y: 600 }]);
+  const cargo = new DataView(new ArrayBuffer(8));
+  cargo.setUint16(0, 5, true);
+  clip.tracks = [{ frame: 0, stats, cargo }];
+  const base = { polygon: [{ x: 500, y: 500 }, { x: 900, y: 500 }, { x: 900, y: 900 }, { x: 500, y: 900 }] };
+  const plan = shortPlan({ ...drop, second: 1022, base }, clip);
+  assert.equal(plan.segments[0][0], at(20) - at(0.5));
+});
+
+test('only the kinds with a cut are cut short', () => {
+  assert.equal(cutsShort('reaver_drop'), true);
+  assert.equal(cutsShort('maelstrom'), true);
+  assert.equal(cutsShort('elevator'), false);
+});
+
+test('a recall keeps a few seconds after each recall, the second one included', () => {
+  const clip = clipOf(60, [kill(14), kill(15), kill(40), kill(41)]);
+  clip.looks = [{ frame: at(10), owner: 2, kind: 4 }, { frame: at(36), owner: 2, kind: 4 }, { frame: at(37), owner: 2, kind: 4 }];
+  const plan = shortPlan({ type: 'recall', second: 1010, chained: true, actor: { player_id: 7 } }, clip);
+  const kept = (s) => plan.segments.some(([a, b]) => at(s) >= a && at(s) < b);
+  assert.ok(kept(13.9) && kept(36.5) && kept(43));
+  assert.ok(!kept(20) && !kept(30));
+});
+
+test('a Maelstrom ends with the air units it caught, not the ground fight after', () => {
+  const muta = (s) => ({ ...kill(s), type: 43 });
+  const plan = shortPlan({ type: 'maelstrom', second: 1005, actor: { player_id: 7 } }, clipOf(40, [muta(7), muta(8), kill(20), kill(30)]));
+  assert.equal(plan.segments[plan.segments.length - 1][1], at(8) + at(1.5) + 1);
+});
+
+test('kills away from the event focus are not the play kills', () => {
+  const far = { ...kill(12), x: 3000, y: 3000 };
+  const near = { ...kill(13), x: 100, y: 100 };
+  const event = { ...drop, engine: { focus: { x: 0, y: 0, w: 640, h: 640 } } };
+  const plan = shortPlan(event, clipOf(40, [far, near]));
+  assert.equal(plan.segments[0][1], at(13) + at(2) + 1);
+});
+
+test('a raid that kills on ends on a jump to its last kill, even a short way on', () => {
+  const plan = shortPlan(drop, clipOf(40, [kill(12), kill(13), kill(14), kill(16), kill(17.5), kill(22)]));
+  assert.equal(plan.segments.length, 2);
+  assert.equal(plan.segments[1][0], at(22) - at(1));
+});
+
+test('a last look holds the camera on the last kills', () => {
+  const plan = shortPlan(drop, clipOf(40, [kill(12), kill(13), kill(14), kill(16), kill(17.5), { ...kill(22), x: 900, y: 700 }]));
+  const cam = { x: 0, y: 0, w: 400, h: 300 };
+  assert.deepEqual(heldView(plan, plan.segments[1][0] + 5, cam), { x: 700, y: 550, w: 400, h: 300 });
+  assert.equal(heldView(plan, plan.segments[0][0], cam), cam);
+});

@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '../lib/i18nContext';
 import { formatDuration } from '../lib/formatters';
 import { MUSIC_TRACKS, TITLE_MAX, TRANSITIONS, bitrate, clampTrim, clipSeconds, fileName, moveItem, timeline, videoSize } from '../lib/reel';
-import { bindAll, canExport, createStage, drawReel, encodeMp4, loadClipData, mixAudio } from '../lib/reelRender';
+import { bindAll, canExport, createStage, drawReel, encodeMp4, itemSeconds, loadClipData, mixAudio } from '../lib/reelRender';
 
 const PREVIEW = { landscape: [960, 540], portrait: [540, 960] };
 const BLIZZARD_NOTICE = 'StarCraft © Blizzard Entertainment, Inc. All rights reserved.';
@@ -16,7 +16,7 @@ const megabytes = (bits) => `${Math.max(0.1, bits / 8 / 1e6).toFixed(bits / 8 / 
 function TrimBar({ item, playhead, onTrim, onSeek }) {
   const t = useT();
   const ref = useRef(null);
-  const length = item.data.seconds;
+  const length = itemSeconds(item);
   const pct = (s) => `${(s / length) * 100}%`;
   const drag = (which) => (e) => {
     e.preventDefault();
@@ -103,6 +103,7 @@ export default function VideoExportModal({ sources, reel = false, version, defau
   const [shape, setShape] = useState('landscape');
   const [quality, setQuality] = useState('high');
   const [titles, setTitles] = useState(true);
+  const [overlays, setOverlays] = useState(true);
   const [sound, setSound] = useState(false);
   const [music, setMusic] = useState(true);
   const [track, setTrack] = useState(defaultTrack || MUSIC_TRACKS[0]);
@@ -130,8 +131,8 @@ export default function VideoExportModal({ sources, reel = false, version, defau
   }, [items]);
 
   const playable = useMemo(() => items.filter((i) => i.data && !i.skip), [items]);
-  const line = useMemo(() => timeline(playable.map((i) => clipSeconds(i.data.seconds, i.trimIn, i.trimOut)), transition), [playable, transition]);
-  const opts = useMemo(() => ({ titles, notice: BLIZZARD_NOTICE, brand: /^v?\d/.test(String(version || '')) ? `screpdb v${String(version).replace(/^v/, '')}` : 'screpdb' }), [titles, version]);
+  const line = useMemo(() => timeline(playable.map((i) => clipSeconds(itemSeconds(i), i.trimIn, i.trimOut)), transition), [playable, transition]);
+  const opts = useMemo(() => ({ titles, overlays, notice: BLIZZARD_NOTICE, brand: /^v?\d/.test(String(version || '')) ? `screpdb v${String(version).replace(/^v/, '')}` : 'screpdb' }), [titles, overlays, version]);
   const narrowest = useMemo(() => Math.min(...playable.map((i) => i.data.narrowest[shape])), [playable, shape]);
   const size = videoSize(quality, shape, Number.isFinite(narrowest) ? narrowest : 0);
   const estimate = megabytes((bitrate(quality, size) + (sound || music ? AUDIO_BITRATE : 0)) * line.total);
@@ -213,7 +214,7 @@ export default function VideoExportModal({ sources, reel = false, version, defau
     return () => cancelAnimationFrame(raf);
   }, [bound]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const mixKey = `${sound}|${music}|${track}|${titles}|${shape}|${transition}|${playable.map((i) => `${i.key}:${i.trimIn}:${i.trimOut}`).join(',')}`;
+  const mixKey = `${sound}|${music}|${track}|${titles}|${shape}|${transition}|${playable.map((i) => `${i.key}:${i.short}:${i.trimIn}:${i.trimOut}`).join(',')}`;
   useEffect(() => {
     audio.current.buffer = null;
     stopAudio();
@@ -243,7 +244,7 @@ export default function VideoExportModal({ sources, reel = false, version, defau
   }, [playing, busy]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { stopAudio(); audio.current.ctx?.close?.(); }, []);
 
-  const editKey = items.map((i) => `${i.key}:${i.title}:${i.trimIn}:${i.trimOut}:${i.skip}`).join('|');
+  const editKey = items.map((i) => `${i.key}:${i.title}:${i.short}:${i.trimIn}:${i.trimOut}:${i.skip}`).join('|');
   const firstEdit = useRef(true);
   useEffect(() => {
     if (!reel || !onSave) return undefined;
@@ -355,7 +356,7 @@ export default function VideoExportModal({ sources, reel = false, version, defau
                     <span className="video-strip-body">
                       <span className="video-strip-title" title={item.title}>{item.title}</span>
                       <span className="video-strip-foot">
-                        <span className="video-strip-len">{item.data ? formatDuration(clipSeconds(item.data.seconds, item.trimIn, item.trimOut)) : item.failed ? t('video.clipFailed') : '…'}</span>
+                        <span className="video-strip-len">{item.data ? formatDuration(clipSeconds(itemSeconds(item), item.trimIn, item.trimOut)) : item.failed ? t('video.clipFailed') : '…'}</span>
                         <button
                           type="button"
                           className="video-strip-skip"
@@ -385,6 +386,19 @@ export default function VideoExportModal({ sources, reel = false, version, defau
                 ))}
               </ol>
             ) : null}
+            {current?.data?.plan && !current.skip ? (
+              <div className="video-cut">
+                <Segmented
+                  value={current.short ? 'short' : 'full'}
+                  disabled={busy}
+                  onChange={(v) => {
+                    update(current.key, { short: v === 'short', trimIn: 0, trimOut: 0 });
+                    timeRef.current = startOf(playable.indexOf(current));
+                  }}
+                  options={[['short', t('video.short')], ['full', t('video.full')]]}
+                />
+              </div>
+            ) : null}
             {current?.data && !current.skip ? (
               <TrimBar
                 item={current}
@@ -393,7 +407,7 @@ export default function VideoExportModal({ sources, reel = false, version, defau
                 onTrim={(trimIn, trimOut, which) => {
                   update(current.key, { trimIn, trimOut });
                   const at = playable.indexOf(current);
-                  const d = clipSeconds(current.data.seconds, trimIn, trimOut);
+                  const d = clipSeconds(itemSeconds(current), trimIn, trimOut);
                   timeRef.current = startOf(at) + (which === 'in' ? 0 : Math.max(0, d - 1));
                 }}
               />
@@ -426,6 +440,10 @@ export default function VideoExportModal({ sources, reel = false, version, defau
                 />
               ) : null}
             </div>
+            <label className="video-check">
+              <input type="checkbox" checked={overlays} disabled={busy} onChange={(e) => setOverlays(e.target.checked)} />
+              <span>{t('video.overlays')}</span>
+            </label>
             <label className="video-check">
               <input type="checkbox" checked={sound} disabled={busy} onChange={(e) => setSound(e.target.checked)} />
               <span>{t('video.sound')}</span>

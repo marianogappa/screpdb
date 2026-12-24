@@ -4,6 +4,8 @@ import { createFogTexture, createRenderer, drawFrame, loadTerrain, pickUnit, uni
 import { FRAME_MS, cameraTrack, camerasBySecond, fetchClip, framedActions, lerpView, statOf, trackAt } from '../lib/hdClip';
 import { FREE_SECONDS } from '../lib/freeView';
 import { OBSERVER, autoViews } from '../lib/autoCam';
+import { tollAt, tollIcon } from '../lib/clipOverlay';
+import { DIP_IN, heldView, shortJump, shortPlan } from '../lib/clipShorten';
 import { createFog } from '../lib/hdFog';
 import { loadSound, playSound, soundsBetween } from '../lib/hdSound';
 
@@ -19,10 +21,18 @@ import { loadSound, playSound, soundsBetween } from '../lib/hdSound';
 // is painted on the terrain.
 // stage, a ref, is told what plays (clip, frame, camera) and how to pick the unit under a point, for a minimap
 // and a unit panel beside it; the newest player that plays tells it. selected (a unit, index + 1) is ringed.
+// overlay (clipOverlay's overlaySpec) counts the play's victims in a corner.
+// short (the event) plays the event's short cut (clipShorten), dipping to black where it skips.
 let players = 0;
 
-export default function HdClipPlayer({ replayId, window: span, view, capture, focus, subject = '', framing = null, titleRoom = 0, terrain, creep = null, follow = true, autoCam = null, zoom = 1, loop = true, paused = false, muted = true, startFrame = 0, streamUntil = 0, mapWidth, mapHeight, style, stage = null, selected = 0, fade = false, onReady, onFrame, onCameras, onEnd, onFail }) {
+export default function HdClipPlayer({ replayId, window: span, view, capture, focus, subject = '', framing = null, titleRoom = 0, terrain, creep = null, follow = true, autoCam = null, zoom = 1, loop = true, paused = false, muted = true, startFrame = 0, streamUntil = 0, mapWidth, mapHeight, style, stage = null, selected = 0, overlay = null, short = null, fade = false, onReady, onFrame, onCameras, onEnd, onFail }) {
   const canvasRef = useRef(null);
+  const overlayRef = useRef(null);
+  const dipRef = useRef(null);
+  const shortRef = useRef(short);
+  shortRef.current = short;
+  const overlaySpecRef = useRef(overlay);
+  overlaySpecRef.current = overlay;
   const selectedRef = useRef(selected);
   selectedRef.current = selected;
   const stageRef = useRef(stage);
@@ -170,10 +180,11 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
       let along = 0;
       let lastNow = 0;
       let ended = false;
+      let jumped = -1;
       const camera = () => {
         if (autoCamRef.current) return lerpView(cameraAt(frame), along > 0 ? cameraAt(frame + 1) : null, along);
         if (!follow) return viewRef.current;
-        return lerpView(cameraAt(frame), along > 0 ? cameraAt(frame + 1) : null, along);
+        return heldView(planNow(), frame, lerpView(cameraAt(frame), along > 0 ? cameraAt(frame + 1) : null, along));
       };
       let shownCamera = null;
       let boxes = null;
@@ -192,7 +203,14 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
         const type = stat ? clip.unitTypes?.get(stat.type) : null;
         if (!type) return null;
         loadArt(type.circle);
-        return { unit, circle: type.circle, circleY: type.circleY, mainImage: type.mainImage };
+        const share = (value, most) => (most > 0 ? Math.max(0, Math.min(1, value / most)) : 0);
+        const bars = type.healthBar ? {
+          width: type.healthBar,
+          hp: share(stat.hp, type.hp),
+          shields: type.shields > 0 ? share(stat.shields, type.shields) : null,
+          energy: stat.maxEnergy > 0 ? share(stat.energy, stat.maxEnergy) : null,
+        } : null;
+        return { unit, circle: type.circle, circleY: type.circleY, mainImage: type.mainImage, bars };
       };
       const publish = () => {
         const s = stageRef.current;
@@ -224,19 +242,72 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
         if (fog.state.at(clip.tracks, frame)) uploadFog(renderer, fog.tex, fog.state);
         return fog;
       };
+      // The play's total is DOM over the canvas, so the GPU draws nothing more; it changes only when a victim dies.
+      let tollBadge = null;
+      const layBadges = () => {
+        const layer = overlayRef.current;
+        const spec = overlaySpecRef.current;
+        if (!layer) return;
+        const toll = spec ? tollAt(clip, spec, frame) : 0;
+        if (toll && !tollBadge) {
+          tollBadge = { el: document.createElement('span'), count: 0 };
+          tollBadge.el.className = 'hd-clip-badge hd-clip-toll';
+          const icon = tollIcon(spec);
+          if (icon) Object.assign(tollBadge.el.style, { backgroundImage: `url("${icon}")`, backgroundSize: '18px' });
+          layer.appendChild(tollBadge.el);
+        }
+        if (tollBadge && tollBadge.count !== toll) {
+          tollBadge.el.textContent = String(toll);
+          tollBadge.el.hidden = !toll;
+          tollBadge.el.classList.remove('is-new');
+          void tollBadge.el.offsetWidth;
+          if (toll > tollBadge.count) tollBadge.el.classList.add('is-new');
+          tollBadge.count = toll;
+        }
+      };
       draw = () => {
         shownCamera = camera();
         if (shownCamera) fitCanvas(shownCamera.w);
         drawFrame(renderer, clip, frame, along, shownCamera, art, ground, selection(), fogNow());
+        layBadges();
         publish();
       };
       redraw.current = draw;
       const begin = () => callbacks.current.onReady?.({ from: clip.from, frames: clip.frames.length });
       // place finds the frame played ms into the clip: looping, moving on to the next stretch, or holding the
       // last frame while that stretch still loads.
+      const planNow = () => {
+        const event = shortRef.current;
+        if (!event || streamUntil) return null;
+        if (clip.shortFor !== event) {
+          clip.shortFor = event;
+          clip.shortPlan = shortPlan(event, clip);
+        }
+        return clip.shortPlan;
+      };
+      const skipTo = (to) => {
+        played = to * FRAME_MS;
+        jumped = to;
+        dipRef.current?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: DIP_IN * 1000, easing: 'ease-out' });
+        return to;
+      };
       const place = () => {
         const count = clip.frames.length;
         const at = Math.floor(played / FRAME_MS);
+        const plan = planNow();
+        if (plan) {
+          const next = at < count ? shortJump(plan, at) : -1;
+          if (next === at) return at;
+          if (next >= 0) return skipTo(next);
+          if (loop) return skipTo(plan.segments[0][0]);
+          const last = plan.segments[plan.segments.length - 1][1] - 1;
+          played = last * FRAME_MS;
+          if (!ended) {
+            ended = true;
+            callbacks.current.onEnd?.();
+          }
+          return last;
+        }
         if (at < count) return at;
         if (loop) {
           played %= count * FRAME_MS;
@@ -273,7 +344,7 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
           clip.soundsLoading = true;
           new Set(clip.sounds.map((x) => x.id)).forEach(loadSound);
         }
-        const after = heardFrom === clip && frame >= was ? was : -1;
+        const after = jumped >= 0 ? jumped - 1 : heardFrom === clip && frame >= was ? was : -1;
         heardFrom = clip;
         const shown = camera();
         soundsBetween(clip.sounds, after, frame).forEach((x) => playSound(x, shown));
@@ -291,6 +362,7 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
         if (!pausedRef.current || !lastLook || look.some((v, i) => v !== lastLook[i])) draw();
         lastLook = look;
         if (frame !== was || heardFrom !== clip) hear(was);
+        jumped = -1;
         if (frame !== was) callbacks.current.onFrame?.(frame, clip.frames.length);
         if (!ended) raf = requestAnimationFrame(tick);
       };
@@ -300,6 +372,7 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
       cancelled = true;
       cancelAnimationFrame(raf);
       ro.disconnect();
+      overlayRef.current?.replaceChildren();
       const s = stageRef.current;
       if (s && s.current.player === playerId.current) s.current.player = 0;
       renderer.gl.getExtension('WEBGL_lose_context')?.loseContext();
@@ -319,6 +392,8 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
   return (
     <div className={`hd-clip${ready ? '' : ' hd-clip--loading'}${fade && ready ? ' hd-clip--fade' : ''}`} style={box} aria-hidden="true">
       <canvas ref={canvasRef} className="hd-clip-canvas" />
+      <div ref={overlayRef} className="hd-clip-overlay" />
+      <div ref={dipRef} className="hd-clip-dip" />
     </div>
   );
 }

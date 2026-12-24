@@ -112,6 +112,7 @@ type highlightEdit struct {
 	TrimIn  float64 `json:"trim_in"`
 	TrimOut float64 `json:"trim_out"`
 	Skip    bool    `json:"skip"`
+	Cut     string  `json:"cut"`
 }
 
 // edit applies the reel's order (that of edits) and each clip's title, trims and whether the video leaves it out; highlights edits leave out
@@ -136,6 +137,9 @@ func (s *highlightStore) edit(edits []highlightEdit) error {
 		h.TrimIn = max(0, e.TrimIn)
 		h.TrimOut = max(0, e.TrimOut)
 		h.Skip = e.Skip
+		if e.Cut == "short" || e.Cut == "full" {
+			h.Cut = e.Cut
+		}
 	}
 	s.reindexLocked()
 	return persist.SaveHighlights(s.root, s.items)
@@ -165,6 +169,7 @@ type highlightResponse struct {
 	TrimIn        float64 `json:"trim_in"`
 	TrimOut       float64 `json:"trim_out"`
 	Skip          bool    `json:"skip"`
+	Cut           string  `json:"cut,omitempty"`
 }
 
 // highlightsResponse is the reel in order; a highlight whose replay is not in the library now is left out
@@ -184,7 +189,7 @@ func (d *Dashboard) highlightsResponse() []highlightResponse {
 		if !ok {
 			continue
 		}
-		item := highlightResponse{ID: h.ID, ReplayID: r.ID, Type: h.Type, Second: h.Second, Title: h.Title, TrimIn: h.TrimIn, TrimOut: h.TrimOut, Skip: h.Skip}
+		item := highlightResponse{ID: h.ID, ReplayID: r.ID, Type: h.Type, Second: h.Second, Title: h.Title, TrimIn: h.TrimIn, TrimOut: h.TrimOut, Skip: h.Skip, Cut: h.Cut}
 		if h.Actor >= 0 && h.Actor < len(r.Players) {
 			item.ActorPlayerID = library.PlayerID(r.ID, uint8(h.Actor))
 		}
