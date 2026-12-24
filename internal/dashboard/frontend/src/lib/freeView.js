@@ -2,7 +2,8 @@
 // move it. Views are map pixels and keep the shape they start with.
 
 export const FREE_SECONDS = 30;
-const CLOSEST_W = 480;
+// No closer than the game's own screen: past it the HD art turns soft and the units lose their surroundings.
+const CLOSEST_W = 640;
 // A moment opened from another tab shows a couple of screens around what was made; near the map's edge the view
 // cannot centre on it, so it closes in, down to MOMENT_CLOSEST_W, to keep it near the middle.
 const MOMENT_W = 1280;

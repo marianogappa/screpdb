@@ -293,18 +293,18 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 
 <!-- IO-AUDIT:START -->
 ```
-2026-12-24  OK. Shorter Game Events titles and the short cut's held camera kept inside the recorded area: frontend text and camera only. No new I/O paths.
+2026-12-24  OK. Manual Replay Viewer zoom stops at the game's own screen width: frontend camera only. No new I/O paths.
 ```
 
 <details>
 <summary>Older I/O safety audit entries (click to expand, five most recent)</summary>
 
 ```
+2026-12-24  OK. Shorter Game Events titles and the short cut's held camera kept inside the recorded area: frontend text and camera only. No new I/O paths.
 2026-12-24  OK. ShieldBattery downloads: the profile response already fetched now also says which games have a replay, and too short games are refused before any replay download; no new request, file or write path.
 2026-12-23  OK. The short cut review queue and review panel layout stay out of the shipped app; review tooling only. No new I/O paths.
 2026-12-23  OK. ShieldBattery download fixes: Open now follows the filtered library view, the button style matches the app and the ShieldBattery download cooldown is 30s; the status check reads the in memory library only, no new I/O.
 2026-12-23  OK. ShieldBattery replay download from a pro profile: one game record and one replay GET through sbfacade (shared pacer, cdn host allowlist, sha256 and magic check) behind a process wide 10s cooldown; the file is written only via placeInReplayFolder (iofacade, or on Windows the existing place-replay broker, whose validator now also admits exactly ShieldBatteryReplays/<safe name>.rep, never overwriting); no new write path.
-2026-12-22  OK. Highlight detectors only: chained recalls, many Irradiates at once, Reaver drop and cloak and Muta faceoff fixes read the engine digest already in memory; no new I/O.
 ```
 
 </details>
