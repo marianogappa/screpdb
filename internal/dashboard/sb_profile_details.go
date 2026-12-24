@@ -59,6 +59,8 @@ type sbRecentGame struct {
 	// ReplayID is set once the game's replay is in the library, downloaded or not.
 	ReplayID      int64  `json:"replay_id,omitempty"`
 	DownloadError string `json:"download_error,omitempty"`
+	// NoReplay says ShieldBattery keeps no replay of the game, so there is nothing to download.
+	NoReplay bool `json:"no_replay,omitempty"`
 }
 
 // sbProfileDetail is the ShieldBattery section of a ShieldBattery player's page.
@@ -244,6 +246,7 @@ func sbRecentGameRow(g sbfacade.RecentGame, own map[uint32]bool) sbRecentGame {
 		MatchmakingType: g.MatchmakingType,
 		DurationSeconds: int(g.GameLength / time.Second),
 		Opponents:       []sbRecentPlayer{},
+		NoReplay:        g.NoReplay,
 	}
 	ownTeam := -1
 	for _, pl := range g.Players {

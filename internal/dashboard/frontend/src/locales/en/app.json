@@ -466,6 +466,7 @@
   "player.sb.download.error.network": "Could not reach ShieldBattery",
   "player.sb.download.error.write_failed": "Could not save the replay",
   "player.sb.download.error.filtered": "Hidden by your replay filter",
+  "player.sb.download.error.too_short": "Too short",
   "player.bnet.table.server": "Server",
   "errors.serverDown": "The screpdb server seems to be down. Please reopen screpdb and try again.",
   "events.reaverDrop": "Reaver drop",

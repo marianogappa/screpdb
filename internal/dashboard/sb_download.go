@@ -50,6 +50,9 @@ const (
 	// sbDownloadErrFiltered is a replay the library holds but the global replay filter hides, so it has
 	// no page. It is worked out on every read, so loosening the filter brings Open back.
 	sbDownloadErrFiltered = "filtered"
+	// sbDownloadErrTooShort is a game shorter than the global replay filter lets through. Its length is
+	// known before downloading, so the replay is never fetched only to be hidden.
+	sbDownloadErrTooShort = "too_short"
 )
 
 var sbFilenameUnsafe = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
@@ -148,13 +151,16 @@ func (s *sbDownloader) release(gameID, permanentErr string, placed bool) {
 // into the replay folder. The record is the liveness check: it either hands out a link valid for a
 // day or says the replay is not kept, so a separate HEAD request would only cost ShieldBattery one
 // more hit per download.
-func (s *sbDownloader) run(ctx context.Context, gameID, folder string) (errCode string, permanent bool) {
+func (s *sbDownloader) run(ctx context.Context, gameID, folder string, excludeShort bool) (errCode string, permanent bool) {
 	game, err := s.fetch(ctx, gameID)
 	if err != nil {
 		return sbDownloadErrorCode(err)
 	}
 	if game.Canceled || game.ReplayURL == "" || game.ReplayHash == "" {
 		return sbDownloadErrNoReplay, true
+	}
+	if sbGameTooShort(game.GameLength, excludeShort) {
+		return sbDownloadErrTooShort, true
 	}
 	data, err := s.download(ctx, game.ReplayURL, game.ReplayHash)
 	if err != nil {
@@ -181,6 +187,16 @@ func sbDownloadErrorCode(err error) (string, bool) {
 		log.Printf("shieldbattery download: %v", err)
 		return sbDownloadErrNetwork, false
 	}
+}
+
+// sbGameTooShort says the global replay filter would hide a game of this length. An unknown length is
+// not judged.
+func sbGameTooShort(length time.Duration, excludeShort bool) bool {
+	return excludeShort && length > 0 && length < library.ShortGameSeconds*time.Second
+}
+
+func (d *Dashboard) excludesShortGames() bool {
+	return d.library != nil && d.library.lib.View().Filter().ExcludeShortGames
 }
 
 // sbDownloadFilename keeps ShieldBattery's own name for the file, as its website serves it, so a game
@@ -235,10 +251,14 @@ func (d *Dashboard) annotateSBDownloads(rows []sbRecentGame) {
 		return
 	}
 	ids := sbReplayIDs(d.library.lib.View())
+	excludeShort := d.excludesShortGames()
 	for i := range rows {
 		st := d.sbDownloads.status(rows[i].ID, ids[rows[i].ID])
 		rows[i].ReplayID = st.ReplayID
 		rows[i].DownloadError = st.Error
+		if (st.State == sbDownloadIdle || st.Error == sbDownloadErrFiltered) && sbGameTooShort(time.Duration(rows[i].DurationSeconds)*time.Second, excludeShort) {
+			rows[i].DownloadError = sbDownloadErrTooShort
+		}
 	}
 }
 
@@ -285,7 +305,7 @@ func (d *Dashboard) handlerSBDownload(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), sbDownloadTimeout)
 	defer cancel()
-	errCode, permanent := s.run(ctx, gameID, folder)
+	errCode, permanent := s.run(ctx, gameID, folder, d.excludesShortGames())
 	permanentErr := ""
 	if permanent {
 		permanentErr = errCode

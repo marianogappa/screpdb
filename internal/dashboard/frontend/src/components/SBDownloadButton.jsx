@@ -28,6 +28,7 @@ export default function SBDownloadButton({ game, onOpen }) {
       </button>
     );
   }
+  if (game.no_replay && view.state === 'idle') return null;
   if (view.state === 'downloading' || view.state === 'ingesting') {
     return (
       <button type="button" className="btn-switch wbg-dl-button" disabled aria-label={t('player.sb.download.downloading')} title={t('player.sb.download.downloading')}>

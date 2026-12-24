@@ -466,6 +466,7 @@
   "player.sb.download.error.network": "ShieldBattery에 연결할 수 없습니다",
   "player.sb.download.error.write_failed": "리플레이를 저장할 수 없습니다",
   "player.sb.download.error.filtered": "리플레이 필터에 의해 숨겨짐",
+  "player.sb.download.error.too_short": "너무 짧음",
   "player.bnet.table.server": "서버",
   "errors.serverDown": "screpdb 서버가 중단된 것 같습니다. screpdb를 다시 열고 시도해 주세요.",
   "events.reaverDrop": "리버 드랍",

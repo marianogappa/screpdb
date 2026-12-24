@@ -154,10 +154,13 @@ func TestSBDownloadFailures(t *testing.T) {
 		t.Fatalf("downloaded %d times, want once", fake.downloads)
 	}
 
-	detail := []sbRecentGame{{ID: testSBGameID}}
+	detail := []sbRecentGame{{ID: testSBGameID}, {ID: "short", DurationSeconds: 40}, {ID: "long", DurationSeconds: 600}, {ID: "unknown"}}
 	d.annotateSBDownloads(detail)
 	if detail[0].DownloadError != sbDownloadErrCorrupt {
 		t.Fatalf("row %+v, want the permanent error", detail[0])
+	}
+	if detail[1].DownloadError != sbDownloadErrTooShort || detail[2].DownloadError != "" || detail[3].DownloadError != "" {
+		t.Fatalf("rows %+v, want only the 40 second game too short under the default filter", detail[1:])
 	}
 }
 
@@ -213,17 +216,29 @@ func TestSBDownloadRun(t *testing.T) {
 			s := newSBDownloader()
 			fake := &fakeSBServer{game: tc.game, fetchErr: tc.fetchErr, dlErr: tc.dlErr}
 			fake.install(s)
-			got, permanent := s.run(context.Background(), testSBGameID, "/replays")
+			got, permanent := s.run(context.Background(), testSBGameID, "/replays", false)
 			if got != tc.want || permanent != tc.permanent {
 				t.Fatalf("run = %q %v, want %q %v", got, permanent, tc.want, tc.permanent)
 			}
 		})
 	}
 
+	short := keptGame()
+	short.GameLength = 40 * time.Second
 	s := newSBDownloader()
+	fake := &fakeSBServer{game: short}
+	fake.install(s)
+	if got, permanent := s.run(context.Background(), testSBGameID, "/replays", true); got != sbDownloadErrTooShort || !permanent || fake.downloads != 0 {
+		t.Fatalf("too short = %q %v after %d downloads", got, permanent, fake.downloads)
+	}
+	if got, _ := s.run(context.Background(), testSBGameID, "/replays", false); got != "" {
+		t.Fatalf("short game with the filter off = %q", got)
+	}
+
+	s = newSBDownloader()
 	(&fakeSBServer{game: keptGame()}).install(s)
 	s.place = func(string, string, []byte) error { return errors.New("disk full") }
-	if got, permanent := s.run(context.Background(), testSBGameID, "/replays"); got != sbDownloadErrWriteLocal || permanent {
+	if got, permanent := s.run(context.Background(), testSBGameID, "/replays", false); got != sbDownloadErrWriteLocal || permanent {
 		t.Fatalf("write failure = %q %v", got, permanent)
 	}
 }

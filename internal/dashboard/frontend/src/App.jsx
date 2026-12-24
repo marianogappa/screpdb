@@ -1373,6 +1373,7 @@ const mergeServerRecentGames = (bnetGames, sbGames) => [
     id: g.id,
     replay_id: g.replay_id,
     download_error: g.download_error,
+    no_replay: !!g.no_replay,
     url: g.url,
     race: g.race,
     playedAt: g.played_at,
