@@ -93,4 +93,6 @@ test('a last look holds the camera on the last kills', () => {
   const cam = { x: 0, y: 0, w: 400, h: 300 };
   assert.deepEqual(heldView(plan, plan.segments[1][0] + 5, cam), { x: 700, y: 550, w: 400, h: 300 });
   assert.equal(heldView(plan, plan.segments[0][0], cam), cam);
+  assert.deepEqual(heldView(plan, plan.segments[1][0] + 5, cam, { x: 0, y: 0, w: 1000, h: 800 }), { x: 600, y: 500, w: 400, h: 300 });
+  assert.deepEqual(heldView(plan, plan.segments[1][0] + 5, cam, { x: 0, y: 0, w: 200, h: 800 }), { x: 0, y: 625, w: 200, h: 150 });
 });

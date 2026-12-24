@@ -184,7 +184,7 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
       const camera = () => {
         if (autoCamRef.current) return lerpView(cameraAt(frame), along > 0 ? cameraAt(frame + 1) : null, along);
         if (!follow) return viewRef.current;
-        return heldView(planNow(), frame, lerpView(cameraAt(frame), along > 0 ? cameraAt(frame + 1) : null, along));
+        return heldView(planNow(), frame, lerpView(cameraAt(frame), along > 0 ? cameraAt(frame + 1) : null, along), capture);
       };
       let shownCamera = null;
       let boxes = null;

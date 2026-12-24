@@ -81,6 +81,7 @@ export function loadClipData(src) {
         cameras,
         narrowest,
         plan: shortPlan(event, clip),
+        capture,
         tollImage: await loadTollImage(overlaySpec(event)),
       };
     })());
@@ -161,7 +162,7 @@ const cameraOf = (item, frame, along, titled, shape) => {
   const tracks = item.data.cameras[shape];
   const track = titled && item.title ? tracks.titled : tracks.plain;
   const view = lerpView(track[frame], along > 0 ? track[frame + 1] : null, along);
-  return item.short ? heldView(item.data.plan, frame, view) : view;
+  return item.short ? heldView(item.data.plan, frame, view, item.data.capture) : view;
 };
 
 function wrapLines(ctx, text, maxWidth) {
