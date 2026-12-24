@@ -643,6 +643,7 @@
   "insight.hydra_bust": "히드라 찌르기",
   "events.maxedOut": "인구 200 달성",
   "events.sentence.maxedOut": "{actor}, 인구 200 달성",
+  "events.drop.townHall": ", {unit} 파괴",
   "events.drop.tradedWell": ", 유리한 교환",
   "events.drop.bigTrade": ", 큰 교환",
   "events.drop.tradedPoorly": ", 불리한 교환",

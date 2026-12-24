@@ -66,6 +66,9 @@ func killedByContain(lead, part Event) bool {
 // tie. why indexes events, -1 for none; the returned index follows a why that was folded into its lead.
 func Combine(events []Event, why int) ([]Event, int) {
 	out := slices.Clone(events)
+	for i := range out {
+		retypeElevatorRepeat(out, i)
+	}
 	for _, c := range Combinations {
 		for p := 0; p < len(out); p++ {
 			if !slices.Contains(c.Part, out[p].Type) {
@@ -116,6 +119,9 @@ func fold(lead, part Event) Event {
 	o, q := &lead.Outcome, part.Outcome
 	o.Killed, o.Lost = max(o.Killed, q.Killed), max(o.Lost, q.Lost)
 	o.Workers, o.Buildings, o.KilledUnits = max(o.Workers, q.Workers), max(o.Buildings, q.Buildings), max(o.KilledUnits, q.KilledUnits)
+	if !o.TownHall {
+		o.TownHallType = q.TownHallType
+	}
 	o.TownHall = o.TownHall || q.TownHall
 	lead.Insight = lead.Insight || part.Insight
 	for _, u := range part.Members {
@@ -196,6 +202,9 @@ func push(lead, part Event) Event {
 	o, q := &lead.Outcome, part.Outcome
 	o.Killed, o.Lost = o.Killed+q.Killed, o.Lost+q.Lost
 	o.Workers, o.Buildings, o.KilledUnits = o.Workers+q.Workers, o.Buildings+q.Buildings, o.KilledUnits+q.KilledUnits
+	if !o.TownHall {
+		o.TownHallType = q.TownHallType
+	}
 	o.TownHall = o.TownHall || q.TownHall
 	for _, t := range part.Units {
 		if !slices.Contains(lead.Units, t) {
@@ -204,4 +213,29 @@ func push(lead, part Event) Event {
 	}
 	lead.Parts = append(lead.Parts, part)
 	return lead
+}
+
+// elevatorRepeatWindow is how long after an elevator the same route still counts as that elevator again.
+const elevatorRepeatWindow = 180
+
+// retypeElevatorRepeat makes a plain drop an elevator when it repeats one: the same player's transports
+// setting down where an earlier elevator into the same base did. One wave alone is not enough to be told an
+// elevator, but the route has already been shown to be one.
+func retypeElevatorRepeat(events []Event, i int) {
+	d := &events[i]
+	if d.Type != "drop" || d.Count < 2 {
+		return
+	}
+	for _, e := range events {
+		if e.Type != InsightElevator || !sameSides(e, *d) || e.Base != d.Base || d.Second <= e.Second || d.Second > e.Second+elevatorRepeatWindow || shared(e.Members, d.Members) == 0 {
+			continue
+		}
+		for _, p := range e.Path {
+			if dist2(p[0], p[1], d.X, d.Y) <= elevatorNear*elevatorNear {
+				d.Type = InsightElevator
+				d.Insight = true
+				return
+			}
+		}
+	}
 }

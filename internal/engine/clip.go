@@ -207,6 +207,9 @@ func RenderSubjectClip(ctx context.Context, replay []byte, data *Data, starts []
 			heard(id, at)
 		}
 	}
+	// The simulator never counts kills, which the game shows when a unit is selected: the clip counts its own.
+	var kills clipKills
+	opts.Engine.Hooks.OnKillUnit = kills.note
 	e, err := openNear(replay, opts, starts, from)
 	if err != nil {
 		return nil, fmt.Errorf("engine clip: %w", err)
@@ -224,6 +227,7 @@ func RenderSubjectClip(ctx context.Context, replay []byte, data *Data, starts []
 			return nil, fmt.Errorf("engine clip: %w", err)
 		}
 	}
+	kills.counting = true
 	looks := newLookTracker(replay, e.Info())
 	if looks != nil {
 		looks.skipTo(from)
@@ -265,7 +269,7 @@ func RenderSubjectClip(ctx context.Context, replay []byte, data *Data, starts []
 		draws, scratch = drawList(st, drawn, scratch[:0], units)
 		clip.Frames = append(clip.Frames, draws)
 		if at%TrackStep == 0 {
-			tr := trackSample(st, at, drawn, clip.Limits)
+			tr := trackSample(st, at, drawn, clip.Limits, kills.of)
 			tr.Fog, fog = fogChanges(st, fog)
 			clip.Tracks = append(clip.Tracks, tr)
 		}

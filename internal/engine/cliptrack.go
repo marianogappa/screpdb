@@ -40,6 +40,15 @@ type TypeLimits struct {
 	MainImage   uint16
 	// NoKills is a building that cannot kill, which the game shows no kill count for.
 	NoKills bool
+	// HealthBar is how wide, in map pixels, the game draws the unit's health bar.
+	HealthBar uint8
+}
+
+// Cargo is one unit inside a transport or a Bunker: Transport is the carrier's index + 1, as UnitStat.Unit.
+type Cargo struct {
+	Transport   uint16
+	Type        uint16
+	HP, Shields uint16
 }
 
 // Track is one sample of a clip: Frame counts from Clip.From.
@@ -47,6 +56,8 @@ type Track struct {
 	Frame int32
 	Dots  []Dot
 	Stats []UnitStat
+	// Cargo is what the units in view carry, in the order they were loaded.
+	Cargo []Cargo
 	// Fog is how the fog of war changed since the sample before: the tiles whose seeing or explored players
 	// changed. The clip's first sample lists every tile anyone has seen.
 	Fog []FogTile
@@ -100,7 +111,7 @@ func spriteUnits(st *bwgame.State, view image.Rectangle, into map[*bwgame.Sprite
 }
 
 // trackSample reads the whole map for the minimap and the stats of the units in view.
-func trackSample(st *bwgame.State, frame int32, view image.Rectangle, limits map[uint16]TypeLimits) Track {
+func trackSample(st *bwgame.State, frame int32, view image.Rectangle, limits map[uint16]TypeLimits, killsOf func(*bwgame.Unit) int32) Track {
 	tr := Track{Frame: frame}
 	for owner := range st.PlayerUnits {
 		for u := range st.PlayerUnits[owner].All() {
@@ -111,37 +122,74 @@ func trackSample(st *bwgame.State, frame int32, view image.Rectangle, limits map
 			if !(image.Point{int(u.Position.X), int(u.Position.Y)}).In(view) {
 				continue
 			}
-			t := uint16(u.UnitType.ID)
-			if _, ok := limits[t]; !ok {
-				l := TypeLimits{HP: clampU16(u.UnitType.Hitpoints.RawValue >> 8)}
-				if u.UnitType.HasShield {
-					l.Shields = clampU16(u.UnitType.ShieldPoints)
-				}
-				l.NoKills = u.UnitType.Flags&bwgame.UnitTypeTFlagBuilding != 0 && u.UnitType.ID != bwgame.UnitTypesTerranBunker &&
-					u.UnitType.GroundWeapon.ID == bwgame.WeaponTypesNone && u.UnitType.AirWeapon.ID == bwgame.WeaponTypesNone
-				if st := u.Sprite.SpriteType; st != nil {
-					l.Circle = uint8(max(0, min(9, st.SelectionCircle)))
-					l.CircleY = uint8(max(0, min(255, st.SelectionCircleVpos)))
-					l.MainImage = uint16(st.Image.ID)
-				}
-				limits[t] = l
-			}
+			t := noteLimits(u, limits)
 			s := UnitStat{
 				Unit: uint16(u.Index + 1), Type: t, Owner: uint8(u.Owner),
-				HP:     clampU16((u.Hp.RawValue + 255) >> 8),
-				Energy: clampU16(u.Energy.RawValue >> 8),
-				Kills:  clampU16(u.KillCount),
-			}
-			if u.UnitType.HasShield {
-				s.Shields = clampU16(u.ShieldPoints.RawValue >> 8)
+				HP:      hitPoints(u),
+				Shields: shields(u),
+				Energy:  clampU16(u.Energy.RawValue >> 8),
+				Kills:   clampU16(u.KillCount + killsOf(u)),
 			}
 			if u.UnitType.Flags&bwgame.UnitTypeTFlagHasEnergy != 0 {
 				s.MaxEnergy = maxEnergy(st, u)
 			}
 			tr.Stats = append(tr.Stats, s)
+			for _, id := range u.LoadedUnits {
+				if c := loadedUnit(st, id); c != nil {
+					tr.Cargo = append(tr.Cargo, Cargo{Transport: s.Unit, Type: noteLimits(c, limits), HP: hitPoints(c), Shields: shields(c)})
+				}
+			}
 		}
 	}
 	return tr
+}
+
+// noteLimits is u's type, whose limits it notes the first time the clip sees one.
+func noteLimits(u *bwgame.Unit, limits map[uint16]TypeLimits) uint16 {
+	t := uint16(u.UnitType.ID)
+	if _, ok := limits[t]; ok {
+		return t
+	}
+	l := TypeLimits{HP: clampU16(u.UnitType.Hitpoints.RawValue >> 8)}
+	if u.UnitType.HasShield {
+		l.Shields = clampU16(u.UnitType.ShieldPoints)
+	}
+	l.NoKills = u.UnitType.Flags&bwgame.UnitTypeTFlagBuilding != 0 && u.UnitType.ID != bwgame.UnitTypesTerranBunker &&
+		u.UnitType.GroundWeapon.ID == bwgame.WeaponTypesNone && u.UnitType.AirWeapon.ID == bwgame.WeaponTypesNone
+	if u.Sprite != nil && u.Sprite.SpriteType != nil {
+		sp := u.Sprite.SpriteType
+		l.Circle = uint8(max(0, min(9, sp.SelectionCircle)))
+		l.CircleY = uint8(max(0, min(255, sp.SelectionCircleVpos)))
+		l.MainImage = uint16(sp.Image.ID)
+		l.HealthBar = uint8(max(0, min(255, sp.HealthBarSize)))
+	}
+	limits[t] = l
+	return t
+}
+
+func hitPoints(u *bwgame.Unit) uint16 { return clampU16((u.Hp.RawValue + 255) >> 8) }
+
+func shields(u *bwgame.Unit) uint16 {
+	if !u.UnitType.HasShield {
+		return 0
+	}
+	return clampU16(u.ShieldPoints.RawValue >> 8)
+}
+
+// loadedUnit is the live unit a transport's slot holds, as OpenBW's get_unit(unit_id) finds it.
+func loadedUnit(st *bwgame.State, id bwgame.UnitID) *bwgame.Unit {
+	idx := id.Index()
+	if idx == 0 {
+		return nil
+	}
+	u := st.UnitsContainer.TryGet(idx - 1)
+	if u == nil || u.UnitType == nil || u.UnitIDGeneration%32 != id.Generation() {
+		return nil
+	}
+	if u.OrderType == nil || (u.OrderType.ID == bwgame.OrdersDie && u.OrderState == 1) {
+		return nil
+	}
+	return u
 }
 
 func dotOf(u *bwgame.Unit) Dot {
@@ -184,3 +232,29 @@ func maxEnergy(st *bwgame.State, u *bwgame.Unit) uint16 {
 }
 
 func clampU16(v int32) uint16 { return uint16(max(0, min(0xffff, v))) }
+
+// clipKills counts the kills each unit makes while a clip plays, by unit index, crediting a Scarab's to its
+// Reaver and an Interceptor's to its Carrier as the game does. A unit's own side is not counted.
+type clipKills struct {
+	counting bool
+	byIndex  map[int]int32
+}
+
+func (k *clipKills) note(u *bwgame.Unit, kill bwgame.KillContext) {
+	if k.byIndex == nil {
+		k.byIndex = map[int]int32{}
+	}
+	delete(k.byIndex, int(u.Index))
+	killer := kill.Killer
+	if killer != nil && killer.UnitType != nil && (killer.UnitType.ID == bwgame.UnitTypesProtossScarab || killer.UnitType.ID == bwgame.UnitTypesProtossInterceptor) {
+		killer = killer.ConnectedUnit
+	}
+	if !k.counting || killer == nil || killer.Owner == u.Owner {
+		return
+	}
+	k.byIndex[int(killer.Index)]++
+}
+
+func (k *clipKills) of(u *bwgame.Unit) int32 {
+	return k.byIndex[int(u.Index)]
+}

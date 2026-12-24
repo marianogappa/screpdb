@@ -101,3 +101,25 @@ func TestTheAttackARunbyTellsFoldsIntoIt(t *testing.T) {
 		t.Fatal("another army's attack is its own event")
 	}
 }
+
+func TestADropAlongAnElevatorsRouteIsThatElevatorAgain(t *testing.T) {
+	elevator := Event{Type: InsightElevator, Second: 433, Actor: 1, Target: 0, Base: 3, Path: [][2]int32{{1000, 1000}}, Members: []uint32{7, 8, 20}, Insight: true}
+	drop := Event{Type: "drop", Second: 511, Actor: 1, Target: 0, Base: 3, X: 1040, Y: 990, Count: 2, Members: []uint32{7, 8, 30}}
+	events, _ := Combine([]Event{elevator, drop}, -1)
+	if len(events) != 2 || events[1].Type != InsightElevator || !events[1].Insight {
+		t.Fatalf("the second trip is an elevator: %+v", events)
+	}
+	for name, change := range map[string]func(*Event){
+		"elsewhere":          func(e *Event) { e.X = 3000 },
+		"other transports":   func(e *Event) { e.Members = []uint32{40} },
+		"another base":       func(e *Event) { e.Base = 4 },
+		"much later":         func(e *Event) { e.Second = 433 + elevatorRepeatWindow + 1 },
+		"a single transport": func(e *Event) { e.Count = 1 },
+	} {
+		d := drop
+		change(&d)
+		if events, _ := Combine([]Event{elevator, d}, -1); events[1].Type != "drop" {
+			t.Fatalf("%s: stays a drop: %+v", name, events[1])
+		}
+	}
+}

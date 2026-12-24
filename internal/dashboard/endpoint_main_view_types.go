@@ -713,6 +713,8 @@ type workflowGameEventOutcome struct {
 	Buildings int64 `json:"buildings,omitempty"`
 	TownHall  bool  `json:"town_hall,omitempty"`
 	First     bool  `json:"first,omitempty"`
+	// TownHallUnit names the first town hall killed.
+	TownHallUnit string `json:"town_hall_unit,omitempty"`
 	// KilledUnits is how many of the target's units died.
 	KilledUnits int64 `json:"killed_units,omitempty"`
 }

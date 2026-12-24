@@ -643,6 +643,7 @@
   "insight.hydra_bust": "Hydra bust",
   "events.maxedOut": "Maxed out",
   "events.sentence.maxedOut": "{actor} maxes out at 200 supply",
+  "events.drop.townHall": ", destroying the {unit}",
   "events.drop.tradedWell": ", trading well",
   "events.drop.bigTrade": ", in a big trade",
   "events.drop.tradedPoorly": ", trading poorly",

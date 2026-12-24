@@ -14,7 +14,7 @@ export function useHighlights(enabled) {
     setList(await api.starHighlight({ replayId, type: event.type, second: event.second, actorPlayerId: event.actor?.player_id, starred }));
   }, []);
   const save = useCallback(async (items) => {
-    setList(await api.editHighlights(items.map((i) => ({ id: i.highlightId, title: i.title || '', trim_in: i.trimIn || 0, trim_out: i.trimOut || 0, skip: Boolean(i.skip) }))));
+    setList(await api.editHighlights(items.map((i) => ({ id: i.highlightId, title: i.title || '', trim_in: i.trimIn || 0, trim_out: i.trimOut || 0, skip: Boolean(i.skip), cut: i.short === false ? 'full' : 'short' }))));
   }, []);
   return { list, byKey, isStarred, star, save };
 }
@@ -27,8 +27,9 @@ const gameOf = (replayId) => {
   return games.get(replayId);
 };
 
-// clipSource is what the video export needs of one event: where it is, its title and trims.
-export function clipSource({ key, replayId, event, game, title, trimIn = 0, trimOut = 0, skip = false, highlightId }) {
+// clipSource is what the video export needs of one event: where it is, its title, trims and cut (short or
+// full).
+export function clipSource({ key, replayId, event, game, title, trimIn = 0, trimOut = 0, skip = false, short = true, highlightId }) {
   const actor = (game.players || []).find((p) => p.player_id === event.actor?.player_id);
   return {
     key,
@@ -41,9 +42,13 @@ export function clipSource({ key, replayId, event, game, title, trimIn = 0, trim
     trimIn,
     trimOut,
     skip,
+    short,
     race: actor?.race || '',
   };
 }
+
+// A highlight saved before videos had cuts was trimmed on its full clip, so it stays full when trimmed.
+export const savedShort = (h) => (h.cut ? h.cut === 'short' : !h.trim_in && !h.trim_out);
 
 // highlightSources finds each highlight's event in its game, leaving out any the game no longer shows.
 export async function highlightSources(list, titleOf) {
@@ -51,7 +56,7 @@ export async function highlightSources(list, titleOf) {
     const game = await gameOf(h.replay_id).catch(() => null);
     const event = game && (game.game_events || []).find((e) => e.type === h.type && Number(e.second) === Number(h.second) && (e.actor?.player_id || 0) === (h.actor_player_id || 0));
     if (!event?.engine) return null;
-    return clipSource({ key: h.id, highlightId: h.id, replayId: h.replay_id, event, game, title: h.title || titleOf(event), trimIn: h.trim_in, trimOut: h.trim_out, skip: h.skip });
+    return clipSource({ key: h.id, highlightId: h.id, replayId: h.replay_id, event, game, title: h.title || titleOf(event), trimIn: h.trim_in, trimOut: h.trim_out, skip: h.skip, short: savedShort(h) });
   }));
   return found.filter(Boolean);
 }

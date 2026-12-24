@@ -35,10 +35,14 @@ const (
 const (
 	orderIrradiate = 0x8f
 
-	cloakEpisodeGap  = 20
-	cloakMinKills    = 4
-	cloakMinValue    = 600
-	cloakStaticReach = 8 * tile
+	cloakEpisodeGap = 20
+	cloakMinKills   = 4
+	cloakMinValue   = 600
+	// Missile Turrets, Photon Cannons and Spore Colonies detect as far as they see: 11 tiles.
+	cloakStaticReach = 11 * tile
+	// A cloak play is the cloaked units' own: reviewers judged it not one when an army fought alongside.
+	cloakOwnShare    = 0.7
+	cloakShareReach  = 15 * tile
 	cloakMobileReach = 12 * tile
 	airEpisodeGap    = 45
 	airMinWorkers    = 5
@@ -81,11 +85,15 @@ const (
 	eraserWindow     = 40
 	eraserMinWorkers = 3
 	eraserOtherReach = 5 * tile
-	defilerBurstGap  = 20
-	defilerMinBurst  = 3
-	nydusUseReach    = 8 * tile
-	nydusBaseReach   = 20 * tile
-	nydusBaseAfter   = 120
+	// An eraser is the Vessels' killing alone: it ends where the actor's army joins in or the dying stops.
+	eraserFightReach   = 4 * tile
+	eraserFightSeconds = 3
+	eraserGap          = 5
+	defilerBurstGap    = 20
+	defilerMinBurst    = 3
+	nydusUseReach      = 8 * tile
+	nydusBaseReach     = 20 * tile
+	nydusBaseAfter     = 120
 	// A contain is Lurkers burrowed outside an enemy base's choke with an army beside them, held for a minute.
 	containReach        = 14 * tile
 	containSupportReach = 18 * tile
@@ -394,6 +402,14 @@ func (g *game) undetectedCloak() []Event {
 				}
 				first := ep[0]
 				status := g.detection(victim, second(first.Frame), first.X, first.Y)
+				for _, d := range ep[1:] {
+					if status != "" && g.detection(victim, second(d.Frame), d.X, d.Y) == "" {
+						status = ""
+					}
+				}
+				if status != "" && g.cloakShare(ep, killer) < cloakOwnShare {
+					continue
+				}
 				o := g.outcome(first.KillerOwner, ep)
 				home := g.homeBase(victim, g.baseOf(first.X, first.Y))
 				switch {
@@ -414,6 +430,42 @@ func (g *game) undetectedCloak() []Event {
 		}
 	}
 	return out
+}
+
+// armyKillingNear says whether the actor's other units were killing around a Vessel kill.
+func (g *game) armyKillingNear(actor int8, v engine.Death) bool {
+	at := second(v.Frame)
+	for _, d := range g.deaths {
+		if d.KillerOwner == actor && d.KillerType != vessel && abs(second(d.Frame)-at) <= eraserFightSeconds && near(d.X, d.Y, v.X, v.Y, eraserFightReach) {
+			return true
+		}
+	}
+	return false
+}
+
+// cloakShare is how much of the killing where and while the cloaked units killed was theirs.
+func (g *game) cloakShare(ep []engine.Death, killer uint16) float64 {
+	var x, y int64
+	for _, d := range ep {
+		x, y = x+int64(d.X), y+int64(d.Y)
+	}
+	cx, cy := int32(x/int64(len(ep))), int32(y/int64(len(ep)))
+	from, to := ep[0].Frame, ep[len(ep)-1].Frame
+	victim, actor := ep[0].Owner, ep[0].KillerOwner
+	all, own := 0, 0
+	for _, d := range g.deaths {
+		if d.Frame < from || d.Frame > to || d.Owner != victim || d.KillerOwner != actor || notAVictim[d.Type] || !near(d.X, d.Y, cx, cy, cloakShareReach) {
+			continue
+		}
+		all++
+		if fighter(d.KillerType) == killer {
+			own++
+		}
+	}
+	if all == 0 {
+		return 1
+	}
+	return float64(own) / float64(all)
 }
 
 // undefendedAirHarass is Mutalisks or Wraiths killing 5+ workers at a base that had no static anti-air in
@@ -756,6 +808,15 @@ func (g *game) erasers() []Event {
 				continue
 			}
 			if slices.ContainsFunc(others, func(p [2]int32) bool { return dist2(p[0], p[1], d.X, d.Y) <= eraserOtherReach*eraserOtherReach }) {
+				continue
+			}
+			if len(ds) > 0 && ds2-second(ds[len(ds)-1].Frame) > eraserGap {
+				break
+			}
+			if g.armyKillingNear(c.Owner, d) {
+				if len(ds) > 0 {
+					break
+				}
 				continue
 			}
 			ds = append(ds, d)

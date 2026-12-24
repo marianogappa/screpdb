@@ -10,6 +10,7 @@ import GameMap from './GameMap';
 import HdClipPlayer from './HdClipPlayer';
 import { useScreenBackdrop } from '../lib/screenBackdrop';
 import { captureView, clipWindow, fetchClip, frameAt, isFightEvent, secondAt, clipFraming, fightFocus, clipSubject } from '../lib/hdClip';
+import { overlaySpec } from '../lib/clipOverlay';
 import { baseView, clampView, focusView, QUIET_W, freeWindow, panView, wheelIntent, zoomView } from '../lib/freeView';
 
 const TILE = 32;
@@ -320,7 +321,7 @@ export function eventRegion(event, width, height, hdClips) {
 // bar with a wrench while it is being built), every unit at its real size and place. It opens zoomed to the event.
 // eventSeconds are the snapshot seconds of every event of this game: the first exact request computes
 // them all in one engine pass, so moving between events afterwards is instant.
-export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUrl, mapWidth, mapHeight, colorByPlayerId, nameByPlayerId, teamColorByPlayerId, leaveMarker, mapAlt, title, centerTitle, progress, overlay, maxHeight = '100vh', screen = false, onClipSecond, onClipCameras, freeSecond = null, freeFocus = null, onFree, durationSeconds = 0, frameClassName = '', fallbackSnapshot = null, onSnapshot, hdClips = false, loop = true, paused = false, muted = true, onClipEnd, nextEvent = null, autoCam = null, autoZoom = 1, onAutoZoom, stage = null, selectedUnit = 0, onSelectUnit }) {
+export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUrl, mapWidth, mapHeight, colorByPlayerId, nameByPlayerId, teamColorByPlayerId, leaveMarker, mapAlt, title, centerTitle, progress, overlay, maxHeight = '100vh', screen = false, onClipSecond, onClipCameras, freeSecond = null, freeFocus = null, onFree, durationSeconds = 0, frameClassName = '', fallbackSnapshot = null, onSnapshot, hdClips = false, loop = true, paused = false, muted = true, onClipEnd, nextEvent = null, autoCam = null, autoZoom = 1, onAutoZoom, stage = null, selectedUnit = 0, onSelectUnit, shortClip = false }) {
   const t = useT();
   const [hover, setHover] = useState(null);
   const rootRef = useRef(null);
@@ -339,7 +340,9 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
   const free = Number.isFinite(freeSecond);
   const second = free ? freeSecond : (engine?.snapshot_second ?? event?.second ?? 0);
   const [fetched, setSnapshot] = useState(null);
-  const [fetchedSecond, setFetchedSecond] = useState(null);
+  // The quick snapshot comes from the digest, which has no creep: a clip waits for the exact one, or for it
+  // to fail, so it never starts on bare ground and has creep pop in under it.
+  const [groundSecond, setGroundSecond] = useState(null);
   const [unavailable, setUnavailable] = useState(false);
   const [loadingExact, setLoadingExact] = useState(false);
   const [clip, setClip] = useState(null);
@@ -368,7 +371,6 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
       .then((data) => {
         if (cancelled || exactArrived) return;
         setSnapshot(data);
-        setFetchedSecond(second);
       })
       .catch(() => { if (!cancelled) setUnavailable(true); });
     api.getEngineSnapshot(replayId, second, { exact: true, seconds: eventSeconds || [] })
@@ -376,10 +378,14 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
         if (cancelled) return;
         exactArrived = true;
         setSnapshot(data);
-        setFetchedSecond(second);
+        setGroundSecond(second);
         setLoadingExact(false);
       })
-      .catch(() => { if (!cancelled) setLoadingExact(false); });
+      .catch(() => {
+        if (cancelled) return;
+        setGroundSecond(second);
+        setLoadingExact(false);
+      });
     return () => { cancelled = true; };
   }, [replayId, second, eventSeconds]);
 
@@ -687,13 +693,15 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
   gesture.current = { free, view, second: clipClock.current.second >= 0 ? clipClock.current.second : second, width, height };
   const labelSpots = layout.labelSpots;
   // A clip waits for the creep of its moment, so it never starts on bare ground and grows creep a moment later.
-  const groundKnown = fetchedSecond === second || unavailable || lastPlayer.current?.key === spanKey;
+  const groundKnown = groundSecond === second || unavailable || lastPlayer.current?.key === spanKey;
   const player = clip && clipSpan && Boolean(view) && capture && groundKnown ? {
     replayId,
     window: clipSpan,
     capture,
     focus: free ? null : fightFocus(event) || region,
     subject: free ? '' : clipSubject(event),
+    overlay: free ? null : overlaySpec(event),
+    short: free || !shortClip ? null : event,
     framing: free ? null : clipFraming(event),
     titleRoom: tagged && !free ? TITLE_ROOM_SHARE : 0,
     follow: !free && isFightEvent(event),

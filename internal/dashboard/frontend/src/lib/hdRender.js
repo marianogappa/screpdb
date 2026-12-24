@@ -39,12 +39,22 @@ void main() {
   if (v_mode == ${MODE.GLOW}) { o = vec4(c * a, 0.0); return; }
   if (v_mode == ${MODE.SELECTION}) { o = vec4(v_tint * a, a); return; }
   if (v_mode == ${MODE.FOG}) { o = vec4(0.0, 0.0, 0.0, d.r); return; }
+  if (v_mode == ${MODE.SOLID}) { o = vec4(v_tint, 1.0); return; }
   o = vec4(c * a, a);
 }`;
 
 const FLOATS_PER_VERTEX = 8;
 const NO_TINT = [1, 1, 1];
 const SELECTION_TINT = [0.06, 0.9, 0.1];
+const BAR_EDGE = [0, 0, 0];
+const BAR_EMPTY = [0.16, 0.16, 0.16];
+const HP_HIGH = [0.13, 0.8, 0.13];
+const HP_MID = [0.9, 0.8, 0.1];
+const HP_LOW = [0.85, 0.12, 0.08];
+const SHIELD_TINT = [0.25, 0.45, 0.95];
+const ENERGY_TINT = [0.75, 0.3, 0.85];
+const BAR_CELL = 3;
+const BAR_HEIGHT = 5;
 
 function compile(gl, type, src) {
   const s = gl.createShader(type);
@@ -76,8 +86,12 @@ export function createRenderer(canvas, keep = false) {
   gl.uniform1i(gl.getUniformLocation(prog, 'u_team'), 1);
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  const solid = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, solid);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
   return {
     gl,
+    solid: { diffuse: solid },
     uView: gl.getUniformLocation(prog, 'u_view'),
     uHasTeam: gl.getUniformLocation(prog, 'u_hasTeam'),
     verts: new Float32Array(FLOATS_PER_VERTEX * 6 * 1024),
@@ -114,6 +128,32 @@ function drawRuns(r, runs, n) {
   }
 }
 
+const hpTint = (share) => (share > 2 / 3 ? HP_HIGH : share > 1 / 3 ? HP_MID : HP_LOW);
+
+// healthBars lays out the bars the game draws under a selected unit, in map pixels: shields, hit points, then
+// energy, each a black box of cells 2 pixels wide, lit from the left as far as the unit has left.
+export function healthBars(bars, cx, top) {
+  const width = bars.width - ((bars.width - 1) % BAR_CELL);
+  if (width < BAR_CELL + 1) return [];
+  const cells = (width - 1) / BAR_CELL;
+  const left = Math.round(cx - width / 2);
+  const rows = [];
+  if (bars.shields != null) rows.push([bars.shields, SHIELD_TINT]);
+  rows.push([bars.hp, hpTint(bars.hp)]);
+  if (bars.energy != null) rows.push([bars.energy, ENERGY_TINT]);
+  const quads = [];
+  rows.forEach(([share, tint], row) => {
+    const y = Math.round(top) + row * (BAR_HEIGHT - 1);
+    quads.push([left, y, left + width, y + BAR_HEIGHT, BAR_EDGE]);
+    const lit = share > 0 ? Math.max(1, Math.round(share * cells)) : 0;
+    for (let i = 0; i < cells; i += 1) {
+      const x = left + 1 + i * BAR_CELL;
+      quads.push([x, y + 1, x + BAR_CELL - 1, y + BAR_HEIGHT - 1, i < lit ? tint : BAR_EMPTY]);
+    }
+  });
+  return quads;
+}
+
 function linksAt(clip, frameIndex) {
   clip.links = clip.links || [];
   if (!clip.links[frameIndex]) clip.links[frameIndex] = frameLinks(clip.frames[frameIndex] || [], clip.frames[frameIndex + 1] || []);
@@ -145,7 +185,7 @@ export function uploadFog(r, tex, fog) {
 // 24 frames a second and screens at 60 or more, so between two frames each sprite glides part of the way
 // to where it is next, by along, rather than standing for two or three screens and jumping.
 // selection, when given, is the unit the reader picked: the game's selection circle for it is drawn just
-// before the unit's own images, so the unit stands on it.
+// before the unit's own images, so the unit stands on it, and its health bars (selection.bars) over everything.
 // fog, when given, is one player's fog of war ({ state, slot, tex } from createFog and createFogTexture):
 // the other players' images out of that player's sight are left out, and the fog darkens the map over all.
 export function drawFrame(r, clip, frameIndex, along, view, art, terrain, selection = null, fog = null) {
@@ -177,6 +217,7 @@ export function drawFrame(r, clip, frameIndex, along, view, art, terrain, select
   const circle = selection && art.get(selection.circle);
   const circleBefore = circle ? draws.findIndex((d) => d.unit === selection.unit) : -1;
   const circleOn = circleBefore >= 0 ? draws.findIndex((d) => d.unit === selection.unit && d.image === selection.mainImage) : -1;
+  let bars = [];
   for (let i = 0; i < draws.length; i += 1) {
     if (i === circleBefore) {
       const f = circle.anim.frames[0];
@@ -188,6 +229,7 @@ export function drawFrame(r, clip, frameIndex, along, view, art, terrain, select
         use(circle.tex);
         pushQuad(r, n, left, top, left + f.w / 4, top + f.h / 4, f.x / 2 / texW, f.y / 2 / texH, (f.x + f.w) / 2 / texW, (f.y + f.h) / 2 / texH, SELECTION_TINT, MODE.SELECTION);
         n += 1;
+        if (selection.bars) bars = healthBars(selection.bars, cx, top + f.h / 4);
       }
     }
     const d = draws[i];
@@ -212,6 +254,11 @@ export function drawFrame(r, clip, frameIndex, along, view, art, terrain, select
   if (fog) {
     use(fog.tex);
     pushQuad(r, n, 0, 0, fog.state.tilesW * 32, fog.state.tilesH * 32, 0, 0, 1, 1, NO_TINT, MODE.FOG);
+    n += 1;
+  }
+  for (const [x0, y0, x1, y1, tint] of bars) {
+    use(r.solid);
+    pushQuad(r, n, x0, y0, x1, y1, 0, 0, 1, 1, tint, MODE.SOLID);
     n += 1;
   }
   drawRuns(r, runs, n);
