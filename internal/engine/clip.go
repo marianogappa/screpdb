@@ -34,6 +34,14 @@ type Draw struct {
 
 // FogStep is how the fog of war changed on one frame of a clip: the tiles whose seeing or explored players
 // changed. A clip's first step lists every tile anyone has seen.
+// SelectionStep is a player's selection from Frame on: the units (as Draw.Unit names them) the player has
+// selected, as the game keeps it.
+type SelectionStep struct {
+	Frame int32
+	Owner uint8
+	Units []uint16
+}
+
 type FogStep struct {
 	Frame int32
 	Tiles []FogTile
@@ -56,6 +64,8 @@ type Clip struct {
 	Sounds []Sound
 	// Fog is the fog of war, frame by frame, as the game keeps it.
 	Fog []FogStep
+	// Selections are the players' selections, each time one changes.
+	Selections []SelectionStep
 	// Looks are the players' commands in the clip and where they happened, for a camera that follows a player
 	// or decides who to watch.
 	Looks []Look
@@ -248,6 +258,7 @@ func RenderSubjectClip(ctx context.Context, replay []byte, data *Data, starts []
 	var shots [][]image.Point
 	units := map[*bwgame.Sprite]*bwgame.Unit{}
 	var fog []FogTile
+	var selected [selectionOwners][]uint16
 	drawn := view.Inset(-clipMargin)
 	hearing := view.Inset(-earshot)
 	at := int32(0)
@@ -287,6 +298,7 @@ func RenderSubjectClip(ctx context.Context, replay []byte, data *Data, starts []
 		if changed, fog = fogChanges(st, fog); len(changed) > 0 || at == 0 {
 			clip.Fog = append(clip.Fog, FogStep{Frame: at, Tiles: changed})
 		}
+		selected = selectionChanges(e, at, selected, &clip.Selections)
 		shots = append(shots, shotsIn(st, view))
 		if subject != nil {
 			clip.subjects = append(clip.subjects, subjectIn(e, subject, view))
@@ -564,9 +576,31 @@ func (c *Clip) TrimQuietTail(keep, pad int32) {
 		c.Action = c.Action[:min(len(c.Action), len(c.Frames))]
 		c.Sounds = slices.DeleteFunc(c.Sounds, func(s Sound) bool { return s.Frame >= int32(len(c.Frames)) })
 		c.Looks = slices.DeleteFunc(c.Looks, func(l Look) bool { return l.Frame >= int32(len(c.Frames)) })
+		c.Selections = slices.DeleteFunc(c.Selections, func(x SelectionStep) bool { return x.Frame >= int32(len(c.Frames)) })
 		c.Tracks = slices.DeleteFunc(c.Tracks, func(tr Track) bool { return tr.Frame >= int32(len(c.Frames)) })
 		c.Fog = slices.DeleteFunc(c.Fog, func(f FogStep) bool { return f.Frame >= int32(len(c.Frames)) })
 		c.shots = c.shots[:min(len(c.shots), len(c.Frames))]
 		c.subjects = c.subjects[:min(len(c.subjects), len(c.Frames))]
 	}
+}
+
+const selectionOwners = 8
+
+// selectionChanges adds to steps each player whose selection is not what it was (was), and returns the
+// selections now.
+func selectionChanges(e *openbw.Game, at int32, was [selectionOwners][]uint16, steps *[]SelectionStep) [selectionOwners][]uint16 {
+	all := &e.Engine().ActionState().Selection
+	for owner := 0; owner < selectionOwners && owner < len(all); owner++ {
+		units := all[owner].Values()
+		now := make([]uint16, 0, len(units))
+		for _, u := range units {
+			now = append(now, uint16(u.Index+1))
+		}
+		if slices.Equal(now, was[owner]) && !(at == 0 && len(now) > 0) {
+			continue
+		}
+		was[owner] = now
+		*steps = append(*steps, SelectionStep{Frame: at, Owner: uint8(owner), Units: now})
+	}
+	return was
 }

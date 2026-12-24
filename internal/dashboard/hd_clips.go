@@ -422,6 +422,8 @@ func appendCameraCues(b []byte, c *engine.Clip, deaths []cameraDeath, players []
 //	u16 id, u8 length, name; then a sample to each: u16 count, per unit: u16 unit, u8 work kind, u8 upgrade
 //	level, u16 what, u16 done (thousandths, or the amount left to gather), 4 u16 queued unit types (0xffff:
 //	none)
+//	then the players' selections: u32 change count, per change: u16 frame, u8 owner slot, u8 unit count, u16
+//	per unit
 //
 // A type's flags: 1 shows no kills, 2 shows no hit points, 4 holds minerals, 8 holds gas.
 func appendUnitTracks(b []byte, c *engine.Clip) []byte {
@@ -492,7 +494,19 @@ func appendUnitTracks(b []byte, c *engine.Clip) []byte {
 			}
 		}
 	}
-	return appendWork(b, c)
+	return appendSelections(appendWork(b, c), c)
+}
+
+func appendSelections(b []byte, c *engine.Clip) []byte {
+	b = binary.LittleEndian.AppendUint32(b, uint32(len(c.Selections)))
+	for _, s := range c.Selections {
+		b = binary.LittleEndian.AppendUint16(b, uint16(s.Frame))
+		b = append(b, s.Owner, uint8(min(len(s.Units), 255)))
+		for _, u := range s.Units[:min(len(s.Units), 255)] {
+			b = binary.LittleEndian.AppendUint16(b, u)
+		}
+	}
+	return b
 }
 
 const (

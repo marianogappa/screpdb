@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MODE, cameraTrack, cargoOf, workName, workOf, forEachDot, parseUnitTracks, statOf, trackAt, captureView, clipSubject, clipWindow, drawMode, frameAt, isFightEvent, parseClip, clipFraming, framedActions, fightFocus, frameLinks, lerpView } from './hdClip.js';
+import { MODE, cameraTrack, cargoOf, workName, workOf, forEachDot, parseUnitTracks, selectedAt, statOf, trackAt, captureView, clipSubject, clipWindow, drawMode, frameAt, isFightEvent, parseClip, clipFraming, framedActions, fightFocus, frameLinks, lerpView } from './hdClip.js';
 import { decodeDXT, parseAnim } from './hdArt.js';
 
 function clipBytes() {
@@ -279,4 +279,11 @@ test('parseUnitTracks reads types, minimap dots, unit stats, cargo and work', ()
   assert.deepEqual(workOf(track, 7), { kind: 'train', level: 0, what: 0, done: 0.25, queue: [0] });
   assert.equal(workOf(track, 8), null);
   assert.equal(workName(got.workNames, 'train', 0), 'Marine');
+});
+
+test('selectedAt is what a player has selected at a frame', () => {
+  const selections = [{ frame: 0, owner: 1, units: [3] }, { frame: 5, owner: 2, units: [9] }, { frame: 8, owner: 1, units: [4, 6] }];
+  assert.deepEqual(selectedAt(selections, 1, 7), [3]);
+  assert.deepEqual(selectedAt(selections, 1, 8), [4, 6]);
+  assert.deepEqual(selectedAt(selections, 2, 4), []);
 });

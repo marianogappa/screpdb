@@ -293,18 +293,18 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 
 <!-- IO-AUDIT:START -->
 ```
-2026-12-24  OK. Replay Viewer clips also carry resources left and what units are making (read from the engine state already simulated), 1v1 shows minerals and gas from the moment response already fetched, and an outgoing clip keeps its own view. No new I/O paths.
+2026-12-24  OK. Replay Viewer clips carry the engine's fog of war frame by frame, which players are shown each image and each player's selection, all read from the engine state already simulated; first person and Observer cameras and click markers are frontend only. No new I/O paths.
 ```
 
 <details>
 <summary>Older I/O safety audit entries (click to expand, five most recent)</summary>
 
 ```
+2026-12-24  OK. Replay Viewer clips also carry resources left and what units are making (read from the engine state already simulated), 1v1 shows minerals and gas from the moment response already fetched, and an outgoing clip keeps its own view. No new I/O paths.
 2026-12-24  OK. Manual Replay Viewer zoom stops at the game's own screen width: frontend camera only. No new I/O paths.
 2026-12-24  OK. Shorter Game Events titles and the short cut's held camera kept inside the recorded area: frontend text and camera only. No new I/O paths.
 2026-12-24  OK. ShieldBattery downloads: the profile response already fetched now also says which games have a replay, and too short games are refused before any replay download; no new request, file or write path.
 2026-12-23  OK. The short cut review queue and review panel layout stay out of the shipped app; review tooling only. No new I/O paths.
-2026-12-23  OK. ShieldBattery download fixes: Open now follows the filtered library view, the button style matches the app and the ShieldBattery download cooldown is 30s; the status check reads the in memory library only, no new I/O.
 ```
 
 </details>

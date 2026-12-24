@@ -85,6 +85,7 @@ func TestAppendUnitTracks(t *testing.T) {
 	want = append(want, 1, 0, 0, 0, 0, byte(len(name)))
 	want = append(want, name...)
 	want = append(want, 1, 0, 7, 0, 3, 0, 0, 0, 0xf4, 0x01, 0, 0, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff)
+	want = append(want, 0, 0, 0, 0)
 	if !bytes.Equal(b, want) {
 		t.Fatalf("got % x\nwant % x", b, want)
 	}
@@ -240,5 +241,13 @@ func TestHandlerHDMusic(t *testing.T) {
 	}
 	if code := get("/api/custom/hd/music/zerg2").Code; code != http.StatusInternalServerError {
 		t.Fatalf("unreadable track: %d", code)
+	}
+}
+
+func TestAppendSelections(t *testing.T) {
+	c := &engine.Clip{Selections: []engine.SelectionStep{{Frame: 3, Owner: 1, Units: []uint16{7, 300}}, {Frame: 9, Owner: 1}}}
+	want := []byte{2, 0, 0, 0, 3, 0, 1, 2, 7, 0, 0x2c, 1, 9, 0, 1, 0}
+	if got := appendSelections(nil, c); !bytes.Equal(got, want) {
+		t.Fatalf("selections % x, want % x", got, want)
 	}
 }

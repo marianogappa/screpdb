@@ -81,12 +81,12 @@ const WORK_NAME_KINDS = ['unit', 'tech', 'upgrade'];
 
 // parseUnitTracks reads what follows the camera cues (internal/dashboard appendUnitTracks): the unit types
 // seen up close, and every few frames the whole map for the minimap, the stats of the units in view and how
-// the fog of war changed. The
+// the fog of war changed, what the units are busy with and what each player has selected. The
 // samples stay views into the clip's bytes: a big game has thousands of units a sample.
 export const SELECTION_CIRCLE = 561;
 
 export function parseUnitTracks(v, at) {
-  const out = { unitTypes: new Map(), tracks: [], workNames: new Map(), fog: [] };
+  const out = { unitTypes: new Map(), tracks: [], workNames: new Map(), fog: [], selections: [] };
   let o = at;
   const has = (n) => o + n <= v.byteLength;
   if (!has(2)) return out;
@@ -162,7 +162,31 @@ export function parseUnitTracks(v, at) {
     track.work = new DataView(v.buffer, v.byteOffset + o, n * WORK_BYTES);
     o += n * WORK_BYTES;
   }
+  if (out.tracks.some((t) => !t.work) || !has(4)) return out;
+  const changes = v.getUint32(o, true);
+  o += 4;
+  for (let i = 0; i < changes && has(4); i += 1) {
+    const frame = v.getUint16(o, true);
+    const owner = v.getUint8(o + 2);
+    const n = v.getUint8(o + 3);
+    o += 4;
+    if (!has(n * 2)) break;
+    const units = [];
+    for (let k = 0; k < n; k += 1) units.push(v.getUint16(o + k * 2, true));
+    o += n * 2;
+    out.selections.push({ frame, owner, units });
+  }
   return out;
+}
+
+// selectedAt is what the player in slot has selected at frame (counted from the clip's first).
+export function selectedAt(selections, slot, frame) {
+  let units = [];
+  for (const s of selections || []) {
+    if (s.frame > frame) break;
+    if (s.owner === slot) units = s.units;
+  }
+  return units;
 }
 
 // workOf is what a sample saw a unit busy with, or null: { kind, what, level, done, queue }. kind is resources

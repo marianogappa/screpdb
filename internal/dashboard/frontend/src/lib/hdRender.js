@@ -46,6 +46,7 @@ void main() {
 const FLOATS_PER_VERTEX = 8;
 const NO_TINT = [1, 1, 1];
 const SELECTION_TINT = [0.06, 0.9, 0.1];
+export const CURSOR_MARKER = 445;
 const BAR_EDGE = [0, 0, 0];
 const BAR_EMPTY = [0.16, 0.16, 0.16];
 const HP_HIGH = [0.13, 0.8, 0.13];
@@ -184,12 +185,15 @@ export function uploadFog(r, tex, fog) {
 // of its grp box, at HD scale (4 per map pixel), sampled from the HD2 texture (half of HD). The game runs at
 // 24 frames a second and screens at 60 or more, so between two frames each sprite glides part of the way
 // to where it is next, by along, rather than standing for two or three screens and jumping.
-// selection, when given, is the unit the reader picked: the game's selection circle for it is drawn just
-// before the unit's own images, so the unit stands on it, and its health bars (selection.bars) over everything.
+// selections are the units circled: the reader's pick and what the watched player has selected. The game's
+// selection circle for each is drawn just before the unit's own images, so the unit stands on it, and its
+// health bars (bars, when given) over everything.
+// markers are the game's click markers, { x, y, age } with age from 0 (just clicked) to 1 (gone), drawn
+// over the fog as the game draws them over everything.
 // fog, when given, is one player's fog of war ({ state, slot, tex } from createFog and createFogTexture):
 // the images the game does not show that player (out of sight, or cloaked and undetected) are left out, and
 // the fog darkens the map over all.
-export function drawFrame(r, clip, frameIndex, along, view, art, terrain, selection = null, fog = null) {
+export function drawFrame(r, clip, frameIndex, along, view, art, terrain, selections = [], fog = null, markers = []) {
   const { gl } = r;
   gl.viewport(0, 0, gl.canvas.width, gl.canvas.height);
   gl.clearColor(0.02, 0.03, 0.05, 1);
@@ -215,23 +219,28 @@ export function drawFrame(r, clip, frameIndex, along, view, art, terrain, select
     const to = links && links[i] >= 0 ? next[links[i]] : null;
     return to ? [d.x + (to.x - d.x) * along, d.y + (to.y - d.y) * along] : [d.x, d.y];
   };
-  const circle = selection && art.get(selection.circle);
-  const circleBefore = circle ? draws.findIndex((d) => d.unit === selection.unit) : -1;
-  const circleOn = circleBefore >= 0 ? draws.findIndex((d) => d.unit === selection.unit && d.image === selection.mainImage) : -1;
-  let bars = [];
+  const circles = new Map();
+  for (const sel of selections || []) {
+    const circle = art.get(sel.circle);
+    if (!circle || circles.has(sel.unit)) continue;
+    const before = draws.findIndex((d) => d.unit === sel.unit);
+    if (before < 0) continue;
+    const on = draws.findIndex((d) => d.unit === sel.unit && d.image === sel.mainImage);
+    circles.set(before, { sel, circle, on: on >= 0 ? on : before });
+  }
+  const bars = [];
   for (let i = 0; i < draws.length; i += 1) {
-    if (i === circleBefore) {
-      const f = circle.anim.frames[0];
-      if (f) {
-        const [cx, cy] = at(circleOn >= 0 ? circleOn : i);
-        const { grpW, grpH, texW, texH } = circle.anim;
-        const left = cx + (f.xOff - grpW / 2) / 4;
-        const top = cy + selection.circleY + (f.yOff - grpH / 2) / 4;
-        use(circle.tex);
-        pushQuad(r, n, left, top, left + f.w / 4, top + f.h / 4, f.x / 2 / texW, f.y / 2 / texH, (f.x + f.w) / 2 / texW, (f.y + f.h) / 2 / texH, SELECTION_TINT, MODE.SELECTION);
-        n += 1;
-        if (selection.bars) bars = healthBars(selection.bars, cx, top + f.h / 4);
-      }
+    const ring = circles.get(i);
+    const c = ring?.circle.anim.frames[0];
+    if (c) {
+      const [cx, cy] = at(ring.on);
+      const { grpW, grpH, texW, texH } = ring.circle.anim;
+      const left = cx + (c.xOff - grpW / 2) / 4;
+      const top = cy + ring.sel.circleY + (c.yOff - grpH / 2) / 4;
+      use(ring.circle.tex);
+      pushQuad(r, n, left, top, left + c.w / 4, top + c.h / 4, c.x / 2 / texW, c.y / 2 / texH, (c.x + c.w) / 2 / texW, (c.y + c.h) / 2 / texH, SELECTION_TINT, MODE.SELECTION);
+      n += 1;
+      if (ring.sel.bars) bars.push(...healthBars(ring.sel.bars, cx, top + c.h / 4));
     }
     const d = draws[i];
     if (fog && d.owner < 8 && !(d.seen & (1 << fog.slot))) continue;
@@ -255,6 +264,18 @@ export function drawFrame(r, clip, frameIndex, along, view, art, terrain, select
   if (fog) {
     use(fog.tex);
     pushQuad(r, n, 0, 0, fog.state.tilesW * 32, fog.state.tilesH * 32, 0, 0, 1, 1, NO_TINT, MODE.FOG);
+    n += 1;
+  }
+  const marker = markers?.length ? art.get(CURSOR_MARKER) : null;
+  for (const m of marker ? markers : []) {
+    const frames = marker.anim.frames;
+    const f = frames[Math.min(frames.length - 1, Math.floor(m.age * frames.length))];
+    if (!f) continue;
+    const { grpW, grpH, texW, texH } = marker.anim;
+    const left = m.x + (f.xOff - grpW / 2) / 4;
+    const top = m.y + (f.yOff - grpH / 2) / 4;
+    use(marker.tex);
+    pushQuad(r, n, left, top, left + f.w / 4, top + f.h / 4, f.x / 2 / texW, f.y / 2 / texH, (f.x + f.w) / 2 / texW, (f.y + f.h) / 2 / texH, NO_TINT, MODE.NORMAL);
     n += 1;
   }
   for (const [x0, y0, x1, y1, tint] of bars) {

@@ -1,9 +1,11 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { fetchAnim, uploadAnim } from '../lib/hdArt';
-import { createFogTexture, createRenderer, drawFrame, loadTerrain, pickUnit, unitBoxes, uploadFog } from '../lib/hdRender';
-import { FRAME_MS, cameraTrack, camerasBySecond, fetchClip, framedActions, lerpView, statOf, trackAt } from '../lib/hdClip';
+import { CURSOR_MARKER, createFogTexture, createRenderer, drawFrame, loadTerrain, pickUnit, unitBoxes, uploadFog } from '../lib/hdRender';
+import { FRAME_MS, cameraTrack, camerasBySecond, fetchClip, framedActions, lerpView, selectedAt, statOf, trackAt } from '../lib/hdClip';
 import { FREE_SECONDS } from '../lib/freeView';
-import { OBSERVER, autoViews } from '../lib/autoCam';
+import { LOOK, OBSERVER, autoViews } from '../lib/autoCam';
+
+const MARKER_LIFE = Math.round(500 / FRAME_MS);
 import { tollAt, tollIcon } from '../lib/clipOverlay';
 import { DIP_IN, heldView, shortJump, shortPlan } from '../lib/clipShorten';
 import { createFog } from '../lib/hdFog';
@@ -207,12 +209,59 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
         }
         return boxes;
       };
-      const selection = () => {
-        const unit = selectedRef.current;
-        const stat = unit ? statOf(trackAt(clip.tracks, frame), unit) : null;
+      const povSlot = () => {
+        const pov = autoCamRef.current?.pov;
+        return pov != null && pov !== OBSERVER ? clip.slots?.get(Number(pov)) ?? null : null;
+      };
+      const circled = (track, unit) => {
+        const stat = statOf(track, unit);
         const type = stat ? clip.unitTypes?.get(stat.type) : null;
         if (!type) return null;
         loadArt(type.circle);
+        return { unit, stat, type, circle: type.circle, circleY: type.circleY, mainImage: type.mainImage };
+      };
+      // Through a player's eyes the reader sees what that player has selected, as the game circles it.
+      const selections = () => {
+        const track = trackAt(clip.tracks, frame);
+        const out = [];
+        const picked = selection(track);
+        if (picked) out.push(picked);
+        const slot = povSlot();
+        if (slot == null || !track) return out;
+        for (const unit of selectedAt(clip.selections, slot, frame)) {
+          const c = circled(track, unit);
+          if (c) out.push(c);
+        }
+        return out;
+      };
+      // The game's click marker where the watched player orders units to, and where the Observer is taking the
+      // reader to a fight, so the reader sees why the camera goes there.
+      const markers = () => {
+        if (!autoCamRef.current) return [];
+        const slot = povSlot();
+        const out = [];
+        const add = (at, x, y) => {
+          const age = (frame - at) / MARKER_LIFE;
+          if (age >= 0 && age < 1) out.push({ x, y, age });
+        };
+        if (slot != null) {
+          for (const l of clip.looks || []) {
+            if (l.frame > frame) break;
+            if (l.owner === slot && l.kind === LOOK.TARGET) add(l.frame, l.x, l.y);
+          }
+        } else {
+          for (const shot of autoCamRef.current.recentShots?.(clip.from + frame, 2) || []) {
+            if (shot.kind === 'fight') add(shot.frame - clip.from, shot.x, shot.y);
+          }
+        }
+        if (out.length) loadArt(CURSOR_MARKER);
+        return out;
+      };
+      const selection = (track) => {
+        const unit = selectedRef.current;
+        const picked = unit ? circled(track, unit) : null;
+        if (!picked) return null;
+        const { stat, type } = picked;
         const share = (value, most) => (most > 0 ? Math.max(0, Math.min(1, value / most)) : 0);
         const bars = type.healthBar && !type.noHp ? {
           width: type.healthBar,
@@ -220,7 +269,7 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
           shields: type.shields > 0 ? share(stat.shields, type.shields) : null,
           energy: stat.maxEnergy > 0 ? share(stat.energy, stat.maxEnergy) : null,
         } : null;
-        return { unit, circle: type.circle, circleY: type.circleY, mainImage: type.mainImage, bars };
+        return { ...picked, bars };
       };
       const publish = () => {
         const s = stageRef.current;
@@ -242,8 +291,7 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
       let fogTex = null;
       // Through a player's eyes the game shows that player's fog of war.
       const fogNow = () => {
-        const pov = autoCamRef.current?.pov;
-        const slot = pov != null && pov !== OBSERVER ? clip.slots?.get(Number(pov)) : null;
+        const slot = povSlot();
         if (slot == null || !clip.fog?.length) return null;
         if (fog?.slot !== slot) {
           fog = { state: createFog(Math.ceil(mapWidth / 32), Math.ceil(mapHeight / 32), slot), slot, tex: fogTex || createFogTexture(renderer) };
@@ -278,7 +326,7 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
       draw = () => {
         shownCamera = camera();
         if (shownCamera) fitCanvas(shownCamera.w);
-        drawFrame(renderer, clip, frame, along, shownCamera, art, ground, selection(), fogNow());
+        drawFrame(renderer, clip, frame, along, shownCamera, art, ground, selections(), fogNow(), markers());
         layBadges();
         publish();
       };
