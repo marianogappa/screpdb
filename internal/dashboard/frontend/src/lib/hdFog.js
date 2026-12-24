@@ -8,7 +8,7 @@ export const FOG_HIDDEN = 255;
 // keeps it). at(steps, frame) brings the map up to the last step at or before frame: forwards it applies each sample's changes, backwards it starts over,
 // and it says whether anything was applied. shade holds, per tile, how dark
 // the player's screen is there (FOG_SEEN, FOG_EXPLORED or FOG_HIDDEN); sees(x, y) says if a map pixel is in
-// the player's sight.
+// the player's sight, and explored(x, y) if the player has ever seen it.
 export function createFog(tilesW, tilesH, slot) {
   const n = tilesW * tilesH;
   const visible = new Uint8Array(n);
@@ -18,6 +18,11 @@ export function createFog(tilesW, tilesH, slot) {
   let steps = null;
   let applied = -1;
   let lastFrame = -1;
+  const tileAt = (x, y) => {
+    const tx = Math.floor(x / 32);
+    const ty = Math.floor(y / 32);
+    return tx < 0 || ty < 0 || tx >= tilesW || ty >= tilesH ? -1 : ty * tilesW + tx;
+  };
   const shadeOf = (i) => ((visible[i] & bit) ? FOG_SEEN : (explored[i] & bit) ? FOG_EXPLORED : FOG_HIDDEN);
   const apply = (fog) => {
     for (let o = 0; o + FOG_BYTES <= (fog?.length || 0); o += FOG_BYTES) {
@@ -49,10 +54,12 @@ export function createFog(tilesW, tilesH, slot) {
       return applied > from || from < 0;
     },
     sees(x, y) {
-      const tx = Math.floor(x / 32);
-      const ty = Math.floor(y / 32);
-      if (tx < 0 || ty < 0 || tx >= tilesW || ty >= tilesH) return false;
-      return (visible[ty * tilesW + tx] & bit) !== 0;
+      const i = tileAt(x, y);
+      return i >= 0 && (visible[i] & bit) !== 0;
+    },
+    explored(x, y) {
+      const i = tileAt(x, y);
+      return i >= 0 && (explored[i] & bit) !== 0;
     },
   };
 }

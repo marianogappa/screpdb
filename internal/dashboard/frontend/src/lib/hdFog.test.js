@@ -17,6 +17,8 @@ test('createFog shades what the player sees, has seen and never saw', () => {
   assert.equal(fog.at(tracks, 7), false);
   fog.at(tracks, 8);
   assert.equal(fog.shade[0], FOG_EXPLORED);
+  assert.equal(fog.explored(10, 10), true, 'out of sight is still explored');
+  assert.equal(fog.explored(40, 40), false);
   assert.equal(fog.at(tracks, 12), false);
 });
 

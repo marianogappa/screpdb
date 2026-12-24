@@ -5753,8 +5753,8 @@ function App() {
   const mainPovPlayers = useMemo(() => mainGamePlayers.map((p) => ({ id: p.player_id, name: p.name, race: p.race, css: playerColorToCss(p.color) })), [mainGamePlayers]);
   const mainPlayerIdsKey = mainPovPlayers.map((p) => p.id).join(',');
   const mainAutoCam = useMemo(
-    () => (mainAutoPov == null ? null : createAutoCam({ pov: mainAutoPov, playerIds: mainPlayerIdsKey ? mainPlayerIdsKey.split(',').map(Number) : [] })),
-    [mainAutoPov, mainPlayerIdsKey, mainGame?.replay_id],
+    () => (mainAutoPov == null ? null : createAutoCam({ pov: mainAutoPov, playerIds: mainPlayerIdsKey ? mainPlayerIdsKey.split(',').map(Number) : [], mapWidth: mainGame?.map_width_pixels, mapHeight: mainGame?.map_height_pixels })),
+    [mainAutoPov, mainPlayerIdsKey, mainGame?.replay_id, mainGame?.map_width_pixels, mainGame?.map_height_pixels],
   );
   const zoomMainAutoCam = useCallback((factor) => setMainAutoZoom((z) => Math.min(3, Math.max(0.5, z * factor))), []);
   const [mainCycleLit, setMainCycleLit] = useState(false);

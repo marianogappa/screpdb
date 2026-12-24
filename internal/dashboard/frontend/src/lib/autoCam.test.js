@@ -122,3 +122,10 @@ test('the Observer holds its shot while a fight stays inside it, and reframes on
   assert.equal(follows.length, 1, 'one reframe when the fight moves away, none while it shuffles in place');
   assert.ok(follows[0].frame >= 7.5 * 24, "not before the fight moves");
 });
+
+test('povJumps leaves the screen where it is for an order into ground the player never saw', () => {
+  const looks = [look(0, LOOK.SELECT, 1000, 1000), look(10, LOOK.TARGET, 3000, 3000), look(20, LOOK.TARGET, 200, 200)];
+  const explored = (frame, x) => x < 2000;
+  const { jumps } = povJumps(looks, 1, null, explored);
+  assert.deepEqual(jumps.map((j) => [j.frame, j.why]), [[0, 'select'], [20, 'target']]);
+});

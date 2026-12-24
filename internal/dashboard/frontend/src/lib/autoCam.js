@@ -4,6 +4,7 @@
 // Both read the cues each clip carries (parseCameraCues) and keep their state from one stretch to the next.
 
 import { FRAME_MS, forEachDot, trackAt } from './hdClip.js';
+import { createFog } from './hdFog.js';
 
 export const LOOK = { SELECT: 1, TARGET: 2, BUILD: 3, RECALL: 4, ORDER: 5 };
 export const OBSERVER = 'observer';
@@ -23,9 +24,11 @@ const known = (x, y) => x >= 0 && y >= 0;
 
 // povJumps reads a player's looks as screen moves: a click or a box, a building placed and a double-tapped
 // hotkey happen where the player's screen is; an order at a point outside the screen moves it there unless the
-// units ordered are on screen (it was given on the minimap). A single hotkey recall and an order with no point
-// say nothing: players produce from anywhere. Returns the moves, frame and centre, and where the screen ends.
-export function povJumps(looks, owner, start = null) {
+// units ordered are on screen (it was given on the minimap), or the point is ground the player has never seen
+// (explored(frame, x, y) false): nobody scrolls into the black to click, they ping the minimap. A single hotkey
+// recall and an order with no point say nothing: players produce from anywhere. Returns the moves, frame and
+// centre, and where the screen ends.
+export function povJumps(looks, owner, start = null, explored = null) {
   let at = start ? { ...start.at } : null;
   let recall = start?.recall || null;
   const jumps = [];
@@ -51,6 +54,7 @@ export function povJumps(looks, owner, start = null) {
         if (at && inScreen(p, at)) break;
         const units = known(l.sx, l.sy) ? { x: l.sx, y: l.sy } : null;
         if (at && units && inScreen(units, at)) break;
+        if (explored && !explored(l.frame, p.x, p.y)) break;
         move(l.frame, p.x, p.y, 'target');
         break;
       }
@@ -415,7 +419,7 @@ export function observerShots({ count, fights, povs, players, state = null }) {
 // players are playerIds; each clip says which slot each player is in. Its
 // centres(clip) gives the camera per frame of a clip, {x, y, w} in map pixels, going on from the clip before
 // when they follow on, and shotAt(frame) what the camera was showing at a game frame and why.
-export function createAutoCam({ pov, playerIds }) {
+export function createAutoCam({ pov, playerIds, mapWidth = 0, mapHeight = 0 }) {
   let last = null;
   const history = [];
   const povStates = new Map();
@@ -431,13 +435,21 @@ export function createAutoCam({ pov, playerIds }) {
   const povTrack = (clip, slot, fightsPerSecond) => {
     const st = povStates.get(slot) || null;
     const count = clip.frames.length;
-    const { jumps, end } = povJumps(clip.looks || [], slot, st);
+    const { jumps, end } = povJumps(clip.looks || [], slot, st, exploredBy(clip, slot));
     const watched = attackLooks({ looks: clip.looks || [], slot, fightsPerSecond, tracks: clip.tracks || [], count });
     const moves = [...jumps, ...watched].sort((a, b) => a.frame - b.frame).map((j) => ({ ...j, w: POV_W }));
     const track = scrollTrack(moves, count, st?.at ? { ...st.at, w: POV_W } : null);
     const last = track[count - 1];
     povStates.set(slot, { ...end, at: last ? { x: last.x, y: last.y } : end.at });
     return track;
+  };
+  const exploredBy = (clip, slot) => {
+    if (!mapWidth || !mapHeight || !clip.fog?.length) return null;
+    const fog = createFog(Math.ceil(mapWidth / 32), Math.ceil(mapHeight / 32), slot);
+    return (frame, x, y) => {
+      fog.at(clip.fog, frame);
+      return fog.explored(x, y);
+    };
   };
   const centres = (clip) => {
     const count = clip.frames.length;
