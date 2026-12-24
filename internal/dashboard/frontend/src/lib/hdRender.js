@@ -187,7 +187,8 @@ export function uploadFog(r, tex, fog) {
 // selection, when given, is the unit the reader picked: the game's selection circle for it is drawn just
 // before the unit's own images, so the unit stands on it, and its health bars (selection.bars) over everything.
 // fog, when given, is one player's fog of war ({ state, slot, tex } from createFog and createFogTexture):
-// the other players' images out of that player's sight are left out, and the fog darkens the map over all.
+// the images the game does not show that player (out of sight, or cloaked and undetected) are left out, and
+// the fog darkens the map over all.
 export function drawFrame(r, clip, frameIndex, along, view, art, terrain, selection = null, fog = null) {
   const { gl } = r;
   gl.viewport(0, 0, gl.canvas.width, gl.canvas.height);
@@ -233,7 +234,7 @@ export function drawFrame(r, clip, frameIndex, along, view, art, terrain, select
       }
     }
     const d = draws[i];
-    if (fog && d.owner < 8 && d.owner !== fog.slot && !fog.state.sees(d.x, d.y)) continue;
+    if (fog && d.owner < 8 && !(d.seen & (1 << fog.slot))) continue;
     const mode = drawMode(d.modifier);
     const a = art.get(d.image);
     const f = a?.anim.frames[d.frame];

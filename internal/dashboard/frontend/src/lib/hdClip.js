@@ -1,9 +1,9 @@
 // Reads a game clip (internal/dashboard encodeClip): per frame, the images the game draws, back to front.
 
 export const FRAME_MS = 42;
-const DRAW_BYTES = 14;
+const DRAW_BYTES = 15;
 // CLIP_VERSION tells the browser's cache a clip of the same frames is now recorded differently.
-const CLIP_VERSION = '16';
+const CLIP_VERSION = '17';
 
 export const frameAt = (second) => Math.ceil((Math.max(0, second) * 1000) / FRAME_MS);
 export const secondAt = (frame) => (frame * FRAME_MS) / 1000;
@@ -54,6 +54,7 @@ export function parseClip(buf) {
         modData: v.getUint8(o + 10),
         owner: v.getUint8(o + 11),
         unit: v.getUint16(o + 12, true),
+        seen: v.getUint8(o + 14),
       };
     }
     frames.push(draws);
@@ -85,7 +86,7 @@ const WORK_NAME_KINDS = ['unit', 'tech', 'upgrade'];
 export const SELECTION_CIRCLE = 561;
 
 export function parseUnitTracks(v, at) {
-  const out = { unitTypes: new Map(), tracks: [], workNames: new Map() };
+  const out = { unitTypes: new Map(), tracks: [], workNames: new Map(), fog: [] };
   let o = at;
   const has = (n) => o + n <= v.byteLength;
   if (!has(2)) return out;
@@ -119,15 +120,18 @@ export function parseUnitTracks(v, at) {
     const stats = v.getUint16(o + 4, true);
     o += 6;
     if (!has(dots * DOT_BYTES + stats * STAT_BYTES)) return out;
-    out.tracks.push({ frame, dots: new Uint8Array(v.buffer, v.byteOffset + o, dots * DOT_BYTES), stats: new DataView(v.buffer, v.byteOffset + o + dots * DOT_BYTES, stats * STAT_BYTES), fog: null, cargo: null, work: null });
+    out.tracks.push({ frame, dots: new Uint8Array(v.buffer, v.byteOffset + o, dots * DOT_BYTES), stats: new DataView(v.buffer, v.byteOffset + o + dots * DOT_BYTES, stats * STAT_BYTES), cargo: null, work: null });
     o += dots * DOT_BYTES + stats * STAT_BYTES;
   }
-  for (const track of out.tracks) {
-    if (!has(4)) break;
-    const n = v.getUint32(o, true);
-    o += 4;
-    if (!has(n * FOG_BYTES)) break;
-    track.fog = new Uint8Array(v.buffer, v.byteOffset + o, n * FOG_BYTES);
+  if (!has(4)) return out;
+  const steps = v.getUint32(o, true);
+  o += 4;
+  for (let i = 0; i < steps && has(6); i += 1) {
+    const frame = v.getUint16(o, true);
+    const n = v.getUint32(o + 2, true);
+    o += 6;
+    if (!has(n * FOG_BYTES)) return out;
+    out.fog.push({ frame, fog: new Uint8Array(v.buffer, v.byteOffset + o, n * FOG_BYTES) });
     o += n * FOG_BYTES;
   }
   for (const track of out.tracks) {

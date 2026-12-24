@@ -224,3 +224,26 @@ func TestWorkOfReadsWhatThePanelShows(t *testing.T) {
 		t.Fatal("an idle building is busy with nothing")
 	}
 }
+
+func TestSeenByHidesUndetectedCloakedUnitsFromEnemies(t *testing.T) {
+	st := &bwgame.State{}
+	st.SharedVision[1] = 1 << 3
+	s := &bwgame.Sprite{VisibilityFlags: 0b1111}
+	if got := seenBy(st, s, nil); got != 0b1111 {
+		t.Fatalf("a bullet is shown to whoever sees its tiles: %04b", got)
+	}
+	u := &bwgame.Unit{}
+	u.Owner = 1
+	u.StatusFlags = bwgame.UnitStatusFlagCloaked
+	if got := seenBy(st, s, u); got != 0b1010 {
+		t.Fatalf("a cloaked unit is shown to its owner and who shares its vision: %04b", got)
+	}
+	u.DetectedFlags = 1 << 0
+	if got := seenBy(st, s, u); got != 0b1011 {
+		t.Fatalf("and to who detects it: %04b", got)
+	}
+	s.VisibilityFlags = 0b0010
+	if got := seenBy(st, s, u); got != 0b0010 {
+		t.Fatalf("never to who does not see its tiles: %04b", got)
+	}
+}

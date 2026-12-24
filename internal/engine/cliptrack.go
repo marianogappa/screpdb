@@ -107,9 +107,6 @@ type Track struct {
 	Cargo []Cargo
 	// Work is what the units in view are busy with: resources left, building, training or researching.
 	Work []UnitWork
-	// Fog is how the fog of war changed since the sample before: the tiles whose seeing or explored players
-	// changed. The clip's first sample lists every tile anyone has seen.
-	Fog []FogTile
 }
 
 // FogTile is one map tile's fog of war: the players (a bit per slot) who see it now, and who have ever.

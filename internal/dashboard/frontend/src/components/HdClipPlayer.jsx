@@ -244,12 +244,12 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
       const fogNow = () => {
         const pov = autoCamRef.current?.pov;
         const slot = pov != null && pov !== OBSERVER ? clip.slots?.get(Number(pov)) : null;
-        if (slot == null || !clip.tracks?.[0]?.fog) return null;
+        if (slot == null || !clip.fog?.length) return null;
         if (fog?.slot !== slot) {
           fog = { state: createFog(Math.ceil(mapWidth / 32), Math.ceil(mapHeight / 32), slot), slot, tex: fogTex || createFogTexture(renderer) };
           fogTex = fog.tex;
         }
-        if (fog.state.at(clip.tracks, frame)) uploadFog(renderer, fog.tex, fog.state);
+        if (fog.state.at(clip.fog, frame)) uploadFog(renderer, fog.tex, fog.state);
         return fog;
       };
       // The play's total is DOM over the canvas, so the GPU draws nothing more; it changes only when a victim dies.

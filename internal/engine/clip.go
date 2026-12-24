@@ -27,6 +27,16 @@ type Draw struct {
 	Owner   uint8
 	// Unit is the index + 1 of the unit the image shows, 0 for none (a bullet, a spell, a corpse).
 	Unit uint16
+	// Seen is the players (a bit per slot) the game shows the image to: those who see any tile under its
+	// sprite, less those who cannot detect it when it is cloaked or burrowed.
+	Seen uint8
+}
+
+// FogStep is how the fog of war changed on one frame of a clip: the tiles whose seeing or explored players
+// changed. A clip's first step lists every tile anyone has seen.
+type FogStep struct {
+	Frame int32
+	Tiles []FogTile
 }
 
 // Clip is every frame from From to From+len(Frames)-1, each in the game's draw order, back to front.
@@ -44,6 +54,8 @@ type Clip struct {
 	// Sounds are the sounds the game played in earshot of View, in order. A sound with no place is a player's
 	// own interface (an advisor's warning), not something heard on the map, and is left out.
 	Sounds []Sound
+	// Fog is the fog of war, frame by frame, as the game keeps it.
+	Fog []FogStep
 	// Looks are the players' commands in the clip and where they happened, for a camera that follows a player
 	// or decides who to watch.
 	Looks []Look
@@ -269,9 +281,11 @@ func RenderSubjectClip(ctx context.Context, replay []byte, data *Data, starts []
 		draws, scratch = drawList(st, drawn, scratch[:0], units)
 		clip.Frames = append(clip.Frames, draws)
 		if at%TrackStep == 0 {
-			tr := trackSample(st, at, drawn, clip.Limits, kills.of)
-			tr.Fog, fog = fogChanges(st, fog)
-			clip.Tracks = append(clip.Tracks, tr)
+			clip.Tracks = append(clip.Tracks, trackSample(st, at, drawn, clip.Limits, kills.of))
+		}
+		var changed []FogTile
+		if changed, fog = fogChanges(st, fog); len(changed) > 0 || at == 0 {
+			clip.Fog = append(clip.Fog, FogStep{Frame: at, Tiles: changed})
 		}
 		shots = append(shots, shotsIn(st, view))
 		if subject != nil {
@@ -444,9 +458,11 @@ func drawList(st *bwgame.State, view image.Rectangle, scratch []sortedSprite, un
 	for _, ss := range scratch {
 		s := ss.sprite
 		var unit uint16
-		if u := units[s]; u != nil {
+		u := units[s]
+		if u != nil {
 			unit = uint16(u.Index + 1)
 		}
+		seen := seenBy(st, s, u)
 		for img := range s.Images.Backward() {
 			if img.Flags&bwgame.ImageFlagHidden != 0 || img.ImageType == nil {
 				continue
@@ -465,10 +481,26 @@ func drawList(st *bwgame.State, view image.Rectangle, scratch []sortedSprite, un
 				ModData:  modData,
 				Owner:    uint8(s.Owner),
 				Unit:     unit,
+				Seen:     seen,
 			})
 		}
 	}
 	return draws, scratch
+}
+
+// seenBy is the players the game draws sprite s for, as OpenBW decides it: those who see any tile under it
+// (its visibility flags), and for a cloaked or burrowed unit only its owner, the players it shares vision with
+// and those who detect it.
+func seenBy(st *bwgame.State, s *bwgame.Sprite, u *bwgame.Unit) uint8 {
+	seen := uint32(s.VisibilityFlags)
+	if u != nil && u.StatusFlags&(bwgame.UnitStatusFlagCloaked|bwgame.UnitStatusFlagRequiresDetector) != 0 {
+		allowed := u.DetectedFlags
+		if u.Owner >= 0 && int(u.Owner) < len(st.SharedVision) {
+			allowed |= 1<<uint(u.Owner) | st.SharedVision[u.Owner]
+		}
+		seen &= allowed
+	}
+	return uint8(seen)
 }
 
 // depthOrder is OpenBW's sprite_depth_order.
@@ -533,6 +565,7 @@ func (c *Clip) TrimQuietTail(keep, pad int32) {
 		c.Sounds = slices.DeleteFunc(c.Sounds, func(s Sound) bool { return s.Frame >= int32(len(c.Frames)) })
 		c.Looks = slices.DeleteFunc(c.Looks, func(l Look) bool { return l.Frame >= int32(len(c.Frames)) })
 		c.Tracks = slices.DeleteFunc(c.Tracks, func(tr Track) bool { return tr.Frame >= int32(len(c.Frames)) })
+		c.Fog = slices.DeleteFunc(c.Fog, func(f FogStep) bool { return f.Frame >= int32(len(c.Frames)) })
 		c.shots = c.shots[:min(len(c.shots), len(c.Frames))]
 		c.subjects = c.subjects[:min(len(c.subjects), len(c.Frames))]
 	}

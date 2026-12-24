@@ -4,8 +4,8 @@ export const FOG_SEEN = 0;
 export const FOG_EXPLORED = 128;
 export const FOG_HIDDEN = 255;
 
-// createFog follows one player's fog of war through a clip's samples. at(tracks, frame) brings the map up to
-// the last sample at or before frame: forwards it applies each sample's changes, backwards it starts over,
+// createFog follows one player's fog of war through a clip's fog steps (the frames it changed on, as the game
+// keeps it). at(steps, frame) brings the map up to the last step at or before frame: forwards it applies each sample's changes, backwards it starts over,
 // and it says whether anything was applied. shade holds, per tile, how dark
 // the player's screen is there (FOG_SEEN, FOG_EXPLORED or FOG_HIDDEN); sees(x, y) says if a map pixel is in
 // the player's sight.
@@ -15,7 +15,7 @@ export function createFog(tilesW, tilesH, slot) {
   const explored = new Uint8Array(n);
   const shade = new Uint8Array(n).fill(FOG_HIDDEN);
   const bit = 1 << slot;
-  let tracks = null;
+  let steps = null;
   let applied = -1;
   let lastFrame = -1;
   const shadeOf = (i) => ((visible[i] & bit) ? FOG_SEEN : (explored[i] & bit) ? FOG_EXPLORED : FOG_HIDDEN);
@@ -32,9 +32,9 @@ export function createFog(tilesW, tilesH, slot) {
     tilesW,
     tilesH,
     shade,
-    at(clipTracks, frame) {
-      if (clipTracks !== tracks || frame < lastFrame) {
-        tracks = clipTracks;
+    at(clipSteps, frame) {
+      if (clipSteps !== steps || frame < lastFrame) {
+        steps = clipSteps;
         applied = -1;
         visible.fill(0);
         explored.fill(0);
@@ -42,9 +42,9 @@ export function createFog(tilesW, tilesH, slot) {
       }
       lastFrame = frame;
       const from = applied;
-      while (applied + 1 < (tracks?.length || 0) && tracks[applied + 1].frame <= frame) {
+      while (applied + 1 < (steps?.length || 0) && steps[applied + 1].frame <= frame) {
         applied += 1;
-        apply(tracks[applied].fog);
+        apply(steps[applied].fog);
       }
       return applied > from || from < 0;
     },

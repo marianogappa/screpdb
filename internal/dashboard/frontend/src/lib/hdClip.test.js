@@ -4,7 +4,7 @@ import { MODE, cameraTrack, cargoOf, workName, workOf, forEachDot, parseUnitTrac
 import { decodeDXT, parseAnim } from './hdArt.js';
 
 function clipBytes() {
-  const b = new ArrayBuffer(4 + 8 + 16 + 48 + 10 + 14 + 4 + 8);
+  const b = new ArrayBuffer(4 + 8 + 16 + 48 + 10 + 15 + 4 + 8);
   const v = new DataView(b);
   'CLP3'.split('').forEach((c, i) => v.setUint8(i, c.charCodeAt(0)));
   v.setUint32(4, 500, true);
@@ -23,7 +23,8 @@ function clipBytes() {
   v.setUint8(o + 9, 10);
   v.setUint8(o + 11, 0);
   v.setUint16(o + 12, 42, true);
-  o += 14;
+  v.setUint8(o + 14, 3);
+  o += 15;
   v.setUint32(o, 1, true);
   v.setUint16(o + 4, 3, true);
   v.setUint16(o + 6, 300, true);
@@ -38,7 +39,7 @@ test('parseClip reads frames, draws and slot colours', () => {
   assert.deepEqual(clip.images, [239]);
   assert.deepEqual(clip.colors[0], [0xf4 / 255, 4 / 255, 4 / 255]);
   assert.deepEqual(clip.actions, [{ x: 10, y: 20, w: 20, h: 30 }]);
-  assert.deepEqual(clip.frames[0][0], { image: 239, frame: 13, x: -5, y: 700, flipped: true, modifier: 10, modData: 0, owner: 0, unit: 42 });
+  assert.deepEqual(clip.frames[0][0], { image: 239, frame: 13, x: -5, y: 700, flipped: true, modifier: 10, modData: 0, owner: 0, unit: 42, seen: 3 });
   assert.deepEqual(clip.sounds, [{ frame: 3, id: 300, x: -2, y: 9 }]);
 });
 

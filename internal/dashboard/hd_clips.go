@@ -268,12 +268,13 @@ func parseClipSubject(v string) (*engine.Subject, error) {
 //
 //	"CLP3", u32 from frame, u16 frame count, u16 0, i32 view x0, y0, x1, y1, 12 × u32 slot RGB
 //	per frame: u16 draw count, i16 action x0, y0, x1, y1 (all 0: no action), then per draw: u16 image,
-//	u16 frame, i16 x, i16 y, u8 flags (1: flipped), u8 modifier, u8 modifier data, u8 owner, u16 unit
+//	u16 frame, i16 x, i16 y, u8 flags (1: flipped), u8 modifier, u8 modifier data, u8 owner, u16 unit, u8
+//	players shown it
 //	then u32 sound count, per sound: u16 frame (from the clip's first), u16 sfxdata id, i16 x, i16 y
 func encodeClip(c *engine.Clip) []byte {
 	n := 4 + 8 + 16 + 48
 	for _, f := range c.Frames {
-		n += 10 + len(f)*14
+		n += 10 + len(f)*15
 	}
 	n += 4 + len(c.Sounds)*8
 	b := make([]byte, 0, n)
@@ -307,6 +308,7 @@ func encodeClip(c *engine.Clip) []byte {
 			}
 			b = append(b, flags, dr.Modifier, dr.ModData, dr.Owner)
 			b = binary.LittleEndian.AppendUint16(b, dr.Unit)
+			b = append(b, dr.Seen)
 		}
 	}
 	b = binary.LittleEndian.AppendUint32(b, uint32(len(c.Sounds)))
@@ -411,8 +413,9 @@ func appendCameraCues(b []byte, c *engine.Clip, deaths []cameraDeath, players []
 //	u32 sample count, per sample: u16 frame, u16 dot count, u16 stat count, then per dot: u8 tile x, u8 tile
 //	y, u8 width, u8 height in tiles, u8 owner slot; then per stat: u16 unit, u16 unit type, u8 owner slot,
 //	u8 0, u16 hit points, u16 shields, u16 energy, u16 most energy (0: none), u16 kills
-//	then the fog of war, a sample to each of the above: u32 changed tile count, per tile: u16 tile index, u8
-//	players who see it, u8 players who have explored it
+//	then the fog of war as the game keeps it, frame by frame: u32 step count, per frame it changed on: u16
+//	frame, u32 changed tile count, per tile: u16 tile index, u8 players who see it, u8 players who have
+//	explored it
 //	then the cargo, a sample to each: u16 count, per unit carried: u16 carrier, u16 unit type, u16 hit
 //	points, u16 shields
 //	then what the units in view are busy with: u16 name count, per name: u8 kind (0 unit, 1 tech, 2 upgrade),
@@ -471,9 +474,11 @@ func appendUnitTracks(b []byte, c *engine.Clip) []byte {
 			}
 		}
 	}
-	for _, tr := range c.Tracks {
-		b = le.AppendUint32(b, uint32(len(tr.Fog)))
-		for _, f := range tr.Fog {
+	b = le.AppendUint32(b, uint32(len(c.Fog)))
+	for _, step := range c.Fog {
+		b = le.AppendUint16(b, uint16(step.Frame))
+		b = le.AppendUint32(b, uint32(len(step.Tiles)))
+		for _, f := range step.Tiles {
 			b = le.AppendUint16(b, f.Index)
 			b = append(b, f.Visible, f.Explored)
 		}
