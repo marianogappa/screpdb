@@ -169,3 +169,18 @@ test('marchesIn follows an army sent at the enemy until it gets there, and ignor
   assert.ok(m.w >= 960);
   assert.equal(marchAt(185), null, 'the worker sent alone is not a march, and the army has arrived');
 });
+
+test('the Observer glances at a big fight from far out, then watches it from close', () => {
+  const count = 24 * 10;
+  const heat = [];
+  for (let s = 1; s < 9; s += 1) heat.push(heatAt(s, 2000, 2000, 600));
+  const fights = engagements(fightSeconds(heat, [], count));
+  const povs = new Map([[1, still(100, 100, count)]]);
+  const widen = (f) => ({ ...f, x0: f.x0 - 900, x1: f.x1 + 900 });
+  const { shots } = observerShots({ count, fights, povs, players: [1], widen });
+  const fight = shots.filter((x) => x.kind === 'fight');
+  assert.ok(fight[0].w > 1800, 'a glance at the whole thing');
+  assert.equal(fight[1].w, 1150, 'then close');
+  assert.ok(fight[1].frame - fight[0].frame <= 30);
+  assert.ok(fight.slice(1).every((x) => x.w <= 1150));
+});

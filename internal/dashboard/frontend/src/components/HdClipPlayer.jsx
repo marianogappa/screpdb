@@ -279,6 +279,17 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
         } : null;
         return { ...picked, bars };
       };
+      // What the unit box shows when the reader picked nothing: everything the watched player has selected, or
+      // the unit the Observer clicked.
+      const autoPicks = () => {
+        const slot = povSlot();
+        if (slot == null) {
+          const unit = autoPick();
+          return unit ? [unit] : [];
+        }
+        const track = trackAt(clip.tracks, frame);
+        return selectedAt(clip.selections, slot, frame).filter((unit) => statOf(track, unit));
+      };
       const selection = (track) => {
         const unit = selectedRef.current || autoPick();
         const picked = unit ? circled(track, unit) : null;
@@ -292,7 +303,7 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
         s.current.clip = clip;
         s.current.frame = frame;
         s.current.camera = shownCamera;
-        s.current.autoPick = selectedRef.current ? 0 : autoPick();
+        s.current.autoPicks = selectedRef.current ? [] : autoPicks();
         s.current.pickAt = (clientX, clientY) => {
           const rect = canvas.getBoundingClientRect();
           if (!shownCamera || !rect.width) return 0;

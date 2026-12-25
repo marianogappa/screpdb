@@ -9726,6 +9726,17 @@ button.skill-compare-marker:hover { color: #fff; }
   gap: 4px;
 }
 
+.viewer-unit-group {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.viewer-unit-group .viewer-unit-cargo-slot img {
+  width: 26px;
+  height: 26px;
+}
+
 .viewer-unit-cargo-slot {
   display: flex;
   flex-direction: column;

@@ -224,6 +224,10 @@ const LEAD = sec(1.5);
 export const OBSERVER_CLOSEST_W = 960;
 const FIGHT_W_MIN = OBSERVER_CLOSEST_W;
 const FIGHT_W_MAX = 2400;
+// That whole view is only a glance, held this long as the fight starts; then it watches from a little farther
+// out than the viewer's usual view, centred between the armies.
+const FIGHT_OVERVIEW = sec(1.2);
+const FIGHT_W_CLOSE = 1150;
 // A fight is widened to every unit this close to it, whichever side.
 const FIGHT_SIDES = 480;
 // A fight is framed for where it goes over the next seconds, and reframed only once it spills out of the shot,
@@ -250,7 +254,7 @@ const MARCH_NEAR = 800;
 const MARCH_ARRIVED = 320;
 const MARCH_LONGEST = sec(20);
 const MARCH_LEAD = 0.3;
-const MARCH_W_MAX = 1600;
+const MARCH_W_MAX = FIGHT_W_CLOSE;
 
 // fightSeconds clusters each second's heat into fights: centre, bounds and score, with the value that died
 // near it.
@@ -363,8 +367,13 @@ export function observerShots({ count, fights, povs, players, state = null, spot
   let turn = state?.turn || 0;
   const shots = [];
   const begin = (frame, shot) => {
+    for (let i = shots.length - 1; i >= 0 && shots[i].frame > frame; i -= 1) shots.splice(i, 1);
     cur = { ...shot, since: frame };
     shots.push({ frame, ...shot });
+    if (shot.kind === 'fight' && shot.w > FIGHT_W_CLOSE) {
+      cur.w = FIGHT_W_CLOSE;
+      shots.push({ ...shot, frame: Math.min(count - 1, frame + FIGHT_OVERVIEW), w: FIGHT_W_CLOSE, follow: true });
+    }
   };
   const bestFight = (s) => {
     let best = null;
@@ -409,7 +418,7 @@ export function observerShots({ count, fights, povs, players, state = null, spot
         const f = fightAt(e, s);
         if (f && spills(f, cur)) {
           const shot = framing(e, s, widen);
-          cur = { ...cur, x: shot.x, y: shot.y, w: Math.max(shot.w, cur.w) };
+          cur = { ...cur, x: shot.x, y: shot.y, w: Math.min(FIGHT_W_CLOSE, Math.max(shot.w, cur.w)) };
           shots.push({ frame, kind: 'fight', id: e.id, x: cur.x, y: cur.y, w: cur.w, score: Math.round(f.score), value: f.value, follow: true });
         }
         continue;
@@ -454,6 +463,7 @@ export function observerShots({ count, fights, povs, players, state = null, spot
       }
     }
   }
+  shots.sort((a, b) => a.frame - b.frame);
   return { shots, end: { cur: cur ? { ...cur, since: cur.since - count } : null, turn } };
 }
 

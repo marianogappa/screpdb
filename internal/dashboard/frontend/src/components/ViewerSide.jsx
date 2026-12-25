@@ -174,9 +174,10 @@ function CargoSlot({ unit, color }) {
   );
 }
 
-// ViewerUnit is what the game shows of the unit picked on the map (or, with none, the one the Observer clicked,
-// stage.autoPick): its name and owner, hit points, shields,
-// energy and kills, and what it carries, kept up as the game plays. Its box keeps its size with nothing in it, before a unit is
+// ViewerUnit is what the game shows of the unit picked on the map (or, with none, stage.autoPicks: what the
+// watched player has selected, or the unit the Observer clicked). One unit shows its name and owner, hit points, shields,
+// energy and kills, and what it carries; several, as the game does, each one's icon and bars. All kept up as the game
+// plays. Its box keeps its size with nothing in it, before a unit is
 // picked and once the unit dies or leaves the view, so nothing around it moves.
 export function ViewerUnit({ stage, selected, players, onGone }) {
   const onGoneRef = useRef(onGone);
@@ -188,13 +189,28 @@ export function ViewerUnit({ stage, selected, players, onGone }) {
     let lastKey = '';
     const read = () => {
       const s = stage?.current || {};
-      const unit = selected || s.autoPick || 0;
+      const units = selected ? [selected] : s.autoPicks || [];
+      const unit = units.length === 1 ? units[0] : 0;
+      const track = s.clip ? trackAt(s.clip.tracks, s.frame) : null;
+      if (units.length > 1) {
+        const group = units.map((u) => statOf(track, u)).filter(Boolean).map((st) => {
+          const kind = s.clip.unitTypes.get(st.type);
+          return { unit: st.unit, owner: st.owner, typeName: kind?.name || '', hp: st.hp, shields: st.shields, mostHp: kind?.hp || 0, mostShields: kind?.shields || 0 };
+        });
+        const owner = group.length ? [...(s.clip.slots || new Map())].find(([, slot]) => slot === group[0].owner)?.[0] : null;
+        const next = { group, owner, color: group.length ? cssOf(s.clip.colors[group[0].owner]) : '' };
+        const key = JSON.stringify(next);
+        if (key !== lastKey) {
+          lastKey = key;
+          setShown(next);
+        }
+        return;
+      }
       if (!unit) {
         if (lastKey !== 'none') setShown(null);
         lastKey = 'none';
         return;
       }
-      const track = s.clip ? trackAt(s.clip.tracks, s.frame) : null;
       const stat = statOf(track, unit);
       const type = stat ? s.clip.unitTypes.get(stat.type) : null;
       const owner = stat ? [...(s.clip.slots || new Map())].find(([, slot]) => slot === stat.owner)?.[0] : null;
@@ -233,6 +249,15 @@ export function ViewerUnit({ stage, selected, players, onGone }) {
 
   if (!shown) return <div className="viewer-unit viewer-unit--empty" aria-hidden="true" />;
   const player = players.find((p) => p.id === shown.owner);
+  if (shown.group) {
+    return (
+      <div className="viewer-unit">
+        <div className="viewer-unit-group">
+          {shown.group.map((u) => <CargoSlot key={u.unit} unit={u} color={player?.css || shown.color} />)}
+        </div>
+      </div>
+    );
+  }
   const icon = shown.typeName ? getUnitIcon(shown.typeName, { color: player?.css || shown.color }) : null;
   return (
     <div className="viewer-unit">
