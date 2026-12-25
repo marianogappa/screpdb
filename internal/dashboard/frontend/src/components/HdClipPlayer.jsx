@@ -230,7 +230,7 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
         if (slot == null || !track) return out;
         for (const unit of selectedAt(clip.selections, slot, frame)) {
           const c = circled(track, unit);
-          if (c) out.push(c);
+          if (c) out.push(withBars(c));
         }
         return out;
       };
@@ -257,16 +257,18 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
         if (out.length) loadArt(CURSOR_MARKER);
         return out;
       };
-      // The Observer clicks units as a broadcast observer does: what it shows is in the reader's unit box, unless
-      // the reader picked one.
+      // The unit box shows what the game would: through a player's eyes the first unit they have selected, and
+      // for the Observer the unit it clicked, unless the reader picked one.
       const autoPick = () => {
         const cam = autoCamRef.current;
-        return cam?.pov === OBSERVER && cam.pickAt ? cam.pickAt(clip.from + frame) : 0;
+        if (!cam) return 0;
+        if (cam.pov === OBSERVER) return cam.pickAt ? cam.pickAt(clip.from + frame) : 0;
+        const slot = povSlot();
+        if (slot == null) return 0;
+        const track = trackAt(clip.tracks, frame);
+        return selectedAt(clip.selections, slot, frame).find((unit) => statOf(track, unit)) || 0;
       };
-      const selection = (track) => {
-        const unit = selectedRef.current || autoPick();
-        const picked = unit ? circled(track, unit) : null;
-        if (!picked) return null;
+      const withBars = (picked) => {
         const { stat, type } = picked;
         const share = (value, most) => (most > 0 ? Math.max(0, Math.min(1, value / most)) : 0);
         const bars = type.healthBar && !type.noHp ? {
@@ -276,6 +278,11 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
           energy: stat.maxEnergy > 0 ? share(stat.energy, stat.maxEnergy) : null,
         } : null;
         return { ...picked, bars };
+      };
+      const selection = (track) => {
+        const unit = selectedRef.current || autoPick();
+        const picked = unit ? circled(track, unit) : null;
+        return picked ? withBars(picked) : null;
       };
       const publish = () => {
         const s = stageRef.current;

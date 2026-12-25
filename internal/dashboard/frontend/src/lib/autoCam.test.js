@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LOOK, OBSERVER, DOUBLE_TAP, MIN_DWELL, PLAYER_DWELL, attackLooks, createAutoCam, engagements, fightSeconds, glide, observerShots, povJumps, scrollTrack } from './autoCam.js';
+import { LOOK, OBSERVER, DOUBLE_TAP, MIN_DWELL, PLAYER_DWELL, attackLooks, createAutoCam, marchesIn, engagements, fightSeconds, glide, observerShots, povJumps, scrollTrack } from './autoCam.js';
 
 const look = (frame, kind, x, y, extra = {}) => ({ frame, owner: 1, kind, group: 0, x, y, sx: -1, sy: -1, ...extra });
 
@@ -140,4 +140,32 @@ test('the Observer tours the players\' busy buildings when nothing fights, click
   assert.ok(cuts.length >= 3, 'a spot every few seconds');
   assert.deepEqual(cuts.slice(0, 3).map((x) => [x.slot, x.pick]), [[1, 10], [2, 20], [1, 10]]);
   assert.ok(cuts.every((x, i) => i === 0 || x.frame - cuts[i - 1].frame >= PLAYER_DWELL));
+});
+
+test('marchesIn follows an army sent at the enemy until it gets there, and ignores workers and short moves', () => {
+  const stats = (rows) => {
+    const v = new DataView(new ArrayBuffer(rows.length * 16));
+    rows.forEach(([unit, type, owner], i) => {
+      v.setUint16(i * 16, unit, true);
+      v.setUint16(i * 16 + 2, type, true);
+      v.setUint8(i * 16 + 4, owner);
+    });
+    return v;
+  };
+  const enemyBase = new Uint8Array([100, 14, 4, 3, 2]);
+  const tracks = [{ frame: 0, dots: enemyBase, stats: stats([[1, 43, 1], [2, 43, 1], [3, 41, 1]]) }];
+  const at = (x) => [{ unit: 1, x, y: 500 }, { unit: 2, x: x + 40, y: 500 }, { unit: 3, x: 300, y: 300 }];
+  const frames = Array.from({ length: 200 }, (_, f) => at(500 + f * 15));
+  const clip = {
+    from: 0, frames, tracks,
+    selections: [{ frame: 0, owner: 1, units: [1, 2] }, { frame: 50, owner: 1, units: [3] }],
+    looks: [look(10, LOOK.TARGET, 3264, 500, { owner: 1 }), look(60, LOOK.TARGET, 3264, 500, { owner: 1 })],
+  };
+  const marchAt = marchesIn(clip, [1, 2], 200);
+  assert.equal(marchAt(5), null, 'not before the order');
+  const m = marchAt(20);
+  assert.ok(m && m.slot === 1 && m.pick === 1);
+  assert.ok(m.x > 820 && m.x < 3264, 'framed around the army and some of the way ahead');
+  assert.ok(m.w >= 960);
+  assert.equal(marchAt(185), null, 'the worker sent alone is not a march, and the army has arrived');
 });
