@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { FOG_EXPLORED, FOG_HIDDEN, FOG_SEEN } from '../lib/hdFog';
 import { useT } from '../lib/i18nContext';
 import { cargoOf, forEachDot, statOf, trackAt, workName, workOf } from '../lib/hdClip';
 import { unitName } from '../lib/boStory';
@@ -8,6 +9,8 @@ import { getResourceIcon, getUnitIcon, getUpgradeIcon } from '../lib/gameAssets'
 const NEUTRAL = 11;
 const RESOURCE_CSS = '#4fd8f0';
 const MINIMAP_FPS = 12;
+// How dark the minimap is under each fog shade, as alpha: lit, explored, never seen.
+const MINIMAP_SHADE = { [FOG_SEEN]: 0, [FOG_EXPLORED]: 130, [FOG_HIDDEN]: 235 };
 const PANEL_MS = 150;
 const MINIMAP_MOST_VW = 14;
 const MINIMAP_MOST_VH = 30;
@@ -15,7 +18,7 @@ const MINIMAP_MOST_VH = 30;
 const cssOf = (rgb) => (rgb ? `rgb(${Math.round(rgb[0] * 255)}, ${Math.round(rgb[1] * 255)}, ${Math.round(rgb[2] * 255)})` : '#e2e8f0');
 
 // ViewerMinimap is the game's minimap beside the Replay Viewer: the map, every unit as the game last sampled it
-// and the camera's box. A click or a drag on it moves the camera there. Its size sets the height of the column
+// and the camera's box, under the fog of war the viewer shows (stage.fog), which hides what it hides. A click or a drag on it moves the camera there. Its size sets the height of the column
 // beside it, so the unit box's top meets its top and the controls' foot its foot.
 export function ViewerMinimap({ stage, mapUrl, mapWidth, mapHeight, onLook }) {
   const t = useT();
@@ -31,6 +34,7 @@ export function ViewerMinimap({ stage, mapUrl, mapWidth, mapHeight, onLook }) {
     let drawn = null;
     let image = null;
     let size = '';
+    let shadeCanvas = null;
     const img = new Image();
     img.onload = () => { image = img; drawn = null; };
     if (mapUrl) img.src = mapUrl;
@@ -44,7 +48,8 @@ export function ViewerMinimap({ stage, mapUrl, mapWidth, mapHeight, onLook }) {
       const s = stage?.current || {};
       const track = s.clip ? trackAt(s.clip.tracks, s.frame) : null;
       const cam = s.camera;
-      const key = [w, h, track, cam?.x, cam?.y, cam?.w, image].map(String).join(',');
+      const fog = s.fog;
+      const key = [w, h, track, cam?.x, cam?.y, cam?.w, image, fog ? s.frame : ''].map(String).join(',');
       if (key === drawn && `${w}x${h}` === size) return;
       drawn = key;
       if (`${w}x${h}` !== size) {
@@ -55,11 +60,28 @@ export function ViewerMinimap({ stage, mapUrl, mapWidth, mapHeight, onLook }) {
       g.fillStyle = '#05070b';
       g.fillRect(0, 0, w, h);
       if (image) g.drawImage(image, 0, 0, w, h);
+      if (fog) {
+        if (!shadeCanvas || shadeCanvas.width !== fog.tilesW || shadeCanvas.height !== fog.tilesH) {
+          shadeCanvas = document.createElement('canvas');
+          shadeCanvas.width = fog.tilesW;
+          shadeCanvas.height = fog.tilesH;
+        }
+        const sg = shadeCanvas.getContext('2d');
+        const pixels = sg.createImageData(fog.tilesW, fog.tilesH);
+        for (let i = 0; i < fog.shade.length; i += 1) pixels.data[i * 4 + 3] = MINIMAP_SHADE[fog.shade[i]] ?? 0;
+        sg.putImageData(pixels, 0, 0);
+        g.imageSmoothingEnabled = false;
+        g.drawImage(shadeCanvas, 0, 0, w, h);
+        g.imageSmoothingEnabled = true;
+      }
       const sx = w / mapWidth;
       const sy = h / mapHeight;
       if (track) {
         const least = Math.max(2, Math.round(1.5 * dpr));
         forEachDot(track, (tx, ty, tw, th, owner) => {
+          const cx = (tx + tw / 2) * 32;
+          const cy = (ty + th / 2) * 32;
+          if (fog && (owner === NEUTRAL ? !fog.explored(cx, cy) : !fog.sees(cx, cy))) return;
           g.fillStyle = owner === NEUTRAL ? RESOURCE_CSS : cssOf(s.clip.colors[owner]);
           g.fillRect(Math.round(tx * 32 * sx), Math.round(ty * 32 * sy), Math.max(least, Math.round(tw * 32 * sx)), Math.max(least, Math.round(th * 32 * sy)));
         });

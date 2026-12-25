@@ -3,7 +3,7 @@
 // Observer's, which decides at every moment what is most worth watching, like a broadcast's camera operator.
 // Both read the cues each clip carries (parseCameraCues) and keep their state from one stretch to the next.
 
-import { FRAME_MS, forEachDot, selectedAt, statOf, trackAt, worksIn } from './hdClip.js';
+import { FRAME_MS, cargoOf, forEachDot, selectedAt, statOf, trackAt, worksIn } from './hdClip.js';
 import { createFog } from './hdFog.js';
 
 export const LOOK = { SELECT: 1, TARGET: 2, BUILD: 3, RECALL: 4, ORDER: 5 };
@@ -14,6 +14,8 @@ const sec = (s) => Math.round(s * FPS);
 
 // What a player sees of the map in game: SC:R's 4:3 screen above the console.
 export const PLAYER_SCREEN = { w: 640, h: 400 };
+// What the game draws, console included: the first person view shows this much, as the viewer has no console.
+const GAME_SCREEN = { w: 640, h: 480 };
 // The Auto-cam shows a little more than that, so the reader sees what the player is about to.
 export const POV_W = 800;
 // Recalling the same hotkey twice this quickly centres the player's screen on the group.
@@ -255,6 +257,9 @@ const MARCH_ARRIVED = 320;
 const MARCH_LONGEST = sec(20);
 const MARCH_LEAD = 0.3;
 const MARCH_W_MAX = FIGHT_W_CLOSE;
+const DROP_LONGEST = sec(40);
+const DROP_AFTER = sec(4);
+const DROP_LEAD = 0.15;
 
 // fightSeconds clusters each second's heat into fights: centre, bounds and score, with the value that died
 // near it.
@@ -445,7 +450,8 @@ export function observerShots({ count, fights, povs, players, state = null, spot
       shots.push({ frame, kind: 'march', id: m.id, slot: m.slot, x: m.x, y: m.y, w: m.w, follow: true });
       continue;
     }
-    if (m && (!cur || (cur.kind === 'march' ? dwell >= MIN_DWELL : dwell >= MACRO_INTERRUPT))) {
+    const leaveMarch = cur?.kind === 'march' && (m?.drop || !cur.drop) && dwell >= MIN_DWELL;
+    if (m && (!cur || (m.drop && !cur.drop) || leaveMarch || (cur.kind !== 'march' && dwell >= MACRO_INTERRUPT))) {
       begin(frame, { kind: 'march', ...m });
       continue;
     }
@@ -558,7 +564,7 @@ export function createAutoCam({ pov, playerIds, mapWidth = 0, mapHeight = 0 }) {
   };
   const exploredBy = (clip, slot) => {
     if (!mapWidth || !mapHeight || !clip.fog?.length) return null;
-    const fog = createFog(Math.ceil(mapWidth / 32), Math.ceil(mapHeight / 32), slot);
+    const fog = createFog(Math.ceil(mapWidth / 32), Math.ceil(mapHeight / 32), 1 << slot);
     return (frame, x, y) => {
       fog.at(clip.fog, frame);
       return fog.explored(x, y);
@@ -623,30 +629,54 @@ export function marchesIn(clip, slots, count) {
       const t = statOf(track, u)?.type;
       return t != null && at.has(u) && !NOT_ARMY.has(t);
     });
-    const carrier = units.some((u) => TRANSPORTS.has(statOf(track, u).type));
-    if (units.length < MARCH_MIN && !carrier) continue;
+    const loaded = units.filter((u) => TRANSPORTS.has(statOf(track, u).type) && cargoOf(track, u).length);
+    const drop = loaded.length > 0;
+    if (units.length < MARCH_MIN && !drop) continue;
     const c = middleOf(units.map((u) => at.get(u)));
     if (Math.hypot(l.x - c.x, l.y - c.y) < MARCH_FAR) continue;
-    let enemy = false;
-    forEachDot(track, (tx, ty, tw, th, owner) => {
-      if (owner < 8 && owner !== l.owner && Math.hypot((tx + tw / 2) * 32 - l.x, (ty + th / 2) * 32 - l.y) < MARCH_NEAR) enemy = true;
-    });
-    if (!enemy) continue;
-    for (const m of marches) if (m.until > l.frame && m.units.some((u) => units.includes(u))) m.until = l.frame;
-    marches.push({ id: `${clip.from}:${l.frame}:${l.owner}`, slot: l.owner, units, tx: l.x, ty: l.y, frame: l.frame, until: Math.min(count, l.frame + MARCH_LONGEST) });
+    if (!drop) {
+      let enemy = false;
+      forEachDot(track, (tx, ty, tw, th, owner) => {
+        if (owner < 8 && owner !== l.owner && Math.hypot((tx + tw / 2) * 32 - l.x, (ty + th / 2) * 32 - l.y) < MARCH_NEAR) enemy = true;
+      });
+      if (!enemy) continue;
+    }
+    let id = `${clip.from}:${l.frame}:${l.owner}`;
+    for (const m of marches) {
+      if (m.until <= l.frame || !m.units.some((u) => units.includes(u))) continue;
+      m.until = l.frame;
+      if (m.drop && drop) id = m.id;
+    }
+    marches.push({ id, slot: l.owner, units: drop ? loaded : units, drop, tx: l.x, ty: l.y, frame: l.frame, until: Math.min(count, l.frame + (drop ? DROP_LONGEST : MARCH_LONGEST)) });
   }
+  // A drop's camera stays a few seconds past the unload, on the ground where the cargo lands.
+  const unloadedAt = new Map();
+  const dropOver = (m, frame) => {
+    const key = `${m.id}:${m.frame}`;
+    if (!unloadedAt.has(key)) {
+      let f = m.frame;
+      for (; f < m.until; f += 6) {
+        const track = trackAt(clip.tracks, f);
+        if (!m.units.some((u) => cargoOf(track, u).length)) break;
+      }
+      unloadedAt.set(key, f < m.until ? f : Infinity);
+    }
+    return frame >= unloadedAt.get(key) + DROP_AFTER;
+  };
   return (frame) => {
     let best = null;
     for (const m of marches) {
       if (frame < m.frame || frame >= m.until) continue;
+      if (best?.drop && !m.drop) continue;
       const at = unitsDrawn(clip, frame);
       const here = m.units.map((u) => at.get(u)).filter(Boolean);
-      if (!here.length || (best && here.length <= best.n)) continue;
+      if (!here.length || (best && best.drop === m.drop && here.length <= best.n)) continue;
       const c = middleOf(here);
-      if (Math.hypot(m.tx - c.x, m.ty - c.y) < MARCH_ARRIVED) continue;
+      if (m.drop ? dropOver(m, frame) : Math.hypot(m.tx - c.x, m.ty - c.y) < MARCH_ARRIVED) continue;
       const spread = Math.max(...here.map((d) => Math.max(Math.abs(d.x - c.x) * 2, Math.abs(d.y - c.y) * (8 / 3))));
       const w = Math.min(MARCH_W_MAX, Math.max(OBSERVER_CLOSEST_W, spread + 2 * FIGHT_PAD));
-      best = { id: m.id, slot: m.slot, n: here.length, pick: m.units.find((u) => at.has(u)) || 0, x: c.x + (m.tx - c.x) * MARCH_LEAD, y: c.y + (m.ty - c.y) * MARCH_LEAD, w };
+      const lead = m.drop ? DROP_LEAD : MARCH_LEAD;
+      best = { id: m.id, slot: m.slot, drop: m.drop, n: here.length, pick: m.units.find((u) => at.has(u)) || 0, x: c.x + (m.tx - c.x) * lead, y: c.y + (m.ty - c.y) * lead, w };
     }
     return best;
   };
@@ -705,7 +735,7 @@ export const CLOSEST_VIEW_W = 480;
 export function autoViews(centres, aspect, zoom, mapWidth, mapHeight) {
   return centres.map((c) => {
     if (!c) return null;
-    const wanted = c.screen ? Math.max(PLAYER_SCREEN.w, PLAYER_SCREEN.h * aspect) : Math.max(c.closest || CLOSEST_VIEW_W, c.w * zoom);
+    const wanted = c.screen ? Math.max(GAME_SCREEN.w, GAME_SCREEN.h * aspect) : Math.max(c.closest || CLOSEST_VIEW_W, c.w * zoom);
     const w = Math.min(mapWidth, mapHeight * aspect, wanted);
     const h = w / aspect;
     return {

@@ -184,3 +184,33 @@ test('the Observer glances at a big fight from far out, then watches it from clo
   assert.ok(fight[1].frame - fight[0].frame <= 30);
   assert.ok(fight.slice(1).every((x) => x.w <= 1150));
 });
+
+test('marchesIn puts a loaded Dropship ahead of a bigger army, however it flies, until it unloads', () => {
+  const stats = (rows) => {
+    const v = new DataView(new ArrayBuffer(rows.length * 16));
+    rows.forEach(([unit, type, owner], i) => {
+      v.setUint16(i * 16, unit, true);
+      v.setUint16(i * 16 + 2, type, true);
+      v.setUint8(i * 16 + 4, owner);
+    });
+    return v;
+  };
+  const cargo = (ship, n) => {
+    const v = new DataView(new ArrayBuffer(n * 8));
+    for (let i = 0; i < n; i += 1) v.setUint16(i * 8, ship, true);
+    return v;
+  };
+  const units = stats([[1, 11, 0], [2, 32, 1], [3, 32, 1], [4, 32, 1], [9, 106, 1]]);
+  const base = new Uint8Array([108, 92, 4, 3, 0]);
+  const tracks = [{ frame: 0, dots: base, stats: units, cargo: cargo(1, 4) }, { frame: 150, dots: base, stats: units, cargo: cargo(1, 0) }];
+  const frames = Array.from({ length: 300 }, (_, f) => [{ unit: 1, x: 3000 - f * 5, y: 3000 }, { unit: 2, x: 500, y: 500 + f }, { unit: 3, x: 540, y: 500 + f }, { unit: 4, x: 580, y: 500 + f }, { unit: 9, x: 3500, y: 300 }]);
+  const clip = {
+    from: 0, frames, tracks,
+    selections: [{ frame: 0, owner: 0, units: [1] }, { frame: 5, owner: 1, units: [2, 3, 4] }],
+    looks: [look(2, LOOK.TARGET, 4000, 4000, { owner: 0 }), look(8, LOOK.TARGET, 3500, 3000, { owner: 1 })],
+  };
+  const marchAt = marchesIn(clip, [0, 1], 300);
+  assert.equal(marchAt(20)?.drop, true, 'the drop, though it flies to a corner far from the enemy');
+  assert.equal(marchAt(160)?.drop, true, 'still on it just after the unload');
+  assert.equal(marchAt(260)?.drop, false, 'then back to the army');
+});

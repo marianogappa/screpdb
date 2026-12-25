@@ -5756,6 +5756,11 @@ function App() {
     () => (mainAutoPov == null ? null : createAutoCam({ pov: mainAutoPov, playerIds: mainPlayerIdsKey ? mainPlayerIdsKey.split(',').map(Number) : [], mapWidth: mainGame?.map_width_pixels, mapHeight: mainGame?.map_height_pixels })),
     [mainAutoPov, mainPlayerIdsKey, mainGame?.replay_id, mainGame?.map_width_pixels, mainGame?.map_height_pixels],
   );
+  // Whose fog of war the viewer shows: a player's own when seeing through their eyes, none otherwise, until the
+  // reader toggles players by name.
+  const [mainFogIds, setMainFogIds] = useState([]);
+  useEffect(() => { setMainFogIds(mainAutoPov != null && mainAutoPov !== OBSERVER ? [Number(mainAutoPov)] : []); }, [mainAutoPov]);
+  const toggleMainFog = useCallback((id) => setMainFogIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id])), []);
   const zoomMainAutoCam = useCallback((factor) => setMainAutoZoom((z) => Math.min(3, Math.max(0.5, z * factor))), []);
   const [mainCycleLit, setMainCycleLit] = useState(false);
   const mainCycleLitRelease = useRef(0);
@@ -6877,6 +6882,7 @@ function App() {
                               onClipEnd={advanceMainEvent}
                               nextEvent={mainAutoplay ? mainNextStopEvent : null}
                               autoCam={mainAutoCam}
+                              fogPlayers={mainFogIds}
                               autoZoom={mainAutoZoom}
                               onAutoZoom={zoomMainAutoCam}
                               stage={mainStage}
@@ -7326,6 +7332,8 @@ function App() {
                             span={Number.isFinite(mainFreeSecond) ? freeDetailsWindow(mainFreeSecond, mainClipSecond, Number(mainGame?.duration_seconds) || 0) : null}
                             players={mainMomentPlayers}
                             alliances={mainGame.alliance_timeline}
+                            fogIds={mainMomentsOpen && featureFlags?.hd_clips ? mainFogIds : null}
+                            onFog={mainMomentsOpen && featureFlags?.hd_clips ? toggleMainFog : null}
                             mapWidth={mainGame.map_width_pixels}
                             mapHeight={mainGame.map_height_pixels}
                           />

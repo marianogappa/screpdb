@@ -35,7 +35,7 @@ const boxShaped = (place, box) => {
   return { x: place.x, y: place.y + (place.h - h) / 2, w: place.w, h };
 };
 
-export default function HdClipPlayer({ replayId, window: span, view, capture, focus, subject = '', framing = null, titleRoom = 0, terrain, creep = null, follow = true, autoCam = null, zoom = 1, loop = true, paused = false, muted = true, startFrame = 0, streamUntil = 0, mapWidth, mapHeight, style, stage = null, selected = 0, overlay = null, short = null, fade = false, look = null, onReady, onFrame, onCameras, onEnd, onFail }) {
+export default function HdClipPlayer({ replayId, window: span, view, capture, focus, subject = '', framing = null, titleRoom = 0, terrain, creep = null, follow = true, autoCam = null, fogPlayers = null, zoom = 1, loop = true, paused = false, muted = true, startFrame = 0, streamUntil = 0, mapWidth, mapHeight, style, stage = null, selected = 0, overlay = null, short = null, fade = false, look = null, onReady, onFrame, onCameras, onEnd, onFail }) {
   const canvasRef = useRef(null);
   const overlayRef = useRef(null);
   const dipRef = useRef(null);
@@ -68,6 +68,8 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
   const viewRef = useRef(view);
   const autoCamRef = useRef(autoCam);
   autoCamRef.current = autoCam;
+  const fogPlayersRef = useRef(fogPlayers);
+  fogPlayersRef.current = fogPlayers;
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
   const titleRoomRef = useRef(titleRoom);
@@ -303,6 +305,7 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
         s.current.clip = clip;
         s.current.frame = frame;
         s.current.camera = shownCamera;
+        s.current.fog = fogShown?.state || null;
         s.current.autoPicks = selectedRef.current ? [] : autoPicks();
         s.current.pickAt = (clientX, clientY) => {
           const rect = canvas.getBoundingClientRect();
@@ -314,13 +317,19 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
       };
       let fog = null;
       let fogTex = null;
-      // Through a player's eyes the game shows that player's fog of war.
+      let fogShown = null;
+      // The fog of war of the players the reader chose, what any of them sees lit.
       const fogNow = () => {
-        const slot = povSlot();
-        if (slot == null || !clip.fog?.length) return null;
-        if (fog?.slot !== slot) {
-          fog = { state: createFog(Math.ceil(mapWidth / 32), Math.ceil(mapHeight / 32), slot), slot, tex: fogTex || createFogTexture(renderer) };
+        let mask = 0;
+        for (const id of fogPlayersRef.current || []) {
+          const slot = clip.slots?.get(Number(id));
+          if (slot != null) mask |= 1 << slot;
+        }
+        if (!mask || !clip.fog?.length) return null;
+        if (fog?.mask !== mask) {
+          fog = { state: createFog(Math.ceil(mapWidth / 32), Math.ceil(mapHeight / 32), mask), mask, tex: fogTex || createFogTexture(renderer) };
           fogTex = fog.tex;
+          uploadFog(renderer, fog.tex, fog.state);
         }
         if (fog.state.at(clip.fog, frame)) uploadFog(renderer, fog.tex, fog.state);
         return fog;
@@ -351,7 +360,8 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
       draw = () => {
         shownCamera = camera();
         if (shownCamera) fitCanvas(shownCamera.w);
-        drawFrame(renderer, clip, frame, along, shownCamera, art, ground, selections(), fogNow(), markers());
+        fogShown = fogNow();
+        drawFrame(renderer, clip, frame, along, shownCamera, art, ground, selections(), fogShown, markers());
         layBadges();
         publish();
       };

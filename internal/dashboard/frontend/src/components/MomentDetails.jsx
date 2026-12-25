@@ -124,7 +124,8 @@ function BankBar({ resource, rows }) {
 // MomentDetails is what the players have while the screen plays: supply, the chance to win a 1v1 once it
 // says something, the armies, banks grown too big, and what each side has lost in the fight so far. It
 // follows second, the second the loop is at, or shows the event's own moment while there is no loop.
-export default function MomentDetails({ replayId, event, second, cameras, span, players, alliances, mapWidth, mapHeight }) {
+// With onFog, each name toggles that player's fog of war in the viewer; fogIds are the players whose fog shows.
+export default function MomentDetails({ replayId, event, second, cameras, span, players, alliances, mapWidth, mapHeight, fogIds = null, onFog = null }) {
   const t = useT();
   let query = event ? momentQuery(event, Number(mapWidth) || 0, Number(mapHeight) || 0) : '';
   if (span) query = new URLSearchParams({ from: String(span.from), to: String(span.to) }).toString();
@@ -181,10 +182,23 @@ export default function MomentDetails({ replayId, event, second, cameras, span, 
           const worker = getUnitIcon(RACE_WORKER[raceKey(p.race)] || '');
           return (
             <div key={p.player_id} className="moment-player">
-              <span className="moment-player-name" style={{ color: color(p.player_id) }}>
-                {worker ? <img className="moment-race" src={worker} alt="" /> : null}
-                <span className="moment-player-label">{byId.get(p.player_id).name}</span>
-              </span>
+              {onFog ? (
+                <button
+                  type="button"
+                  className={`moment-player-name moment-player-fog${fogIds?.includes(p.player_id) ? ' is-fogged' : ''}`}
+                  style={{ color: color(p.player_id) }}
+                  aria-pressed={Boolean(fogIds?.includes(p.player_id))}
+                  onClick={() => onFog(p.player_id)}
+                >
+                  {worker ? <img className="moment-race" src={worker} alt="" /> : null}
+                  <span className="moment-player-label">{byId.get(p.player_id).name}</span>
+                </button>
+              ) : (
+                <span className="moment-player-name" style={{ color: color(p.player_id) }}>
+                  {worker ? <img className="moment-race" src={worker} alt="" /> : null}
+                  <span className="moment-player-label">{byId.get(p.player_id).name}</span>
+                </span>
+              )}
               <Stock p={p} tip={`${t('details.supply')} ${Math.floor(p.supply_used / 2)}/${Math.floor(p.supply_max / 2)}${p.blocked ? ` · ${t('details.blocked')}` : ''}`} />
             </div>
           );

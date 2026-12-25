@@ -190,7 +190,7 @@ export function uploadFog(r, tex, fog) {
 // health bars (bars, when given) over everything.
 // markers are the game's click markers, { x, y, age } with age from 0 (just clicked) to 1 (gone), drawn
 // over the fog as the game draws them over everything.
-// fog, when given, is one player's fog of war ({ state, slot, tex } from createFog and createFogTexture):
+// fog, when given, is the fog of war of the players in its mask ({ state, mask, tex } from createFog and createFogTexture):
 // the images the game does not show that player (out of sight, or cloaked and undetected) are left out, and
 // the fog darkens the map over all.
 export function drawFrame(r, clip, frameIndex, along, view, art, terrain, selections = [], fog = null, markers = []) {
@@ -243,7 +243,7 @@ export function drawFrame(r, clip, frameIndex, along, view, art, terrain, select
       if (ring.sel.bars) bars.push(...healthBars(ring.sel.bars, cx, top + c.h / 4));
     }
     const d = draws[i];
-    if (fog && d.owner < 8 && !(d.seen & (1 << fog.slot))) continue;
+    if (fog && d.owner < 8 && !(d.seen & fog.mask)) continue;
     const mode = drawMode(d.modifier);
     const a = art.get(d.image);
     const f = a?.anim.frames[d.frame];
