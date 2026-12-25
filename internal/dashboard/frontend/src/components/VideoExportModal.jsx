@@ -387,8 +387,8 @@ export default function VideoExportModal({ sources, reel = false, summary = fals
                   >
                     {reel ? <button type="button" className="video-strip-move" disabled={busy || i === 0} onClick={(e) => { e.stopPropagation(); reorder(i, i - 1); }} aria-label={t('video.moveEarlier')} data-tip={t('video.moveEarlier')}><Chevron left /></button> : null}
                     <span className="video-strip-body">
-                      <span className="video-strip-title" title={item.title}>{item.title}</span>
                       <span className="video-strip-foot">
+                        <span className="video-strip-index">{String(i + 1).padStart(2, '0')}</span>
                         <span className="video-strip-len">{item.data ? formatDuration(clipSeconds(itemSeconds(item), item.trimIn, item.trimOut)) : item.failed ? t('video.clipFailed') : '…'}</span>
                         <button
                           type="button"
@@ -413,6 +413,7 @@ export default function VideoExportModal({ sources, reel = false, summary = fals
                           </button>
                         ) : null}
                       </span>
+                      <span className="video-strip-title" title={item.title}>{item.title}</span>
                     </span>
                     {reel ? <button type="button" className="video-strip-move" disabled={busy || i === items.length - 1} onClick={(e) => { e.stopPropagation(); reorder(i, i + 1); }} aria-label={t('video.moveLater')} data-tip={t('video.moveLater')}><Chevron /></button> : null}
                   </li>

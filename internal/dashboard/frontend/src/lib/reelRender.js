@@ -8,6 +8,7 @@ import { overlaySpec, tollAt, tollIcon } from './clipOverlay';
 import { calloutsAt, calloutsIn } from './unitCallouts';
 import { calloutIcon } from './calloutText';
 import { openerSpot } from './openerCard';
+import { getResourceIcon, getUnitIcon } from './gameAssets';
 import { heldView, shortPlace, shortPlan, shortSecond } from './clipShorten';
 import { FRAME_MS, cameraTrack, captureView, clipSubject, clipWindow, fetchClip, fightFocus, framedActions, lerpView, clipFraming } from './hdClip';
 import { MUSIC_DUCKED, MUSIC_LEVEL, SFX_LEVEL, loadSound, soundMix } from './hdSound';
@@ -87,6 +88,8 @@ export function loadClipData(src) {
         capture,
         tollImage: await loadTollImage(overlaySpec(event)),
         calloutImages: await loadCalloutImages(clip),
+        stock: await loadStock(replayId, clip),
+        stockImages: await loadStockImages(src.players),
         opener: src.opener ? { ...src.opener, spot: openerSpot(clip, src.opener.point), image: await loadImage(src.opener.icon) } : null,
       };
     })());
@@ -102,6 +105,30 @@ const loadImage = (url) => new Promise((resolve) => {
   img.onerror = () => resolve(null);
   img.src = url;
 });
+
+const SUPPLY_UNIT = { terran: 'Supply Depot', protoss: 'Pylon', zerg: 'Overlord' };
+const stockIcons = (race) => ({ minerals: getResourceIcon('minerals', race), gas: getResourceIcon('gas', race), supply: getUnitIcon(SUPPLY_UNIT[race] || 'Supply Depot') });
+
+// loadStock is each player's minerals, gas and supply for every second of a clip, as the details beside the
+// Replay Viewer show them, keyed by second and then player. A clip without them still plays, with names only.
+async function loadStock(replayId, clip) {
+  const from = Math.floor((clip.from * FRAME_MS) / 1000);
+  const to = Math.ceil(((clip.from + clip.frames.length) * FRAME_MS) / 1000);
+  try {
+    const r = await fetch(`/api/custom/games/${encodeURIComponent(replayId)}/moment?from=${from}&to=${to}`);
+    if (!r.ok) return null;
+    const data = await r.json();
+    return new Map((data.seconds || []).map((s) => [s.second, new Map((s.players || []).map((p) => [p.player_id, p]))]));
+  } catch {
+    return null;
+  }
+}
+
+async function loadStockImages(players) {
+  const urls = [...new Set((players || []).flatMap((p) => Object.values(stockIcons(p.race))).filter(Boolean))];
+  const images = await Promise.all(urls.map(loadImage));
+  return new Map(urls.map((url, i) => [url, images[i]]).filter(([, img]) => img));
+}
 
 // loadCalloutImages fetches the icons of a clip's callouts before it is drawn, as a video frame cannot wait.
 async function loadCalloutImages(clip) {
@@ -344,68 +371,82 @@ function drawSkull(ctx, cx, cy, s) {
 }
 
 const rgbCss = (rgb, alpha = 1) => (rgb ? `rgba(${Math.round(rgb[0] * 255)}, ${Math.round(rgb[1] * 255)}, ${Math.round(rgb[2] * 255)}, ${alpha})` : `rgba(226, 232, 240, ${alpha})`);
-const clockText = (seconds) => {
-  const s = Math.max(0, Math.floor(seconds));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-};
 
-// drawScoreboard names the players in their colours and says the game time, as SC:R's replay screen does in
-// its top right corner. A tall video has no room beside the title, so there it is one line along the bottom,
-// above the watermark.
+// drawScoreboard is the observer panel in the top right corner of StarCraft broadcasts: each player's name in
+// their colour with their minerals, gas and supply, in both shapes.
 function drawScoreboard(stage, item, frame, alpha, x) {
   const players = item.players || [];
-  const { clip } = item.data;
+  const { clip, stock, stockImages } = item.data;
   if (!players.length || alpha <= 0) return;
   const { ctx, width } = stage;
   const u = unitOf(stage);
-  const rows = players.filter((p) => clip.slots?.has(Number(p.id))).map((p) => ({ name: p.name, color: rgbCss(clip.colors[clip.slots.get(Number(p.id))]) }));
+  const second = Math.floor(((clip.from + frame) * FRAME_MS) / 1000);
+  const at = stock?.get(second) || stock?.get(second - 1);
+  const rows = players.filter((p) => clip.slots?.has(Number(p.id))).map((p) => ({
+    name: p.name,
+    color: rgbCss(clip.colors[clip.slots.get(Number(p.id))]),
+    icons: stockIcons(p.race),
+    stock: at?.get(p.id) || at?.get(Number(p.id)) || null,
+  }));
   if (!rows.length) return;
-  const clock = clockText(((clip.from + frame) * FRAME_MS) / 1000);
   const size = Math.round(21 * u);
   const lineH = size * 1.32;
   const padX = size * 0.6;
   const padY = size * 0.32;
+  const icon = size * 0.95;
+  const iconGap = size * 0.3;
+  const colGap = size * 0.9;
   const frameW = Math.max(1.5, 2 * u);
   const margin = 24 * u;
   const font = (weight, px) => { ctx.font = `${weight} ${px}px system-ui, -apple-system, "Segoe UI", sans-serif`; };
+  const numbers = (r) => (r.stock ? [
+    ['minerals', String(r.stock.minerals ?? 0)],
+    ['gas', String(r.stock.gas ?? 0)],
+    ['supply', `${Math.floor((r.stock.supply_used ?? 0) / 2)} / ${Math.floor((r.stock.supply_max ?? 0) / 2)}`],
+  ] : []);
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.textBaseline = 'middle';
   font(700, size);
-  const nameW = Math.min(width * 0.36, Math.max(...rows.map((r) => ctx.measureText(r.name).width)));
-  const w = nameW + 2 * padX;
+  const nameW = Math.min(width * 0.3, Math.max(...rows.map((r) => ctx.measureText(r.name).width)));
+  font(600, size);
+  // Each column is as wide as its widest number, so the rows line up as in the game's observer panel.
+  const cols = [0, 1, 2].map((c) => Math.max(0, ...rows.map((r) => {
+    const n = numbers(r)[c];
+    return n ? icon + iconGap + ctx.measureText(n[1]).width : 0;
+  })));
+  const statsW = cols.reduce((a, b) => a + (b ? b + colGap : 0), 0);
+  const w = nameW + statsW + 2 * padX;
   const h = rows.length * lineH + 2 * padY;
   const bx = x + width - margin - w;
   const by = margin;
   // The observer panel of StarCraft: Remastered broadcasts, a navy plate in a thin dark red frame.
-  const plate = (px, py, pw, ph) => {
-    ctx.fillStyle = 'rgba(8, 11, 26, 0.86)';
-    ctx.fillRect(px, py, pw, ph);
-    ctx.lineWidth = frameW;
-    ctx.strokeStyle = '#5b1d1d';
-    ctx.strokeRect(px + frameW / 2, py + frameW / 2, pw - frameW, ph - frameW);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
-    ctx.lineWidth = Math.max(1, u);
-    ctx.strokeRect(px + frameW * 1.5, py + frameW * 1.5, pw - frameW * 3, ph - frameW * 3);
-  };
-  plate(bx, by, w, h);
+  ctx.fillStyle = 'rgba(8, 11, 26, 0.86)';
+  ctx.fillRect(bx, by, w, h);
+  ctx.lineWidth = frameW;
+  ctx.strokeStyle = '#5b1d1d';
+  ctx.strokeRect(bx + frameW / 2, by + frameW / 2, w - frameW, h - frameW);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+  ctx.lineWidth = Math.max(1, u);
+  ctx.strokeRect(bx + frameW * 1.5, by + frameW * 1.5, w - frameW * 3, h - frameW * 3);
   rows.forEach((r, i) => {
     const cy = by + padY + lineH * (i + 0.5);
+    font(700, size);
     ctx.lineWidth = size * 0.16;
     ctx.strokeStyle = 'rgba(0, 0, 0, 0.8)';
     ctx.strokeText(r.name, bx + padX, cy, nameW);
     ctx.fillStyle = r.color;
     ctx.fillText(r.name, bx + padX, cy, nameW);
+    font(600, size);
+    ctx.fillStyle = '#e2e8f0';
+    let cx = bx + padX + nameW + colGap;
+    numbers(r).forEach(([kind, text], c) => {
+      const image = stockImages?.get(r.icons[kind]);
+      if (image) ctx.drawImage(image, cx, cy - icon / 2, icon, icon);
+      ctx.fillText(text, cx + icon + iconGap, cy + u);
+      cx += cols[c] + colGap;
+    });
   });
-  font(700, size * 0.9);
-  if ('letterSpacing' in ctx) ctx.letterSpacing = `${(0.04 * size).toFixed(1)}px`;
-  const clockW = ctx.measureText(clock).width + 2 * padX;
-  const clockH = lineH + padY;
-  const cy = by + h + 4 * u;
-  plate(bx + w - clockW, cy, clockW, clockH);
-  ctx.fillStyle = '#f1f5f9';
-  ctx.textAlign = 'center';
-  ctx.fillText(clock, bx + w - clockW / 2, cy + clockH / 2 + u);
   ctx.restore();
 }
 
