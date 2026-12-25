@@ -5678,6 +5678,7 @@ function App() {
     why: Boolean(event.why),
     label: `${formatDuration(event.second)} ${gameEventDescription(event, markerRegistry)}`,
     icon: timelineIcon(event, mainEventRaceByPlayerID, markerRegistry),
+    color: event.actor?.color != null ? playerColorToCss(event.actor.color) : '',
   })), [topicFilteredGameEvents, mainEventRaceByPlayerID, markerRegistry]);
   const [mainEventArrow, setMainEventArrow] = useState('');
   const mainEventArrowRelease = useRef(0);

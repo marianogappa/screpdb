@@ -34,6 +34,12 @@ export default function EventTimeline({ stops, duration, selectedKey, onSelect }
   }, []);
   const shown = iconTicks(stops, duration, width, ICON_PX, selectedKey);
   const left = (second) => `${(Math.min(duration, Math.max(0, second)) / duration) * 100}%`;
+  // An icon at the very start or end of the game slides inward, so the strip's edge never cuts it.
+  const nudge = (second) => {
+    if (!width) return 0;
+    const at = (Math.min(duration, Math.max(0, second)) / duration) * width;
+    return Math.min(Math.max(at - ICON_PX / 2, 0), width - ICON_PX) - (at - ICON_PX / 2);
+  };
   return (
     <div className="event-timeline" ref={trackRef}>
       {duration > 0 ? stops.map((stop) => {
@@ -44,14 +50,14 @@ export default function EventTimeline({ stops, duration, selectedKey, onSelect }
             key={stop.key}
             type="button"
             className={`event-tick${withIcon ? ' event-tick--icon' : ''}${selected ? ' event-tick--selected' : ''}${stop.why ? ' event-tick--why' : ''}`}
-            style={{ left: left(stop.second), zIndex: selected ? 3 : withIcon ? 2 : 1 }}
+            style={{ left: left(stop.second), zIndex: selected ? 3 : withIcon ? 2 : 1, '--tick-color': stop.color || 'transparent' }}
             data-tip={stop.label}
             aria-label={stop.label}
             aria-current={selected ? 'true' : undefined}
             onClick={() => onSelect(stop.key)}
           >
             {withIcon ? (
-              <span className="event-tick-icon">
+              <span className="event-tick-icon" style={{ transform: `translateX(${nudge(stop.second)}px)` }}>
                 {stop.icon?.src ? <img src={stop.icon.src} alt="" /> : <TimelineGlyph name={stop.icon?.glyph} />}
               </span>
             ) : null}

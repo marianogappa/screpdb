@@ -4084,19 +4084,17 @@ html.events-snap .workflow-nav-app {
   to { opacity: 1; }
 }
 
-/* Game time as StarCraft draws progress: a green bar of short segments, lit along its top edge. */
+/* Game time: a slim rail along the stage's foot, what has played in soft mint and the clip on screen brighter. */
 .workflow-event-progress {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
   z-index: 3;
-  height: 9px;
+  height: 6px;
   overflow: hidden;
-  /* The empty part is the same segmented bar, unlit, so an event at the very start still reads as a bar. */
-  background:
-    repeating-linear-gradient(to right, transparent 0 5px, #081208 5px 7px),
-    linear-gradient(to bottom, #1f4422 0 2px, #163318 2px);
+  background: rgba(6, 9, 14, 0.82);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
   border-radius: 0 0 8px 8px;
   pointer-events: none;
 }
@@ -4104,37 +4102,25 @@ html.events-snap .workflow-nav-app {
 .workflow-event-progress-fill {
   position: relative;
   height: 100%;
-  background: linear-gradient(to bottom, #9cf59a 0 2px, #38d13c 2px);
+  background: rgba(134, 239, 172, 0.34);
   transition: width 0.3s ease;
 }
 
-.workflow-event-progress-fill::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: repeating-linear-gradient(to right, transparent 0 5px, #081208 5px 7px);
-}
 
 .workflow-event-progress-loop {
   position: absolute;
   top: 0;
   bottom: 0;
-  background: #1f4d21;
-  box-shadow: 0 0 6px rgba(214, 255, 140, 0.45);
+  background: rgba(134, 239, 172, 0.28);
 }
 
 .workflow-event-progress-loop-fill {
   height: 100%;
   width: calc(var(--clip-at, 0) * 100%);
-  background: linear-gradient(to bottom, #f4ffc8 0 2px, #c8f560 2px);
+  background: #86efac;
+  box-shadow: 0 0 8px rgba(134, 239, 172, 0.55);
 }
 
-.workflow-event-progress-loop::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: repeating-linear-gradient(to right, transparent 0 5px, #081208 5px 7px);
-}
 
 .workflow-event-map-panel {
   position: relative;
@@ -8802,7 +8788,7 @@ button.skill-compare-marker:hover { color: #fff; }
   position: absolute;
   top: 0;
   width: 9px;
-  height: 12px;
+  height: 14px;
   margin-left: -4.5px;
   padding: 0;
   border: 0;
@@ -8816,39 +8802,40 @@ button.skill-compare-marker:hover { color: #fff; }
   left: 4px;
   top: 0;
   width: 1px;
-  height: 7px;
-  background: rgba(255, 255, 255, 0.35);
+  height: 6px;
+  background: rgba(255, 255, 255, 0.28);
 }
 
 .event-tick--icon {
-  width: 24px;
-  height: 38px;
-  margin-left: -12px;
+  width: 26px;
+  height: 40px;
+  margin-left: -13px;
 }
 
 .event-tick--icon::before {
-  left: 11.5px;
-  height: 8px;
+  left: 12.5px;
+  height: 7px;
 }
 
 .event-tick-icon {
   position: absolute;
   left: 0;
-  top: 10px;
-  width: 24px;
-  height: 24px;
+  top: 8px;
+  width: 26px;
+  height: 26px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 5px;
-  background: rgba(255, 255, 255, 0.06);
-  color: rgba(255, 255, 255, 0.8);
-  opacity: 0.7;
+  border-radius: 6px;
+  background: #151b27;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07), inset 0 -2px 0 var(--tick-color, transparent);
+  color: rgba(255, 255, 255, 0.82);
+  transition: background 0.15s ease, box-shadow 0.15s ease, top 0.15s ease;
 }
 
 .event-tick-icon img {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   object-fit: contain;
 }
 
@@ -8858,23 +8845,26 @@ button.skill-compare-marker:hover { color: #fff; }
 }
 
 .event-tick--why .event-tick-icon {
-  opacity: 1;
-  box-shadow: inset 0 0 0 1px rgba(250, 204, 21, 0.7);
+  box-shadow: inset 0 0 0 1px rgba(250, 204, 21, 0.75), inset 0 -2px 0 var(--tick-color, transparent);
 }
 
 .event-tick:hover .event-tick-icon {
-  opacity: 1;
+  background: #1e2636;
+  top: 7px;
+}
+
+.event-tick:hover::before {
+  background: rgba(255, 255, 255, 0.55);
 }
 
 .event-tick--selected::before {
-  background: #c8f560;
+  background: #86efac;
   width: 2px;
 }
 
 .event-tick--selected .event-tick-icon {
-  opacity: 1;
-  background: rgba(200, 245, 96, 0.18);
-  box-shadow: inset 0 0 0 1.5px #c8f560;
+  background: #1b2b24;
+  box-shadow: 0 0 0 1.5px #86efac, 0 0 10px rgba(134, 239, 172, 0.35), inset 0 -2px 0 var(--tick-color, transparent);
 }
 
 .event-tick[data-tip]::after {
@@ -9155,24 +9145,27 @@ button.skill-compare-marker:hover { color: #fff; }
 
 .event-timeline-row {
   position: relative;
-  background: rgba(30, 41, 59, 0.5);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  background: #0b0f16;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
 }
 
 .event-step {
   position: absolute;
   z-index: 4;
-  bottom: 0;
-  width: var(--event-step-w);
-  height: calc(var(--event-timeline-h) + 9px);
+  top: 12px;
+  width: 22px;
+  height: 22px;
+  margin: 0 3px;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
   padding: 0;
   border: 0;
-  background: #05070a;
-  color: rgba(255, 255, 255, 0.6);
+  border-radius: 50%;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.5);
   cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
 }
 
 .event-step--prev {
@@ -9184,9 +9177,8 @@ button.skill-compare-marker:hover { color: #fff; }
 }
 
 .event-step svg {
-  width: 14px;
-  height: 14px;
-  margin-top: 1px;
+  width: 12px;
+  height: 12px;
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
@@ -9196,7 +9188,8 @@ button.skill-compare-marker:hover { color: #fff; }
 
 .event-step:hover,
 .event-step--pressed {
-  color: #c8f560;
+  color: #86efac;
+  background: rgba(134, 239, 172, 0.12);
 }
 
 /* The details beside Game Events: who is ahead, read at a glance, with as few numbers as can say it. */
