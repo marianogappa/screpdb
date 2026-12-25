@@ -174,7 +174,8 @@ function CargoSlot({ unit, color }) {
   );
 }
 
-// ViewerUnit is what the game shows of the unit picked on the map: its name and owner, hit points, shields,
+// ViewerUnit is what the game shows of the unit picked on the map (or, with none, the one the Observer clicked,
+// stage.autoPick): its name and owner, hit points, shields,
 // energy and kills, and what it carries, kept up as the game plays. Its box keeps its size with nothing in it, before a unit is
 // picked and once the unit dies or leaves the view, so nothing around it moves.
 export function ViewerUnit({ stage, selected, players, onGone }) {
@@ -184,19 +185,24 @@ export function ViewerUnit({ stage, selected, players, onGone }) {
   const [shown, setShown] = useState(null);
   useEffect(() => {
     setShown(null);
-    if (!selected) return undefined;
     let lastKey = '';
     const read = () => {
       const s = stage?.current || {};
+      const unit = selected || s.autoPick || 0;
+      if (!unit) {
+        if (lastKey !== 'none') setShown(null);
+        lastKey = 'none';
+        return;
+      }
       const track = s.clip ? trackAt(s.clip.tracks, s.frame) : null;
-      const stat = statOf(track, selected);
+      const stat = statOf(track, unit);
       const type = stat ? s.clip.unitTypes.get(stat.type) : null;
       const owner = stat ? [...(s.clip.slots || new Map())].find(([, slot]) => slot === stat.owner)?.[0] : null;
-      const cargo = stat ? cargoOf(track, selected).map((c) => {
+      const cargo = stat ? cargoOf(track, unit).map((c) => {
         const kind = s.clip.unitTypes.get(c.type);
         return { ...c, typeName: kind?.name || '', mostHp: kind?.hp || 0, mostShields: kind?.shields || 0 };
       }) : [];
-      const work = stat ? workOf(track, selected) : null;
+      const work = stat ? workOf(track, unit) : null;
       const named = work ? {
         ...work,
         name: workName(s.clip.workNames, work.kind, work.what),
@@ -218,7 +224,7 @@ export function ViewerUnit({ stage, selected, players, onGone }) {
       if (key === lastKey) return;
       lastKey = key;
       setShown(next);
-      if (!next) onGoneRef.current?.();
+      if (!next && selected) onGoneRef.current?.();
     };
     read();
     const id = setInterval(read, PANEL_MS);

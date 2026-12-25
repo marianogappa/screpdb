@@ -257,8 +257,14 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
         if (out.length) loadArt(CURSOR_MARKER);
         return out;
       };
+      // The Observer clicks units as a broadcast observer does: what it shows is in the reader's unit box, unless
+      // the reader picked one.
+      const autoPick = () => {
+        const cam = autoCamRef.current;
+        return cam?.pov === OBSERVER && cam.pickAt ? cam.pickAt(clip.from + frame) : 0;
+      };
       const selection = (track) => {
-        const unit = selectedRef.current;
+        const unit = selectedRef.current || autoPick();
         const picked = unit ? circled(track, unit) : null;
         if (!picked) return null;
         const { stat, type } = picked;
@@ -279,6 +285,7 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
         s.current.clip = clip;
         s.current.frame = frame;
         s.current.camera = shownCamera;
+        s.current.autoPick = selectedRef.current ? 0 : autoPick();
         s.current.pickAt = (clientX, clientY) => {
           const rect = canvas.getBoundingClientRect();
           if (!shownCamera || !rect.width) return 0;

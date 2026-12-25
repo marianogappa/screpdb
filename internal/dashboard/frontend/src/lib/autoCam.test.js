@@ -90,12 +90,13 @@ test('createAutoCam follows a player across stretches and restarts after a jump'
 });
 
 test('scrollTrack scrolls ahead of a near move and cuts just before a far one', () => {
-  const track = scrollTrack([{ frame: 0, x: 0, y: 0, w: 800 }, { frame: 60, x: 640, y: 0, w: 800 }, { frame: 100, x: 9000, y: 0, w: 800 }], 120, null);
-  assert.equal(track[45].x, 0, 'it waits until scrolling there takes the time left');
-  assert.ok(track[55].x > 0 && track[55].x < 640, 'and is on its way before the command');
-  assert.equal(track[60].x, 640, 'arriving as the command lands');
-  assert.equal(track[93].x, 640);
-  assert.equal(track[95].x, 9000, 'a far move cuts a moment early');
+  const track = scrollTrack([{ frame: 0, x: 0, y: 0, w: 800 }, { frame: 60, x: 300, y: 0, w: 800 }, { frame: 100, x: 1200, y: 0, w: 800 }, { frame: 110, x: 1300, y: 0, w: 800, why: 'double_tap' }], 120, null);
+  assert.equal(track[50].x, 0, 'it waits until scrolling there takes the time left');
+  assert.ok(track[57].x > 0 && track[57].x < 300, 'and is on its way before the command');
+  assert.equal(track[60].x, 300, 'arriving as the command lands');
+  assert.equal(track[93].x, 300);
+  assert.equal(track[95].x, 1200, 'a move of more than half a screen cuts a moment early');
+  assert.equal(track[105].x, 1300, 'and so does a double tap, however near');
 });
 
 test('attackLooks watches a quiet player\'s fight from their side', () => {
@@ -128,4 +129,15 @@ test('povJumps leaves the screen where it is for an order into ground the player
   const explored = (frame, x) => x < 2000;
   const { jumps } = povJumps(looks, 1, null, explored);
   assert.deepEqual(jumps.map((j) => [j.frame, j.why]), [[0, 'select'], [20, 'target']]);
+});
+
+test('the Observer tours the players\' busy buildings when nothing fights, clicking each', () => {
+  const count = 24 * 12;
+  const povs = new Map([[1, still(100, 100, count)], [2, still(3800, 3800, count)]]);
+  const spots = (slot, frame) => ({ x: slot * 1000, y: frame, unit: slot * 10 });
+  const { shots } = observerShots({ count, fights: engagements([]), povs, players: [1, 2], spots });
+  const cuts = shots.filter((x) => !x.follow);
+  assert.ok(cuts.length >= 3, 'a spot every few seconds');
+  assert.deepEqual(cuts.slice(0, 3).map((x) => [x.slot, x.pick]), [[1, 10], [2, 20], [1, 10]]);
+  assert.ok(cuts.every((x, i) => i === 0 || x.frame - cuts[i - 1].frame >= PLAYER_DWELL));
 });
