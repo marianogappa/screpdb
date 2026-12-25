@@ -293,18 +293,18 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 
 <!-- IO-AUDIT:START -->
 ```
-2026-12-25  OK. Clips are always the short cut; the clip star and reel button are gone and the download button offers this clip or the whole game summary (clips can be hidden, not removed); fog names show a tooltip and hover only. Frontend only: no new I/O paths.
+2026-12-25  OK. Kill milestones and finished tech float over units in the viewer and exported videos; videos carry player names, colours and game time; the export dialog fits the screen; the summary includes openers; the Observer follows early scouts and clicks each player's first building of a kind. All from clip data already fetched plus upgrade icons the app ships: no new I/O paths.
 ```
 
 <details>
 <summary>Older I/O safety audit entries (click to expand, five most recent)</summary>
 
 ```
+2026-12-25  OK. Clips are always the short cut; the clip star and reel button are gone and the download button offers this clip or the whole game summary (clips can be hidden, not removed); fog names show a tooltip and hover only. Frontend only: no new I/O paths.
 2026-12-25  OK. The Observer follows loaded transports as drops ahead of other army moves, first person shows the game's full screen height, and fog of war is per player (toggled from the player names) on the map and the minimap, all from clip data already fetched: frontend only. No new I/O paths.
 2026-12-25  OK. The unit box shows every unit the watched player has selected as icons with bars, and the Observer only glances at a big fight from far out before watching it from close, all from clip data already fetched: frontend only. No new I/O paths.
 2026-12-25  OK. First person fills the unit box from the player's selection; the Observer keeps normal zoom or wider, frames both armies of a fight and follows armies sent at the enemy and new expansions first, all from clip data already fetched: frontend camera only. No new I/O paths.
 2026-12-25  OK. First person Auto-cam cuts like a player's screen at the game's own size, and the Observer tours busy buildings and clicks units, from clip data already fetched: frontend camera only. No new I/O paths.
-2026-12-24  OK. Replay Viewer clips carry the engine's fog of war frame by frame, which players are shown each image and each player's selection, all read from the engine state already simulated; first person and Observer cameras and click markers are frontend only. No new I/O paths.
 ```
 
 </details>

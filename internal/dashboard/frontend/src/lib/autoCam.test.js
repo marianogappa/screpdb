@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LOOK, OBSERVER, DOUBLE_TAP, MIN_DWELL, PLAYER_DWELL, attackLooks, createAutoCam, marchesIn, engagements, fightSeconds, glide, observerShots, povJumps, scrollTrack } from './autoCam.js';
+import { LOOK, OBSERVER, DOUBLE_TAP, MIN_DWELL, PLAYER_DWELL, attackLooks, createAutoCam, marchesIn, scoutsIn, engagements, fightSeconds, glide, observerShots, povJumps, scrollTrack } from './autoCam.js';
 
 const look = (frame, kind, x, y, extra = {}) => ({ frame, owner: 1, kind, group: 0, x, y, sx: -1, sy: -1, ...extra });
 
@@ -213,4 +213,21 @@ test('marchesIn puts a loaded Dropship ahead of a bigger army, however it flies,
   assert.equal(marchAt(20)?.drop, true, 'the drop, though it flies to a corner far from the enemy');
   assert.equal(marchAt(160)?.drop, true, 'still on it just after the unload');
   assert.equal(marchAt(260)?.drop, false, 'then back to the army');
+});
+
+test('scoutsIn follows a worker that left home as it nears the enemy, early in the game only', () => {
+  const v = new DataView(new ArrayBuffer(3 * 16));
+  [[1, 106, 0], [2, 7, 0], [3, 7, 0]].forEach(([unit, type, owner], i) => {
+    v.setUint16(i * 16, unit, true);
+    v.setUint16(i * 16 + 2, type, true);
+    v.setUint8(i * 16 + 4, owner);
+  });
+  const enemyHall = new Uint8Array([100, 100, 4, 3, 1]);
+  const frames = Array.from({ length: 100 }, (_, f) => [{ unit: 1, x: 300, y: 300 }, { unit: 2, x: 340, y: 300 }, { unit: 3, x: 1500 + f * 15, y: 3200 }]);
+  const clip = { from: 0, frames, tracks: [{ frame: 0, dots: enemyHall, stats: v }] };
+  const scoutAt = scoutsIn(clip, [0, 1]);
+  assert.equal(scoutAt(0), null, 'still far from the enemy');
+  const s = scoutAt(99);
+  assert.ok(s && s.pick === 3 && s.slot === 0, 'the worker away from home, not the one mining');
+  assert.equal(scoutsIn({ ...clip, from: 24 * 400 }, [0, 1])(99), null, 'not late in the game');
 });

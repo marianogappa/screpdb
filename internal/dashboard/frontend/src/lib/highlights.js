@@ -44,6 +44,7 @@ export function clipSource({ key, replayId, event, game, title, trimIn = 0, trim
     skip,
     short,
     race: actor?.race || '',
+    players: (game.players || []).map((p) => ({ id: p.player_id, name: p.name })),
   };
 }
 

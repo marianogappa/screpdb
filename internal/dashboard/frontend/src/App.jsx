@@ -5913,10 +5913,9 @@ function App() {
   const [videoModal, setVideoModal] = useState(null);
   const clipTitleOf = (event) => String(gameEventDescription(event, markerRegistry) || '');
   const mainPlayerShowsPlays = Boolean(featureFlags?.hd_clips) && String(mainPlayer?.player_name || '').endsWith(YOU_MARKER);
-  const stageClipEvent = Boolean(featureFlags?.hd_clips) && mainViewMode === 'events' && selectedMainGameEvent && clipWindow(selectedMainGameEvent) && mainGame?.map_width_pixels
-    && (mainGame.game_events || []).some((e) => eventHighlightKey(0, e) === eventHighlightKey(0, selectedMainGameEvent)) ? selectedMainGameEvent : null;
+  const stageClipEvent = Boolean(featureFlags?.hd_clips) && mainViewMode === 'events' && selectedMainGameEvent && clipWindow(selectedMainGameEvent) && mainGame?.map_width_pixels ? selectedMainGameEvent : null;
   const summaryClipEvents = Boolean(featureFlags?.hd_clips) && mainViewMode === 'events' && mainGame?.map_width_pixels
-    ? mainEventStops.map((stop) => stop.event).filter((e) => clipWindow(e) && (mainGame.game_events || []).some((g) => eventHighlightKey(0, g) === eventHighlightKey(0, e)))
+    ? mainEventStops.map((stop) => stop.event).filter((e) => clipWindow(e))
     : [];
   const openVideo = (modal) => {
     setVideoModal({ ...modal, wasPaused: mainPaused });

@@ -962,7 +962,7 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
       >
         {going ? <HdClipPlayer key={going.key} {...going.props} view={view} look={going.look} paused={paused} muted={muted} stage={stage} selected={selectedUnit} fogPlayers={fogPlayers} onFrame={going.onFrame} /> : null}
         {player ? <HdClipPlayer key={spanKey} {...player} view={view} paused={paused} muted={muted} stage={stage} selected={selectedUnit} fogPlayers={fogPlayers} startFrame={startFrame.current} fade={fadeIn.current && Boolean(going)} {...clipCallbacks} /> : null}
-        {leaveMarker && leavePoint ? (
+        {leaveMarker && leavePoint && !free ? (
           <div className="workflow-event-map-leave-marker" style={{ left: `${(leavePoint.x / width) * 100}%`, top: `${(leavePoint.y / height) * 100}%` }}>
             <div
               className="engine-leave-marker"

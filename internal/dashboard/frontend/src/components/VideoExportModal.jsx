@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '../lib/i18nContext';
 import { formatDuration } from '../lib/formatters';
 import { MUSIC_TRACKS, TITLE_MAX, TRANSITIONS, bitrate, clampTrim, clipSeconds, fileName, moveItem, timeline, videoSize } from '../lib/reel';
+import { calloutLabel } from '../lib/calloutText';
 import { bindAll, canExport, createStage, drawReel, encodeMp4, itemSeconds, loadClipData, mixAudio } from '../lib/reelRender';
 
 const PREVIEW = { landscape: [960, 540], portrait: [540, 960] };
@@ -36,6 +37,11 @@ function TrimBar({ item, playhead, onTrim, onSeek }) {
   const keep = length - item.trimIn - item.trimOut;
   return (
     <div className="video-trim">
+      <div className="video-trim-head">
+        <ScissorsIcon />
+        <span className="video-trim-label">{t('video.trimClip')}</span>
+        <span className="video-trim-title" title={item.title}>{item.title}</span>
+      </div>
       <div
         className="video-trim-track"
         ref={ref}
@@ -59,6 +65,14 @@ function TrimBar({ item, playhead, onTrim, onSeek }) {
     </div>
   );
 }
+
+const ScissorsIcon = () => (
+  <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+    <circle cx="4" cy="4.5" r="2" />
+    <circle cx="4" cy="11.5" r="2" />
+    <path d="M5.7 5.6L14 12M5.7 10.4L14 4" />
+  </svg>
+);
 
 const EyeIcon = ({ off = false }) => (
   <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
@@ -142,7 +156,7 @@ export default function VideoExportModal({ sources, reel = false, summary = fals
 
   const playable = useMemo(() => items.filter((i) => i.data && !i.skip), [items]);
   const line = useMemo(() => timeline(playable.map((i) => clipSeconds(itemSeconds(i), i.trimIn, i.trimOut)), transition), [playable, transition]);
-  const opts = useMemo(() => ({ titles, overlays, notice: BLIZZARD_NOTICE, brand: /^v?\d/.test(String(version || '')) ? `screpdb v${String(version).replace(/^v/, '')}` : 'screpdb' }), [titles, overlays, version]);
+  const opts = useMemo(() => ({ titles, overlays, calloutLabel: (c) => calloutLabel(t, c), notice: BLIZZARD_NOTICE, brand: /^v?\d/.test(String(version || '')) ? `screpdb v${String(version).replace(/^v/, '')}` : 'screpdb' }), [titles, overlays, version, t]);
   const narrowest = useMemo(() => Math.min(...playable.map((i) => i.data.narrowest[shape])), [playable, shape]);
   const size = videoSize(quality, shape, Number.isFinite(narrowest) ? narrowest : 0);
   const estimate = megabytes((bitrate(quality, size) + (sound || music ? AUDIO_BITRATE : 0)) * line.total);
@@ -272,6 +286,10 @@ export default function VideoExportModal({ sources, reel = false, summary = fals
     return () => window.removeEventListener('keydown', onKey);
   }, [busy, onClose]);
 
+  const stripRef = useRef(null);
+  useEffect(() => {
+    stripRef.current?.children[selected]?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+  }, [selected]);
   const current = items[Math.min(selected, items.length - 1)];
   const currentIndex = current ? playable.indexOf(current) : -1;
   const startOf = (i) => (i >= 0 ? line.starts[i] : 0);
@@ -336,6 +354,10 @@ export default function VideoExportModal({ sources, reel = false, summary = fals
               <button type="button" className="video-play" onClick={() => setPlaying((p) => !p)} disabled={busy || !playable.length} aria-label={t(playing ? 'video.pause' : 'video.play')}>
                 {playing && !busy ? '❚❚' : '▶'}
               </button>
+              <div className="video-scrub-wrap">
+              {several && currentIndex >= 0 && line.total > 0 ? (
+                <span className="video-scrub-clip" style={{ left: `${(startOf(currentIndex) / line.total) * 100}%`, width: `${(line.durations[currentIndex] / line.total) * 100}%` }} />
+              ) : null}
               <input
                 type="range"
                 className="video-scrub"
@@ -348,10 +370,11 @@ export default function VideoExportModal({ sources, reel = false, summary = fals
                 disabled={busy || !playable.length}
                 aria-label={t('video.position')}
               />
+              </div>
               <span className="video-clock">{formatDuration(clock)} / {formatDuration(line.total)}</span>
             </div>
             {several ? (
-              <ol className="video-strip">
+              <ol className="video-strip" ref={stripRef} onWheel={(e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY; }}>
                 {items.map((item, i) => (
                   <li
                     key={item.key}

@@ -258,6 +258,12 @@ const MARCH_LONGEST = sec(20);
 const MARCH_LEAD = 0.3;
 const MARCH_W_MAX = FIGHT_W_CLOSE;
 const DROP_LONGEST = sec(40);
+// Workers and Overlords sent to find the enemy, watched in the game's first minutes.
+const SCOUTS = new Set([7, 41, 64, 42]);
+const SCOUT_UNTIL = sec(300);
+const SCOUT_HOME = 900;
+const SCOUT_NEAR = 1200;
+const SCOUT_LEAD = 0.35;
 const DROP_AFTER = sec(4);
 const DROP_LEAD = 0.15;
 
@@ -486,6 +492,8 @@ export function createAutoCam({ pov, playerIds, mapWidth = 0, mapHeight = 0 }) {
   let fightIds = 1;
   const picks = [];
   const visited = new Map();
+  // A building looks like any other while it goes up, so the first of each kind a player starts is clicked.
+  const shownKinds = new Set();
   const reset = () => {
     povStates.clear();
     observerState = null;
@@ -507,12 +515,15 @@ export function createAutoCam({ pov, playerIds, mapWidth = 0, mapHeight = 0 }) {
       const stat = statOf(track, w.unit);
       const d = at.get(w.unit);
       if (!d || stat?.owner !== slot) continue;
+      const firstOfKind = w.kind === 'build' && !shownKinds.has(`${slot}:${stat.type}`);
       const score = w.kind === 'build' && TOWN_HALLS.has(stat.type) ? 3
-        : (w.kind === 'research' || w.kind === 'upgrade') && w.done >= TECH_DONE ? 2 + w.done : 0;
-      if (score && (!best || score > best.score)) best = { x: d.x, y: d.y, unit: w.unit, score };
+        : (w.kind === 'research' || w.kind === 'upgrade') && w.done >= TECH_DONE ? 2 + w.done
+          : firstOfKind ? 2.5 : 0;
+      if (score && (!best || score > best.score)) best = { x: d.x, y: d.y, unit: w.unit, score, kind: `${slot}:${stat.type}` };
     }
     if (best) {
       visited.set(best.unit, now);
+      shownKinds.add(best.kind);
       return best;
     }
     const pov = povs.get(slot)?.[frame];
@@ -587,7 +598,7 @@ export function createAutoCam({ pov, playerIds, mapWidth = 0, mapHeight = 0 }) {
     const povs = new Map(slots.map((slot) => [slot, fill(povTrack(clip, slot, perSecond), count)]));
     const fights = engagements(perSecond, fightIds);
     fightIds = fights.nextId;
-    const { shots, end } = observerShots({ count, fights, povs, players: slots, state: observerState, spots: spotsIn(clip, povs), widen: widenIn(clip, count), marchAt: marchesIn(clip, slots, count) });
+    const { shots, end } = observerShots({ count, fights, povs, players: slots, state: observerState, spots: spotsIn(clip, povs), widen: widenIn(clip, count), marchAt: orScout(marchesIn(clip, slots, count), scoutsIn(clip, slots)) });
     notePicks(clip, shots, count);
     observerState = end;
     const idOf = new Map([...(clip.slots || new Map())].map(([id, slot]) => [slot, id]));
@@ -679,6 +690,46 @@ export function marchesIn(clip, slots, count) {
       best = { id: m.id, slot: m.slot, drop: m.drop, n: here.length, pick: m.units.find((u) => at.has(u)) || 0, x: c.x + (m.tx - c.x) * lead, y: c.y + (m.ty - c.y) * lead, w };
     }
     return best;
+  };
+}
+
+const orScout = (marchAt, scoutAt) => (frame) => marchAt(frame) || scoutAt(frame);
+
+// scoutsIn finds, early in a game, the worker or Overlord a player sent away from home that is nearing the
+// enemy's units: it is about to find where they are, or meet the other side's scout. scoutAt(frame) frames it
+// with some of the way to the enemy, or is null.
+export function scoutsIn(clip, slots) {
+  return (frame) => {
+    if (clip.from + frame > SCOUT_UNTIL) return null;
+    const track = trackAt(clip.tracks, frame);
+    if (!track) return null;
+    const at = unitsDrawn(clip, frame);
+    const halls = [];
+    const scouts = [];
+    for (const [unit, d] of at) {
+      const st = statOf(track, unit);
+      if (!st || !slots.includes(st.owner)) continue;
+      if (TOWN_HALLS.has(st.type)) halls.push({ owner: st.owner, x: d.x, y: d.y });
+      else if (SCOUTS.has(st.type)) scouts.push({ unit, owner: st.owner, x: d.x, y: d.y });
+    }
+    const enemies = [];
+    forEachDot(track, (tx, ty, tw, th, owner) => {
+      if (owner < 8) enemies.push({ owner, x: (tx + tw / 2) * 32, y: (ty + th / 2) * 32 });
+    });
+    let best = null;
+    for (const s of scouts) {
+      const home = Math.min(Infinity, ...halls.filter((h) => h.owner === s.owner).map((h) => Math.hypot(h.x - s.x, h.y - s.y)));
+      if (home < SCOUT_HOME) continue;
+      let near = null;
+      for (const e of enemies) {
+        if (e.owner === s.owner) continue;
+        const dist = Math.hypot(e.x - s.x, e.y - s.y);
+        if (dist < SCOUT_NEAR && (!near || dist < near.dist)) near = { ...e, dist };
+      }
+      if (near && (!best || near.dist < best.dist)) best = { ...s, dist: near.dist, ex: near.x, ey: near.y };
+    }
+    if (!best) return null;
+    return { id: `scout:${best.unit}`, slot: best.owner, drop: false, n: 1, pick: best.unit, x: best.x + (best.ex - best.x) * SCOUT_LEAD, y: best.y + (best.ey - best.y) * SCOUT_LEAD, w: OBSERVER_CLOSEST_W };
   };
 }
 

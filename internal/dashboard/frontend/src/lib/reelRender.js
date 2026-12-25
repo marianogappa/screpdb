@@ -5,6 +5,8 @@ import { api } from '../api';
 import { fetchAnim, uploadAnim } from './hdArt';
 import { createRenderer, drawFrame, loadTerrain } from './hdRender';
 import { overlaySpec, tollAt, tollIcon } from './clipOverlay';
+import { calloutsAt, calloutsIn } from './unitCallouts';
+import { calloutIcon } from './calloutText';
 import { heldView, shortPlace, shortPlan, shortSecond } from './clipShorten';
 import { FRAME_MS, cameraTrack, captureView, clipSubject, clipWindow, fetchClip, fightFocus, framedActions, lerpView, clipFraming } from './hdClip';
 import { MUSIC_DUCKED, MUSIC_LEVEL, SFX_LEVEL, loadSound, soundMix } from './hdSound';
@@ -83,11 +85,25 @@ export function loadClipData(src) {
         plan: shortPlan(event, clip),
         capture,
         tollImage: await loadTollImage(overlaySpec(event)),
+        calloutImages: await loadCalloutImages(clip),
       };
     })());
     clipData.get(key).catch(() => clipData.delete(key));
   }
   return clipData.get(key);
+}
+
+// loadCalloutImages fetches the icons of a clip's callouts before it is drawn, as a video frame cannot wait.
+async function loadCalloutImages(clip) {
+  const urls = [...new Set(calloutsIn(clip).map(calloutIcon).filter(Boolean))];
+  const images = new Map();
+  await Promise.all(urls.map((url) => new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => { images.set(url, img); resolve(); };
+    img.onerror = () => resolve();
+    img.src = url;
+  })));
+  return images;
 }
 
 const SNAPSHOT_TRIES = 3;
@@ -315,6 +331,134 @@ function drawSkull(ctx, cx, cy, s) {
   ctx.fill();
 }
 
+const rgbCss = (rgb, alpha = 1) => (rgb ? `rgba(${Math.round(rgb[0] * 255)}, ${Math.round(rgb[1] * 255)}, ${Math.round(rgb[2] * 255)}, ${alpha})` : `rgba(226, 232, 240, ${alpha})`);
+const clockText = (seconds) => {
+  const s = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+
+// drawScoreboard names the players in their colours and says the game time, as SC:R's replay screen does in
+// its top right corner. A tall video has no room beside the title, so there it is one line along the bottom,
+// above the watermark.
+function drawScoreboard(stage, item, frame, alpha, x) {
+  const players = item.players || [];
+  const { clip } = item.data;
+  if (!players.length || alpha <= 0) return;
+  const { ctx, width, height } = stage;
+  const u = unitOf(stage);
+  const tall = height > width;
+  const size = Math.round((tall ? 26 : 24) * u);
+  const clock = clockText(((clip.from + frame) * FRAME_MS) / 1000);
+  const rows = players.filter((p) => clip.slots?.has(Number(p.id))).map((p) => ({ name: p.name, color: rgbCss(clip.colors[clip.slots.get(Number(p.id))]) }));
+  if (!rows.length) return;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.textBaseline = 'middle';
+  const font = (weight, px) => { ctx.font = `${weight} ${px}px system-ui, -apple-system, "Segoe UI", sans-serif`; };
+  const swatch = size * 0.62;
+  const gap = size * 0.45;
+  const pad = size * 0.55;
+  const lineH = size * 1.45;
+  if (tall) {
+    font(700, size);
+    const widths = rows.map((r) => swatch + gap + Math.min(ctx.measureText(r.name).width, width * 0.3));
+    font(600, size * 0.85);
+    const clockW = ctx.measureText(clock).width;
+    const sep = size * 1.1;
+    const w = widths.reduce((a, b) => a + b, 0) + sep * rows.length + clockW + 2 * pad;
+    const h = lineH;
+    const bx = x + (width - w) / 2;
+    const by = height - 92 * u - h;
+    ctx.fillStyle = 'rgba(5, 7, 10, 0.66)';
+    roundRect(ctx, bx, by, w, h, h / 2);
+    ctx.fill();
+    let cx = bx + pad;
+    rows.forEach((r, i) => {
+      ctx.fillStyle = r.color;
+      roundRect(ctx, cx, by + (h - swatch) / 2, swatch, swatch, swatch * 0.2);
+      ctx.fill();
+      font(700, size);
+      ctx.fillStyle = r.color;
+      ctx.fillText(r.name, cx + swatch + gap, by + h / 2, width * 0.3);
+      cx += widths[i] + sep;
+    });
+    font(600, size * 0.85);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+    ctx.fillText(clock, cx - sep / 2, by + h / 2);
+    ctx.restore();
+    return;
+  }
+  font(700, size);
+  const nameW = Math.min(width * 0.24, Math.max(...rows.map((r) => ctx.measureText(r.name).width)));
+  const w = swatch + gap + nameW + 2 * pad;
+  const h = rows.length * lineH + lineH * 0.85 + pad;
+  const margin = 30 * u;
+  const bx = x + width - margin - w;
+  const by = margin;
+  ctx.fillStyle = 'rgba(5, 7, 10, 0.66)';
+  roundRect(ctx, bx, by, w, h, 10 * u);
+  ctx.fill();
+  rows.forEach((r, i) => {
+    const cy = by + pad / 2 + lineH * (i + 0.5);
+    ctx.fillStyle = r.color;
+    roundRect(ctx, bx + pad, cy - swatch / 2, swatch, swatch, swatch * 0.2);
+    ctx.fill();
+    ctx.fillText(r.name, bx + pad + swatch + gap, cy, nameW);
+  });
+  font(600, size * 0.85);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+  ctx.textAlign = 'right';
+  ctx.fillText(clock, bx + w - pad, by + pad / 2 + lineH * rows.length + lineH * 0.4);
+  ctx.restore();
+}
+
+// drawCallouts floats kill milestones and finished tech over their units, as the Replay Viewer does.
+function drawCallouts(stage, item, frame, camera, alpha, x, label) {
+  if (!label || alpha <= 0 || !camera) return;
+  const { ctx, width, height } = stage;
+  const u = unitOf(stage);
+  for (const c of calloutsAt(item.data.clip, frame)) {
+    const px = x + ((c.x - camera.x) / camera.w) * width;
+    const py = ((c.y - camera.y) / camera.h) * height;
+    if (px < 0 || px > x + width || py < 0 || py > height) continue;
+    const fade = c.age > 0.8 ? (1 - c.age) / 0.2 : Math.min(1, c.age * 12);
+    const text = label(c);
+    ctx.save();
+    ctx.globalAlpha = alpha * fade;
+    ctx.textBaseline = 'middle';
+    if (c.kind === 'kills') {
+      const size = Math.round(30 * u);
+      ctx.font = `800 ${size}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.lineWidth = size * 0.18;
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.85)';
+      ctx.strokeText(text, px, py - 52 * u);
+      ctx.fillStyle = '#fde047';
+      ctx.fillText(text, px, py - 52 * u);
+    } else {
+      const size = Math.round(24 * u);
+      ctx.font = `700 ${size}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+      const image = item.data.calloutImages?.get(calloutIcon(c));
+      const icon = image ? size * 1.5 : 0;
+      const pad = size * 0.45;
+      const w = ctx.measureText(text).width + icon + pad * (image ? 2.6 : 2);
+      const h = size * 1.9;
+      const bx = px - w / 2;
+      const by = py - 68 * u - h;
+      ctx.fillStyle = 'rgba(8, 12, 20, 0.84)';
+      roundRect(ctx, bx, by, w, h, h / 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(147, 197, 253, 0.55)';
+      ctx.lineWidth = Math.max(1, 2 * u);
+      ctx.stroke();
+      if (image) ctx.drawImage(image, bx + pad * 0.6, by + (h - icon) / 2, icon, icon);
+      ctx.fillStyle = '#e0f2fe';
+      ctx.fillText(text, bx + pad * (image ? 1.6 : 1) + icon, by + h / 2);
+    }
+    ctx.restore();
+  }
+}
+
 // drawReel draws second t of the video: each clip on screen as the transition has it, its title, then the
 // watermark.
 export function drawReel(stage, items, line, t, opts) {
@@ -339,7 +483,11 @@ export function drawReel(stage, items, line, t, opts) {
     }
     ctx.drawImage(glCanvas, x, 0);
     ctx.restore();
-    if (opts.overlays) drawBadges(stage, item, frame, layer.alpha * (1 - layer.black), x);
+    if (opts.overlays) {
+      drawBadges(stage, item, frame, layer.alpha * (1 - layer.black), x);
+      drawScoreboard(stage, item, frame, layer.alpha * (1 - layer.black), x);
+      drawCallouts(stage, item, frame, camera, layer.alpha * (1 - layer.black), x, opts.calloutLabel);
+    }
     if (black > 0) {
       ctx.fillStyle = `rgba(0, 0, 0, ${Math.min(1, black * layer.alpha)})`;
       ctx.fillRect(x, 0, width, height);

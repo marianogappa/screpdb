@@ -9,6 +9,9 @@ const MARKER_LIFE = Math.round(500 / FRAME_MS);
 import { tollAt, tollIcon } from '../lib/clipOverlay';
 import { DIP_IN, heldView, shortJump, shortPlan } from '../lib/clipShorten';
 import { createFog } from '../lib/hdFog';
+import { calloutsAt } from '../lib/unitCallouts';
+import { calloutLabel, calloutIcon } from '../lib/calloutText';
+import { useT } from '../lib/i18nContext';
 import { loadSound, playSound, soundsBetween } from '../lib/hdSound';
 
 // HdClipPlayer loops the game from window.from to window.to with the game's own HD art, or with loop off plays
@@ -38,6 +41,9 @@ const boxShaped = (place, box) => {
 export default function HdClipPlayer({ replayId, window: span, view, capture, focus, subject = '', framing = null, titleRoom = 0, terrain, creep = null, follow = true, autoCam = null, fogPlayers = null, zoom = 1, loop = true, paused = false, muted = true, startFrame = 0, streamUntil = 0, mapWidth, mapHeight, style, stage = null, selected = 0, overlay = null, short = null, fade = false, look = null, onReady, onFrame, onCameras, onEnd, onFail }) {
   const canvasRef = useRef(null);
   const overlayRef = useRef(null);
+  const t = useT();
+  const tRef = useRef(t);
+  tRef.current = t;
   const dipRef = useRef(null);
   const shortRef = useRef(short);
   shortRef.current = short;
@@ -357,12 +363,49 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
           tollBadge.count = toll;
         }
       };
+      // Kill milestones and finished tech float over their units as DOM, kept while they last.
+      const callouts = new Map();
+      const layCallouts = () => {
+        const layer = overlayRef.current;
+        if (!layer) return;
+        const now = shownCamera ? calloutsAt(clip, frame) : [];
+        const live = new Set();
+        for (const c of now) {
+          if (fogShown && !(c.seen & fogShown.mask)) continue;
+          const key = `${c.kind}:${c.unit}:${c.frame}`;
+          live.add(key);
+          let el = callouts.get(key);
+          if (!el) {
+            el = document.createElement('span');
+            el.className = `hd-callout hd-callout--${c.kind === 'kills' ? 'kills' : 'tech'}`;
+            const icon = calloutIcon(c);
+            if (icon) {
+              const img = document.createElement('img');
+              img.src = icon;
+              img.alt = '';
+              el.appendChild(img);
+            }
+            el.appendChild(document.createTextNode(calloutLabel(tRef.current, c)));
+            layer.appendChild(el);
+            callouts.set(key, el);
+          }
+          el.style.left = `${((c.x - shownCamera.x) / shownCamera.w) * 100}%`;
+          el.style.top = `${((c.y - shownCamera.y) / shownCamera.h) * 100}%`;
+          el.style.opacity = String(c.age > 0.8 ? (1 - c.age) / 0.2 : 1);
+        }
+        for (const [key, el] of callouts) {
+          if (live.has(key)) continue;
+          el.remove();
+          callouts.delete(key);
+        }
+      };
       draw = () => {
         shownCamera = camera();
         if (shownCamera) fitCanvas(shownCamera.w);
         fogShown = fogNow();
         drawFrame(renderer, clip, frame, along, shownCamera, art, ground, selections(), fogShown, markers());
         layBadges();
+        layCallouts();
         publish();
       };
       redraw.current = draw;
