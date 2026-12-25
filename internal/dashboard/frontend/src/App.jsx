@@ -876,13 +876,24 @@ const boOpenerLines = (event) => {
 
 // Renders one line as "X starts at L and opens with BO", dropping whichever
 // clause is missing (no start location, no resolved BO, or both).
-const boOpenerLineText = (line) => {
-  const bo = line.boNames.join(' / ');
+const boOpenerLineText = (line, withBo = true) => {
+  const bo = withBo ? line.boNames.join(' / ') : '';
   const params = { name: line.name, location: line.startLocation, bo };
   if (line.startLocation && bo) return t('events.opener.startsAndOpens', params);
   if (line.startLocation) return t('events.opener.starts', params);
   if (bo) return t('events.opener.opens', params);
   return line.name;
+};
+
+// A player's own opener scene names where they start; its build order is drawn on the map beside the base.
+const openerShowsOnMap = (event, line) => Boolean(event?.engine && event?.base?.center && line.startLocation && line.boNames.length);
+
+const openerCardOf = (event) => {
+  if (normalizeEventType(event?.type) !== 'bo_openers') return null;
+  const lines = boOpenerLines(event);
+  if (lines.length !== 1 || !openerShowsOnMap(event, lines[0])) return null;
+  const line = lines[0];
+  return { name: line.name, color: playerColorToCss(line.color), icon: getRaceIcon(line.race) || '', bo: line.boNames.join(' / '), point: event.base.center };
 };
 
 const RUSH_SENTENCE_KEYS = {
@@ -1001,7 +1012,7 @@ const gameEventLeadDescription = (event, registry) => {
   if (eventType === 'bo_openers') {
     const lines = boOpenerLines(event);
     if (lines.length === 0) return t('events.buildOrders');
-    return lines.map((line) => boOpenerLineText(line)).join(t('list.clauseSeparator'));
+    return lines.map((line) => boOpenerLineText(line, !openerShowsOnMap(event, line))).join(t('list.clauseSeparator'));
   }
 
   if (typeof eventType === 'string' && eventType.startsWith('bo_')) {
@@ -1639,7 +1650,7 @@ const renderGameEventLeadDescription = (event, registry, playerRaceByID) => {
               {line.name}
             </span>
           );
-          const bo = line.boNames.join(' / ');
+          const bo = openerShowsOnMap(event, line) ? '' : line.boNames.join(' / ');
           const parts = { name: nameSpan, location: line.startLocation, bo };
           return (
             <span key={`bo-line-${line.playerID}`} className="workflow-bo-openers-line">
@@ -5927,11 +5938,11 @@ function App() {
     setVideoModal(null);
   };
   const downloadStageClip = () => {
-    const source = clipSource({ key: 'clip', replayId: mainGame.replay_id, event: stageClipEvent, game: mainGame, title: stageTitleText });
+    const source = clipSource({ key: 'clip', replayId: mainGame.replay_id, event: stageClipEvent, game: mainGame, title: stageTitleText, opener: openerCardOf(stageClipEvent) });
     openVideo({ reel: false, sources: [source], track: musicFor(source.race) });
   };
   const downloadSummary = () => {
-    const sources = summaryClipEvents.map((event) => clipSource({ key: eventHighlightKey(mainGame.replay_id, event), replayId: mainGame.replay_id, event, game: mainGame, title: clipTitleOf(event) }));
+    const sources = summaryClipEvents.map((event) => clipSource({ key: eventHighlightKey(mainGame.replay_id, event), replayId: mainGame.replay_id, event, game: mainGame, title: clipTitleOf(event), opener: openerCardOf(event) }));
     openVideo({ summary: true, sources, track: reelTrack(sources) });
   };
   const removeFromReel = (item) => {
@@ -6882,6 +6893,7 @@ function App() {
                               paused={mainPaused}
                               muted={mainMuted}
                               shortClip={mainViewMode === 'events'}
+                              opener={openerCardOf(selectedMainGameEvent)}
                               onClipEnd={advanceMainEvent}
                               nextEvent={mainAutoplay ? mainNextStopEvent : null}
                               autoCam={mainAutoCam}

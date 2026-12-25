@@ -10,6 +10,7 @@ import { tollAt, tollIcon } from '../lib/clipOverlay';
 import { DIP_IN, heldView, shortJump, shortPlan } from '../lib/clipShorten';
 import { createFog } from '../lib/hdFog';
 import { calloutsAt } from '../lib/unitCallouts';
+import { openerSpot } from '../lib/openerCard';
 import { calloutLabel, calloutIcon } from '../lib/calloutText';
 import { useT } from '../lib/i18nContext';
 import { loadSound, playSound, soundsBetween } from '../lib/hdSound';
@@ -38,13 +39,15 @@ const boxShaped = (place, box) => {
   return { x: place.x, y: place.y + (place.h - h) / 2, w: place.w, h };
 };
 
-export default function HdClipPlayer({ replayId, window: span, view, capture, focus, subject = '', framing = null, titleRoom = 0, terrain, creep = null, follow = true, autoCam = null, fogPlayers = null, zoom = 1, loop = true, paused = false, muted = true, startFrame = 0, streamUntil = 0, mapWidth, mapHeight, style, stage = null, selected = 0, overlay = null, short = null, fade = false, look = null, onReady, onFrame, onCameras, onEnd, onFail }) {
+export default function HdClipPlayer({ replayId, window: span, view, capture, focus, subject = '', framing = null, titleRoom = 0, terrain, creep = null, follow = true, autoCam = null, fogPlayers = null, zoom = 1, loop = true, paused = false, muted = true, startFrame = 0, streamUntil = 0, mapWidth, mapHeight, style, stage = null, selected = 0, overlay = null, short = null, fade = false, look = null, opener = null, onReady, onFrame, onCameras, onEnd, onFail }) {
   const canvasRef = useRef(null);
   const overlayRef = useRef(null);
   const t = useT();
   const tRef = useRef(t);
   tRef.current = t;
   const dipRef = useRef(null);
+  const openerRef = useRef(opener);
+  openerRef.current = opener;
   const shortRef = useRef(short);
   shortRef.current = short;
   const overlaySpecRef = useRef(overlay);
@@ -399,6 +402,40 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
           callouts.delete(key);
         }
       };
+      let openerCard = null;
+      const layOpener = () => {
+        const want = openerRef.current;
+        const layer = overlayRef.current;
+        if (openerCard && openerCard.want !== want) {
+          openerCard.el.remove();
+          openerCard = null;
+        }
+        if (!want || !layer || !shownCamera) return;
+        if (!openerCard) {
+          const el = document.createElement('div');
+          el.className = 'hd-opener';
+          el.style.setProperty('--opener-color', want.color || '#fff');
+          const who = document.createElement('div');
+          who.className = 'hd-opener-who';
+          if (want.icon) {
+            const img = document.createElement('img');
+            img.src = want.icon;
+            img.alt = '';
+            who.appendChild(img);
+          }
+          who.appendChild(document.createTextNode(want.name));
+          const bo = document.createElement('div');
+          bo.className = 'hd-opener-bo';
+          bo.textContent = want.bo;
+          el.append(who, bo);
+          layer.appendChild(el);
+          openerCard = { want, el, spot: openerSpot(clip, want.point) };
+        }
+        const { el, spot } = openerCard;
+        el.style.left = `${((spot.x - shownCamera.x) / shownCamera.w) * 100}%`;
+        el.style.top = `${((spot.y - shownCamera.y) / shownCamera.h) * 100}%`;
+        el.style.transform = `translate(${spot.ax * 100}%, ${spot.ay * 100}%)`;
+      };
       draw = () => {
         shownCamera = camera();
         if (shownCamera) fitCanvas(shownCamera.w);
@@ -406,6 +443,7 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
         drawFrame(renderer, clip, frame, along, shownCamera, art, ground, selections(), fogShown, markers());
         layBadges();
         layCallouts();
+        layOpener();
         publish();
       };
       redraw.current = draw;

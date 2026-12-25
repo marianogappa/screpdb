@@ -1,4 +1,4 @@
-import { MODE, drawMode, frameLinks } from './hdClip.js';
+import { MODE, STAT_BYTES, drawMode, frameLinks, trackAt } from './hdClip.js';
 
 const VERTEX = `#version 300 es
 in vec2 a_pos;
@@ -290,8 +290,9 @@ export function drawFrame(r, clip, frameIndex, along, view, art, terrain, select
 // Shadows and the interface are left out.
 export function unitBoxes(clip, frameIndex, art) {
   const boxes = new Map();
+  const spells = spellsIn(trackAt(clip?.tracks, frameIndex));
   for (const d of clip?.frames[frameIndex] || []) {
-    if (!d.unit) continue;
+    if (!d.unit || spells.has(d.unit)) continue;
     const mode = drawMode(d.modifier);
     const a = art.get(d.image);
     const f = a?.anim.frames[d.frame];
@@ -310,6 +311,18 @@ export function unitBoxes(clip, frameIndex, art) {
     }
   }
   return boxes;
+}
+
+// The game cannot select these: spells and missiles that are units only to the engine.
+const SPELL_TYPES = new Set([14, 33, 73, 85, 101, 105, 202]);
+
+function spellsIn(track) {
+  const out = new Set();
+  const v = track?.stats;
+  for (let o = 0; v && o + STAT_BYTES <= v.byteLength; o += STAT_BYTES) {
+    if (SPELL_TYPES.has(v.getUint16(o + 2, true))) out.add(v.getUint16(o, true));
+  }
+  return out;
 }
 
 // pickUnit is the unit a click at map point (x, y) means: of the units whose images cover it, the one whose

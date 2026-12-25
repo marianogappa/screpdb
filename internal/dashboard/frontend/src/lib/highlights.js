@@ -29,7 +29,7 @@ const gameOf = (replayId) => {
 
 // clipSource is what the video export needs of one event: where it is, its title, trims and cut (short or
 // full).
-export function clipSource({ key, replayId, event, game, title, trimIn = 0, trimOut = 0, skip = false, short = true, highlightId }) {
+export function clipSource({ key, replayId, event, game, title, trimIn = 0, trimOut = 0, skip = false, short = true, highlightId, opener = null }) {
   const actor = (game.players || []).find((p) => p.player_id === event.actor?.player_id);
   return {
     key,
@@ -45,6 +45,7 @@ export function clipSource({ key, replayId, event, game, title, trimIn = 0, trim
     short,
     race: actor?.race || '',
     players: (game.players || []).map((p) => ({ id: p.player_id, name: p.name })),
+    opener,
   };
 }
 
