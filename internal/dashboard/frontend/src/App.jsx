@@ -31,9 +31,10 @@ import MomentDetails from './components/MomentDetails';
 import ViewerControls from './components/ViewerControls';
 import AutoCamReview from './components/AutoCamReview';
 import VideoExportModal from './components/VideoExportModal';
+import ClipDownloadMenu from './components/ClipDownloadMenu';
 import HighlightVideo from './components/HighlightVideo';
 import PlaysReview from './components/PlaysReview';
-import { clipSource, highlightSources, useHighlights } from './lib/highlights';
+import { clipSource, useHighlights } from './lib/highlights';
 import { eventHighlightKey, musicFor, reelTrack } from './lib/reel';
 import { clipWindow, secondAt } from './lib/hdClip';
 import { unlockAudio } from './lib/hdSound';
@@ -5782,7 +5783,6 @@ function App() {
   useEffect(() => { setMainSelectedUnit(0); }, [mainGame?.replay_id]);
   const clearMainSelectedUnit = useCallback(() => setMainSelectedUnit(0), []);
   const [mainMusic, setMainMusic] = useState(false);
-  const [mainShort, setMainShort] = useState(false);
   const toggleMainMusic = useCallback(() => {
     unlockAudio();
     setMainMusic((m) => !m);
@@ -5915,7 +5915,9 @@ function App() {
   const mainPlayerShowsPlays = Boolean(featureFlags?.hd_clips) && String(mainPlayer?.player_name || '').endsWith(YOU_MARKER);
   const stageClipEvent = Boolean(featureFlags?.hd_clips) && mainViewMode === 'events' && selectedMainGameEvent && clipWindow(selectedMainGameEvent) && mainGame?.map_width_pixels
     && (mainGame.game_events || []).some((e) => eventHighlightKey(0, e) === eventHighlightKey(0, selectedMainGameEvent)) ? selectedMainGameEvent : null;
-  const stageClipStarred = stageClipEvent ? highlights.isStarred(mainGame.replay_id, stageClipEvent) : false;
+  const summaryClipEvents = Boolean(featureFlags?.hd_clips) && mainViewMode === 'events' && mainGame?.map_width_pixels
+    ? mainEventStops.map((stop) => stop.event).filter((e) => clipWindow(e) && (mainGame.game_events || []).some((g) => eventHighlightKey(0, g) === eventHighlightKey(0, e)))
+    : [];
   const openVideo = (modal) => {
     setVideoModal({ ...modal, wasPaused: mainPaused });
     setMainPaused(true);
@@ -5927,6 +5929,10 @@ function App() {
   const downloadStageClip = () => {
     const source = clipSource({ key: 'clip', replayId: mainGame.replay_id, event: stageClipEvent, game: mainGame, title: stageTitleText });
     openVideo({ reel: false, sources: [source], track: musicFor(source.race) });
+  };
+  const downloadSummary = () => {
+    const sources = summaryClipEvents.map((event) => clipSource({ key: eventHighlightKey(mainGame.replay_id, event), replayId: mainGame.replay_id, event, game: mainGame, title: clipTitleOf(event) }));
+    openVideo({ summary: true, sources, track: reelTrack(sources) });
   };
   const removeFromReel = (item) => {
     setVideoModal((m) => (m ? { ...m, sources: m.sources.filter((x) => x.key !== item.key) } : m));
@@ -5966,10 +5972,6 @@ function App() {
       camera_mode: mainViewMode,
     }).catch(() => {});
     setPlaysReview((r) => (r ? { ...r, queue: r.queue.map((q) => (q.key === item.key ? { ...q, verdict: judged.verdict } : q)) } : r));
-  };
-  const openReel = async () => {
-    const sources = await highlightSources(highlights.list, clipTitleOf);
-    openVideo({ reel: true, sources, track: reelTrack(sources) });
   };
   const stageProgress = selectedMainGameEvent && Number(mainGame?.duration_seconds) > 0
     ? Math.min(1, Math.max(0, Number(selectedMainGameEvent.second || 0) / Number(mainGame.duration_seconds)))
@@ -6113,9 +6115,10 @@ function App() {
       ) : null}
       {videoModal ? (
         <VideoExportModal
-          key={videoModal.reel ? 'reel' : 'clip'}
+          key={videoModal.summary ? 'summary' : videoModal.reel ? 'reel' : 'clip'}
           sources={videoModal.sources}
-          reel={videoModal.reel}
+          reel={Boolean(videoModal.reel)}
+          summary={Boolean(videoModal.summary)}
           version={currentVersion}
           defaultTrack={videoModal.track}
           raceName={(race) => t(`race.${race}`)}
@@ -6878,7 +6881,7 @@ function App() {
                               loop={!mainMomentsOpen || reviewingPlay}
                               paused={mainPaused}
                               muted={mainMuted}
-                              shortClip={mainShort && mainViewMode === 'events'}
+                              shortClip={mainViewMode === 'events'}
                               onClipEnd={advanceMainEvent}
                               nextEvent={mainAutoplay ? mainNextStopEvent : null}
                               autoCam={mainAutoCam}
@@ -7250,31 +7253,9 @@ function App() {
                             </div>
                           )}
                           </div>
-                          {stageClipEvent || (featureFlags?.hd_clips && highlights.list.length) ? (
+                          {stageClipEvent || summaryClipEvents.length ? (
                             <div className="stage-clip-actions">
-                              {stageClipEvent ? (
-                                <>
-                                  <button
-                                    type="button"
-                                    className={`stage-clip-btn${stageClipStarred ? ' is-on' : ''}`}
-                                    aria-pressed={stageClipStarred}
-                                    data-tip={t(stageClipStarred ? 'video.unstar' : 'video.star')}
-                                    aria-label={t(stageClipStarred ? 'video.unstar' : 'video.star')}
-                                    onClick={() => highlights.star(mainGame.replay_id, stageClipEvent, !stageClipStarred).catch(() => {})}
-                                  >
-                                    <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" fill={stageClipStarred ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /></svg>
-                                  </button>
-                                  <button type="button" className="stage-clip-btn" data-tip={t('video.downloadClip')} aria-label={t('video.downloadClip')} onClick={downloadStageClip}>
-                                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 19h14" /></svg>
-                                  </button>
-                                </>
-                              ) : null}
-                              {highlights.list.length ? (
-                                <button type="button" className="stage-clip-btn stage-clip-reel" data-tip={t('video.openReel')} aria-label={t('video.openReel')} onClick={() => { openReel().catch(() => {}); }}>
-                                  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2" /><path d="M7.5 5v14M16.5 5v14M3.5 9.5h4M3.5 14.5h4M16.5 9.5h4M16.5 14.5h4" /></svg>
-                                  <span className="stage-clip-count">{highlights.list.length}</span>
-                                </button>
-                              ) : null}
+                              <ClipDownloadMenu onClip={stageClipEvent ? downloadStageClip : null} onSummary={summaryClipEvents.length ? downloadSummary : null} />
                             </div>
                           ) : null}
                           {stageTitle && !Number.isFinite(mainFreeSecond) && !(mainMapVisualAvailable && selectedMainGameEvent?.engine && mainGame?.map_width_pixels) ? (
@@ -7380,8 +7361,6 @@ function App() {
                                   onMute={toggleMainMuted}
                                   music={mainMusic}
                                   onMusic={toggleMainMusic}
-                                  short={mainShort}
-                                  onShort={() => setMainShort((v) => !v)}
                                   review={mainViewMode === 'auto' ? (
                                     <AutoCamReview
                                       autoCam={mainAutoCam}

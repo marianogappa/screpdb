@@ -185,9 +185,10 @@ export default function MomentDetails({ replayId, event, second, cameras, span, 
               {onFog ? (
                 <button
                   type="button"
-                  className={`moment-player-name moment-player-fog${fogIds?.includes(p.player_id) ? ' is-fogged' : ''}`}
+                  className="moment-player-name moment-player-fog"
                   style={{ color: color(p.player_id) }}
                   aria-pressed={Boolean(fogIds?.includes(p.player_id))}
+                  data-tip={t('viewer.fogTip')}
                   onClick={() => onFog(p.player_id)}
                 >
                   {worker ? <img className="moment-race" src={worker} alt="" /> : null}

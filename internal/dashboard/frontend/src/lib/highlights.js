@@ -50,13 +50,16 @@ export function clipSource({ key, replayId, event, game, title, trimIn = 0, trim
 // A highlight saved before videos had cuts was trimmed on its full clip, so it stays full when trimmed.
 export const savedShort = (h) => (h.cut ? h.cut === 'short' : !h.trim_in && !h.trim_out);
 
+// Videos only cut short clips now; a trim made on a full clip would cut the short one in the wrong places.
+export const shortTrim = (h) => (h && savedShort(h) ? { trimIn: h.trim_in || 0, trimOut: h.trim_out || 0 } : { trimIn: 0, trimOut: 0 });
+
 // highlightSources finds each highlight's event in its game, leaving out any the game no longer shows.
 export async function highlightSources(list, titleOf) {
   const found = await Promise.all(list.map(async (h) => {
     const game = await gameOf(h.replay_id).catch(() => null);
     const event = game && (game.game_events || []).find((e) => e.type === h.type && Number(e.second) === Number(h.second) && (e.actor?.player_id || 0) === (h.actor_player_id || 0));
     if (!event?.engine) return null;
-    return clipSource({ key: h.id, highlightId: h.id, replayId: h.replay_id, event, game, title: h.title || titleOf(event), trimIn: h.trim_in, trimOut: h.trim_out, skip: h.skip, short: savedShort(h) });
+    return clipSource({ key: h.id, highlightId: h.id, replayId: h.replay_id, event, game, title: h.title || titleOf(event), ...shortTrim(h), skip: h.skip });
   }));
   return found.filter(Boolean);
 }

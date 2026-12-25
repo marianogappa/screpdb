@@ -9193,23 +9193,22 @@ button.skill-compare-marker:hover { color: #fff; }
 }
 
 .moment-player-fog {
-  padding: 1px 6px;
-  border: 1px solid transparent;
-  border-radius: 4px;
+  padding: 0;
+  border: 0;
   background: none;
   font: inherit;
   font-weight: 700;
   cursor: pointer;
 }
 
-.moment-player-fog:hover {
-  border-color: rgba(255, 255, 255, 0.18);
+.moment-player-fog > * {
+  transition: transform 0.15s ease, filter 0.15s ease;
 }
 
-.moment-player-fog.is-fogged {
-  border-color: rgba(255, 255, 255, 0.22);
-  background: rgba(0, 0, 0, 0.55);
-  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.8);
+.moment-player-fog:hover > *,
+.moment-player-fog:focus-visible > * {
+  transform: translateY(-1px);
+  filter: brightness(1.35) drop-shadow(0 0 6px currentColor);
 }
 
 .moment-player-label {
@@ -9477,8 +9476,12 @@ button.skill-compare-marker:hover { color: #fff; }
 .stage-clip-btn:hover { background: #2a3142; color: #fff; border-color: rgba(147,197,253,0.6); }
 .stage-clip-btn:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
 .stage-clip-btn.is-on { color: #fbbf24; border-color: rgba(251,191,36,0.6); }
-.stage-clip-reel { width: auto; padding: 0 10px 0 8px; border-radius: 16px; gap: 5px; }
-.stage-clip-count { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.clip-download { position: relative; }
+.clip-download .stage-clip-btn.is-on { color: #fff; border-color: rgba(147,197,253,0.6); }
+.clip-download-menu { position: absolute; top: calc(100% + 6px); right: 0; display: flex; flex-direction: column; min-width: 180px; padding: 4px; border-radius: 8px; background: rgba(16, 19, 27, 0.96); border: 1px solid rgba(255,255,255,0.18); box-shadow: 0 8px 24px rgba(0,0,0,0.5); }
+.clip-download-menu button { padding: 8px 10px; border: 0; border-radius: 5px; background: none; color: rgba(255,255,255,0.88); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.clip-download-menu button:hover:not(:disabled) { background: #2a3142; color: #fff; }
+.clip-download-menu button:disabled { color: rgba(255,255,255,0.35); cursor: default; }
 .stage-clip-btn[data-tip]::after { left: auto; right: 0; bottom: auto; top: calc(100% + 7px); transform: translateY(-3px); max-width: 220px; }
 .stage-clip-btn[data-tip]:hover::after, .stage-clip-btn[data-tip]:focus-visible::after { transform: translateY(0); }
 
