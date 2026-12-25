@@ -42,30 +42,25 @@ test('Korean base names say clocks, mains, naturals and expansions in Korean', (
   }
 });
 
-const drop = (t, place) => t('events.sentence.drops', {
-  actor: 'K_BishOp', target: 'JSA_Larva', icon: '', from: '',
-  count: t('events.fragment.transports', { count: 4 }),
-  location: t('events.place.their', { place: localizePlace(place, t) }),
+const drop = (t) => t('events.sentence.drops', {
+  actor: 'K_BishOp', place: t('events.place.mainOf', { target: 'JSA_Larva' }),
 });
 const expands = (t, name) => t('events.sentence.expandsTo', { actor: 'JSA_Larva', location: localizeBaseName(name, t) });
-const attack = (t, place) => t('events.sentence.attacks', {
-  actor: 'K_BishOp', target: 'JSA_Larva',
-  locationClause: t('events.location.at', { location: t('events.place.their', { place: localizePlace(place, t) }) }),
-});
+const attack = (t) => t('events.sentence.attacks', { actor: 'K_BishOp', target: 'JSA_Larva' });
 const mineralOnly = (t, name) => t('events.sentence.expandsTo', {
   actor: 'K_BishOp', location: t('events.location.mineralOnly', { name: localizeBaseName(name, t) }),
 });
 
 test('Game Events sentences read in natural Korean, with the drop landing on the target', () => {
-  assert.equal(drop(ko, 'main base'), 'K_BishOp, JSA_Larva 본진에 드랍 4기');
+  assert.equal(drop(ko), 'K_BishOp, JSA_Larva의 본진에 드랍');
   assert.equal(expands(ko, "11's main base"), 'JSA_Larva, 11시 본진에 확장');
-  assert.equal(attack(ko, "expa at 11's natural"), 'K_BishOp, 11시 앞마당 멀티에서 JSA_Larva 공격');
+  assert.equal(attack(ko), 'K_BishOp, JSA_Larva 공격');
   assert.equal(mineralOnly(ko, 'expa 5'), 'K_BishOp, 5시 멀티 (미네랄 전용)에 확장');
 });
 
 test('the same Game Events sentences read naturally in English', () => {
-  assert.equal(drop(en, 'main base'), 'K_BishOp drops with 4 on JSA_Larva at their main base');
+  assert.equal(drop(en), "K_BishOp drops on JSA_Larva's main");
   assert.equal(expands(en, "11's main base"), "JSA_Larva expands to 11's main base");
-  assert.equal(attack(en, "expa at 11's natural"), "K_BishOp attacks JSA_Larva at their expa at 11's natural");
+  assert.equal(attack(en), 'K_BishOp attacks JSA_Larva');
   assert.equal(mineralOnly(en, 'expa 5'), 'K_BishOp expands to expa 5 (mineral only)');
 });

@@ -176,3 +176,74 @@ func TestClipKillsCreditTheReaverForItsScarabsAndSkipOwnUnits(t *testing.T) {
 		t.Fatalf("kills %d", got)
 	}
 }
+
+func TestWorkOfReadsWhatThePanelShows(t *testing.T) {
+	none := [WorkQueue]uint16{NoWork, NoWork, NoWork, NoWork}
+	completed := func(id bwgame.UnitTypes) *bwgame.Unit {
+		u := &bwgame.Unit{}
+		u.UnitType = &bwgame.UnitTypeT{ID: id}
+		u.StatusFlags = bwgame.UnitStatusFlagCompleted
+		return u
+	}
+	mineral := completed(bwgame.UnitTypesResourceMineralField)
+	mineral.Building.Resource.ResourceCount = 1240
+	if w, _ := workOf(mineral, 1); w != (UnitWork{Unit: 1, Kind: WorkResources, Done: 1240, Queue: none}) {
+		t.Fatalf("mineral field %+v", w)
+	}
+
+	lab := completed(bwgame.UnitTypesTerranAcademy)
+	lab.Building.ResearchingType = &bwgame.TechTypeT{ID: bwgame.TechTypesStimPacks, ResearchTime: 1200}
+	lab.Building.UpgradeResearchTime = 300
+	if w, _ := workOf(lab, 2); w.Kind != WorkResearch || w.What != uint16(bwgame.TechTypesStimPacks) || w.Done != 750 {
+		t.Fatalf("research %+v", w)
+	}
+
+	forge := completed(bwgame.UnitTypesProtossForge)
+	forge.Building.UpgradingType = &bwgame.UpgradeTypeT{ID: bwgame.UpgradeTypesProtossGroundWeapons, TimeCostBase: 4000, TimeCostFactor: 480}
+	forge.Building.UpgradingLevel = 2
+	forge.Building.UpgradeResearchTime = 2240
+	if w, _ := workOf(forge, 3); w.Kind != WorkUpgrade || w.Level != 2 || w.Done != 500 {
+		t.Fatalf("upgrade %+v: level 2 takes the base and one factor", w)
+	}
+
+	marine := &bwgame.UnitTypeT{ID: bwgame.UnitTypesTerranMarine, BuildTime: 360}
+	medic := &bwgame.UnitTypeT{ID: bwgame.UnitTypesTerranMedic, BuildTime: 450}
+	rax := completed(bwgame.UnitTypesTerranBarracks)
+	rax.BuildQueue.PushBack(marine)
+	rax.BuildQueue.PushBack(medic)
+	rax.CurrentBuildUnit = &bwgame.Unit{}
+	rax.CurrentBuildUnit.UnitType = marine
+	rax.CurrentBuildUnit.RemainingBuildTime = 90
+	want := UnitWork{Unit: 4, Kind: WorkTrain, What: uint16(bwgame.UnitTypesTerranMarine), Done: 750, Queue: [WorkQueue]uint16{uint16(bwgame.UnitTypesTerranMedic), NoWork, NoWork, NoWork}}
+	if w, _ := workOf(rax, 4); w != want {
+		t.Fatalf("training %+v, want %+v", w, want)
+	}
+
+	idle := completed(bwgame.UnitTypesTerranBarracks)
+	if _, ok := workOf(idle, 5); ok {
+		t.Fatal("an idle building is busy with nothing")
+	}
+}
+
+func TestSeenByHidesUndetectedCloakedUnitsFromEnemies(t *testing.T) {
+	st := &bwgame.State{}
+	st.SharedVision[1] = 1 << 3
+	s := &bwgame.Sprite{VisibilityFlags: 0b1111}
+	if got := seenBy(st, s, nil); got != 0b1111 {
+		t.Fatalf("a bullet is shown to whoever sees its tiles: %04b", got)
+	}
+	u := &bwgame.Unit{}
+	u.Owner = 1
+	u.StatusFlags = bwgame.UnitStatusFlagCloaked
+	if got := seenBy(st, s, u); got != 0b1010 {
+		t.Fatalf("a cloaked unit is shown to its owner and who shares its vision: %04b", got)
+	}
+	u.DetectedFlags = 1 << 0
+	if got := seenBy(st, s, u); got != 0b1011 {
+		t.Fatalf("and to who detects it: %04b", got)
+	}
+	s.VisibilityFlags = 0b0010
+	if got := seenBy(st, s, u); got != 0b0010 {
+		t.Fatalf("never to who does not see its tiles: %04b", got)
+	}
+}

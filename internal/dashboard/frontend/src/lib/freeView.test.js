@@ -7,15 +7,15 @@ const H = 4096;
 
 test('clampView keeps the view on the map, its shape, and no closer than a few screens', () => {
   assert.deepEqual(clampView({ x: -50, y: 4000, w: 800, h: 600 }, W, H), { x: 0, y: 3496, w: 800, h: 600 });
-  assert.deepEqual(clampView({ x: 0, y: 0, w: 100, h: 75 }, W, H), { x: 0, y: 0, w: 480, h: 360 });
+  assert.deepEqual(clampView({ x: 0, y: 0, w: 100, h: 75 }, W, H), { x: 0, y: 0, w: 640, h: 480 });
   assert.deepEqual(clampView({ x: 0, y: 0, w: 8000, h: 6000 }, W, H), { x: 0, y: 0, w: 4096, h: 3072 });
 });
 
 test('zoomView keeps the point under the cursor where it was', () => {
-  const view = { x: 1000, y: 1000, w: 1000, h: 750 };
-  const z = zoomView(view, 0.5, 1250, 1300, W, H);
-  assert.deepEqual(z, { x: 1125, y: 1150, w: 500, h: 375 });
-  assert.equal((1250 - view.x) / view.w, (1250 - z.x) / z.w);
+  const view = { x: 1000, y: 1000, w: 2000, h: 1500 };
+  const z = zoomView(view, 0.5, 1500, 1600, W, H);
+  assert.deepEqual(z, { x: 1250, y: 1300, w: 1000, h: 750 });
+  assert.equal((1500 - view.x) / view.w, (1500 - z.x) / z.w);
 });
 
 test('panView moves the view and stops at the edge', () => {

@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"github.com/icza/screp/rep/repcmd"
 	"image"
 	"maps"
 	"net/http"
@@ -267,12 +268,13 @@ func parseClipSubject(v string) (*engine.Subject, error) {
 //
 //	"CLP3", u32 from frame, u16 frame count, u16 0, i32 view x0, y0, x1, y1, 12 × u32 slot RGB
 //	per frame: u16 draw count, i16 action x0, y0, x1, y1 (all 0: no action), then per draw: u16 image,
-//	u16 frame, i16 x, i16 y, u8 flags (1: flipped), u8 modifier, u8 modifier data, u8 owner, u16 unit
+//	u16 frame, i16 x, i16 y, u8 flags (1: flipped), u8 modifier, u8 modifier data, u8 owner, u16 unit, u8
+//	players shown it
 //	then u32 sound count, per sound: u16 frame (from the clip's first), u16 sfxdata id, i16 x, i16 y
 func encodeClip(c *engine.Clip) []byte {
 	n := 4 + 8 + 16 + 48
 	for _, f := range c.Frames {
-		n += 10 + len(f)*14
+		n += 10 + len(f)*15
 	}
 	n += 4 + len(c.Sounds)*8
 	b := make([]byte, 0, n)
@@ -306,6 +308,7 @@ func encodeClip(c *engine.Clip) []byte {
 			}
 			b = append(b, flags, dr.Modifier, dr.ModData, dr.Owner)
 			b = binary.LittleEndian.AppendUint16(b, dr.Unit)
+			b = append(b, dr.Seen)
 		}
 	}
 	b = binary.LittleEndian.AppendUint32(b, uint32(len(c.Sounds)))
@@ -410,10 +413,19 @@ func appendCameraCues(b []byte, c *engine.Clip, deaths []cameraDeath, players []
 //	u32 sample count, per sample: u16 frame, u16 dot count, u16 stat count, then per dot: u8 tile x, u8 tile
 //	y, u8 width, u8 height in tiles, u8 owner slot; then per stat: u16 unit, u16 unit type, u8 owner slot,
 //	u8 0, u16 hit points, u16 shields, u16 energy, u16 most energy (0: none), u16 kills
-//	then the fog of war, a sample to each of the above: u32 changed tile count, per tile: u16 tile index, u8
-//	players who see it, u8 players who have explored it
+//	then the fog of war as the game keeps it, frame by frame: u32 step count, per frame it changed on: u16
+//	frame, u32 changed tile count, per tile: u16 tile index, u8 players who see it, u8 players who have
+//	explored it
 //	then the cargo, a sample to each: u16 count, per unit carried: u16 carrier, u16 unit type, u16 hit
 //	points, u16 shields
+//	then what the units in view are busy with: u16 name count, per name: u8 kind (0 unit, 1 tech, 2 upgrade),
+//	u16 id, u8 length, name; then a sample to each: u16 count, per unit: u16 unit, u8 work kind, u8 upgrade
+//	level, u16 what, u16 done (thousandths, or the amount left to gather), 4 u16 queued unit types (0xffff:
+//	none)
+//	then the players' selections: u32 change count, per change: u16 frame, u8 owner slot, u8 unit count, u16
+//	per unit
+//
+// A type's flags: 1 shows no kills, 2 shows no hit points, 4 holds minerals, 8 holds gas.
 func appendUnitTracks(b []byte, c *engine.Clip) []byte {
 	le := binary.LittleEndian
 	types := slices.Sorted(maps.Keys(c.Limits))
@@ -432,6 +444,15 @@ func appendUnitTracks(b []byte, c *engine.Clip) []byte {
 		var flags byte
 		if l.NoKills {
 			flags |= 1
+		}
+		if l.NoHP {
+			flags |= 2
+		}
+		switch l.Resource {
+		case engine.ResourceMinerals:
+			flags |= 4
+		case engine.ResourceGas:
+			flags |= 8
 		}
 		b = append(b, flags, l.HealthBar)
 		b = append(b, uint8(len(name)))
@@ -455,9 +476,11 @@ func appendUnitTracks(b []byte, c *engine.Clip) []byte {
 			}
 		}
 	}
-	for _, tr := range c.Tracks {
-		b = le.AppendUint32(b, uint32(len(tr.Fog)))
-		for _, f := range tr.Fog {
+	b = le.AppendUint32(b, uint32(len(c.Fog)))
+	for _, step := range c.Fog {
+		b = le.AppendUint16(b, uint16(step.Frame))
+		b = le.AppendUint32(b, uint32(len(step.Tiles)))
+		for _, f := range step.Tiles {
 			b = le.AppendUint16(b, f.Index)
 			b = append(b, f.Visible, f.Explored)
 		}
@@ -468,6 +491,98 @@ func appendUnitTracks(b []byte, c *engine.Clip) []byte {
 		for _, x := range cargo {
 			for _, v := range []uint16{x.Transport, x.Type, x.HP, x.Shields} {
 				b = le.AppendUint16(b, v)
+			}
+		}
+	}
+	return appendSelections(appendWork(b, c), c)
+}
+
+func appendSelections(b []byte, c *engine.Clip) []byte {
+	b = binary.LittleEndian.AppendUint32(b, uint32(len(c.Selections)))
+	for _, s := range c.Selections {
+		b = binary.LittleEndian.AppendUint16(b, uint16(s.Frame))
+		b = append(b, s.Owner, uint8(min(len(s.Units), 255)))
+		for _, u := range s.Units[:min(len(s.Units), 255)] {
+			b = binary.LittleEndian.AppendUint16(b, u)
+		}
+	}
+	return b
+}
+
+const (
+	workNameUnit = iota
+	workNameTech
+	workNameUpgrade
+)
+
+func appendWork(b []byte, c *engine.Clip) []byte {
+	le := binary.LittleEndian
+	type key struct {
+		kind uint8
+		id   uint16
+	}
+	names := map[key]string{}
+	note := func(kind uint8, id uint16) {
+		if id == engine.NoWork {
+			return
+		}
+		k := key{kind, id}
+		if _, ok := names[k]; ok {
+			return
+		}
+		var name string
+		switch kind {
+		case workNameUnit:
+			name = unitName(id)
+		case workNameTech:
+			if t := repcmd.TechByID(byte(id)); t != nil && id <= 0xff {
+				name = t.Name
+			}
+		case workNameUpgrade:
+			if u := repcmd.UpgradeByID(byte(id)); u != nil && id <= 0xff {
+				name = u.Name
+			}
+		}
+		names[k] = name[:min(len(name), 255)]
+	}
+	for _, tr := range c.Tracks {
+		for _, w := range tr.Work {
+			switch w.Kind {
+			case engine.WorkResearch:
+				note(workNameTech, w.What)
+			case engine.WorkUpgrade:
+				note(workNameUpgrade, w.What)
+			case engine.WorkBuild, engine.WorkTrain:
+				note(workNameUnit, w.What)
+			}
+			for _, q := range w.Queue {
+				note(workNameUnit, q)
+			}
+		}
+	}
+	keys := slices.SortedFunc(maps.Keys(names), func(a, b key) int {
+		if a.kind != b.kind {
+			return int(a.kind) - int(b.kind)
+		}
+		return int(a.id) - int(b.id)
+	})
+	b = le.AppendUint16(b, uint16(len(keys)))
+	for _, k := range keys {
+		b = append(b, k.kind)
+		b = le.AppendUint16(b, k.id)
+		b = append(b, uint8(len(names[k])))
+		b = append(b, names[k]...)
+	}
+	for _, tr := range c.Tracks {
+		work := tr.Work[:min(len(tr.Work), 0xffff)]
+		b = le.AppendUint16(b, uint16(len(work)))
+		for _, w := range work {
+			b = le.AppendUint16(b, w.Unit)
+			b = append(b, uint8(w.Kind), w.Level)
+			b = le.AppendUint16(b, w.What)
+			b = le.AppendUint16(b, w.Done)
+			for _, q := range w.Queue {
+				b = le.AppendUint16(b, q)
 			}
 		}
 	}

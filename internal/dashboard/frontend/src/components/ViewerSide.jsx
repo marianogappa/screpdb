@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useT } from '../lib/i18nContext';
-import { cargoOf, forEachDot, statOf, trackAt } from '../lib/hdClip';
+import { cargoOf, forEachDot, statOf, trackAt, workName, workOf } from '../lib/hdClip';
 import { unitName } from '../lib/boStory';
-import { getUnitIcon } from '../lib/gameAssets';
+import { slugKey } from '../lib/i18n';
+import { getResourceIcon, getUnitIcon, getUpgradeIcon } from '../lib/gameAssets';
 
 const NEUTRAL = 11;
 const RESOURCE_CSS = '#4fd8f0';
@@ -127,6 +128,36 @@ function Meter({ label, value, most, kind }) {
   );
 }
 
+// WorkBox is what a unit is busy making, as the game's panel shows it: the picture of what is made, its name
+// and how far along it is, then what is queued after it.
+function WorkBox({ work, color }) {
+  const t = useT();
+  const upgrade = work.kind === 'research' || work.kind === 'upgrade';
+  const icon = upgrade ? getUpgradeIcon(work.name) : getUnitIcon(work.name, { color });
+  const name = upgrade ? t.server(`server.name.${slugKey(work.name)}`, work.name) : unitName(t, work.name);
+  const share = Math.max(0, Math.min(1, work.done));
+  return (
+    <div className="viewer-unit-work">
+      <div className="viewer-unit-work-now">
+        {icon ? <img src={icon} alt="" /> : null}
+        <div className="viewer-unit-work-what">
+          <span>{work.kind === 'upgrade' && work.level > 1 ? `${name} ${work.level}` : name}</span>
+          <span className="viewer-unit-meter-bar viewer-unit-work-bar"><span style={{ width: `${share * 100}%` }} /></span>
+        </div>
+        <strong>{Math.floor(share * 100)}%</strong>
+      </div>
+      {work.queue.length ? (
+        <div className="viewer-unit-work-queue">
+          {work.queue.map((q, i) => {
+            const queued = getUnitIcon(q, { color });
+            return <span key={i} className="viewer-unit-work-slot" title={unitName(t, q)}>{queued ? <img src={queued} alt="" /> : null}</span>;
+          })}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 const hpClass = (share) => (share > 2 / 3 ? 'high' : share > 1 / 3 ? 'mid' : 'low');
 
 // CargoSlot is one unit in a transport, as the game's panel shows it: its picture and how much of it is left.
@@ -165,7 +196,24 @@ export function ViewerUnit({ stage, selected, players, onGone }) {
         const kind = s.clip.unitTypes.get(c.type);
         return { ...c, typeName: kind?.name || '', mostHp: kind?.hp || 0, mostShields: kind?.shields || 0 };
       }) : [];
-      const next = stat ? { ...stat, typeName: type?.name || '', most: type || { hp: 0, shields: 0 }, noKills: Boolean(type?.noKills), owner, color: cssOf(s.clip.colors[stat.owner]), cargo } : null;
+      const work = stat ? workOf(track, selected) : null;
+      const named = work ? {
+        ...work,
+        name: workName(s.clip.workNames, work.kind, work.what),
+        queue: work.queue.map((q) => workName(s.clip.workNames, 'train', q)),
+      } : null;
+      const next = stat ? {
+        ...stat,
+        typeName: type?.name || '',
+        most: type || { hp: 0, shields: 0 },
+        noKills: Boolean(type?.noKills),
+        noHp: Boolean(type?.noHp),
+        resource: type?.resource || '',
+        owner,
+        color: cssOf(s.clip.colors[stat.owner]),
+        cargo,
+        work: named,
+      } : null;
       const key = next ? JSON.stringify(next) : 'gone';
       if (key === lastKey) return;
       lastKey = key;
@@ -189,10 +237,18 @@ export function ViewerUnit({ stage, selected, players, onGone }) {
           {player ? <span className="viewer-unit-owner" style={{ '--owner': player.css }}>{player.name}</span> : null}
         </div>
       </div>
-      <Meter label={t('viewer.hp')} value={shown.hp} most={shown.most.hp} kind="hp" />
+      {shown.noHp ? null : <Meter label={t('viewer.hp')} value={shown.hp} most={shown.most.hp} kind="hp" />}
       {shown.most.shields > 0 ? <Meter label={t('viewer.shields')} value={shown.shields} most={shown.most.shields} kind="shields" /> : null}
       {shown.maxEnergy > 0 ? <Meter label={t('viewer.energy')} value={shown.energy} most={shown.maxEnergy} kind="energy" /> : null}
+      {shown.work?.kind === 'resources' && shown.resource ? (
+        <div className="viewer-unit-resource">
+          <img src={getResourceIcon(shown.resource, player?.race)} alt="" />
+          <span>{t(`viewer.${shown.resource}`)}</span>
+          <strong>{shown.work.done}</strong>
+        </div>
+      ) : null}
       {shown.noKills ? null : <div className="viewer-unit-kills"><span>{t('viewer.kills')}</span><strong>{shown.kills}</strong></div>}
+      {shown.work && shown.work.kind !== 'resources' && shown.work.name ? <WorkBox work={shown.work} color={player?.css || shown.color} /> : null}
       {shown.cargo.length ? (
         <div className="viewer-unit-cargo">
           {shown.cargo.map((c, i) => <CargoSlot key={i} unit={c} color={player?.css || shown.color} />)}

@@ -21,7 +21,7 @@ func TestEncodeClip(t *testing.T) {
 		From: 1000,
 		View: image.Rect(-8, 16, 640, 480),
 		Frames: [][]engine.Draw{
-			{{Image: 239, Frame: 13, X: -5, Y: 700, Flipped: true, Modifier: 10, ModData: 3, Owner: 1, Unit: 0x0102}},
+			{{Image: 239, Frame: 13, X: -5, Y: 700, Flipped: true, Modifier: 10, ModData: 3, Owner: 1, Unit: 0x0102, Seen: 5}},
 			{},
 		},
 		Action: []image.Rectangle{image.Rect(10, 20, 30, 40)},
@@ -49,14 +49,14 @@ func TestEncodeClip(t *testing.T) {
 	if action := d[2:10]; !bytes.Equal(action, []byte{10, 0, 20, 0, 30, 0, 40, 0}) {
 		t.Fatalf("action % x", action)
 	}
-	want := []byte{239, 0, 13, 0, 0xfb, 0xff, 0xbc, 0x02, 1, 10, 3, 1, 2, 1}
-	if !bytes.Equal(d[10:24], want) {
-		t.Fatalf("draw % x, want % x", d[10:24], want)
+	want := []byte{239, 0, 13, 0, 0xfb, 0xff, 0xbc, 0x02, 1, 10, 3, 1, 2, 1, 5}
+	if !bytes.Equal(d[10:25], want) {
+		t.Fatalf("draw % x, want % x", d[10:25], want)
 	}
-	if n := binary.LittleEndian.Uint16(d[24:]); n != 0 || !bytes.Equal(d[26:34], make([]byte, 8)) {
+	if n := binary.LittleEndian.Uint16(d[25:]); n != 0 || !bytes.Equal(d[27:35], make([]byte, 8)) {
 		t.Fatalf("second frame: %d draws", n)
 	}
-	sounds := d[34:]
+	sounds := d[35:]
 	if want := []byte{1, 0, 0, 0, 1, 0, 0x2c, 0x01, 0xfe, 0xff, 9, 0}; !bytes.Equal(sounds, want) {
 		t.Fatalf("sounds % x, want % x", sounds, want)
 	}
@@ -70,8 +70,9 @@ func TestAppendUnitTracks(t *testing.T) {
 			Dots:  []engine.Dot{{TX: 3, TY: 4, W: 1, H: 1, Owner: 2}},
 			Stats: []engine.UnitStat{{Unit: 7, Type: 0, Owner: 2, HP: 33, Energy: 0, Kills: 5}},
 			Cargo: []engine.Cargo{{Transport: 7, Type: 0, HP: 20, Shields: 0}},
-			Fog:   []engine.FogTile{{Index: 258, Visible: 1, Explored: 3}},
+			Work:  []engine.UnitWork{{Unit: 7, Kind: engine.WorkTrain, What: 0, Done: 500, Queue: [engine.WorkQueue]uint16{0, engine.NoWork, engine.NoWork, engine.NoWork}}},
 		}},
+		Fog: []engine.FogStep{{Frame: 8, Tiles: []engine.FogTile{{Index: 258, Visible: 1, Explored: 3}}}},
 	}
 	b := appendUnitTracks(nil, c)
 	name := "Marine"
@@ -79,8 +80,12 @@ func TestAppendUnitTracks(t *testing.T) {
 	want = append(want, name...)
 	want = append(want, 1, 0, 0, 0, 8, 0, 1, 0, 1, 0, 3, 4, 1, 1, 2)
 	want = append(want, 7, 0, 0, 0, 2, 0, 33, 0, 0, 0, 0, 0, 0, 0, 5, 0)
-	want = append(want, 1, 0, 0, 0, 2, 1, 1, 3)
+	want = append(want, 1, 0, 0, 0, 8, 0, 1, 0, 0, 0, 2, 1, 1, 3)
 	want = append(want, 1, 0, 7, 0, 0, 0, 20, 0, 0, 0)
+	want = append(want, 1, 0, 0, 0, 0, byte(len(name)))
+	want = append(want, name...)
+	want = append(want, 1, 0, 7, 0, 3, 0, 0, 0, 0xf4, 0x01, 0, 0, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff)
+	want = append(want, 0, 0, 0, 0)
 	if !bytes.Equal(b, want) {
 		t.Fatalf("got % x\nwant % x", b, want)
 	}
@@ -236,5 +241,13 @@ func TestHandlerHDMusic(t *testing.T) {
 	}
 	if code := get("/api/custom/hd/music/zerg2").Code; code != http.StatusInternalServerError {
 		t.Fatalf("unreadable track: %d", code)
+	}
+}
+
+func TestAppendSelections(t *testing.T) {
+	c := &engine.Clip{Selections: []engine.SelectionStep{{Frame: 3, Owner: 1, Units: []uint16{7, 300}}, {Frame: 9, Owner: 1}}}
+	want := []byte{2, 0, 0, 0, 3, 0, 1, 2, 7, 0, 0x2c, 1, 9, 0, 1, 0}
+	if got := appendSelections(nil, c); !bytes.Equal(got, want) {
+		t.Fatalf("selections % x, want % x", got, want)
 	}
 }

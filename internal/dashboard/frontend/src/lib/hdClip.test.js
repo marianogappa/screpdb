@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MODE, cameraTrack, cargoOf, forEachDot, parseUnitTracks, statOf, trackAt, captureView, clipSubject, clipWindow, drawMode, frameAt, isFightEvent, parseClip, clipFraming, framedActions, fightFocus, frameLinks, lerpView } from './hdClip.js';
+import { MODE, cameraTrack, cargoOf, workName, workOf, forEachDot, parseUnitTracks, selectedAt, statOf, trackAt, captureView, clipSubject, clipWindow, drawMode, frameAt, isFightEvent, parseClip, clipFraming, framedActions, fightFocus, frameLinks, lerpView } from './hdClip.js';
 import { decodeDXT, parseAnim } from './hdArt.js';
 
 function clipBytes() {
-  const b = new ArrayBuffer(4 + 8 + 16 + 48 + 10 + 14 + 4 + 8);
+  const b = new ArrayBuffer(4 + 8 + 16 + 48 + 10 + 15 + 4 + 8);
   const v = new DataView(b);
   'CLP3'.split('').forEach((c, i) => v.setUint8(i, c.charCodeAt(0)));
   v.setUint32(4, 500, true);
@@ -23,7 +23,8 @@ function clipBytes() {
   v.setUint8(o + 9, 10);
   v.setUint8(o + 11, 0);
   v.setUint16(o + 12, 42, true);
-  o += 14;
+  v.setUint8(o + 14, 3);
+  o += 15;
   v.setUint32(o, 1, true);
   v.setUint16(o + 4, 3, true);
   v.setUint16(o + 6, 300, true);
@@ -38,7 +39,7 @@ test('parseClip reads frames, draws and slot colours', () => {
   assert.deepEqual(clip.images, [239]);
   assert.deepEqual(clip.colors[0], [0xf4 / 255, 4 / 255, 4 / 255]);
   assert.deepEqual(clip.actions, [{ x: 10, y: 20, w: 20, h: 30 }]);
-  assert.deepEqual(clip.frames[0][0], { image: 239, frame: 13, x: -5, y: 700, flipped: true, modifier: 10, modData: 0, owner: 0, unit: 42 });
+  assert.deepEqual(clip.frames[0][0], { image: 239, frame: 13, x: -5, y: 700, flipped: true, modifier: 10, modData: 0, owner: 0, unit: 42, seen: 3 });
   assert.deepEqual(clip.sounds, [{ frame: 3, id: 300, x: -2, y: 9 }]);
 });
 
@@ -225,9 +226,9 @@ test('clipWindow opens at the start second of an event with a lead up', () => {
   assert.equal(clipWindow(event).from, frameAt(298));
 });
 
-test('parseUnitTracks reads types, minimap dots, unit stats and cargo', () => {
+test('parseUnitTracks reads types, minimap dots, unit stats, cargo and work', () => {
   const name = 'Marine';
-  const b = new ArrayBuffer(2 + 13 + name.length + 4 + 6 + 5 + 16 + 4 + 2 + 16);
+  const b = new ArrayBuffer(2 + 13 + name.length + 4 + 6 + 5 + 16 + 4 + 2 + 16 + 2 + 4 + name.length + 2 + 16);
   const v = new DataView(b);
   let o = 0;
   v.setUint16(o, 1, true);
@@ -255,8 +256,17 @@ test('parseUnitTracks reads types, minimap dots, unit stats and cargo', () => {
   o += 16 + 4;
   v.setUint16(o, 2, true);
   [[7, 0, 20, 0], [7, 65, 40, 60]].forEach((row, i) => row.forEach((n, j) => v.setUint16(o + 2 + i * 8 + j * 2, n, true)));
+  o += 2 + 16;
+  v.setUint16(o, 1, true);
+  v.setUint8(o + 2, 0);
+  v.setUint16(o + 3, 0, true);
+  v.setUint8(o + 5, name.length);
+  name.split('').forEach((c, i) => v.setUint8(o + 6 + i, c.charCodeAt(0)));
+  o += 6 + name.length;
+  v.setUint16(o, 1, true);
+  [7, 0x0003, 0, 250, 0, 0xffff, 0xffff, 0xffff].forEach((n, i) => v.setUint16(o + 2 + i * 2, n, true));
   const got = parseUnitTracks(v, 0);
-  assert.deepEqual(got.unitTypes.get(0), { name: 'Marine', hp: 40, shields: 0, circle: 562, circleY: 7, mainImage: 239, noKills: true, healthBar: 19 });
+  assert.deepEqual(got.unitTypes.get(0), { name: 'Marine', hp: 40, shields: 0, circle: 562, circleY: 7, mainImage: 239, noKills: true, noHp: false, resource: '', healthBar: 19 });
   assert.equal(trackAt(got.tracks, 7), null);
   const track = trackAt(got.tracks, 20);
   const dots = [];
@@ -266,4 +276,14 @@ test('parseUnitTracks reads types, minimap dots, unit stats and cargo', () => {
   assert.equal(statOf(track, 8), null);
   assert.deepEqual(cargoOf(track, 7), [{ type: 0, hp: 20, shields: 0 }, { type: 65, hp: 40, shields: 60 }]);
   assert.deepEqual(cargoOf(track, 8), []);
+  assert.deepEqual(workOf(track, 7), { kind: 'train', level: 0, what: 0, done: 0.25, queue: [0] });
+  assert.equal(workOf(track, 8), null);
+  assert.equal(workName(got.workNames, 'train', 0), 'Marine');
+});
+
+test('selectedAt is what a player has selected at a frame', () => {
+  const selections = [{ frame: 0, owner: 1, units: [3] }, { frame: 5, owner: 2, units: [9] }, { frame: 8, owner: 1, units: [4, 6] }];
+  assert.deepEqual(selectedAt(selections, 1, 7), [3]);
+  assert.deepEqual(selectedAt(selections, 1, 8), [4, 6]);
+  assert.deepEqual(selectedAt(selections, 2, 4), []);
 });

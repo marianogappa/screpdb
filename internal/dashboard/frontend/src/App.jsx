@@ -207,7 +207,6 @@ const buildPlayersOmnibarStateLabels = (t) => ({
 const PLAYERS_OMNIBAR_STATE_ORDER = ['races', 'apm', 'games', 'lastPlayed'];
 
 
-const DROP_TRANSPORT_NAMES = { reaver_drop: 'shuttle', dt_drop: 'shuttle', ht_drop: 'shuttle', lurker_drop: 'overlord' };
 const DROP_EVENT_TYPES = ['drop', 'cliff_drop', 'reaver_drop', 'dt_drop', 'ht_drop', 'lurker_drop'];
 const DROP_ACTOR_EVENT_TYPES = DROP_EVENT_TYPES;
 
@@ -639,18 +638,6 @@ const insightUnitName = (event) => {
   return raw ? t.server(`server.name.${slugKey(raw)}`, raw) : '';
 };
 
-const forgeKillSuffix = (event) => {
-  const kill = (event?.hydra_timings?.forge_kills || [])[0];
-  return kill ? t('insight.sentence.hydraBust.forgeKill', { level: kill.level, time: formatDuration(kill.second) }) : '';
-};
-
-const darkTemplarSuffix = (event, actor) => {
-  const dt = event?.hydra_timings?.dark_templar;
-  if (!dt || !actor) return '';
-  const how = dt.detection === 'elsewhere' ? 'elsewhere' : 'none';
-  return t(`insight.sentence.hydraBust.darkTemplar.${how}`, { actor, time: formatDuration(dt.second) });
-};
-
 const insightSentence = (event, eventType, hasActor, location) => {
   if (!INSIGHT_TYPES.has(eventType)) return null;
   const fallback = `insight.${eventType}`;
@@ -845,23 +832,10 @@ const gameEventLocationLabel = (event) => {
   return withMineralOnly(ownedBaseWords(event?.base?.name, event), event?.base);
 };
 
-// Same mineral-only suffix convention as gameEventLocationLabel. Empty when the
-// event has no target_base, i.e. the destination is unknown.
-const gameEventTargetLocationLabel = (event) => withMineralOnly(localizeBaseName(event?.target_base?.name, t), event?.target_base);
-
-// recallFromLabel is where a recall was cast: the recaller's own base reads "their", as they are named first.
-const recallFromLabel = (event) => openFieldLabel(event?.base, event, { actorFirst: true }) || ownedBaseWords(event?.base?.name, event, { actorFirst: true });
-
-// recallDestination splits a recall's destination into the owner it is named after, if any, and the rest:
-// "TZPNEWB's expa at 3's natural" is TZPNEWB and "expa at 3's natural", so the owner is drawn as a name.
-const recallDestination = (event) => {
-  const label = gameEventTargetLocationLabel(event);
-  const raw = String(event?.target_base?.name || '').trim();
+// recallMainOwner is the player whose main a recall lands in, or null: a title names no other destination.
+const recallMainOwner = (event) => {
   const owner = event?.target_owner;
-  const ownerName = String(owner?.name || '').trim();
-  if (!label || !ownerName) return { label, owner: null, rest: '' };
-  if (raw.startsWith(`${ownerName}'s `)) return { label, owner, rest: withMineralOnly(localizePlace(raw.slice(ownerName.length + 3), t), event.target_base), named: true };
-  return { label, owner, rest: '', named: false };
+  return String(event?.target_base?.kind || '').toLowerCase() === 'start' && String(owner?.name || '').trim() ? owner : null;
 };
 
 // boOpenerLines groups the "bo_openers" event's per-(player × BO) entries into
@@ -944,51 +918,6 @@ const nukeSentence = (event) => {
   return { key: NUKE_SENTENCE_KEYS[event?.result] || 'events.sentence.nukes', count: killed };
 };
 
-const RECALL_WORKERS_WORTH_NAMING = 5;
-const RUSH_WORKERS_WORTH_NAMING = 3;
-
-const rushOutcomeSuffix = (event) => {
-  const workers = Number(event?.outcome?.workers) || 0;
-  return workers >= RUSH_WORKERS_WORTH_NAMING ? t('events.rush.killedWorkers', { count: workers }) : '';
-};
-
-const DROP_RESULT_KEYS = {
-  traded_well: 'events.drop.tradedWell',
-  big_trade: 'events.drop.bigTrade',
-  traded_poorly: 'events.drop.tradedPoorly',
-};
-
-// A drop that killed a town hall names it: a Lair down says more than a devastating drop.
-const townHallSuffix = (event) => {
-  const raw = String(event?.outcome?.town_hall_unit || '').trim();
-  return raw ? t('events.drop.townHall', { unit: t.server(`server.name.${slugKey(raw)}`, raw) }) : '';
-};
-
-const dropOutcomeSuffix = (event) => townHallSuffix(event) + (DROP_RESULT_KEYS[event?.result] ? t(DROP_RESULT_KEYS[event.result]) : '');
-
-const RECALL_RESULT_KEYS = {
-  razed_base: 'events.recall.razedBase',
-  razed: 'events.recall.razed',
-  wiped: 'events.recall.wiped',
-  traded_well: 'events.recall.tradedWell',
-  traded_poorly: 'events.recall.tradedPoorly',
-};
-
-// An engine recall says how many units came through; a command-inferred one, how many recalls it groups.
-const recallCountFragment = (event) => {
-  if (Number(event?.unit_count) > 0) return t('events.fragment.units', { count: event.unit_count });
-  return Number(event?.recall_count || 0) > 1 ? t('events.fragment.count', { count: event.recall_count }) : '';
-};
-
-const recallOutcomeSuffix = (event) => {
-  const hallucination = Number(event?.hallucinated) > 0 ? t('events.recall.hallucination') : '';
-  const chained = event?.chained ? t('events.recall.chained') : '';
-  const workers = Number(event?.outcome?.workers) || 0;
-  const razedWithWorkers = event?.result === 'razed' && workers >= RECALL_WORKERS_WORTH_NAMING;
-  const key = razedWithWorkers ? 'events.recall.razedWorkers' : RECALL_RESULT_KEYS[event?.result];
-  return hallucination + chained + (key ? t(key, { count: Number(event?.outcome?.buildings) || 0, workers }) : '');
-};
-
 const CARRIER_SEEN_AT_ONCE = 20;
 const CARRIER_ATTACKED_AT_ONCE = 30;
 const CARRIER_JUDGE_AFTER = 120;
@@ -1028,21 +957,7 @@ const carrierProduction = (r) => {
   return ['events.carrier.goliathsSteady', {}];
 };
 
-// mutaArrivalSentence is a muta_arrival event as [key, params] parts: how many Mutalisks came and the Turrets
-// that met them.
-const mutaArrivalSentence = (t, event) => {
-  const a = event?.muta_arrival;
-  const mutas = Number(a?.mutas || 0);
-  const out = [['events.sentence.mutaArrival', { mutas: mutas > 0 ? t.plural('events.muta.mutasReach', mutas) : t('events.muta.someMutasReach') }]];
-  if (!a) return out;
-  const up = Number(a.turrets_up || 0);
-  const building = Number(a.turrets_building || 0);
-  if (up > 0 && building > 0) out.push(['events.muta.turretsUpAndBuilding', { up: t.plural('events.muta.turrets', up), count: building }]);
-  else if (up > 0) out.push(['events.muta.turretsUp', { up: t.plural('events.muta.turrets', up) }]);
-  else if (building > 0) out.push(['events.muta.turretsBuilding', { building: t.plural('events.muta.turrets', building) }]);
-  else out.push(['events.muta.noTurrets', {}]);
-  return out;
-};
+const mutaArrivalSentence = (t) => [['events.sentence.mutaArrival', { mutas: t('events.muta.someMutasReach') }]];
 
 // carrierSentence is a Carrier switch event as [key, params] parts a sentence builder joins. The switch says how
 // far it got before the Terran saw it; the sighting says how the Terran's Goliath production changed and when
@@ -1132,43 +1047,19 @@ const gameEventLeadDescription = (event, registry) => {
   const fight = fightSentence(event, eventType, Boolean(actor), Boolean(target), location);
   if (fight) return fight.key ? t(fight.key, { actor, target, ...fight.params }) : t(fight.fallback);
   const insight = insightSentence(event, eventType, Boolean(actor), location);
-  if (insight) return (insight.key ? t(insight.key, { actor, target, ...insight.params }) : t(insight.fallback)) + forgeKillSuffix(event) + darkTemplarSuffix(event, actor);
+  if (insight) return insight.key ? t(insight.key, { actor, target, ...insight.params }) : t(insight.fallback);
   if (eventType === 'scout') return actor && target && location ? t('events.sentence.scouts', { actor, target, location }) : t('events.scout');
   if (DROP_TEXT[eventType]) {
-    const fallback = t(DROP_TEXT[eventType].label);
-    if (!actor || !target || !location) return fallback;
-    // event.base is the destination polygon for drops (toReplayEvent stamps
-    // DstPolyID there). Source, when worldstate could resolve it, lives on
-    // payload.sb → event.source_base.
-    const sourceLabel = ownedBaseWords(event?.source_base?.name, event, { actorFirst: true });
-    const count = Number(event?.drop_count || 0) > 1 ? t('events.fragment.transports', { count: event.drop_count }) : '';
-    const from = sourceLabel ? t('events.fragment.from', { location: sourceLabel }) : '';
-    // Words stand in for the transport's icon, which a plain sentence (a title, a tooltip) cannot show.
-    const transport = DROP_TRANSPORT_NAMES[eventType];
-    const icon = ` ${transport ? t.server(`server.name.${transport}`, transport) : t('events.transportAlt')}`;
-    const params = { actor, target, location, icon, count, from };
-    if (event?.result === 'devastating') return t('events.sentence.devastatingDrop', { ...params, kind: t(`events.dropKind.${eventType}`) }) + townHallSuffix(event);
-    return t(DROP_TEXT[eventType].sentence, params) + dropOutcomeSuffix(event);
+    if (!actor || !target) return t(DROP_TEXT[eventType].label);
+    const place = isTargetAtOwnMainBase(event) ? t('events.place.mainOf', { target }) : target;
+    return t(DROP_TEXT[eventType].sentence, { actor, place });
   }
   if (eventType === 'recall') {
-    // CastRecall's X/Y is the *source* of the teleport; the destination is
-    // the Arbiter's location, which the command stream doesn't carry. The
-    // backend infers the destination via attack-coincidence + post-recall
-    // activity heuristics (see worldstate.emitRecallEvents); when neither
-    // proxy fires we surface "(destination unknown)".
-    const dest = recallDestination(event);
-    const count = recallCountFragment(event);
     if (!actor) return t('events.recall');
-    const fromLabel = recallFromLabel(event);
-    const from = fromLabel ? t('events.fragment.from', { location: fromLabel }) : '';
-    const ownerName = String(dest.owner?.name || '').trim();
-    const ownedPlace = isYouPlayer(dest.owner) ? t('events.place.yours', { place: dest.rest }) : t('events.place.owned', { owner: ownerName, place: dest.rest });
-    const params = { actor, icon: '', count, from, owner: ownerName, location: dest.named ? ownedPlace : dest.label };
-    const suffix = recallOutcomeSuffix(event);
-    if (dest.label) {
-      return (dest.owner && !dest.named ? t('events.sentence.recallsToOwner', params) : t('events.sentence.recallsTo', params)) + suffix;
-    }
-    return t('events.sentence.recallsUnknown', params) + suffix;
+    const owner = recallMainOwner(event);
+    return owner
+      ? t('events.sentence.recallsToOwner', { actor, icon: '', place: t('events.place.mainOf', { target: String(owner.name).trim() }) })
+      : t('events.sentence.recallsTo', { actor, icon: '' });
   }
   if (eventType === 'nydus_attack') {
     if (!actor || !target || !location) return t('events.offensiveNydus');
@@ -1181,7 +1072,7 @@ const gameEventLeadDescription = (event, registry) => {
   }
   if (RUSH_SENTENCE_KEYS[eventType]) {
     const kind = RUSH_SENTENCE_KEYS[eventType];
-    if (actor && target) return t(`events.sentence.${kind}`, { actor, target }) + rushOutcomeSuffix(event);
+    if (actor && target) return t(`events.sentence.${kind}`, { actor, target });
     if (actor && location) return t(`events.sentence.${kind}At`, { actor, location });
     if (actor) return t(`events.sentence.${kind}NoTarget`, { actor });
     return t('events.rush');
@@ -1206,7 +1097,7 @@ const gameEventLeadDescription = (event, registry) => {
   }
   if (eventType === 'muta_arrival') {
     if (!actor || !target) return t('events.mutaArrival');
-    return mutaArrivalSentence(t, event).map(([key, params]) => t(key, { actor, target, ...params })).join('');
+    return mutaArrivalSentence(t).map(([key, params]) => t(key, { actor, target, ...params })).join('');
   }
   if (eventType === 'maxed_out') return actor ? t('events.sentence.maxedOut', { actor }) : t('events.maxedOut');
   if (eventType === 'carrier_counter') return actor && target ? t(carrierCounterKey(event), { actor, target, duration: carrierCounterAfter(event) }) : t('events.carrierCounter');
@@ -1833,9 +1724,7 @@ const renderGameEventLeadDescription = (event, registry, playerRaceByID) => {
     const iconURL = insight.iconUnit ? getUnitIcon(insight.iconUnit.sprite) : null;
     const iconName = insight.iconUnit ? t.server(`server.name.${insight.iconUnit.name}`, insight.iconUnit.fallback) : '';
     const icon = iconURL ? <img src={iconURL} alt={iconName} title={iconName} className="workflow-event-row-recall-arbiter" /> : '';
-    const sentence = fill(insight.key, { actor: actorSpan, target: targetSpan, ...insight.params, icon });
-    const suffix = forgeKillSuffix(event) + darkTemplarSuffix(event, actorName);
-    return suffix ? <>{sentence}{suffix}</> : sentence;
+    return fill(insight.key, { actor: actorSpan, target: targetSpan, ...insight.params, icon });
   }
   if (eventType === 'scout') {
     return actorName && targetName && location
@@ -1852,52 +1741,21 @@ const renderGameEventLeadDescription = (event, registry, playerRaceByID) => {
     return fill('events.sentence.nydus', { actor: actorSpan, target: targetSpan, location, icon: nydusIcon });
   }
   if (DROP_TEXT[eventType]) {
-    const fallback = t(DROP_TEXT[eventType].label);
-    if (!actorName || !targetName || !location) return fallback;
-    const sourceLabel = ownedBaseWords(event?.source_base?.name, event, { actorFirst: true });
-    const count = Number(event?.drop_count || 0) > 1 ? t('events.fragment.transports', { count: event.drop_count }) : '';
-    const from = sourceLabel ? t('events.fragment.from', { location: sourceLabel }) : '';
-    // Inline vessel icon right after the verb — race-correct transport. Mirrors
-    // the Arbiter-icon-after-"recalls" pattern. The trailing row-icon strip
-    // strips the vessel to avoid duplication (see gameEventRowIconEntries).
-    const actorPidForRace = Number(event?.actor?.player_id || 0);
-    const actorRace = playerRaceByID && actorPidForRace > 0 ? (playerRaceByID.get(actorPidForRace) || '') : '';
-    const vesselURL = dropTransportIconForRace(actorRace);
-    const vesselName = (() => {
-      const r = actorRace.toLowerCase();
-      if (r === 'terran') return t.server('server.name.dropship', 'Dropship');
-      if (r === 'protoss') return t.server('server.name.shuttle', 'Shuttle');
-      if (r === 'zerg') return t.server('server.name.overlord', 'Overlord');
-      return t('events.transportAlt');
-    })();
-    const vesselIcon = vesselURL ? (
-      <img src={vesselURL} alt={vesselName} title={vesselName} className="workflow-event-row-recall-arbiter" />
-    ) : null;
-    const parts = { actor: actorSpan, target: targetSpan, location, icon: vesselIcon, count, from };
-    if (event?.result === 'devastating') return <>{fill('events.sentence.devastatingDrop', { ...parts, kind: t(`events.dropKind.${eventType}`) })}{townHallSuffix(event)}</>;
-    return <>{fill(DROP_TEXT[eventType].sentence, parts)}{dropOutcomeSuffix(event)}</>;
+    if (!actorName || !targetName) return t(DROP_TEXT[eventType].label);
+    const place = isTargetAtOwnMainBase(event) ? fillTemplate(t('events.place.mainOf'), { target: targetSpan }) : targetSpan;
+    return fill(DROP_TEXT[eventType].sentence, { actor: actorSpan, place });
   }
   if (eventType === 'recall') {
     if (!actorName) return t('events.recall');
-    const dest = recallDestination(event);
-    const targetOwnerSpan = gamePlayerNameSpan(dest.owner, 'to');
-    const count = recallCountFragment(event);
     const arbiterIconURL = getUnitIcon('arbiter');
     const arbiterName = t.server('server.name.arbiter', 'Arbiter');
     const arbiterIcon = arbiterIconURL ? (
       <img src={arbiterIconURL} alt={arbiterName} title={arbiterName} className="workflow-event-row-recall-arbiter" />
     ) : null;
-    const fromLabel = recallFromLabel(event);
-    const from = fromLabel ? t('events.fragment.from', { location: fromLabel }) : '';
-    const destination = !dest.named ? dest.label
-      : isYouPlayer(dest.owner) ? t('events.place.yours', { place: dest.rest })
-        : fillTemplate(t('events.place.owned'), { owner: targetOwnerSpan, place: dest.rest });
-    const parts = { actor: actorSpan, icon: arbiterIcon, count, from, owner: targetOwnerSpan, location: destination };
-    const sentence = dest.label
-      ? fill(dest.owner && !dest.named ? 'events.sentence.recallsToOwner' : 'events.sentence.recallsTo', parts)
-      : fill('events.sentence.recallsUnknown', parts);
-    const suffix = recallOutcomeSuffix(event);
-    return suffix ? <>{sentence}{suffix}</> : sentence;
+    const owner = recallMainOwner(event);
+    return owner
+      ? fill('events.sentence.recallsToOwner', { actor: actorSpan, icon: arbiterIcon, place: fillTemplate(t('events.place.mainOf'), { target: gamePlayerNameSpan(owner, 'to') }) })
+      : fill('events.sentence.recallsTo', { actor: actorSpan, icon: arbiterIcon });
   }
   if (eventType === 'nuke') {
     if (!actorName || !targetName || !location) return t('events.nuke');
@@ -1906,11 +1764,7 @@ const renderGameEventLeadDescription = (event, registry, playerRaceByID) => {
   }
   if (RUSH_SENTENCE_KEYS[eventType]) {
     const kind = RUSH_SENTENCE_KEYS[eventType];
-    if (actorName && targetName) {
-      const sentence = fill(`events.sentence.${kind}`, { actor: actorSpan, target: targetSpan });
-      const suffix = rushOutcomeSuffix(event);
-      return suffix ? <>{sentence}{suffix}</> : sentence;
-    }
+    if (actorName && targetName) return fill(`events.sentence.${kind}`, { actor: actorSpan, target: targetSpan });
     if (actorName && location) return fill(`events.sentence.${kind}At`, { actor: actorSpan, location });
     if (actorName) return fill(`events.sentence.${kind}NoTarget`, { actor: actorSpan });
     return t('events.rush');
@@ -1935,7 +1789,7 @@ const renderGameEventLeadDescription = (event, registry, playerRaceByID) => {
   }
   if (eventType === 'muta_arrival') {
     if (!actorName || !targetName) return t('events.mutaArrival');
-    return mutaArrivalSentence(t, event).map(([key, params]) => <React.Fragment key={key}>{fill(key, { actor: actorSpan, target: targetSpan, ...params })}</React.Fragment>);
+    return mutaArrivalSentence(t).map(([key, params]) => <React.Fragment key={key}>{fill(key, { actor: actorSpan, target: targetSpan, ...params })}</React.Fragment>);
   }
   if (eventType === 'maxed_out') return actorName ? fill('events.sentence.maxedOut', { actor: actorSpan }) : t('events.maxedOut');
   if (eventType === 'carrier_counter') return actorName && targetName ? fill(carrierCounterKey(event), { actor: actorSpan, target: targetSpan, duration: carrierCounterAfter(event) }) : t('events.carrierCounter');
@@ -5896,11 +5750,11 @@ function App() {
   const [mainAutoZoom, setMainAutoZoom] = useState(1);
   useEffect(() => { if (!mainManual) setMainAutoPov(null); }, [mainManual]);
   const mainViewMode = !mainManual ? 'events' : mainAutoPov != null ? 'auto' : 'manual';
-  const mainPovPlayers = useMemo(() => mainGamePlayers.map((p) => ({ id: p.player_id, name: p.name, css: playerColorToCss(p.color) })), [mainGamePlayers]);
+  const mainPovPlayers = useMemo(() => mainGamePlayers.map((p) => ({ id: p.player_id, name: p.name, race: p.race, css: playerColorToCss(p.color) })), [mainGamePlayers]);
   const mainPlayerIdsKey = mainPovPlayers.map((p) => p.id).join(',');
   const mainAutoCam = useMemo(
-    () => (mainAutoPov == null ? null : createAutoCam({ pov: mainAutoPov, playerIds: mainPlayerIdsKey ? mainPlayerIdsKey.split(',').map(Number) : [] })),
-    [mainAutoPov, mainPlayerIdsKey, mainGame?.replay_id],
+    () => (mainAutoPov == null ? null : createAutoCam({ pov: mainAutoPov, playerIds: mainPlayerIdsKey ? mainPlayerIdsKey.split(',').map(Number) : [], mapWidth: mainGame?.map_width_pixels, mapHeight: mainGame?.map_height_pixels })),
+    [mainAutoPov, mainPlayerIdsKey, mainGame?.replay_id, mainGame?.map_width_pixels, mainGame?.map_height_pixels],
   );
   const zoomMainAutoCam = useCallback((factor) => setMainAutoZoom((z) => Math.min(3, Math.max(0.5, z * factor))), []);
   const [mainCycleLit, setMainCycleLit] = useState(false);

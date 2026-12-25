@@ -3,7 +3,8 @@
 // Observer's, which decides at every moment what is most worth watching, like a broadcast's camera operator.
 // Both read the cues each clip carries (parseCameraCues) and keep their state from one stretch to the next.
 
-import { FRAME_MS } from './hdClip.js';
+import { FRAME_MS, forEachDot, trackAt } from './hdClip.js';
+import { createFog } from './hdFog.js';
 
 export const LOOK = { SELECT: 1, TARGET: 2, BUILD: 3, RECALL: 4, ORDER: 5 };
 export const OBSERVER = 'observer';
@@ -17,18 +18,17 @@ export const PLAYER_SCREEN = { w: 640, h: 400 };
 export const POV_W = 800;
 // Recalling the same hotkey twice this quickly centres the player's screen on the group.
 export const DOUBLE_TAP = sec(0.6);
-// A screen move up to this many screens across pans; farther it cuts, as the game does.
-const PAN_SCREENS = 1.5;
-const POV_EASE_S = 0.08;
 
 const inScreen = (p, c, screen = PLAYER_SCREEN, slack = 0.95) => Math.abs(p.x - c.x) <= (screen.w / 2) * slack && Math.abs(p.y - c.y) <= (screen.h / 2) * slack;
 const known = (x, y) => x >= 0 && y >= 0;
 
 // povJumps reads a player's looks as screen moves: a click or a box, a building placed and a double-tapped
 // hotkey happen where the player's screen is; an order at a point outside the screen moves it there unless the
-// units ordered are on screen (it was given on the minimap). A single hotkey recall and an order with no point
-// say nothing: players produce from anywhere. Returns the moves, frame and centre, and where the screen ends.
-export function povJumps(looks, owner, start = null) {
+// units ordered are on screen (it was given on the minimap), or the point is ground the player has never seen
+// (explored(frame, x, y) false): nobody scrolls into the black to click, they ping the minimap. A single hotkey
+// recall and an order with no point say nothing: players produce from anywhere. Returns the moves, frame and
+// centre, and where the screen ends.
+export function povJumps(looks, owner, start = null, explored = null) {
   let at = start ? { ...start.at } : null;
   let recall = start?.recall || null;
   const jumps = [];
@@ -54,6 +54,7 @@ export function povJumps(looks, owner, start = null) {
         if (at && inScreen(p, at)) break;
         const units = known(l.sx, l.sy) ? { x: l.sx, y: l.sy } : null;
         if (at && units && inScreen(units, at)) break;
+        if (explored && !explored(l.frame, p.x, p.y)) break;
         move(l.frame, p.x, p.y, 'target');
         break;
       }
@@ -62,6 +63,104 @@ export function povJumps(looks, owner, start = null) {
     }
   }
   return { jumps, end: { at, recall } };
+}
+
+// Replays hold no camera moves: the screen is wherever the player's commands land, and between them it is
+// guessed. A command near the screen was scrolled to, at a player's scrolling speed, arriving as the command
+// lands; one farther than SCROLL_REACH was a hotkey or a minimap click, which cuts there a moment before.
+const SCROLL_SPEED = 1600 / FPS;
+const SCROLL_REACH = PLAYER_SCREEN.w * 2.5;
+const CUT_LEAD = sec(0.25);
+// In a fight the player gives no commands for this long, they were watching it: centred on their side, with
+// some of the other's.
+const QUIET = sec(1);
+const ATTACK_REACH = 480;
+const OTHER_SIDE = 0.35;
+
+const smooth = (t) => t * t * (3 - 2 * t);
+
+// scrollTrack turns screen moves (frame, x, y, w) into a centre per frame of count frames, as a player's screen
+// moves: scrolling ahead of a near move so it arrives when the move's command lands, cutting just before a far
+// one. Before the first move it holds start, or the first move's place.
+export function scrollTrack(jumps, count, start) {
+  const out = new Array(count);
+  let cur = start ? { ...start } : (jumps[0] ? { x: jumps[0].x, y: jumps[0].y, w: jumps[0].w } : null);
+  const legs = [];
+  let free = 0;
+  for (const j of jumps) {
+    const to = { x: j.x, y: j.y, w: j.w ?? cur?.w };
+    if (!cur) {
+      legs.push({ from: to, to, depart: j.frame, arrive: j.frame });
+    } else {
+      const d = Math.hypot(to.x - cur.x, to.y - cur.y);
+      if (d > SCROLL_REACH) {
+        const at = Math.max(free, j.frame - CUT_LEAD);
+        legs.push({ from: to, to, depart: at, arrive: at });
+      } else {
+        const arrive = Math.max(free, j.frame);
+        legs.push({ from: cur, to, depart: Math.max(free, arrive - Math.round(d / SCROLL_SPEED)), arrive });
+      }
+    }
+    cur = to;
+    free = legs[legs.length - 1].arrive;
+  }
+  let pos = start ? { ...start } : (legs[0] ? { ...legs[0].to } : null);
+  let l = 0;
+  for (let f = 0; f < count; f += 1) {
+    while (l < legs.length && legs[l].arrive <= f) {
+      pos = { ...legs[l].to };
+      l += 1;
+    }
+    const leg = legs[l];
+    if (leg && f >= leg.depart && leg.arrive > leg.depart) {
+      const t = smooth((f - leg.depart) / (leg.arrive - leg.depart));
+      pos = { x: leg.from.x + (leg.to.x - leg.from.x) * t, y: leg.from.y + (leg.to.y - leg.from.y) * t, w: leg.to.w };
+    }
+    out[f] = pos ? { ...pos } : null;
+  }
+  return out;
+}
+
+// sideOf is the middle of a player's units (slot) within ATTACK_REACH of a fight, from the minimap sample at
+// frame, or null when none are there; with other set, the other players' units.
+function sideOf(tracks, frame, slot, fight, other = false) {
+  const track = trackAt(tracks, frame);
+  if (!track) return null;
+  let x = 0;
+  let y = 0;
+  let n = 0;
+  const reach = ATTACK_REACH + (fight.r || 0);
+  forEachDot(track, (tx, ty, tw, th, owner) => {
+    if (owner >= 8 || (owner === slot) === other) return;
+    const px = (tx + tw / 2) * 32;
+    const py = (ty + th / 2) * 32;
+    if (Math.hypot(px - fight.x, py - fight.y) > reach) return;
+    x += px;
+    y += py;
+    n += 1;
+  });
+  return n ? { x: x / n, y: y / n } : null;
+}
+
+// attackLooks are where a player watched their fights from when they gave no commands for QUIET: their side of
+// each fight they had units in, with OTHER_SIDE of the way to the other's.
+export function attackLooks({ looks, slot, fightsPerSecond, tracks, count }) {
+  const mine = looks.filter((l) => l.owner === slot).map((l) => l.frame);
+  const out = [];
+  fightsPerSecond.forEach((fights, s) => {
+    const frame = Math.min(count - 1, Math.round(s * FPS));
+    const lastLook = mine.reduce((m, f) => (f <= frame && f > m ? f : m), -Infinity);
+    if (frame - lastLook < QUIET) return;
+    const big = [...fights].filter((f) => f.score >= FIGHT_MIN).sort((a, b) => b.score - a.score);
+    for (const f of big) {
+      const own = sideOf(tracks, frame, slot, f);
+      if (!own) continue;
+      const theirs = sideOf(tracks, frame, slot, f, true) || f;
+      out.push({ frame, x: own.x + (theirs.x - own.x) * OTHER_SIDE, y: own.y + (theirs.y - own.y) * OTHER_SIDE, why: 'attack' });
+      return;
+    }
+  });
+  return out;
 }
 
 // glide turns screen moves (frame, x, y) into a centre per frame of count frames: short moves pan quickly,
@@ -101,20 +200,24 @@ const VALUE_WEIGHT = 0.1;
 const WORKER_BONUS = 15;
 export const FIGHT_MIN = 25;
 // The Observer stays on a shot at least this long, never cutting away sooner unless something far bigger starts.
-export const MIN_DWELL = sec(3);
-const SWITCH_RATIO = 2;
-const URGENT_RATIO = 4;
-const URGENT_DWELL = sec(1.5);
+export const MIN_DWELL = sec(7);
+const SWITCH_RATIO = 3;
+const URGENT_RATIO = 6;
+const URGENT_DWELL = sec(3);
 // It leaves a player's macro for a fight once it has shown it this long.
 const MACRO_INTERRUPT = sec(1.5);
 // It watches a player at home this long when nothing fights, then the next player.
-export const PLAYER_DWELL = sec(6);
+export const PLAYER_DWELL = sec(12);
 // A fight that stops is watched this much longer, for its aftermath.
 const AFTERMATH = sec(1.5);
 // It arrives at a fight this early, so the reader sees it start.
 const LEAD = sec(1.5);
 const FIGHT_W_MIN = 800;
-const FIGHT_W_MAX = 1400;
+const FIGHT_W_MAX = 2000;
+// A fight is framed for where it goes over the next seconds, and reframed only once it spills out of the shot,
+// so the camera holds still as a broadcast's does.
+const FRAME_AHEAD = 4;
+const SPILL = 0.9;
 const FIGHT_PAD = 200;
 const OBSERVER_EASE_S = 0.5;
 const OBSERVER_PAN_SCREENS = 1.6;
@@ -203,6 +306,23 @@ const fightAt = (e, s) => e.seconds.find((f) => f.second === s) || null;
 const scoreAt = (e, s) => fightAt(e, s)?.score || 0;
 const fightWidth = (f) => Math.min(FIGHT_W_MAX, Math.max(FIGHT_W_MIN, Math.max(f.x1 - f.x0, (f.y1 - f.y0) * (4 / 3)) + 2 * FIGHT_PAD));
 
+// framing is the shot of an engagement from second s: the box around where it fights over FRAME_AHEAD seconds.
+function framing(e, s) {
+  const ahead = e.seconds.filter((f) => f.second >= s && f.second <= s + FRAME_AHEAD);
+  const first = ahead[0] || e.seconds.find((f) => f.second > s) || e.seconds[e.seconds.length - 1];
+  const box = (ahead.length ? ahead : [first]).reduce((b, f) => ({
+    x0: Math.min(b.x0, f.x0), y0: Math.min(b.y0, f.y0), x1: Math.max(b.x1, f.x1), y1: Math.max(b.y1, f.y1),
+  }), { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity });
+  return { x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2, w: fightWidth(box), score: first.score, value: first.value };
+}
+
+// spills is a fight second whose box is no longer inside the shot.
+const spills = (f, shot) => {
+  const hw = (shot.w / 2) * SPILL;
+  const hh = ((shot.w * 0.75) / 2) * SPILL;
+  return f.x0 < shot.x - hw || f.x1 > shot.x + hw || f.y0 < shot.y - hh || f.y1 > shot.y + hh;
+};
+
 // observerShots decides, second by second, what the Observer shows: the biggest fight, arriving at it LEAD
 // early, staying at least MIN_DWELL on any shot and switching fights only for a much bigger one; with no fight
 // worth it, each player in turn, where that player is looking. povs maps each player's slot to their centre
@@ -250,19 +370,23 @@ export function observerShots({ count, fights, povs, players, state = null }) {
       const mine = e ? Math.max(scoreAt(e, s), scoreAt(e, s + 1)) : 0;
       const over = !e || (s - lastActive) * FPS >= AFTERMATH;
       if (best && best.e.id !== cur.id && ((dwell >= MIN_DWELL && best.score > SWITCH_RATIO * Math.max(mine, FIGHT_MIN)) || (dwell >= URGENT_DWELL && best.score > URGENT_RATIO * Math.max(mine, FIGHT_MIN)))) {
-        const f = fightAt(best.e, s) || best.e.seconds.find((x) => x.second > s);
-        begin(frame, { kind: 'fight', id: best.e.id, x: f.x, y: f.y, w: fightWidth(f), score: Math.round(best.score), value: f.value });
+        const f = framing(best.e, s);
+        begin(frame, { kind: 'fight', id: best.e.id, x: f.x, y: f.y, w: f.w, score: Math.round(best.score), value: f.value });
         continue;
       }
       if (!over) {
         const f = fightAt(e, s);
-        if (f) shots.push({ frame, kind: 'fight', id: e.id, x: f.x, y: f.y, w: fightWidth(f), score: Math.round(f.score), value: f.value, follow: true });
+        if (f && spills(f, cur)) {
+          const shot = framing(e, s);
+          cur = { ...cur, x: shot.x, y: shot.y, w: Math.max(shot.w, cur.w) };
+          shots.push({ frame, kind: 'fight', id: e.id, x: cur.x, y: cur.y, w: cur.w, score: Math.round(f.score), value: f.value, follow: true });
+        }
         continue;
       }
       if (dwell < MIN_DWELL) continue;
       if (best) {
-        const f = fightAt(best.e, s) || best.e.seconds.find((x) => x.second > s);
-        begin(frame, { kind: 'fight', id: best.e.id, x: f.x, y: f.y, w: fightWidth(f), score: Math.round(best.score), value: f.value });
+        const f = framing(best.e, s);
+        begin(frame, { kind: 'fight', id: best.e.id, x: f.x, y: f.y, w: f.w, score: Math.round(best.score), value: f.value });
       } else {
         const p = playerShot(frame);
         if (p) begin(frame, p);
@@ -270,8 +394,8 @@ export function observerShots({ count, fights, povs, players, state = null }) {
       continue;
     }
     if (best && (!cur || dwell >= MACRO_INTERRUPT)) {
-      const f = fightAt(best.e, s) || best.e.seconds.find((x) => x.second > s);
-      begin(frame, { kind: 'fight', id: best.e.id, x: f.x, y: f.y, w: fightWidth(f), score: Math.round(best.score), value: f.value });
+      const f = framing(best.e, s);
+      begin(frame, { kind: 'fight', id: best.e.id, x: f.x, y: f.y, w: f.w, score: Math.round(best.score), value: f.value });
       continue;
     }
     if (!cur || dwell >= PLAYER_DWELL) {
@@ -295,7 +419,7 @@ export function observerShots({ count, fights, povs, players, state = null }) {
 // players are playerIds; each clip says which slot each player is in. Its
 // centres(clip) gives the camera per frame of a clip, {x, y, w} in map pixels, going on from the clip before
 // when they follow on, and shotAt(frame) what the camera was showing at a game frame and why.
-export function createAutoCam({ pov, playerIds }) {
+export function createAutoCam({ pov, playerIds, mapWidth = 0, mapHeight = 0 }) {
   let last = null;
   const history = [];
   const povStates = new Map();
@@ -308,13 +432,24 @@ export function createAutoCam({ pov, playerIds }) {
     lastCentre = null;
     history.length = 0;
   };
-  const povTrack = (clip, slot) => {
+  const povTrack = (clip, slot, fightsPerSecond) => {
     const st = povStates.get(slot) || null;
-    const { jumps, end } = povJumps(clip.looks || [], slot, st);
-    povStates.set(slot, end);
-    const start = st?.at ? { ...st.at, w: POV_W } : null;
-    const withW = jumps.map((j) => ({ ...j, w: POV_W }));
-    return glide(withW, clip.frames.length, start, POV_EASE_S, PLAYER_SCREEN.w * PAN_SCREENS);
+    const count = clip.frames.length;
+    const { jumps, end } = povJumps(clip.looks || [], slot, st, exploredBy(clip, slot));
+    const watched = attackLooks({ looks: clip.looks || [], slot, fightsPerSecond, tracks: clip.tracks || [], count });
+    const moves = [...jumps, ...watched].sort((a, b) => a.frame - b.frame).map((j) => ({ ...j, w: POV_W }));
+    const track = scrollTrack(moves, count, st?.at ? { ...st.at, w: POV_W } : null);
+    const last = track[count - 1];
+    povStates.set(slot, { ...end, at: last ? { x: last.x, y: last.y } : end.at });
+    return track;
+  };
+  const exploredBy = (clip, slot) => {
+    if (!mapWidth || !mapHeight || !clip.fog?.length) return null;
+    const fog = createFog(Math.ceil(mapWidth / 32), Math.ceil(mapHeight / 32), slot);
+    return (frame, x, y) => {
+      fog.at(clip.fog, frame);
+      return fog.explored(x, y);
+    };
   };
   const centres = (clip) => {
     const count = clip.frames.length;
@@ -324,12 +459,13 @@ export function createAutoCam({ pov, playerIds }) {
     const slotOf = (id) => clip.slots?.get(Number(id));
     if (pov !== OBSERVER) {
       const slot = slotOf(pov);
-      return slot == null ? new Array(count).fill(null) : fill(povTrack(clip, slot), count);
+      return slot == null ? new Array(count).fill(null) : fill(povTrack(clip, slot, fightSeconds(clip.heat || [], clip.deaths || [], count)), count);
     }
     const listed = playerIds.map(slotOf).filter((slot) => slot != null);
     const slots = listed.length ? listed : [...new Set((clip.looks || []).map((l) => l.owner))];
-    const povs = new Map(slots.map((slot) => [slot, fill(povTrack(clip, slot), count)]));
-    const fights = engagements(fightSeconds(clip.heat || [], clip.deaths || [], count), fightIds);
+    const perSecond = fightSeconds(clip.heat || [], clip.deaths || [], count);
+    const povs = new Map(slots.map((slot) => [slot, fill(povTrack(clip, slot, perSecond), count)]));
+    const fights = engagements(perSecond, fightIds);
     fightIds = fights.nextId;
     const { shots, end } = observerShots({ count, fights, povs, players: slots, state: observerState });
     observerState = end;

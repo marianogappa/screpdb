@@ -91,7 +91,9 @@ export default function ViewerControls({ mode, onMode, pov, povs = [], onPov, ke
       {onShort && mode === 'events' ? (
         <button type="button" className={`viewer-button viewer-short${short ? ' is-on' : ''}`} aria-pressed={short} aria-label={t('viewer.short')} data-tip={t('viewer.shortTip')} onClick={onShort}>
           <Icon>
-            <path d="M2.5 4l4 4-4 4M8.5 4l4 4-4 4" />
+            <circle cx="4" cy="4.5" r="2" />
+            <circle cx="4" cy="11.5" r="2" />
+            <path d="M5.7 5.6L14 12M5.7 10.4L14 4" />
           </Icon>
         </button>
       ) : null}

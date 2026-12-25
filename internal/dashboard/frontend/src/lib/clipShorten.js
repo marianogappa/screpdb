@@ -214,11 +214,17 @@ export function shortPlan(event, clip) {
 }
 
 // heldView is camera kept on the play's last kills while a short cut's last look plays: the event's camera
-// may have moved on to other fighting by then.
-export function heldView(plan, frame, camera) {
+// may have moved on to other fighting by then. It stays inside bounds (the part of the map the clip recorded),
+// off centre or closer in if it must: past them there is nothing to draw.
+export function heldView(plan, frame, camera, bounds) {
   const held = plan?.held;
   if (!held || !camera || frame < held.from) return camera;
-  return { ...camera, x: Math.max(0, held.x - camera.w / 2), y: Math.max(0, held.y - camera.h / 2) };
+  const b = bounds || { x: 0, y: 0, w: Infinity, h: Infinity };
+  const scale = Math.min(1, b.w / camera.w, b.h / camera.h);
+  const w = camera.w * scale;
+  const h = camera.h * scale;
+  const fit = (c, size, lo, span) => Math.min(Math.max(c - size / 2, lo), lo + span - size);
+  return { ...camera, w, h, x: fit(held.x, w, b.x, b.w), y: fit(held.y, h, b.y, b.h) };
 }
 
 // shortPlace is where second t of a short clip falls in its clip: the frame, how far along to the next, and

@@ -1,9 +1,9 @@
 // Reads a game clip (internal/dashboard encodeClip): per frame, the images the game draws, back to front.
 
 export const FRAME_MS = 42;
-const DRAW_BYTES = 14;
+const DRAW_BYTES = 15;
 // CLIP_VERSION tells the browser's cache a clip of the same frames is now recorded differently.
-const CLIP_VERSION = '15';
+const CLIP_VERSION = '17';
 
 export const frameAt = (second) => Math.ceil((Math.max(0, second) * 1000) / FRAME_MS);
 export const secondAt = (frame) => (frame * FRAME_MS) / 1000;
@@ -54,6 +54,7 @@ export function parseClip(buf) {
         modData: v.getUint8(o + 10),
         owner: v.getUint8(o + 11),
         unit: v.getUint16(o + 12, true),
+        seen: v.getUint8(o + 14),
       };
     }
     frames.push(draws);
@@ -73,15 +74,19 @@ const DOT_BYTES = 5;
 export const STAT_BYTES = 16;
 export const FOG_BYTES = 4;
 export const CARGO_BYTES = 8;
+export const WORK_BYTES = 16;
+const NO_WORK = 0xffff;
+const WORK_KINDS = ['', 'resources', 'build', 'train', 'research', 'upgrade'];
+const WORK_NAME_KINDS = ['unit', 'tech', 'upgrade'];
 
 // parseUnitTracks reads what follows the camera cues (internal/dashboard appendUnitTracks): the unit types
 // seen up close, and every few frames the whole map for the minimap, the stats of the units in view and how
-// the fog of war changed. The
+// the fog of war changed, what the units are busy with and what each player has selected. The
 // samples stay views into the clip's bytes: a big game has thousands of units a sample.
 export const SELECTION_CIRCLE = 561;
 
 export function parseUnitTracks(v, at) {
-  const out = { unitTypes: new Map(), tracks: [] };
+  const out = { unitTypes: new Map(), tracks: [], workNames: new Map(), fog: [], selections: [] };
   let o = at;
   const has = (n) => o + n <= v.byteLength;
   if (!has(2)) return out;
@@ -94,14 +99,17 @@ export function parseUnitTracks(v, at) {
     const circle = SELECTION_CIRCLE + v.getUint8(o + 6);
     const circleY = v.getUint8(o + 7);
     const mainImage = v.getUint16(o + 8, true);
-    const noKills = (v.getUint8(o + 10) & 1) !== 0;
+    const flags = v.getUint8(o + 10);
+    const noKills = (flags & 1) !== 0;
+    const noHp = (flags & 2) !== 0;
+    const resource = flags & 4 ? 'minerals' : flags & 8 ? 'gas' : '';
     const healthBar = v.getUint8(o + 11);
     const len = v.getUint8(o + 12);
     o += 13;
     if (!has(len)) return out;
     const name = new TextDecoder().decode(new Uint8Array(v.buffer, v.byteOffset + o, len));
     o += len;
-    out.unitTypes.set(type, { name, hp, shields, circle, circleY, mainImage, noKills, healthBar });
+    out.unitTypes.set(type, { name, hp, shields, circle, circleY, mainImage, noKills, noHp, resource, healthBar });
   }
   if (!has(4)) return out;
   const count = v.getUint32(o, true);
@@ -112,15 +120,18 @@ export function parseUnitTracks(v, at) {
     const stats = v.getUint16(o + 4, true);
     o += 6;
     if (!has(dots * DOT_BYTES + stats * STAT_BYTES)) return out;
-    out.tracks.push({ frame, dots: new Uint8Array(v.buffer, v.byteOffset + o, dots * DOT_BYTES), stats: new DataView(v.buffer, v.byteOffset + o + dots * DOT_BYTES, stats * STAT_BYTES), fog: null, cargo: null });
+    out.tracks.push({ frame, dots: new Uint8Array(v.buffer, v.byteOffset + o, dots * DOT_BYTES), stats: new DataView(v.buffer, v.byteOffset + o + dots * DOT_BYTES, stats * STAT_BYTES), cargo: null, work: null });
     o += dots * DOT_BYTES + stats * STAT_BYTES;
   }
-  for (const track of out.tracks) {
-    if (!has(4)) break;
-    const n = v.getUint32(o, true);
-    o += 4;
-    if (!has(n * FOG_BYTES)) break;
-    track.fog = new Uint8Array(v.buffer, v.byteOffset + o, n * FOG_BYTES);
+  if (!has(4)) return out;
+  const steps = v.getUint32(o, true);
+  o += 4;
+  for (let i = 0; i < steps && has(6); i += 1) {
+    const frame = v.getUint16(o, true);
+    const n = v.getUint32(o + 2, true);
+    o += 6;
+    if (!has(n * FOG_BYTES)) return out;
+    out.fog.push({ frame, fog: new Uint8Array(v.buffer, v.byteOffset + o, n * FOG_BYTES) });
     o += n * FOG_BYTES;
   }
   for (const track of out.tracks) {
@@ -131,7 +142,78 @@ export function parseUnitTracks(v, at) {
     track.cargo = new DataView(v.buffer, v.byteOffset + o, n * CARGO_BYTES);
     o += n * CARGO_BYTES;
   }
+  if (!has(2)) return out;
+  const nameCount = v.getUint16(o, true);
+  o += 2;
+  for (let i = 0; i < nameCount && has(4); i += 1) {
+    const kind = WORK_NAME_KINDS[v.getUint8(o)] || 'unit';
+    const id = v.getUint16(o + 1, true);
+    const len = v.getUint8(o + 3);
+    o += 4;
+    if (!has(len)) return out;
+    out.workNames.set(`${kind}:${id}`, new TextDecoder().decode(new Uint8Array(v.buffer, v.byteOffset + o, len)));
+    o += len;
+  }
+  for (const track of out.tracks) {
+    if (!has(2)) break;
+    const n = v.getUint16(o, true);
+    o += 2;
+    if (!has(n * WORK_BYTES)) break;
+    track.work = new DataView(v.buffer, v.byteOffset + o, n * WORK_BYTES);
+    o += n * WORK_BYTES;
+  }
+  if (out.tracks.some((t) => !t.work) || !has(4)) return out;
+  const changes = v.getUint32(o, true);
+  o += 4;
+  for (let i = 0; i < changes && has(4); i += 1) {
+    const frame = v.getUint16(o, true);
+    const owner = v.getUint8(o + 2);
+    const n = v.getUint8(o + 3);
+    o += 4;
+    if (!has(n * 2)) break;
+    const units = [];
+    for (let k = 0; k < n; k += 1) units.push(v.getUint16(o + k * 2, true));
+    o += n * 2;
+    out.selections.push({ frame, owner, units });
+  }
   return out;
+}
+
+// selectedAt is what the player in slot has selected at frame (counted from the clip's first).
+export function selectedAt(selections, slot, frame) {
+  let units = [];
+  for (const s of selections || []) {
+    if (s.frame > frame) break;
+    if (s.owner === slot) units = s.units;
+  }
+  return units;
+}
+
+// workOf is what a sample saw a unit busy with, or null: { kind, what, level, done, queue }. kind is resources
+// (done is the amount left), build, train (queue holds the unit types after what), research or upgrade (what
+// is a tech or an upgrade; level is the one being reached); done is otherwise how far along, 0 to 1.
+export function workOf(track, unit) {
+  const v = track?.work;
+  if (!v || !unit) return null;
+  for (let o = 0; o < v.byteLength; o += WORK_BYTES) {
+    if (v.getUint16(o, true) !== unit) continue;
+    const kind = WORK_KINDS[v.getUint8(o + 2)] || '';
+    if (!kind) return null;
+    const done = v.getUint16(o + 6, true);
+    const queue = [];
+    for (let q = 0; q < 4; q += 1) {
+      const type = v.getUint16(o + 8 + q * 2, true);
+      if (type !== NO_WORK) queue.push(type);
+    }
+    return { kind, level: v.getUint8(o + 3), what: v.getUint16(o + 4, true), done: kind === 'resources' ? done : done / 1000, queue };
+  }
+  return null;
+}
+
+// workName is the name the clip gives what a unit is busy with: a unit type, a tech or an upgrade by its kind.
+export function workName(names, kind, id) {
+  const space = kind === 'research' ? 'tech' : kind === 'upgrade' ? 'upgrade' : 'unit';
+  return names?.get(`${space}:${id}`) || '';
 }
 
 // trackAt is the last sample at or before frame (counted from the clip's first).
