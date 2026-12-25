@@ -9,6 +9,10 @@ const MARKER_LIFE = Math.round(500 / FRAME_MS);
 import { tollAt, tollIcon } from '../lib/clipOverlay';
 import { DIP_IN, heldView, shortJump, shortPlan } from '../lib/clipShorten';
 import { createFog } from '../lib/hdFog';
+import { calloutsAt } from '../lib/unitCallouts';
+import { openerSpot } from '../lib/openerCard';
+import { calloutLabel, calloutIcon } from '../lib/calloutText';
+import { useT } from '../lib/i18nContext';
 import { loadSound, playSound, soundsBetween } from '../lib/hdSound';
 
 // HdClipPlayer loops the game from window.from to window.to with the game's own HD art, or with loop off plays
@@ -35,10 +39,15 @@ const boxShaped = (place, box) => {
   return { x: place.x, y: place.y + (place.h - h) / 2, w: place.w, h };
 };
 
-export default function HdClipPlayer({ replayId, window: span, view, capture, focus, subject = '', framing = null, titleRoom = 0, terrain, creep = null, follow = true, autoCam = null, zoom = 1, loop = true, paused = false, muted = true, startFrame = 0, streamUntil = 0, mapWidth, mapHeight, style, stage = null, selected = 0, overlay = null, short = null, fade = false, look = null, onReady, onFrame, onCameras, onEnd, onFail }) {
+export default function HdClipPlayer({ replayId, window: span, view, capture, focus, subject = '', framing = null, titleRoom = 0, terrain, creep = null, follow = true, autoCam = null, fogPlayers = null, zoom = 1, loop = true, paused = false, muted = true, startFrame = 0, streamUntil = 0, mapWidth, mapHeight, style, stage = null, selected = 0, overlay = null, short = null, fade = false, look = null, opener = null, onReady, onFrame, onCameras, onEnd, onFail }) {
   const canvasRef = useRef(null);
   const overlayRef = useRef(null);
+  const t = useT();
+  const tRef = useRef(t);
+  tRef.current = t;
   const dipRef = useRef(null);
+  const openerRef = useRef(opener);
+  openerRef.current = opener;
   const shortRef = useRef(short);
   shortRef.current = short;
   const overlaySpecRef = useRef(overlay);
@@ -68,6 +77,8 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
   const viewRef = useRef(view);
   const autoCamRef = useRef(autoCam);
   autoCamRef.current = autoCam;
+  const fogPlayersRef = useRef(fogPlayers);
+  fogPlayersRef.current = fogPlayers;
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
   const titleRoomRef = useRef(titleRoom);
@@ -230,7 +241,7 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
         if (slot == null || !track) return out;
         for (const unit of selectedAt(clip.selections, slot, frame)) {
           const c = circled(track, unit);
-          if (c) out.push(c);
+          if (c) out.push(withBars(c));
         }
         return out;
       };
@@ -257,10 +268,18 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
         if (out.length) loadArt(CURSOR_MARKER);
         return out;
       };
-      const selection = (track) => {
-        const unit = selectedRef.current;
-        const picked = unit ? circled(track, unit) : null;
-        if (!picked) return null;
+      // The unit box shows what the game would: through a player's eyes the first unit they have selected, and
+      // for the Observer the unit it clicked, unless the reader picked one.
+      const autoPick = () => {
+        const cam = autoCamRef.current;
+        if (!cam) return 0;
+        if (cam.pov === OBSERVER) return cam.pickAt ? cam.pickAt(clip.from + frame) : 0;
+        const slot = povSlot();
+        if (slot == null) return 0;
+        const track = trackAt(clip.tracks, frame);
+        return selectedAt(clip.selections, slot, frame).find((unit) => statOf(track, unit)) || 0;
+      };
+      const withBars = (picked) => {
         const { stat, type } = picked;
         const share = (value, most) => (most > 0 ? Math.max(0, Math.min(1, value / most)) : 0);
         const bars = type.healthBar && !type.noHp ? {
@@ -271,6 +290,22 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
         } : null;
         return { ...picked, bars };
       };
+      // What the unit box shows when the reader picked nothing: everything the watched player has selected, or
+      // the unit the Observer clicked.
+      const autoPicks = () => {
+        const slot = povSlot();
+        if (slot == null) {
+          const unit = autoPick();
+          return unit ? [unit] : [];
+        }
+        const track = trackAt(clip.tracks, frame);
+        return selectedAt(clip.selections, slot, frame).filter((unit) => statOf(track, unit));
+      };
+      const selection = (track) => {
+        const unit = selectedRef.current || autoPick();
+        const picked = unit ? circled(track, unit) : null;
+        return picked ? withBars(picked) : null;
+      };
       const publish = () => {
         const s = stageRef.current;
         if (!s) return;
@@ -279,6 +314,8 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
         s.current.clip = clip;
         s.current.frame = frame;
         s.current.camera = shownCamera;
+        s.current.fog = fogShown?.state || null;
+        s.current.autoPicks = selectedRef.current ? [] : autoPicks();
         s.current.pickAt = (clientX, clientY) => {
           const rect = canvas.getBoundingClientRect();
           if (!shownCamera || !rect.width) return 0;
@@ -289,13 +326,19 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
       };
       let fog = null;
       let fogTex = null;
-      // Through a player's eyes the game shows that player's fog of war.
+      let fogShown = null;
+      // The fog of war of the players the reader chose, what any of them sees lit.
       const fogNow = () => {
-        const slot = povSlot();
-        if (slot == null || !clip.fog?.length) return null;
-        if (fog?.slot !== slot) {
-          fog = { state: createFog(Math.ceil(mapWidth / 32), Math.ceil(mapHeight / 32), slot), slot, tex: fogTex || createFogTexture(renderer) };
+        let mask = 0;
+        for (const id of fogPlayersRef.current || []) {
+          const slot = clip.slots?.get(Number(id));
+          if (slot != null) mask |= 1 << slot;
+        }
+        if (!mask || !clip.fog?.length) return null;
+        if (fog?.mask !== mask) {
+          fog = { state: createFog(Math.ceil(mapWidth / 32), Math.ceil(mapHeight / 32), mask), mask, tex: fogTex || createFogTexture(renderer) };
           fogTex = fog.tex;
+          uploadFog(renderer, fog.tex, fog.state);
         }
         if (fog.state.at(clip.fog, frame)) uploadFog(renderer, fog.tex, fog.state);
         return fog;
@@ -323,11 +366,84 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
           tollBadge.count = toll;
         }
       };
+      // Kill milestones and finished tech float over their units as DOM, kept while they last.
+      const callouts = new Map();
+      const layCallouts = () => {
+        const layer = overlayRef.current;
+        if (!layer) return;
+        const now = shownCamera ? calloutsAt(clip, frame) : [];
+        const live = new Set();
+        for (const c of now) {
+          if (fogShown && !(c.seen & fogShown.mask)) continue;
+          const key = `${c.kind}:${c.unit}:${c.frame}`;
+          live.add(key);
+          let el = callouts.get(key);
+          if (!el) {
+            el = document.createElement('span');
+            el.className = `hd-callout hd-callout--${c.kind === 'kills' ? 'kills' : 'tech'}`;
+            const icon = calloutIcon(c);
+            if (icon) {
+              const img = document.createElement('img');
+              img.src = icon;
+              img.alt = '';
+              el.appendChild(img);
+            }
+            el.appendChild(document.createTextNode(calloutLabel(tRef.current, c)));
+            layer.appendChild(el);
+            callouts.set(key, el);
+          }
+          el.style.left = `${((c.x - shownCamera.x) / shownCamera.w) * 100}%`;
+          el.style.top = `${((c.y - shownCamera.y) / shownCamera.h) * 100}%`;
+          el.style.opacity = String(c.age > 0.8 ? (1 - c.age) / 0.2 : 1);
+        }
+        for (const [key, el] of callouts) {
+          if (live.has(key)) continue;
+          el.remove();
+          callouts.delete(key);
+        }
+      };
+      let openerCard = null;
+      const layOpener = () => {
+        const want = openerRef.current;
+        const layer = overlayRef.current;
+        if (openerCard && openerCard.want !== want) {
+          openerCard.el.remove();
+          openerCard = null;
+        }
+        if (!want || !layer || !shownCamera) return;
+        if (!openerCard) {
+          const el = document.createElement('div');
+          el.className = 'hd-opener';
+          el.style.setProperty('--opener-color', want.color || '#fff');
+          const who = document.createElement('div');
+          who.className = 'hd-opener-who';
+          if (want.icon) {
+            const img = document.createElement('img');
+            img.src = want.icon;
+            img.alt = '';
+            who.appendChild(img);
+          }
+          who.appendChild(document.createTextNode(want.name));
+          const bo = document.createElement('div');
+          bo.className = 'hd-opener-bo';
+          bo.textContent = want.bo;
+          el.append(who, bo);
+          layer.appendChild(el);
+          openerCard = { want, el, spot: openerSpot(clip, want.point) };
+        }
+        const { el, spot } = openerCard;
+        el.style.left = `${((spot.x - shownCamera.x) / shownCamera.w) * 100}%`;
+        el.style.top = `${((spot.y - shownCamera.y) / shownCamera.h) * 100}%`;
+        el.style.transform = `translate(${spot.ax * 100}%, ${spot.ay * 100}%)`;
+      };
       draw = () => {
         shownCamera = camera();
         if (shownCamera) fitCanvas(shownCamera.w);
-        drawFrame(renderer, clip, frame, along, shownCamera, art, ground, selections(), fogNow(), markers());
+        fogShown = fogNow();
+        drawFrame(renderer, clip, frame, along, shownCamera, art, ground, selections(), fogShown, markers());
         layBadges();
+        layCallouts();
+        layOpener();
         publish();
       };
       redraw.current = draw;

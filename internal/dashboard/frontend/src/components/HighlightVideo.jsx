@@ -3,7 +3,7 @@ import { api } from '../api';
 import { useT } from '../lib/i18nContext';
 import { formatDuration } from '../lib/formatters';
 import { eventHighlightKey } from '../lib/reel';
-import { clipSource, savedShort } from '../lib/highlights';
+import { clipSource, shortTrim } from '../lib/highlights';
 
 // HighlightVideo lists the player's best plays from their recent games, best first, to tick into the highlight
 // reel and make a video of. A tick is a star: the same play is starred in the Replay Viewer, and stays.
@@ -26,7 +26,7 @@ export default function HighlightVideo({ playerKey, highlights, titleOf, onWatch
     const order = new Map(highlights.list.map((h, i) => [h.id, i]));
     const sources = ticked.map((p) => {
       const h = highlights.byKey.get(eventHighlightKey(p.game.replay_id, p.event));
-      return clipSource({ key: h?.id || eventHighlightKey(p.game.replay_id, p.event), highlightId: h?.id, replayId: p.game.replay_id, event: p.event, game: p.game, title: h?.title || titleOf(p.event), trimIn: h?.trim_in, trimOut: h?.trim_out, short: h ? savedShort(h) : true });
+      return clipSource({ key: h?.id || eventHighlightKey(p.game.replay_id, p.event), highlightId: h?.id, replayId: p.game.replay_id, event: p.event, game: p.game, title: h?.title || titleOf(p.event), ...shortTrim(h) });
     });
     sources.sort((a, b) => (order.get(a.highlightId) ?? 0) - (order.get(b.highlightId) ?? 0));
     onMakeVideo(sources);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LOOK, OBSERVER, DOUBLE_TAP, MIN_DWELL, PLAYER_DWELL, attackLooks, createAutoCam, engagements, fightSeconds, glide, observerShots, povJumps, scrollTrack } from './autoCam.js';
+import { LOOK, OBSERVER, DOUBLE_TAP, MIN_DWELL, PLAYER_DWELL, attackLooks, createAutoCam, marchesIn, scoutsIn, engagements, fightSeconds, glide, observerShots, povJumps, scrollTrack } from './autoCam.js';
 
 const look = (frame, kind, x, y, extra = {}) => ({ frame, owner: 1, kind, group: 0, x, y, sx: -1, sy: -1, ...extra });
 
@@ -90,12 +90,13 @@ test('createAutoCam follows a player across stretches and restarts after a jump'
 });
 
 test('scrollTrack scrolls ahead of a near move and cuts just before a far one', () => {
-  const track = scrollTrack([{ frame: 0, x: 0, y: 0, w: 800 }, { frame: 60, x: 640, y: 0, w: 800 }, { frame: 100, x: 9000, y: 0, w: 800 }], 120, null);
-  assert.equal(track[45].x, 0, 'it waits until scrolling there takes the time left');
-  assert.ok(track[55].x > 0 && track[55].x < 640, 'and is on its way before the command');
-  assert.equal(track[60].x, 640, 'arriving as the command lands');
-  assert.equal(track[93].x, 640);
-  assert.equal(track[95].x, 9000, 'a far move cuts a moment early');
+  const track = scrollTrack([{ frame: 0, x: 0, y: 0, w: 800 }, { frame: 60, x: 300, y: 0, w: 800 }, { frame: 100, x: 1200, y: 0, w: 800 }, { frame: 110, x: 1300, y: 0, w: 800, why: 'double_tap' }], 120, null);
+  assert.equal(track[50].x, 0, 'it waits until scrolling there takes the time left');
+  assert.ok(track[57].x > 0 && track[57].x < 300, 'and is on its way before the command');
+  assert.equal(track[60].x, 300, 'arriving as the command lands');
+  assert.equal(track[93].x, 300);
+  assert.equal(track[95].x, 1200, 'a move of more than half a screen cuts a moment early');
+  assert.equal(track[105].x, 1300, 'and so does a double tap, however near');
 });
 
 test('attackLooks watches a quiet player\'s fight from their side', () => {
@@ -128,4 +129,105 @@ test('povJumps leaves the screen where it is for an order into ground the player
   const explored = (frame, x) => x < 2000;
   const { jumps } = povJumps(looks, 1, null, explored);
   assert.deepEqual(jumps.map((j) => [j.frame, j.why]), [[0, 'select'], [20, 'target']]);
+});
+
+test('the Observer tours the players\' busy buildings when nothing fights, clicking each', () => {
+  const count = 24 * 12;
+  const povs = new Map([[1, still(100, 100, count)], [2, still(3800, 3800, count)]]);
+  const spots = (slot, frame) => ({ x: slot * 1000, y: frame, unit: slot * 10 });
+  const { shots } = observerShots({ count, fights: engagements([]), povs, players: [1, 2], spots });
+  const cuts = shots.filter((x) => !x.follow);
+  assert.ok(cuts.length >= 3, 'a spot every few seconds');
+  assert.deepEqual(cuts.slice(0, 3).map((x) => [x.slot, x.pick]), [[1, 10], [2, 20], [1, 10]]);
+  assert.ok(cuts.every((x, i) => i === 0 || x.frame - cuts[i - 1].frame >= PLAYER_DWELL));
+});
+
+test('marchesIn follows an army sent at the enemy until it gets there, and ignores workers and short moves', () => {
+  const stats = (rows) => {
+    const v = new DataView(new ArrayBuffer(rows.length * 16));
+    rows.forEach(([unit, type, owner], i) => {
+      v.setUint16(i * 16, unit, true);
+      v.setUint16(i * 16 + 2, type, true);
+      v.setUint8(i * 16 + 4, owner);
+    });
+    return v;
+  };
+  const enemyBase = new Uint8Array([100, 14, 4, 3, 2]);
+  const tracks = [{ frame: 0, dots: enemyBase, stats: stats([[1, 43, 1], [2, 43, 1], [3, 41, 1]]) }];
+  const at = (x) => [{ unit: 1, x, y: 500 }, { unit: 2, x: x + 40, y: 500 }, { unit: 3, x: 300, y: 300 }];
+  const frames = Array.from({ length: 200 }, (_, f) => at(500 + f * 15));
+  const clip = {
+    from: 0, frames, tracks,
+    selections: [{ frame: 0, owner: 1, units: [1, 2] }, { frame: 50, owner: 1, units: [3] }],
+    looks: [look(10, LOOK.TARGET, 3264, 500, { owner: 1 }), look(60, LOOK.TARGET, 3264, 500, { owner: 1 })],
+  };
+  const marchAt = marchesIn(clip, [1, 2], 200);
+  assert.equal(marchAt(5), null, 'not before the order');
+  const m = marchAt(20);
+  assert.ok(m && m.slot === 1 && m.pick === 1);
+  assert.ok(m.x > 820 && m.x < 3264, 'framed around the army and some of the way ahead');
+  assert.ok(m.w >= 960);
+  assert.equal(marchAt(185), null, 'the worker sent alone is not a march, and the army has arrived');
+});
+
+test('the Observer glances at a big fight from far out, then watches it from close', () => {
+  const count = 24 * 10;
+  const heat = [];
+  for (let s = 1; s < 9; s += 1) heat.push(heatAt(s, 2000, 2000, 600));
+  const fights = engagements(fightSeconds(heat, [], count));
+  const povs = new Map([[1, still(100, 100, count)]]);
+  const widen = (f) => ({ ...f, x0: f.x0 - 900, x1: f.x1 + 900 });
+  const { shots } = observerShots({ count, fights, povs, players: [1], widen });
+  const fight = shots.filter((x) => x.kind === 'fight');
+  assert.ok(fight[0].w > 1800, 'a glance at the whole thing');
+  assert.equal(fight[1].w, 1150, 'then close');
+  assert.ok(fight[1].frame - fight[0].frame <= 30);
+  assert.ok(fight.slice(1).every((x) => x.w <= 1150));
+});
+
+test('marchesIn puts a loaded Dropship ahead of a bigger army, however it flies, until it unloads', () => {
+  const stats = (rows) => {
+    const v = new DataView(new ArrayBuffer(rows.length * 16));
+    rows.forEach(([unit, type, owner], i) => {
+      v.setUint16(i * 16, unit, true);
+      v.setUint16(i * 16 + 2, type, true);
+      v.setUint8(i * 16 + 4, owner);
+    });
+    return v;
+  };
+  const cargo = (ship, n) => {
+    const v = new DataView(new ArrayBuffer(n * 8));
+    for (let i = 0; i < n; i += 1) v.setUint16(i * 8, ship, true);
+    return v;
+  };
+  const units = stats([[1, 11, 0], [2, 32, 1], [3, 32, 1], [4, 32, 1], [9, 106, 1]]);
+  const base = new Uint8Array([108, 92, 4, 3, 0]);
+  const tracks = [{ frame: 0, dots: base, stats: units, cargo: cargo(1, 4) }, { frame: 150, dots: base, stats: units, cargo: cargo(1, 0) }];
+  const frames = Array.from({ length: 300 }, (_, f) => [{ unit: 1, x: 3000 - f * 5, y: 3000 }, { unit: 2, x: 500, y: 500 + f }, { unit: 3, x: 540, y: 500 + f }, { unit: 4, x: 580, y: 500 + f }, { unit: 9, x: 3500, y: 300 }]);
+  const clip = {
+    from: 0, frames, tracks,
+    selections: [{ frame: 0, owner: 0, units: [1] }, { frame: 5, owner: 1, units: [2, 3, 4] }],
+    looks: [look(2, LOOK.TARGET, 4000, 4000, { owner: 0 }), look(8, LOOK.TARGET, 3500, 3000, { owner: 1 })],
+  };
+  const marchAt = marchesIn(clip, [0, 1], 300);
+  assert.equal(marchAt(20)?.drop, true, 'the drop, though it flies to a corner far from the enemy');
+  assert.equal(marchAt(160)?.drop, true, 'still on it just after the unload');
+  assert.equal(marchAt(260)?.drop, false, 'then back to the army');
+});
+
+test('scoutsIn follows a worker that left home as it nears the enemy, early in the game only', () => {
+  const v = new DataView(new ArrayBuffer(3 * 16));
+  [[1, 106, 0], [2, 7, 0], [3, 7, 0]].forEach(([unit, type, owner], i) => {
+    v.setUint16(i * 16, unit, true);
+    v.setUint16(i * 16 + 2, type, true);
+    v.setUint8(i * 16 + 4, owner);
+  });
+  const enemyHall = new Uint8Array([100, 100, 4, 3, 1]);
+  const frames = Array.from({ length: 100 }, (_, f) => [{ unit: 1, x: 300, y: 300 }, { unit: 2, x: 340, y: 300 }, { unit: 3, x: 1500 + f * 15, y: 3200 }]);
+  const clip = { from: 0, frames, tracks: [{ frame: 0, dots: enemyHall, stats: v }] };
+  const scoutAt = scoutsIn(clip, [0, 1]);
+  assert.equal(scoutAt(0), null, 'still far from the enemy');
+  const s = scoutAt(99);
+  assert.ok(s && s.pick === 3 && s.slot === 0, 'the worker away from home, not the one mining');
+  assert.equal(scoutsIn({ ...clip, from: 24 * 400 }, [0, 1])(99), null, 'not late in the game');
 });

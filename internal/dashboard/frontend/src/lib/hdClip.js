@@ -210,6 +210,20 @@ export function workOf(track, unit) {
   return null;
 }
 
+// worksIn lists what each unit in a sample is busy with: { unit, kind, done } (done 0 to 1, or the amount left
+// to gather for resources).
+export function worksIn(track) {
+  const v = track?.work;
+  const out = [];
+  for (let o = 0; v && o + WORK_BYTES <= v.byteLength; o += WORK_BYTES) {
+    const kind = WORK_KINDS[v.getUint8(o + 2)] || '';
+    if (!kind) continue;
+    const done = v.getUint16(o + 6, true);
+    out.push({ unit: v.getUint16(o, true), kind, done: kind === 'resources' ? done : done / 1000 });
+  }
+  return out;
+}
+
 // workName is the name the clip gives what a unit is busy with: a unit type, a tech or an upgrade by its kind.
 export function workName(names, kind, id) {
   const space = kind === 'research' ? 'tech' : kind === 'upgrade' ? 'upgrade' : 'unit';

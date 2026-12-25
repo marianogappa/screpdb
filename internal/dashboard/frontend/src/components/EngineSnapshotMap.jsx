@@ -321,7 +321,7 @@ export function eventRegion(event, width, height, hdClips) {
 // bar with a wrench while it is being built), every unit at its real size and place. It opens zoomed to the event.
 // eventSeconds are the snapshot seconds of every event of this game: the first exact request computes
 // them all in one engine pass, so moving between events afterwards is instant.
-export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUrl, mapWidth, mapHeight, colorByPlayerId, nameByPlayerId, teamColorByPlayerId, leaveMarker, mapAlt, title, centerTitle, progress, overlay, maxHeight = '100vh', screen = false, onClipSecond, onClipCameras, freeSecond = null, freeFocus = null, onFree, durationSeconds = 0, frameClassName = '', fallbackSnapshot = null, onSnapshot, hdClips = false, loop = true, paused = false, muted = true, onClipEnd, nextEvent = null, autoCam = null, autoZoom = 1, onAutoZoom, stage = null, selectedUnit = 0, onSelectUnit, shortClip = false }) {
+export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUrl, mapWidth, mapHeight, colorByPlayerId, nameByPlayerId, teamColorByPlayerId, leaveMarker, mapAlt, title, centerTitle, progress, overlay, maxHeight = '100vh', screen = false, onClipSecond, onClipCameras, freeSecond = null, freeFocus = null, onFree, durationSeconds = 0, frameClassName = '', fallbackSnapshot = null, onSnapshot, hdClips = false, loop = true, paused = false, muted = true, onClipEnd, nextEvent = null, autoCam = null, fogPlayers = null, autoZoom = 1, onAutoZoom, stage = null, selectedUnit = 0, onSelectUnit, shortClip = false, opener = null }) {
   const t = useT();
   const [hover, setHover] = useState(null);
   const rootRef = useRef(null);
@@ -960,9 +960,9 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
           </>
         )}
       >
-        {going ? <HdClipPlayer key={going.key} {...going.props} view={view} look={going.look} paused={paused} muted={muted} stage={stage} selected={selectedUnit} onFrame={going.onFrame} /> : null}
-        {player ? <HdClipPlayer key={spanKey} {...player} view={view} paused={paused} muted={muted} stage={stage} selected={selectedUnit} startFrame={startFrame.current} fade={fadeIn.current && Boolean(going)} {...clipCallbacks} /> : null}
-        {leaveMarker && leavePoint ? (
+        {going ? <HdClipPlayer key={going.key} {...going.props} view={view} look={going.look} paused={paused} muted={muted} stage={stage} selected={selectedUnit} fogPlayers={fogPlayers} onFrame={going.onFrame} /> : null}
+        {player ? <HdClipPlayer key={spanKey} {...player} view={view} paused={paused} muted={muted} stage={stage} selected={selectedUnit} fogPlayers={fogPlayers} opener={opener} startFrame={startFrame.current} fade={fadeIn.current && Boolean(going)} {...clipCallbacks} /> : null}
+        {leaveMarker && leavePoint && !free ? (
           <div className="workflow-event-map-leave-marker" style={{ left: `${(leavePoint.x / width) * 100}%`, top: `${(leavePoint.y / height) * 100}%` }}>
             <div
               className="engine-leave-marker"

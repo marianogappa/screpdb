@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { FOG_EXPLORED, FOG_HIDDEN, FOG_SEEN } from '../lib/hdFog';
 import { useT } from '../lib/i18nContext';
 import { cargoOf, forEachDot, statOf, trackAt, workName, workOf } from '../lib/hdClip';
 import { unitName } from '../lib/boStory';
@@ -8,6 +9,8 @@ import { getResourceIcon, getUnitIcon, getUpgradeIcon } from '../lib/gameAssets'
 const NEUTRAL = 11;
 const RESOURCE_CSS = '#4fd8f0';
 const MINIMAP_FPS = 12;
+// How dark the minimap is under each fog shade, as alpha: lit, explored, never seen.
+const MINIMAP_SHADE = { [FOG_SEEN]: 0, [FOG_EXPLORED]: 130, [FOG_HIDDEN]: 235 };
 const PANEL_MS = 150;
 const MINIMAP_MOST_VW = 14;
 const MINIMAP_MOST_VH = 30;
@@ -15,7 +18,7 @@ const MINIMAP_MOST_VH = 30;
 const cssOf = (rgb) => (rgb ? `rgb(${Math.round(rgb[0] * 255)}, ${Math.round(rgb[1] * 255)}, ${Math.round(rgb[2] * 255)})` : '#e2e8f0');
 
 // ViewerMinimap is the game's minimap beside the Replay Viewer: the map, every unit as the game last sampled it
-// and the camera's box. A click or a drag on it moves the camera there. Its size sets the height of the column
+// and the camera's box, under the fog of war the viewer shows (stage.fog), which hides what it hides. A click or a drag on it moves the camera there. Its size sets the height of the column
 // beside it, so the unit box's top meets its top and the controls' foot its foot.
 export function ViewerMinimap({ stage, mapUrl, mapWidth, mapHeight, onLook }) {
   const t = useT();
@@ -31,6 +34,7 @@ export function ViewerMinimap({ stage, mapUrl, mapWidth, mapHeight, onLook }) {
     let drawn = null;
     let image = null;
     let size = '';
+    let shadeCanvas = null;
     const img = new Image();
     img.onload = () => { image = img; drawn = null; };
     if (mapUrl) img.src = mapUrl;
@@ -44,7 +48,8 @@ export function ViewerMinimap({ stage, mapUrl, mapWidth, mapHeight, onLook }) {
       const s = stage?.current || {};
       const track = s.clip ? trackAt(s.clip.tracks, s.frame) : null;
       const cam = s.camera;
-      const key = [w, h, track, cam?.x, cam?.y, cam?.w, image].map(String).join(',');
+      const fog = s.fog;
+      const key = [w, h, track, cam?.x, cam?.y, cam?.w, image, fog ? s.frame : ''].map(String).join(',');
       if (key === drawn && `${w}x${h}` === size) return;
       drawn = key;
       if (`${w}x${h}` !== size) {
@@ -55,11 +60,28 @@ export function ViewerMinimap({ stage, mapUrl, mapWidth, mapHeight, onLook }) {
       g.fillStyle = '#05070b';
       g.fillRect(0, 0, w, h);
       if (image) g.drawImage(image, 0, 0, w, h);
+      if (fog) {
+        if (!shadeCanvas || shadeCanvas.width !== fog.tilesW || shadeCanvas.height !== fog.tilesH) {
+          shadeCanvas = document.createElement('canvas');
+          shadeCanvas.width = fog.tilesW;
+          shadeCanvas.height = fog.tilesH;
+        }
+        const sg = shadeCanvas.getContext('2d');
+        const pixels = sg.createImageData(fog.tilesW, fog.tilesH);
+        for (let i = 0; i < fog.shade.length; i += 1) pixels.data[i * 4 + 3] = MINIMAP_SHADE[fog.shade[i]] ?? 0;
+        sg.putImageData(pixels, 0, 0);
+        g.imageSmoothingEnabled = false;
+        g.drawImage(shadeCanvas, 0, 0, w, h);
+        g.imageSmoothingEnabled = true;
+      }
       const sx = w / mapWidth;
       const sy = h / mapHeight;
       if (track) {
         const least = Math.max(2, Math.round(1.5 * dpr));
         forEachDot(track, (tx, ty, tw, th, owner) => {
+          const cx = (tx + tw / 2) * 32;
+          const cy = (ty + th / 2) * 32;
+          if (fog && (owner === NEUTRAL ? !fog.explored(cx, cy) : !fog.sees(cx, cy))) return;
           g.fillStyle = owner === NEUTRAL ? RESOURCE_CSS : cssOf(s.clip.colors[owner]);
           g.fillRect(Math.round(tx * 32 * sx), Math.round(ty * 32 * sy), Math.max(least, Math.round(tw * 32 * sx)), Math.max(least, Math.round(th * 32 * sy)));
         });
@@ -174,8 +196,10 @@ function CargoSlot({ unit, color }) {
   );
 }
 
-// ViewerUnit is what the game shows of the unit picked on the map: its name and owner, hit points, shields,
-// energy and kills, and what it carries, kept up as the game plays. Its box keeps its size with nothing in it, before a unit is
+// ViewerUnit is what the game shows of the unit picked on the map (or, with none, stage.autoPicks: what the
+// watched player has selected, or the unit the Observer clicked). One unit shows its name and owner, hit points, shields,
+// energy and kills, and what it carries; several, as the game does, each one's icon and bars. All kept up as the game
+// plays. Its box keeps its size with nothing in it, before a unit is
 // picked and once the unit dies or leaves the view, so nothing around it moves.
 export function ViewerUnit({ stage, selected, players, onGone }) {
   const onGoneRef = useRef(onGone);
@@ -184,19 +208,39 @@ export function ViewerUnit({ stage, selected, players, onGone }) {
   const [shown, setShown] = useState(null);
   useEffect(() => {
     setShown(null);
-    if (!selected) return undefined;
     let lastKey = '';
     const read = () => {
       const s = stage?.current || {};
+      const units = selected ? [selected] : s.autoPicks || [];
+      const unit = units.length === 1 ? units[0] : 0;
       const track = s.clip ? trackAt(s.clip.tracks, s.frame) : null;
-      const stat = statOf(track, selected);
+      if (units.length > 1) {
+        const group = units.map((u) => statOf(track, u)).filter(Boolean).map((st) => {
+          const kind = s.clip.unitTypes.get(st.type);
+          return { unit: st.unit, owner: st.owner, typeName: kind?.name || '', hp: st.hp, shields: st.shields, mostHp: kind?.hp || 0, mostShields: kind?.shields || 0 };
+        });
+        const owner = group.length ? [...(s.clip.slots || new Map())].find(([, slot]) => slot === group[0].owner)?.[0] : null;
+        const next = { group, owner, color: group.length ? cssOf(s.clip.colors[group[0].owner]) : '' };
+        const key = JSON.stringify(next);
+        if (key !== lastKey) {
+          lastKey = key;
+          setShown(next);
+        }
+        return;
+      }
+      if (!unit) {
+        if (lastKey !== 'none') setShown(null);
+        lastKey = 'none';
+        return;
+      }
+      const stat = statOf(track, unit);
       const type = stat ? s.clip.unitTypes.get(stat.type) : null;
       const owner = stat ? [...(s.clip.slots || new Map())].find(([, slot]) => slot === stat.owner)?.[0] : null;
-      const cargo = stat ? cargoOf(track, selected).map((c) => {
+      const cargo = stat ? cargoOf(track, unit).map((c) => {
         const kind = s.clip.unitTypes.get(c.type);
         return { ...c, typeName: kind?.name || '', mostHp: kind?.hp || 0, mostShields: kind?.shields || 0 };
       }) : [];
-      const work = stat ? workOf(track, selected) : null;
+      const work = stat ? workOf(track, unit) : null;
       const named = work ? {
         ...work,
         name: workName(s.clip.workNames, work.kind, work.what),
@@ -218,7 +262,7 @@ export function ViewerUnit({ stage, selected, players, onGone }) {
       if (key === lastKey) return;
       lastKey = key;
       setShown(next);
-      if (!next) onGoneRef.current?.();
+      if (!next && selected) onGoneRef.current?.();
     };
     read();
     const id = setInterval(read, PANEL_MS);
@@ -227,6 +271,15 @@ export function ViewerUnit({ stage, selected, players, onGone }) {
 
   if (!shown) return <div className="viewer-unit viewer-unit--empty" aria-hidden="true" />;
   const player = players.find((p) => p.id === shown.owner);
+  if (shown.group) {
+    return (
+      <div className="viewer-unit">
+        <div className="viewer-unit-group">
+          {shown.group.map((u) => <CargoSlot key={u.unit} unit={u} color={player?.css || shown.color} />)}
+        </div>
+      </div>
+    );
+  }
   const icon = shown.typeName ? getUnitIcon(shown.typeName, { color: player?.css || shown.color }) : null;
   return (
     <div className="viewer-unit">

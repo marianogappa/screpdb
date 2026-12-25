@@ -1,4 +1,4 @@
-import { MODE, drawMode, frameLinks } from './hdClip.js';
+import { MODE, STAT_BYTES, drawMode, frameLinks, trackAt } from './hdClip.js';
 
 const VERTEX = `#version 300 es
 in vec2 a_pos;
@@ -190,7 +190,7 @@ export function uploadFog(r, tex, fog) {
 // health bars (bars, when given) over everything.
 // markers are the game's click markers, { x, y, age } with age from 0 (just clicked) to 1 (gone), drawn
 // over the fog as the game draws them over everything.
-// fog, when given, is one player's fog of war ({ state, slot, tex } from createFog and createFogTexture):
+// fog, when given, is the fog of war of the players in its mask ({ state, mask, tex } from createFog and createFogTexture):
 // the images the game does not show that player (out of sight, or cloaked and undetected) are left out, and
 // the fog darkens the map over all.
 export function drawFrame(r, clip, frameIndex, along, view, art, terrain, selections = [], fog = null, markers = []) {
@@ -243,7 +243,7 @@ export function drawFrame(r, clip, frameIndex, along, view, art, terrain, select
       if (ring.sel.bars) bars.push(...healthBars(ring.sel.bars, cx, top + c.h / 4));
     }
     const d = draws[i];
-    if (fog && d.owner < 8 && !(d.seen & (1 << fog.slot))) continue;
+    if (fog && d.owner < 8 && !(d.seen & fog.mask)) continue;
     const mode = drawMode(d.modifier);
     const a = art.get(d.image);
     const f = a?.anim.frames[d.frame];
@@ -290,8 +290,9 @@ export function drawFrame(r, clip, frameIndex, along, view, art, terrain, select
 // Shadows and the interface are left out.
 export function unitBoxes(clip, frameIndex, art) {
   const boxes = new Map();
+  const spells = spellsIn(trackAt(clip?.tracks, frameIndex));
   for (const d of clip?.frames[frameIndex] || []) {
-    if (!d.unit) continue;
+    if (!d.unit || spells.has(d.unit)) continue;
     const mode = drawMode(d.modifier);
     const a = art.get(d.image);
     const f = a?.anim.frames[d.frame];
@@ -310,6 +311,18 @@ export function unitBoxes(clip, frameIndex, art) {
     }
   }
   return boxes;
+}
+
+// The game cannot select these: spells and missiles that are units only to the engine.
+const SPELL_TYPES = new Set([14, 33, 73, 85, 101, 105, 202]);
+
+function spellsIn(track) {
+  const out = new Set();
+  const v = track?.stats;
+  for (let o = 0; v && o + STAT_BYTES <= v.byteLength; o += STAT_BYTES) {
+    if (SPELL_TYPES.has(v.getUint16(o + 2, true))) out.add(v.getUint16(o, true));
+  }
+  return out;
 }
 
 // pickUnit is the unit a click at map point (x, y) means: of the units whose images cover it, the one whose

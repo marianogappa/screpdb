@@ -5,6 +5,10 @@ import { api } from '../api';
 import { fetchAnim, uploadAnim } from './hdArt';
 import { createRenderer, drawFrame, loadTerrain } from './hdRender';
 import { overlaySpec, tollAt, tollIcon } from './clipOverlay';
+import { calloutsAt, calloutsIn } from './unitCallouts';
+import { calloutIcon } from './calloutText';
+import { openerSpot } from './openerCard';
+import { getResourceIcon, getUnitIcon } from './gameAssets';
 import { heldView, shortPlace, shortPlan, shortSecond } from './clipShorten';
 import { FRAME_MS, cameraTrack, captureView, clipSubject, clipWindow, fetchClip, fightFocus, framedActions, lerpView, clipFraming } from './hdClip';
 import { MUSIC_DUCKED, MUSIC_LEVEL, SFX_LEVEL, loadSound, soundMix } from './hdSound';
@@ -83,11 +87,60 @@ export function loadClipData(src) {
         plan: shortPlan(event, clip),
         capture,
         tollImage: await loadTollImage(overlaySpec(event)),
+        calloutImages: await loadCalloutImages(clip),
+        stock: await loadStock(replayId, clip),
+        stockImages: await loadStockImages(src.players),
+        opener: src.opener ? { ...src.opener, spot: openerSpot(clip, src.opener.point), image: await loadImage(src.opener.icon) } : null,
       };
     })());
     clipData.get(key).catch(() => clipData.delete(key));
   }
   return clipData.get(key);
+}
+
+const loadImage = (url) => new Promise((resolve) => {
+  if (!url) return resolve(null);
+  const img = new Image();
+  img.onload = () => resolve(img);
+  img.onerror = () => resolve(null);
+  img.src = url;
+});
+
+const SUPPLY_UNIT = { terran: 'Supply Depot', protoss: 'Pylon', zerg: 'Overlord' };
+const stockIcons = (race) => ({ minerals: getResourceIcon('minerals', race), gas: getResourceIcon('gas', race), supply: getUnitIcon(SUPPLY_UNIT[race] || 'Supply Depot') });
+
+// loadStock is each player's minerals, gas and supply for every second of a clip, as the details beside the
+// Replay Viewer show them, keyed by second and then player. A clip without them still plays, with names only.
+async function loadStock(replayId, clip) {
+  const from = Math.floor((clip.from * FRAME_MS) / 1000);
+  const to = Math.ceil(((clip.from + clip.frames.length) * FRAME_MS) / 1000);
+  try {
+    const r = await fetch(`/api/custom/games/${encodeURIComponent(replayId)}/moment?from=${from}&to=${to}`);
+    if (!r.ok) return null;
+    const data = await r.json();
+    return new Map((data.seconds || []).map((s) => [s.second, new Map((s.players || []).map((p) => [p.player_id, p]))]));
+  } catch {
+    return null;
+  }
+}
+
+async function loadStockImages(players) {
+  const urls = [...new Set((players || []).flatMap((p) => Object.values(stockIcons(p.race))).filter(Boolean))];
+  const images = await Promise.all(urls.map(loadImage));
+  return new Map(urls.map((url, i) => [url, images[i]]).filter(([, img]) => img));
+}
+
+// loadCalloutImages fetches the icons of a clip's callouts before it is drawn, as a video frame cannot wait.
+async function loadCalloutImages(clip) {
+  const urls = [...new Set(calloutsIn(clip).map(calloutIcon).filter(Boolean))];
+  const images = new Map();
+  await Promise.all(urls.map((url) => new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => { images.set(url, img); resolve(); };
+    img.onerror = () => resolve();
+    img.src = url;
+  })));
+  return images;
 }
 
 const SNAPSHOT_TRIES = 3;
@@ -214,14 +267,16 @@ function drawTitle(stage, text, alpha) {
   const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 2 * padX + edge;
   const lineH = size * 1.3;
   const h = lines.length * lineH + 2 * padY - (lineH - size);
+  // A tall video keeps its top for the players, so its title sits low, clear of the total and the watermark.
+  const top = stage.height > width ? stage.height - 140 * u - h : margin;
   ctx.fillStyle = 'rgba(5, 7, 10, 0.74)';
-  roundRect(ctx, margin, margin, w, h, [0, 12 * u, 12 * u, 0]);
+  roundRect(ctx, margin, top, w, h, [0, 12 * u, 12 * u, 0]);
   ctx.fill();
   ctx.fillStyle = '#38d13c';
-  ctx.fillRect(margin, margin, edge, h);
+  ctx.fillRect(margin, top, edge, h);
   ctx.fillStyle = '#ffffff';
   ctx.textBaseline = 'top';
-  lines.forEach((l, i) => ctx.fillText(l, margin + edge + padX, margin + padY + i * lineH));
+  lines.forEach((l, i) => ctx.fillText(l, margin + edge + padX, top + padY + i * lineH));
   ctx.restore();
 }
 
@@ -315,6 +370,175 @@ function drawSkull(ctx, cx, cy, s) {
   ctx.fill();
 }
 
+const rgbCss = (rgb, alpha = 1) => (rgb ? `rgba(${Math.round(rgb[0] * 255)}, ${Math.round(rgb[1] * 255)}, ${Math.round(rgb[2] * 255)}, ${alpha})` : `rgba(226, 232, 240, ${alpha})`);
+
+// drawScoreboard is the observer panel in the top right corner of StarCraft broadcasts: each player's name in
+// their colour with their minerals, gas and supply, in both shapes.
+function drawScoreboard(stage, item, frame, alpha, x) {
+  const players = item.players || [];
+  const { clip, stock, stockImages } = item.data;
+  if (!players.length || alpha <= 0) return;
+  const { ctx, width } = stage;
+  const u = unitOf(stage);
+  const second = Math.floor(((clip.from + frame) * FRAME_MS) / 1000);
+  const at = stock?.get(second) || stock?.get(second - 1);
+  const rows = players.filter((p) => clip.slots?.has(Number(p.id))).map((p) => ({
+    name: p.name,
+    color: rgbCss(clip.colors[clip.slots.get(Number(p.id))]),
+    icons: stockIcons(p.race),
+    stock: at?.get(p.id) || at?.get(Number(p.id)) || null,
+  }));
+  if (!rows.length) return;
+  const size = Math.round(21 * u);
+  const lineH = size * 1.32;
+  const padX = size * 0.6;
+  const padY = size * 0.32;
+  const icon = size * 0.95;
+  const iconGap = size * 0.3;
+  const colGap = size * 0.9;
+  const frameW = Math.max(1.5, 2 * u);
+  const margin = 24 * u;
+  const font = (weight, px) => { ctx.font = `${weight} ${px}px system-ui, -apple-system, "Segoe UI", sans-serif`; };
+  const numbers = (r) => (r.stock ? [
+    ['minerals', String(r.stock.minerals ?? 0)],
+    ['gas', String(r.stock.gas ?? 0)],
+    ['supply', `${Math.floor((r.stock.supply_used ?? 0) / 2)} / ${Math.floor((r.stock.supply_max ?? 0) / 2)}`],
+  ] : []);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.textBaseline = 'middle';
+  font(700, size);
+  const nameW = Math.min(width * 0.3, Math.max(...rows.map((r) => ctx.measureText(r.name).width)));
+  font(600, size);
+  // Each column is as wide as its widest number, so the rows line up as in the game's observer panel.
+  const cols = [0, 1, 2].map((c) => Math.max(0, ...rows.map((r) => {
+    const n = numbers(r)[c];
+    return n ? icon + iconGap + ctx.measureText(n[1]).width : 0;
+  })));
+  const statsW = cols.reduce((a, b) => a + (b ? b + colGap : 0), 0);
+  const w = nameW + statsW + 2 * padX;
+  const h = rows.length * lineH + 2 * padY;
+  const bx = x + width - margin - w;
+  const by = margin;
+  // The observer panel of StarCraft: Remastered broadcasts, a navy plate in a thin dark red frame.
+  ctx.fillStyle = 'rgba(8, 11, 26, 0.86)';
+  ctx.fillRect(bx, by, w, h);
+  ctx.lineWidth = frameW;
+  ctx.strokeStyle = '#5b1d1d';
+  ctx.strokeRect(bx + frameW / 2, by + frameW / 2, w - frameW, h - frameW);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+  ctx.lineWidth = Math.max(1, u);
+  ctx.strokeRect(bx + frameW * 1.5, by + frameW * 1.5, w - frameW * 3, h - frameW * 3);
+  rows.forEach((r, i) => {
+    const cy = by + padY + lineH * (i + 0.5);
+    font(700, size);
+    ctx.lineWidth = size * 0.16;
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.8)';
+    ctx.strokeText(r.name, bx + padX, cy, nameW);
+    ctx.fillStyle = r.color;
+    ctx.fillText(r.name, bx + padX, cy, nameW);
+    font(600, size);
+    ctx.fillStyle = '#e2e8f0';
+    let cx = bx + padX + nameW + colGap;
+    numbers(r).forEach(([kind, text], c) => {
+      const image = stockImages?.get(r.icons[kind]);
+      if (image) ctx.drawImage(image, cx, cy - icon / 2, icon, icon);
+      ctx.fillText(text, cx + icon + iconGap, cy + u);
+      cx += cols[c] + colGap;
+    });
+  });
+  ctx.restore();
+}
+
+// drawCallouts floats kill milestones and finished tech over their units, as the Replay Viewer does.
+// drawOpener draws a player's build order large beside their base, as the viewer does, rising in at the start.
+function drawOpener(stage, item, frame, camera, alpha, x) {
+  const card = item.data.opener;
+  if (!card || alpha <= 0 || !camera) return;
+  const { ctx, width, height } = stage;
+  const u = unitOf(stage);
+  const rise = Math.min(1, frame / 18);
+  const nameSize = Math.round(26 * u);
+  const boSize = Math.round(52 * u);
+  const pad = 26 * u;
+  const icon = card.image ? nameSize * 1.3 : 0;
+  ctx.save();
+  ctx.font = `700 ${nameSize}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+  const nameW = ctx.measureText(card.name).width + (icon ? icon + nameSize * 0.4 : 0);
+  ctx.font = `800 ${boSize}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+  const boW = ctx.measureText(card.bo).width;
+  const w = Math.max(nameW, boW) + pad * 2;
+  const h = pad * 2 + nameSize * 1.3 + boSize * 1.15;
+  const px = x + ((card.spot.x - camera.x) / camera.w) * width + card.spot.ax * w;
+  const py = ((card.spot.y - camera.y) / camera.h) * height + card.spot.ay * h + (1 - rise) * 16 * u;
+  const bx = Math.min(x + width - w - 12 * u, Math.max(x + 12 * u, px));
+  const by = Math.min(height - h - 12 * u, Math.max(12 * u, py));
+  ctx.globalAlpha = alpha * rise;
+  ctx.fillStyle = 'rgba(8, 11, 18, 0.78)';
+  roundRect(ctx, bx, by, w, h, 14 * u);
+  ctx.fill();
+  ctx.fillStyle = card.color || '#fff';
+  roundRect(ctx, bx, by, 6 * u, h, 3 * u);
+  ctx.fill();
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  const nameY = by + pad + nameSize * 0.6;
+  if (card.image) ctx.drawImage(card.image, bx + pad, nameY - icon / 2, icon, icon);
+  ctx.font = `700 ${nameSize}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+  ctx.fillStyle = card.color || '#fff';
+  ctx.fillText(card.name, bx + pad + (icon ? icon + nameSize * 0.4 : 0), nameY);
+  ctx.font = `800 ${boSize}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillText(card.bo, bx + pad, by + pad + nameSize * 1.3 + boSize * 0.6);
+  ctx.restore();
+}
+
+function drawCallouts(stage, item, frame, camera, alpha, x, label) {
+  if (!label || alpha <= 0 || !camera) return;
+  const { ctx, width, height } = stage;
+  const u = unitOf(stage);
+  for (const c of calloutsAt(item.data.clip, frame)) {
+    const px = x + ((c.x - camera.x) / camera.w) * width;
+    const py = ((c.y - camera.y) / camera.h) * height;
+    if (px < 0 || px > x + width || py < 0 || py > height) continue;
+    const fade = c.age > 0.8 ? (1 - c.age) / 0.2 : Math.min(1, c.age * 12);
+    const text = label(c);
+    ctx.save();
+    ctx.globalAlpha = alpha * fade;
+    ctx.textBaseline = 'middle';
+    if (c.kind === 'kills') {
+      const size = Math.round(30 * u);
+      ctx.font = `800 ${size}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.lineWidth = size * 0.18;
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.85)';
+      ctx.strokeText(text, px, py - 52 * u);
+      ctx.fillStyle = '#fde047';
+      ctx.fillText(text, px, py - 52 * u);
+    } else {
+      const size = Math.round(24 * u);
+      ctx.font = `700 ${size}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+      const image = item.data.calloutImages?.get(calloutIcon(c));
+      const icon = image ? size * 1.5 : 0;
+      const pad = size * 0.45;
+      const w = ctx.measureText(text).width + icon + pad * (image ? 2.6 : 2);
+      const h = size * 1.9;
+      const bx = px - w / 2;
+      const by = py - 68 * u - h;
+      ctx.fillStyle = 'rgba(8, 12, 20, 0.84)';
+      roundRect(ctx, bx, by, w, h, h / 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(147, 197, 253, 0.55)';
+      ctx.lineWidth = Math.max(1, 2 * u);
+      ctx.stroke();
+      if (image) ctx.drawImage(image, bx + pad * 0.6, by + (h - icon) / 2, icon, icon);
+      ctx.fillStyle = '#e0f2fe';
+      ctx.fillText(text, bx + pad * (image ? 1.6 : 1) + icon, by + h / 2);
+    }
+    ctx.restore();
+  }
+}
+
 // drawReel draws second t of the video: each clip on screen as the transition has it, its title, then the
 // watermark.
 export function drawReel(stage, items, line, t, opts) {
@@ -339,7 +563,12 @@ export function drawReel(stage, items, line, t, opts) {
     }
     ctx.drawImage(glCanvas, x, 0);
     ctx.restore();
-    if (opts.overlays) drawBadges(stage, item, frame, layer.alpha * (1 - layer.black), x);
+    drawOpener(stage, item, frame, camera, layer.alpha * (1 - layer.black), x);
+    if (opts.overlays) {
+      drawBadges(stage, item, frame, layer.alpha * (1 - layer.black), x);
+      drawScoreboard(stage, item, frame, layer.alpha * (1 - layer.black), x);
+      drawCallouts(stage, item, frame, camera, layer.alpha * (1 - layer.black), x, opts.calloutLabel);
+    }
     if (black > 0) {
       ctx.fillStyle = `rgba(0, 0, 0, ${Math.min(1, black * layer.alpha)})`;
       ctx.fillRect(x, 0, width, height);

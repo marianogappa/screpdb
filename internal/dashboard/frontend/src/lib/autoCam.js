@@ -3,7 +3,7 @@
 // Observer's, which decides at every moment what is most worth watching, like a broadcast's camera operator.
 // Both read the cues each clip carries (parseCameraCues) and keep their state from one stretch to the next.
 
-import { FRAME_MS, forEachDot, trackAt } from './hdClip.js';
+import { FRAME_MS, cargoOf, forEachDot, selectedAt, statOf, trackAt, worksIn } from './hdClip.js';
 import { createFog } from './hdFog.js';
 
 export const LOOK = { SELECT: 1, TARGET: 2, BUILD: 3, RECALL: 4, ORDER: 5 };
@@ -14,6 +14,8 @@ const sec = (s) => Math.round(s * FPS);
 
 // What a player sees of the map in game: SC:R's 4:3 screen above the console.
 export const PLAYER_SCREEN = { w: 640, h: 400 };
+// What the game draws, console included: the first person view shows this much, as the viewer has no console.
+const GAME_SCREEN = { w: 640, h: 480 };
 // The Auto-cam shows a little more than that, so the reader sees what the player is about to.
 export const POV_W = 800;
 // Recalling the same hotkey twice this quickly centres the player's screen on the group.
@@ -66,10 +68,11 @@ export function povJumps(looks, owner, start = null, explored = null) {
 }
 
 // Replays hold no camera moves: the screen is wherever the player's commands land, and between them it is
-// guessed. A command near the screen was scrolled to, at a player's scrolling speed, arriving as the command
-// lands; one farther than SCROLL_REACH was a hotkey or a minimap click, which cuts there a moment before.
+// guessed. Pros move the screen with double taps, camera keys and the minimap, all of which cut: a progamer's
+// first person video cuts about 26 times a minute and scrolls under 5% of the time. Only a command just past
+// the edge of the screen (within SCROLL_REACH) was scrolled to, arriving as the command lands.
 const SCROLL_SPEED = 1600 / FPS;
-const SCROLL_REACH = PLAYER_SCREEN.w * 2.5;
+const SCROLL_REACH = PLAYER_SCREEN.w * 0.5;
 const CUT_LEAD = sec(0.25);
 // In a fight the player gives no commands for this long, they were watching it: centred on their side, with
 // some of the other's.
@@ -93,7 +96,7 @@ export function scrollTrack(jumps, count, start) {
       legs.push({ from: to, to, depart: j.frame, arrive: j.frame });
     } else {
       const d = Math.hypot(to.x - cur.x, to.y - cur.y);
-      if (d > SCROLL_REACH) {
+      if (d > SCROLL_REACH || j.why === 'double_tap') {
         const at = Math.max(free, j.frame - CUT_LEAD);
         legs.push({ from: to, to, depart: at, arrive: at });
       } else {
@@ -206,24 +209,63 @@ const URGENT_RATIO = 6;
 const URGENT_DWELL = sec(3);
 // It leaves a player's macro for a fight once it has shown it this long.
 const MACRO_INTERRUPT = sec(1.5);
-// It watches a player at home this long when nothing fights, then the next player.
-export const PLAYER_DWELL = sec(12);
+// When nothing fights it tours the players' bases as a broadcast observer does, who holds a spot about 1.5s
+// (2.5s at the 75th percentile) and clicks a building about 12 times a minute: each spot this long, then the
+// next player's.
+export const PLAYER_DWELL = sec(2.5);
+// A building it showed is not shown again this soon.
+const REVISIT = sec(20);
+// In a fight it clicks the unit taking the most damage, again this often.
+const FIGHT_PICK = sec(3);
 // A fight that stops is watched this much longer, for its aftermath.
 const AFTERMATH = sec(1.5);
 // It arrives at a fight this early, so the reader sees it start.
 const LEAD = sec(1.5);
-const FIGHT_W_MIN = 800;
-const FIGHT_W_MAX = 2000;
+// The Observer never comes closer than the viewer's usual view, and backs out to show a whole fight: both
+// armies, with room around them so a unit at the edge of the shot is not cut off from what it fights.
+export const OBSERVER_CLOSEST_W = 960;
+const FIGHT_W_MIN = OBSERVER_CLOSEST_W;
+const FIGHT_W_MAX = 2400;
+// That whole view is only a glance, held this long as the fight starts; then it watches from a little farther
+// out than the viewer's usual view, centred between the armies.
+const FIGHT_OVERVIEW = sec(1.2);
+const FIGHT_W_CLOSE = 1150;
+// A fight is widened to every unit this close to it, whichever side.
+const FIGHT_SIDES = 480;
 // A fight is framed for where it goes over the next seconds, and reframed only once it spills out of the shot,
 // so the camera holds still as a broadcast's does.
 const FRAME_AHEAD = 4;
 const SPILL = 0.9;
-const FIGHT_PAD = 200;
+const FIGHT_PAD = 280;
 const OBSERVER_EASE_S = 0.5;
 const OBSERVER_PAN_SCREENS = 1.6;
 // A player shot re-centres only once the player's screen strays this far out of it.
 const PLAYER_STRAY = 0.5;
 const WORKERS = new Set([7, 41, 64]);
+// Command Center, Hatchery, Nexus: an expansion going up.
+const TOWN_HALLS = new Set([106, 131, 154]);
+// Tech shown only once it is about to finish.
+const TECH_DONE = 0.85;
+// Not an army: workers, Overlords, Larvae, Eggs.
+const NOT_ARMY = new Set([7, 41, 64, 42, 35, 36]);
+// Dropship, Shuttle.
+const TRANSPORTS = new Set([11, 72]);
+const MARCH_MIN = 2;
+const MARCH_FAR = 640;
+const MARCH_NEAR = 800;
+const MARCH_ARRIVED = 320;
+const MARCH_LONGEST = sec(20);
+const MARCH_LEAD = 0.3;
+const MARCH_W_MAX = FIGHT_W_CLOSE;
+const DROP_LONGEST = sec(40);
+// Workers and Overlords sent to find the enemy, watched in the game's first minutes.
+const SCOUTS = new Set([7, 41, 64, 42]);
+const SCOUT_UNTIL = sec(300);
+const SCOUT_HOME = 900;
+const SCOUT_NEAR = 1200;
+const SCOUT_LEAD = 0.35;
+const DROP_AFTER = sec(4);
+const DROP_LEAD = 0.15;
 
 // fightSeconds clusters each second's heat into fights: centre, bounds and score, with the value that died
 // near it.
@@ -306,11 +348,12 @@ const fightAt = (e, s) => e.seconds.find((f) => f.second === s) || null;
 const scoreAt = (e, s) => fightAt(e, s)?.score || 0;
 const fightWidth = (f) => Math.min(FIGHT_W_MAX, Math.max(FIGHT_W_MIN, Math.max(f.x1 - f.x0, (f.y1 - f.y0) * (4 / 3)) + 2 * FIGHT_PAD));
 
-// framing is the shot of an engagement from second s: the box around where it fights over FRAME_AHEAD seconds.
-function framing(e, s) {
+// framing is the shot of an engagement from second s: the box around where it fights over FRAME_AHEAD seconds,
+// widened (widen(box, second)) to the armies on both sides.
+function framing(e, s, widen = null) {
   const ahead = e.seconds.filter((f) => f.second >= s && f.second <= s + FRAME_AHEAD);
   const first = ahead[0] || e.seconds.find((f) => f.second > s) || e.seconds[e.seconds.length - 1];
-  const box = (ahead.length ? ahead : [first]).reduce((b, f) => ({
+  const box = (ahead.length ? ahead : [first]).map((f) => (widen ? widen(f, f.second) : f)).reduce((b, f) => ({
     x0: Math.min(b.x0, f.x0), y0: Math.min(b.y0, f.y0), x1: Math.max(b.x1, f.x1), y1: Math.max(b.y1, f.y1),
   }), { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity });
   return { x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2, w: fightWidth(box), score: first.score, value: first.value };
@@ -324,18 +367,24 @@ const spills = (f, shot) => {
 };
 
 // observerShots decides, second by second, what the Observer shows: the biggest fight, arriving at it LEAD
-// early, staying at least MIN_DWELL on any shot and switching fights only for a much bigger one; with no fight
-// worth it, each player in turn, where that player is looking. povs maps each player's slot to their centre
-// per frame. Returns the shots and the state to go on from.
-export function observerShots({ count, fights, povs, players, state = null }) {
+// early, staying at least MIN_DWELL on any shot and switching fights only for a much bigger one; with no fight,
+// an army on its way to the enemy (marchAt(frame)), followed as it goes, for that is how fights start; with
+// neither, each player in turn: what spots(slot, frame) picks, or where that player is looking. povs maps each
+// player's slot to their centre per frame. Returns the shots and the state to go on from.
+export function observerShots({ count, fights, povs, players, state = null, spots = null, widen = null, marchAt = null }) {
   const seconds = Math.ceil(count / FPS);
   const { list } = fights;
   let cur = state?.cur || null;
   let turn = state?.turn || 0;
   const shots = [];
   const begin = (frame, shot) => {
+    for (let i = shots.length - 1; i >= 0 && shots[i].frame > frame; i -= 1) shots.splice(i, 1);
     cur = { ...shot, since: frame };
     shots.push({ frame, ...shot });
+    if (shot.kind === 'fight' && shot.w > FIGHT_W_CLOSE) {
+      cur.w = FIGHT_W_CLOSE;
+      shots.push({ ...shot, frame: Math.min(count - 1, frame + FIGHT_OVERVIEW), w: FIGHT_W_CLOSE, follow: true });
+    }
   };
   const bestFight = (s) => {
     let best = null;
@@ -356,8 +405,10 @@ export function observerShots({ count, fights, povs, players, state = null }) {
     if (!slots.length) return null;
     const slot = slots[turn % slots.length];
     turn += 1;
+    const spot = spots?.(slot, frame);
+    if (spot) return { kind: 'player', slot, x: spot.x, y: spot.y, w: OBSERVER_CLOSEST_W, pick: spot.unit, pov: Boolean(spot.pov) };
     const at = povs.get(slot)[Math.min(frame, count - 1)];
-    return at ? { kind: 'player', slot, x: at.x, y: at.y, w: POV_W } : null;
+    return at ? { kind: 'player', slot, x: at.x, y: at.y, w: OBSERVER_CLOSEST_W } : null;
   };
   const engagementOf = (id) => list.find((e) => e.id === id);
   for (let s = 0; s < seconds; s += 1) {
@@ -370,40 +421,52 @@ export function observerShots({ count, fights, povs, players, state = null }) {
       const mine = e ? Math.max(scoreAt(e, s), scoreAt(e, s + 1)) : 0;
       const over = !e || (s - lastActive) * FPS >= AFTERMATH;
       if (best && best.e.id !== cur.id && ((dwell >= MIN_DWELL && best.score > SWITCH_RATIO * Math.max(mine, FIGHT_MIN)) || (dwell >= URGENT_DWELL && best.score > URGENT_RATIO * Math.max(mine, FIGHT_MIN)))) {
-        const f = framing(best.e, s);
+        const f = framing(best.e, s, widen);
         begin(frame, { kind: 'fight', id: best.e.id, x: f.x, y: f.y, w: f.w, score: Math.round(best.score), value: f.value });
         continue;
       }
       if (!over) {
         const f = fightAt(e, s);
         if (f && spills(f, cur)) {
-          const shot = framing(e, s);
-          cur = { ...cur, x: shot.x, y: shot.y, w: Math.max(shot.w, cur.w) };
+          const shot = framing(e, s, widen);
+          cur = { ...cur, x: shot.x, y: shot.y, w: Math.min(FIGHT_W_CLOSE, Math.max(shot.w, cur.w)) };
           shots.push({ frame, kind: 'fight', id: e.id, x: cur.x, y: cur.y, w: cur.w, score: Math.round(f.score), value: f.value, follow: true });
         }
         continue;
       }
       if (dwell < MIN_DWELL) continue;
       if (best) {
-        const f = framing(best.e, s);
+        const f = framing(best.e, s, widen);
         begin(frame, { kind: 'fight', id: best.e.id, x: f.x, y: f.y, w: f.w, score: Math.round(best.score), value: f.value });
       } else {
-        const p = playerShot(frame);
+        const m = marchAt?.(frame);
+        const p = m ? { kind: 'march', ...m } : playerShot(frame);
         if (p) begin(frame, p);
       }
       continue;
     }
     if (best && (!cur || dwell >= MACRO_INTERRUPT)) {
-      const f = framing(best.e, s);
+      const f = framing(best.e, s, widen);
       begin(frame, { kind: 'fight', id: best.e.id, x: f.x, y: f.y, w: f.w, score: Math.round(best.score), value: f.value });
       continue;
     }
-    if (!cur || dwell >= PLAYER_DWELL) {
+    const m = marchAt?.(frame);
+    if (m && cur?.kind === 'march' && cur.id === m.id) {
+      cur = { ...cur, x: m.x, y: m.y, w: m.w };
+      shots.push({ frame, kind: 'march', id: m.id, slot: m.slot, x: m.x, y: m.y, w: m.w, follow: true });
+      continue;
+    }
+    const leaveMarch = cur?.kind === 'march' && (m?.drop || !cur.drop) && dwell >= MIN_DWELL;
+    if (m && (!cur || (m.drop && !cur.drop) || leaveMarch || (cur.kind !== 'march' && dwell >= MACRO_INTERRUPT))) {
+      begin(frame, { kind: 'march', ...m });
+      continue;
+    }
+    if (!cur || dwell >= PLAYER_DWELL || cur.kind === 'march') {
       const p = playerShot(frame);
       if (p) begin(frame, p);
       continue;
     }
-    if (cur.kind === 'player') {
+    if (cur.kind === 'player' && (cur.pov || !cur.pick)) {
       const at = povs.get(cur.slot)?.[frame];
       const screen = { w: cur.w, h: cur.w * 0.75 };
       if (at && !inScreen(at, cur, screen, 1 + PLAYER_STRAY)) {
@@ -412,6 +475,7 @@ export function observerShots({ count, fights, povs, players, state = null }) {
       }
     }
   }
+  shots.sort((a, b) => a.frame - b.frame);
   return { shots, end: { cur: cur ? { ...cur, since: cur.since - count } : null, turn } };
 }
 
@@ -426,11 +490,77 @@ export function createAutoCam({ pov, playerIds, mapWidth = 0, mapHeight = 0 }) {
   let observerState = null;
   let lastCentre = null;
   let fightIds = 1;
+  const picks = [];
+  const visited = new Map();
+  // A building looks like any other while it goes up, so the first of each kind a player starts is clicked.
+  const shownKinds = new Set();
   const reset = () => {
     povStates.clear();
     observerState = null;
     lastCentre = null;
     history.length = 0;
+    picks.length = 0;
+    visited.clear();
+  };
+  // A player's spot is what they are doing: an expansion going up, tech about to finish, or else where they
+  // look, with what they have selected clicked.
+  const spotsIn = (clip, povs) => (slot, frame) => {
+    const track = trackAt(clip.tracks, frame);
+    if (!track) return null;
+    const at = unitsDrawn(clip, frame);
+    const now = clip.from + frame;
+    let best = null;
+    for (const w of worksIn(track)) {
+      if (now - (visited.get(w.unit) ?? -Infinity) < REVISIT) continue;
+      const stat = statOf(track, w.unit);
+      const d = at.get(w.unit);
+      if (!d || stat?.owner !== slot) continue;
+      const firstOfKind = w.kind === 'build' && !shownKinds.has(`${slot}:${stat.type}`);
+      const score = w.kind === 'build' && TOWN_HALLS.has(stat.type) ? 3
+        : (w.kind === 'research' || w.kind === 'upgrade') && w.done >= TECH_DONE ? 2 + w.done
+          : firstOfKind ? 2.5 : 0;
+      if (score && (!best || score > best.score)) best = { x: d.x, y: d.y, unit: w.unit, score, kind: `${slot}:${stat.type}` };
+    }
+    if (best) {
+      visited.set(best.unit, now);
+      shownKinds.add(best.kind);
+      return best;
+    }
+    const pov = povs.get(slot)?.[frame];
+    if (!pov) return null;
+    const unit = selectedAt(clip.selections, slot, frame).find((u) => at.has(u)) || 0;
+    return { x: pov.x, y: pov.y, unit, pov: true };
+  };
+  // widen grows a fight's box to the units of every side within FIGHT_SIDES of it.
+  const widenIn = (clip, count) => (f, second) => {
+    const track = trackAt(clip.tracks, Math.min(count - 1, Math.round(second * FPS)));
+    if (!track) return f;
+    const box = { ...f };
+    forEachDot(track, (tx, ty, tw, th, owner) => {
+      if (owner >= 8) return;
+      const x = (tx + tw / 2) * 32;
+      const y = (ty + th / 2) * 32;
+      if (x < f.x0 - FIGHT_SIDES || x > f.x1 + FIGHT_SIDES || y < f.y0 - FIGHT_SIDES || y > f.y1 + FIGHT_SIDES) return;
+      box.x0 = Math.min(box.x0, x);
+      box.y0 = Math.min(box.y0, y);
+      box.x1 = Math.max(box.x1, x);
+      box.y1 = Math.max(box.y1, y);
+    });
+    return box;
+  };
+  const notePicks = (clip, shots, count) => {
+    const cuts = shots.filter((x) => !x.follow);
+    cuts.forEach((shot, i) => {
+      const until = i + 1 < cuts.length ? cuts[i + 1].frame : count;
+      if (shot.kind !== 'fight') {
+        picks.push({ frame: clip.from + shot.frame, unit: shot.pick || 0 });
+        return;
+      }
+      for (let f = shot.frame; f < until; f += FIGHT_PICK) {
+        const box = [...shots].reverse().find((x) => x.frame <= f && x.kind === 'fight') || shot;
+        picks.push({ frame: clip.from + f, unit: mostHurt(clip, f, box, count) });
+      }
+    });
   };
   const povTrack = (clip, slot, fightsPerSecond) => {
     const st = povStates.get(slot) || null;
@@ -445,7 +575,7 @@ export function createAutoCam({ pov, playerIds, mapWidth = 0, mapHeight = 0 }) {
   };
   const exploredBy = (clip, slot) => {
     if (!mapWidth || !mapHeight || !clip.fog?.length) return null;
-    const fog = createFog(Math.ceil(mapWidth / 32), Math.ceil(mapHeight / 32), slot);
+    const fog = createFog(Math.ceil(mapWidth / 32), Math.ceil(mapHeight / 32), 1 << slot);
     return (frame, x, y) => {
       fog.at(clip.fog, frame);
       return fog.explored(x, y);
@@ -459,7 +589,8 @@ export function createAutoCam({ pov, playerIds, mapWidth = 0, mapHeight = 0 }) {
     const slotOf = (id) => clip.slots?.get(Number(id));
     if (pov !== OBSERVER) {
       const slot = slotOf(pov);
-      return slot == null ? new Array(count).fill(null) : fill(povTrack(clip, slot, fightSeconds(clip.heat || [], clip.deaths || [], count)), count);
+      if (slot == null) return new Array(count).fill(null);
+      return fill(povTrack(clip, slot, fightSeconds(clip.heat || [], clip.deaths || [], count)), count).map((c) => c && { ...c, screen: true });
     }
     const listed = playerIds.map(slotOf).filter((slot) => slot != null);
     const slots = listed.length ? listed : [...new Set((clip.looks || []).map((l) => l.owner))];
@@ -467,11 +598,12 @@ export function createAutoCam({ pov, playerIds, mapWidth = 0, mapHeight = 0 }) {
     const povs = new Map(slots.map((slot) => [slot, fill(povTrack(clip, slot, perSecond), count)]));
     const fights = engagements(perSecond, fightIds);
     fightIds = fights.nextId;
-    const { shots, end } = observerShots({ count, fights, povs, players: slots, state: observerState });
+    const { shots, end } = observerShots({ count, fights, povs, players: slots, state: observerState, spots: spotsIn(clip, povs), widen: widenIn(clip, count), marchAt: orScout(marchesIn(clip, slots, count), scoutsIn(clip, slots)) });
+    notePicks(clip, shots, count);
     observerState = end;
     const idOf = new Map([...(clip.slots || new Map())].map(([id, slot]) => [slot, id]));
     shots.forEach((x) => history.push({ ...x, frame: clip.from + x.frame, player: x.slot != null ? idOf.get(x.slot) : undefined }));
-    const track = fill(glide(shots, count, lastCentre, OBSERVER_EASE_S, POV_W * OBSERVER_PAN_SCREENS), count);
+    const track = fill(glide(shots, count, lastCentre, OBSERVER_EASE_S, OBSERVER_CLOSEST_W * OBSERVER_PAN_SCREENS), count).map((c) => c && { ...c, closest: OBSERVER_CLOSEST_W });
     lastCentre = track[count - 1] || lastCentre;
     return track;
   };
@@ -483,7 +615,154 @@ export function createAutoCam({ pov, playerIds, mapWidth = 0, mapHeight = 0 }) {
     }
     return found;
   };
-  return { pov, centres, shotAt, recentShots: (frame, n = 6) => history.filter((s) => !s.follow && s.frame <= frame).slice(-n) };
+  const pickAt = (frame) => {
+    let unit = 0;
+    for (const p of picks) {
+      if (p.frame > frame) break;
+      unit = p.unit;
+    }
+    return unit;
+  };
+  return { pov, centres, shotAt, pickAt, recentShots: (frame, n = 6) => history.filter((s) => !s.follow && s.frame <= frame).slice(-n) };
+}
+
+// marchesIn finds the armies the players send at the enemy in a clip: an order to a point far from the units
+// given it and near the enemy's units, by at least MARCH_MIN fighting units or a transport. marchAt(frame) is
+// the one under way then, framed around its units and some of the way ahead, or null once it arrives.
+export function marchesIn(clip, slots, count) {
+  const marches = [];
+  for (const l of clip.looks || []) {
+    if (l.kind !== LOOK.TARGET || !slots.includes(l.owner)) continue;
+    const track = trackAt(clip.tracks, l.frame);
+    if (!track) continue;
+    const at = unitsDrawn(clip, l.frame);
+    const units = selectedAt(clip.selections, l.owner, l.frame).filter((u) => {
+      const t = statOf(track, u)?.type;
+      return t != null && at.has(u) && !NOT_ARMY.has(t);
+    });
+    const loaded = units.filter((u) => TRANSPORTS.has(statOf(track, u).type) && cargoOf(track, u).length);
+    const drop = loaded.length > 0;
+    if (units.length < MARCH_MIN && !drop) continue;
+    const c = middleOf(units.map((u) => at.get(u)));
+    if (Math.hypot(l.x - c.x, l.y - c.y) < MARCH_FAR) continue;
+    if (!drop) {
+      let enemy = false;
+      forEachDot(track, (tx, ty, tw, th, owner) => {
+        if (owner < 8 && owner !== l.owner && Math.hypot((tx + tw / 2) * 32 - l.x, (ty + th / 2) * 32 - l.y) < MARCH_NEAR) enemy = true;
+      });
+      if (!enemy) continue;
+    }
+    let id = `${clip.from}:${l.frame}:${l.owner}`;
+    for (const m of marches) {
+      if (m.until <= l.frame || !m.units.some((u) => units.includes(u))) continue;
+      m.until = l.frame;
+      if (m.drop && drop) id = m.id;
+    }
+    marches.push({ id, slot: l.owner, units: drop ? loaded : units, drop, tx: l.x, ty: l.y, frame: l.frame, until: Math.min(count, l.frame + (drop ? DROP_LONGEST : MARCH_LONGEST)) });
+  }
+  // A drop's camera stays a few seconds past the unload, on the ground where the cargo lands.
+  const unloadedAt = new Map();
+  const dropOver = (m, frame) => {
+    const key = `${m.id}:${m.frame}`;
+    if (!unloadedAt.has(key)) {
+      let f = m.frame;
+      for (; f < m.until; f += 6) {
+        const track = trackAt(clip.tracks, f);
+        if (!m.units.some((u) => cargoOf(track, u).length)) break;
+      }
+      unloadedAt.set(key, f < m.until ? f : Infinity);
+    }
+    return frame >= unloadedAt.get(key) + DROP_AFTER;
+  };
+  return (frame) => {
+    let best = null;
+    for (const m of marches) {
+      if (frame < m.frame || frame >= m.until) continue;
+      if (best?.drop && !m.drop) continue;
+      const at = unitsDrawn(clip, frame);
+      const here = m.units.map((u) => at.get(u)).filter(Boolean);
+      if (!here.length || (best && best.drop === m.drop && here.length <= best.n)) continue;
+      const c = middleOf(here);
+      if (m.drop ? dropOver(m, frame) : Math.hypot(m.tx - c.x, m.ty - c.y) < MARCH_ARRIVED) continue;
+      const spread = Math.max(...here.map((d) => Math.max(Math.abs(d.x - c.x) * 2, Math.abs(d.y - c.y) * (8 / 3))));
+      const w = Math.min(MARCH_W_MAX, Math.max(OBSERVER_CLOSEST_W, spread + 2 * FIGHT_PAD));
+      const lead = m.drop ? DROP_LEAD : MARCH_LEAD;
+      best = { id: m.id, slot: m.slot, drop: m.drop, n: here.length, pick: m.units.find((u) => at.has(u)) || 0, x: c.x + (m.tx - c.x) * lead, y: c.y + (m.ty - c.y) * lead, w };
+    }
+    return best;
+  };
+}
+
+const orScout = (marchAt, scoutAt) => (frame) => marchAt(frame) || scoutAt(frame);
+
+// scoutsIn finds, early in a game, the worker or Overlord a player sent away from home that is nearing the
+// enemy's units: it is about to find where they are, or meet the other side's scout. scoutAt(frame) frames it
+// with some of the way to the enemy, or is null.
+export function scoutsIn(clip, slots) {
+  return (frame) => {
+    if (clip.from + frame > SCOUT_UNTIL) return null;
+    const track = trackAt(clip.tracks, frame);
+    if (!track) return null;
+    const at = unitsDrawn(clip, frame);
+    const halls = [];
+    const scouts = [];
+    for (const [unit, d] of at) {
+      const st = statOf(track, unit);
+      if (!st || !slots.includes(st.owner)) continue;
+      if (TOWN_HALLS.has(st.type)) halls.push({ owner: st.owner, x: d.x, y: d.y });
+      else if (SCOUTS.has(st.type)) scouts.push({ unit, owner: st.owner, x: d.x, y: d.y });
+    }
+    const enemies = [];
+    forEachDot(track, (tx, ty, tw, th, owner) => {
+      if (owner < 8) enemies.push({ owner, x: (tx + tw / 2) * 32, y: (ty + th / 2) * 32 });
+    });
+    let best = null;
+    for (const s of scouts) {
+      const home = Math.min(Infinity, ...halls.filter((h) => h.owner === s.owner).map((h) => Math.hypot(h.x - s.x, h.y - s.y)));
+      if (home < SCOUT_HOME) continue;
+      let near = null;
+      for (const e of enemies) {
+        if (e.owner === s.owner) continue;
+        const dist = Math.hypot(e.x - s.x, e.y - s.y);
+        if (dist < SCOUT_NEAR && (!near || dist < near.dist)) near = { ...e, dist };
+      }
+      if (near && (!best || near.dist < best.dist)) best = { ...s, dist: near.dist, ex: near.x, ey: near.y };
+    }
+    if (!best) return null;
+    return { id: `scout:${best.unit}`, slot: best.owner, drop: false, n: 1, pick: best.unit, x: best.x + (best.ex - best.x) * SCOUT_LEAD, y: best.y + (best.ey - best.y) * SCOUT_LEAD, w: OBSERVER_CLOSEST_W };
+  };
+}
+
+const middleOf = (points) => ({ x: points.reduce((a, p) => a + p.x, 0) / points.length, y: points.reduce((a, p) => a + p.y, 0) / points.length });
+
+// unitsDrawn maps each unit drawn on a clip's frame to its first draw, where it stands.
+function unitsDrawn(clip, frame) {
+  const at = new Map();
+  for (const d of clip.frames[frame] || []) if (d.unit && !at.has(d.unit)) at.set(d.unit, d);
+  return at;
+}
+
+// mostHurt is the unit in a shot that loses the most hit points and shields over the next moment, or 0.
+function mostHurt(clip, frame, shot, count) {
+  const now = trackAt(clip.tracks, frame);
+  const later = trackAt(clip.tracks, Math.min(count - 1, frame + sec(1.5)));
+  if (!now || !later || now === later) return 0;
+  const hw = shot.w / 2;
+  const hh = (shot.w * 0.75) / 2;
+  let best = 0;
+  let most = 0;
+  for (const [unit, d] of unitsDrawn(clip, frame)) {
+    if (Math.abs(d.x - shot.x) > hw || Math.abs(d.y - shot.y) > hh) continue;
+    const a = statOf(now, unit);
+    const b = a && statOf(later, unit);
+    if (!b) continue;
+    const loss = a.hp + a.shields - b.hp - b.shields;
+    if (loss > most) {
+      most = loss;
+      best = unit;
+    }
+  }
+  return best;
 }
 
 // fill gives the frames before the camera knows where to look the first place it looks.
@@ -502,11 +781,13 @@ function fill(track, count) {
 // HD art turns soft beyond it.
 export const CLOSEST_VIEW_W = 480;
 
-// autoViews turns camera centres into views of aspect, zoom times as wide, kept inside the map.
+// autoViews turns camera centres into views of aspect, zoom times as wide, kept inside the map. A player's own
+// screen (screen set) never zooms, as the game cannot: it shows the game's screen whole, whatever the aspect.
 export function autoViews(centres, aspect, zoom, mapWidth, mapHeight) {
   return centres.map((c) => {
     if (!c) return null;
-    const w = Math.min(mapWidth, mapHeight * aspect, Math.max(CLOSEST_VIEW_W, c.w * zoom));
+    const wanted = c.screen ? Math.max(GAME_SCREEN.w, GAME_SCREEN.h * aspect) : Math.max(c.closest || CLOSEST_VIEW_W, c.w * zoom);
+    const w = Math.min(mapWidth, mapHeight * aspect, wanted);
     const h = w / aspect;
     return {
       x: Math.max(0, Math.min(mapWidth - w, c.x - w / 2)),

@@ -31,9 +31,10 @@ import MomentDetails from './components/MomentDetails';
 import ViewerControls from './components/ViewerControls';
 import AutoCamReview from './components/AutoCamReview';
 import VideoExportModal from './components/VideoExportModal';
+import ClipDownloadMenu from './components/ClipDownloadMenu';
 import HighlightVideo from './components/HighlightVideo';
 import PlaysReview from './components/PlaysReview';
-import { clipSource, highlightSources, useHighlights } from './lib/highlights';
+import { clipSource, useHighlights } from './lib/highlights';
 import { eventHighlightKey, musicFor, reelTrack } from './lib/reel';
 import { clipWindow, secondAt } from './lib/hdClip';
 import { unlockAudio } from './lib/hdSound';
@@ -875,13 +876,24 @@ const boOpenerLines = (event) => {
 
 // Renders one line as "X starts at L and opens with BO", dropping whichever
 // clause is missing (no start location, no resolved BO, or both).
-const boOpenerLineText = (line) => {
-  const bo = line.boNames.join(' / ');
+const boOpenerLineText = (line, withBo = true) => {
+  const bo = withBo ? line.boNames.join(' / ') : '';
   const params = { name: line.name, location: line.startLocation, bo };
   if (line.startLocation && bo) return t('events.opener.startsAndOpens', params);
   if (line.startLocation) return t('events.opener.starts', params);
   if (bo) return t('events.opener.opens', params);
   return line.name;
+};
+
+// A player's own opener scene names where they start; its build order is drawn on the map beside the base.
+const openerShowsOnMap = (event, line) => Boolean(event?.engine && event?.base?.center && line.startLocation && line.boNames.length);
+
+const openerCardOf = (event) => {
+  if (normalizeEventType(event?.type) !== 'bo_openers') return null;
+  const lines = boOpenerLines(event);
+  if (lines.length !== 1 || !openerShowsOnMap(event, lines[0])) return null;
+  const line = lines[0];
+  return { name: line.name, color: playerColorToCss(line.color), icon: getRaceIcon(line.race) || '', bo: line.boNames.join(' / '), point: event.base.center };
 };
 
 const RUSH_SENTENCE_KEYS = {
@@ -1000,7 +1012,7 @@ const gameEventLeadDescription = (event, registry) => {
   if (eventType === 'bo_openers') {
     const lines = boOpenerLines(event);
     if (lines.length === 0) return t('events.buildOrders');
-    return lines.map((line) => boOpenerLineText(line)).join(t('list.clauseSeparator'));
+    return lines.map((line) => boOpenerLineText(line, !openerShowsOnMap(event, line))).join(t('list.clauseSeparator'));
   }
 
   if (typeof eventType === 'string' && eventType.startsWith('bo_')) {
@@ -1638,7 +1650,7 @@ const renderGameEventLeadDescription = (event, registry, playerRaceByID) => {
               {line.name}
             </span>
           );
-          const bo = line.boNames.join(' / ');
+          const bo = openerShowsOnMap(event, line) ? '' : line.boNames.join(' / ');
           const parts = { name: nameSpan, location: line.startLocation, bo };
           return (
             <span key={`bo-line-${line.playerID}`} className="workflow-bo-openers-line">
@@ -5677,6 +5689,7 @@ function App() {
     why: Boolean(event.why),
     label: `${formatDuration(event.second)} ${gameEventDescription(event, markerRegistry)}`,
     icon: timelineIcon(event, mainEventRaceByPlayerID, markerRegistry),
+    color: event.actor?.color != null ? playerColorToCss(event.actor.color) : '',
   })), [topicFilteredGameEvents, mainEventRaceByPlayerID, markerRegistry]);
   const [mainEventArrow, setMainEventArrow] = useState('');
   const mainEventArrowRelease = useRef(0);
@@ -5756,6 +5769,11 @@ function App() {
     () => (mainAutoPov == null ? null : createAutoCam({ pov: mainAutoPov, playerIds: mainPlayerIdsKey ? mainPlayerIdsKey.split(',').map(Number) : [], mapWidth: mainGame?.map_width_pixels, mapHeight: mainGame?.map_height_pixels })),
     [mainAutoPov, mainPlayerIdsKey, mainGame?.replay_id, mainGame?.map_width_pixels, mainGame?.map_height_pixels],
   );
+  // Whose fog of war the viewer shows: a player's own when seeing through their eyes, none otherwise, until the
+  // reader toggles players by name.
+  const [mainFogIds, setMainFogIds] = useState([]);
+  useEffect(() => { setMainFogIds(mainAutoPov != null && mainAutoPov !== OBSERVER ? [Number(mainAutoPov)] : []); }, [mainAutoPov]);
+  const toggleMainFog = useCallback((id) => setMainFogIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id])), []);
   const zoomMainAutoCam = useCallback((factor) => setMainAutoZoom((z) => Math.min(3, Math.max(0.5, z * factor))), []);
   const [mainCycleLit, setMainCycleLit] = useState(false);
   const mainCycleLitRelease = useRef(0);
@@ -5777,7 +5795,6 @@ function App() {
   useEffect(() => { setMainSelectedUnit(0); }, [mainGame?.replay_id]);
   const clearMainSelectedUnit = useCallback(() => setMainSelectedUnit(0), []);
   const [mainMusic, setMainMusic] = useState(false);
-  const [mainShort, setMainShort] = useState(false);
   const toggleMainMusic = useCallback(() => {
     unlockAudio();
     setMainMusic((m) => !m);
@@ -5908,9 +5925,10 @@ function App() {
   const [videoModal, setVideoModal] = useState(null);
   const clipTitleOf = (event) => String(gameEventDescription(event, markerRegistry) || '');
   const mainPlayerShowsPlays = Boolean(featureFlags?.hd_clips) && String(mainPlayer?.player_name || '').endsWith(YOU_MARKER);
-  const stageClipEvent = Boolean(featureFlags?.hd_clips) && mainViewMode === 'events' && selectedMainGameEvent && clipWindow(selectedMainGameEvent) && mainGame?.map_width_pixels
-    && (mainGame.game_events || []).some((e) => eventHighlightKey(0, e) === eventHighlightKey(0, selectedMainGameEvent)) ? selectedMainGameEvent : null;
-  const stageClipStarred = stageClipEvent ? highlights.isStarred(mainGame.replay_id, stageClipEvent) : false;
+  const stageClipEvent = Boolean(featureFlags?.hd_clips) && mainViewMode === 'events' && selectedMainGameEvent && clipWindow(selectedMainGameEvent) && mainGame?.map_width_pixels ? selectedMainGameEvent : null;
+  const summaryClipEvents = Boolean(featureFlags?.hd_clips) && mainViewMode === 'events' && mainGame?.map_width_pixels
+    ? mainEventStops.map((stop) => stop.event).filter((e) => clipWindow(e))
+    : [];
   const openVideo = (modal) => {
     setVideoModal({ ...modal, wasPaused: mainPaused });
     setMainPaused(true);
@@ -5920,8 +5938,12 @@ function App() {
     setVideoModal(null);
   };
   const downloadStageClip = () => {
-    const source = clipSource({ key: 'clip', replayId: mainGame.replay_id, event: stageClipEvent, game: mainGame, title: stageTitleText });
+    const source = clipSource({ key: 'clip', replayId: mainGame.replay_id, event: stageClipEvent, game: mainGame, title: stageTitleText, opener: openerCardOf(stageClipEvent) });
     openVideo({ reel: false, sources: [source], track: musicFor(source.race) });
+  };
+  const downloadSummary = () => {
+    const sources = summaryClipEvents.map((event) => clipSource({ key: eventHighlightKey(mainGame.replay_id, event), replayId: mainGame.replay_id, event, game: mainGame, title: clipTitleOf(event), opener: openerCardOf(event) }));
+    openVideo({ summary: true, sources, track: reelTrack(sources) });
   };
   const removeFromReel = (item) => {
     setVideoModal((m) => (m ? { ...m, sources: m.sources.filter((x) => x.key !== item.key) } : m));
@@ -5961,10 +5983,6 @@ function App() {
       camera_mode: mainViewMode,
     }).catch(() => {});
     setPlaysReview((r) => (r ? { ...r, queue: r.queue.map((q) => (q.key === item.key ? { ...q, verdict: judged.verdict } : q)) } : r));
-  };
-  const openReel = async () => {
-    const sources = await highlightSources(highlights.list, clipTitleOf);
-    openVideo({ reel: true, sources, track: reelTrack(sources) });
   };
   const stageProgress = selectedMainGameEvent && Number(mainGame?.duration_seconds) > 0
     ? Math.min(1, Math.max(0, Number(selectedMainGameEvent.second || 0) / Number(mainGame.duration_seconds)))
@@ -6108,9 +6126,10 @@ function App() {
       ) : null}
       {videoModal ? (
         <VideoExportModal
-          key={videoModal.reel ? 'reel' : 'clip'}
+          key={videoModal.summary ? 'summary' : videoModal.reel ? 'reel' : 'clip'}
           sources={videoModal.sources}
-          reel={videoModal.reel}
+          reel={Boolean(videoModal.reel)}
+          summary={Boolean(videoModal.summary)}
           version={currentVersion}
           defaultTrack={videoModal.track}
           raceName={(race) => t(`race.${race}`)}
@@ -6873,10 +6892,12 @@ function App() {
                               loop={!mainMomentsOpen || reviewingPlay}
                               paused={mainPaused}
                               muted={mainMuted}
-                              shortClip={mainShort && mainViewMode === 'events'}
+                              shortClip={mainViewMode === 'events'}
+                              opener={openerCardOf(selectedMainGameEvent)}
                               onClipEnd={advanceMainEvent}
                               nextEvent={mainAutoplay ? mainNextStopEvent : null}
                               autoCam={mainAutoCam}
+                              fogPlayers={mainFogIds}
                               autoZoom={mainAutoZoom}
                               onAutoZoom={zoomMainAutoCam}
                               stage={mainStage}
@@ -7244,31 +7265,9 @@ function App() {
                             </div>
                           )}
                           </div>
-                          {stageClipEvent || (featureFlags?.hd_clips && highlights.list.length) ? (
+                          {stageClipEvent || summaryClipEvents.length ? (
                             <div className="stage-clip-actions">
-                              {stageClipEvent ? (
-                                <>
-                                  <button
-                                    type="button"
-                                    className={`stage-clip-btn${stageClipStarred ? ' is-on' : ''}`}
-                                    aria-pressed={stageClipStarred}
-                                    data-tip={t(stageClipStarred ? 'video.unstar' : 'video.star')}
-                                    aria-label={t(stageClipStarred ? 'video.unstar' : 'video.star')}
-                                    onClick={() => highlights.star(mainGame.replay_id, stageClipEvent, !stageClipStarred).catch(() => {})}
-                                  >
-                                    <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" fill={stageClipStarred ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /></svg>
-                                  </button>
-                                  <button type="button" className="stage-clip-btn" data-tip={t('video.downloadClip')} aria-label={t('video.downloadClip')} onClick={downloadStageClip}>
-                                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 19h14" /></svg>
-                                  </button>
-                                </>
-                              ) : null}
-                              {highlights.list.length ? (
-                                <button type="button" className="stage-clip-btn stage-clip-reel" data-tip={t('video.openReel')} aria-label={t('video.openReel')} onClick={() => { openReel().catch(() => {}); }}>
-                                  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2" /><path d="M7.5 5v14M16.5 5v14M3.5 9.5h4M3.5 14.5h4M16.5 9.5h4M16.5 14.5h4" /></svg>
-                                  <span className="stage-clip-count">{highlights.list.length}</span>
-                                </button>
-                              ) : null}
+                              <ClipDownloadMenu onClip={stageClipEvent ? downloadStageClip : null} onSummary={summaryClipEvents.length ? downloadSummary : null} />
                             </div>
                           ) : null}
                           {stageTitle && !Number.isFinite(mainFreeSecond) && !(mainMapVisualAvailable && selectedMainGameEvent?.engine && mainGame?.map_width_pixels) ? (
@@ -7326,6 +7325,8 @@ function App() {
                             span={Number.isFinite(mainFreeSecond) ? freeDetailsWindow(mainFreeSecond, mainClipSecond, Number(mainGame?.duration_seconds) || 0) : null}
                             players={mainMomentPlayers}
                             alliances={mainGame.alliance_timeline}
+                            fogIds={mainMomentsOpen && featureFlags?.hd_clips ? mainFogIds : null}
+                            onFog={mainMomentsOpen && featureFlags?.hd_clips ? toggleMainFog : null}
                             mapWidth={mainGame.map_width_pixels}
                             mapHeight={mainGame.map_height_pixels}
                           />
@@ -7372,8 +7373,6 @@ function App() {
                                   onMute={toggleMainMuted}
                                   music={mainMusic}
                                   onMusic={toggleMainMusic}
-                                  short={mainShort}
-                                  onShort={() => setMainShort((v) => !v)}
                                   review={mainViewMode === 'auto' ? (
                                     <AutoCamReview
                                       autoCam={mainAutoCam}

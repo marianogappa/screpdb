@@ -9,7 +9,7 @@ const tracks = [
 ];
 
 test('createFog shades what the player sees, has seen and never saw', () => {
-  const fog = createFog(2, 2, 0);
+  const fog = createFog(2, 2, 1);
   assert.equal(fog.at(tracks, 0), true);
   assert.deepEqual([...fog.shade], [FOG_SEEN, FOG_HIDDEN, FOG_HIDDEN, FOG_HIDDEN]);
   assert.equal(fog.sees(10, 10), true);
@@ -23,7 +23,7 @@ test('createFog shades what the player sees, has seen and never saw', () => {
 });
 
 test('createFog starts over to go back', () => {
-  const fog = createFog(2, 2, 1);
+  const fog = createFog(2, 2, 2);
   fog.at(tracks, 9);
   fog.at(tracks, 3);
   assert.deepEqual([...fog.shade], [FOG_HIDDEN, FOG_HIDDEN, FOG_HIDDEN, FOG_SEEN]);
