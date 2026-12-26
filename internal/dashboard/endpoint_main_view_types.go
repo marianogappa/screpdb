@@ -397,21 +397,25 @@ type workflowGameDetail struct {
 	FilePath        string   `json:"file_path"`
 	OwnCopyFileName string   `json:"own_copy_file_name,omitempty"`
 	// CompleteCopy is a game whose full recording was downloaded from a co-player (issue #341).
-	CompleteCopy                     bool                               `json:"complete_copy,omitempty"`
-	MapName                          string                             `json:"map_name"`
-	MapKind                          string                             `json:"map_kind,omitempty"`
-	GameSource                       string                             `json:"game_source"`
-	LobbyKind                        string                             `json:"lobby_kind"`
-	MapVisual                        workflowMapVisual                  `json:"map_visual"`
-	MapWidthPixels                   int64                              `json:"map_width_pixels,omitempty"`
-	MapHeightPixels                  int64                              `json:"map_height_pixels,omitempty"`
-	DurationSeconds                  int64                              `json:"duration_seconds"`
-	GameType                         string                             `json:"game_type"`
-	TeamStacking                     bool                               `json:"team_stacking"`
-	TeamInfoIncomplete               bool                               `json:"team_info_incomplete"`
-	Players                          []workflowGamePlayer               `json:"players"`
-	ReplayPatterns                   []workflowPatternValue             `json:"replay_patterns"`
-	GameEvents                       []workflowGameEvent                `json:"game_events"`
+	CompleteCopy       bool                   `json:"complete_copy,omitempty"`
+	MapName            string                 `json:"map_name"`
+	MapKind            string                 `json:"map_kind,omitempty"`
+	GameSource         string                 `json:"game_source"`
+	LobbyKind          string                 `json:"lobby_kind"`
+	MapVisual          workflowMapVisual      `json:"map_visual"`
+	MapWidthPixels     int64                  `json:"map_width_pixels,omitempty"`
+	MapHeightPixels    int64                  `json:"map_height_pixels,omitempty"`
+	DurationSeconds    int64                  `json:"duration_seconds"`
+	GameType           string                 `json:"game_type"`
+	TeamStacking       bool                   `json:"team_stacking"`
+	TeamInfoIncomplete bool                   `json:"team_info_incomplete"`
+	Players            []workflowGamePlayer   `json:"players"`
+	ReplayPatterns     []workflowPatternValue `json:"replay_patterns"`
+	GameEvents         []workflowGameEvent    `json:"game_events"`
+	// BuildingCounts are the army buildings the Replay Viewer counts as they start, on a game the engine has read.
+	BuildingCounts []workflowBuildingCount `json:"building_counts,omitempty"`
+	// CancelledResearch is the upgrades and techs that never finished, for the Replay Viewer to say so.
+	CancelledResearch                []workflowCancelledResearch        `json:"cancelled_research,omitempty"`
 	UnitsBySlice                     []workflowUnitSlice                `json:"units_by_slice"`
 	UnitsEarlyEvents                 []workflowUnitEarlyEventPlayer     `json:"units_early_events"`
 	ProductionTimeline               []workflowProductionTimelinePlayer `json:"production_timeline"`
@@ -861,6 +865,32 @@ type workflowProductionEvent struct {
 	IsBuilding bool   `json:"is_building"`
 	Count      int64  `json:"count"`
 	DoneSecond int64  `json:"done_second,omitempty"`
+}
+
+// workflowBuildingCount is one more building of a kind its player already has (see moments.BuildingCounts), from the
+// frame it starts to the frame it is done.
+type workflowBuildingCount struct {
+	PlayerID  int64  `json:"player_id"`
+	Type      uint16 `json:"type"`
+	Building  string `json:"building"`
+	Count     int    `json:"count"`
+	X         int32  `json:"x"`
+	Y         int32  `json:"y"`
+	FromFrame int32  `json:"from_frame"`
+	ToFrame   int32  `json:"to_frame"`
+}
+
+// workflowCancelledResearch is an upgrade or a tech its player cancelled or lost with its building (see
+// moments.CancelledResearches).
+type workflowCancelledResearch struct {
+	PlayerID  int64  `json:"player_id"`
+	Kind      string `json:"kind"`
+	Research  string `json:"research"`
+	Level     int32  `json:"level"`
+	X         int32  `json:"x"`
+	Y         int32  `json:"y"`
+	Frame     int32  `json:"frame"`
+	Destroyed bool   `json:"destroyed"`
 }
 
 type workflowReplayTimings struct {

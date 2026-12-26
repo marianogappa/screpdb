@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { baseView, clampView, focusView, freeDetailsWindow, freeWindow, isSeek, panView, wheelIntent, zoomView } from './freeView.js';
+import { baseView, clampView, focusView, freeDetailsWindow, freeWindow, isSeek, panView, roomForTitle, wheelIntent, zoomView } from './freeView.js';
 
 const W = 4096;
 const H = 4096;
@@ -61,4 +61,12 @@ test('isSeek tells going elsewhere from playing on', () => {
   assert.equal(isSeek(90, 100), true, 'a short way back is a seek too');
   assert.equal(isSeek(103, 100), true);
   assert.equal(isSeek(100, NaN), true);
+});
+
+test('roomForTitle keeps the whole region in view, down to the bottom edge of the map', () => {
+  const bottom = roomForTitle({ x: 0, y: 2896, w: 1600, h: 1200 }, 4096, 4096);
+  assert.equal(bottom.y + bottom.h, 4096);
+  const middle = roomForTitle({ x: 1000, y: 1000, w: 1600, h: 1200 }, 4096, 4096);
+  assert.ok(middle.y < 1000 - 120 && middle.y + middle.h >= 2200);
+  assert.equal(roomForTitle({ x: 0, y: 0, w: 1600, h: 1200 }, 4096, 4096).y, 0);
 });

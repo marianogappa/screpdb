@@ -106,7 +106,7 @@ func readReviewVerdicts() map[string]string {
 		return out
 	}
 	scanner := bufio.NewScanner(bytes.NewReader(data))
-	scanner.Buffer(make([]byte, 0, 64<<10), maxAutoCamNoteBytes*2)
+	scanner.Buffer(make([]byte, 0, 64<<10), maxReviewNoteBytes*2)
 	for scanner.Scan() {
 		var note struct {
 			Key     string `json:"key"`

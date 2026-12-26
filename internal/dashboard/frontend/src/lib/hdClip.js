@@ -56,6 +56,7 @@ export function parseClip(buf) {
         unit: v.getUint16(o + 12, true),
         seen: v.getUint8(o + 14),
       };
+      if (draws[i].modifier === WARP_MODIFIER) images.add(WARP_TEXTURE);
     }
     frames.push(draws);
   }
@@ -71,6 +72,9 @@ export function parseClip(buf) {
 }
 
 const DOT_BYTES = 5;
+// cssOf is a player's colour in the clip, for the page.
+export const cssOf = (rgb) => (rgb ? `rgb(${Math.round(rgb[0] * 255)}, ${Math.round(rgb[1] * 255)}, ${Math.round(rgb[2] * 255)})` : '#e2e8f0');
+
 export const STAT_BYTES = 16;
 export const FOG_BYTES = 4;
 export const CARGO_BYTES = 8;
@@ -366,8 +370,18 @@ export function parseCameraCues(v, at) {
   return out;
 }
 
+// The image whose frames fill a Protoss building's outline while it finishes warping in.
+export const WARP_TEXTURE = 210;
+const WARP_MODIFIER = 12;
+
+// How much white the game lays over a building that just warped in, at each step of the flash's fade (from
+// FLASH_FROM): what the game's own table for it (ofire.pcx) adds over black.
+const FLASH_FROM = 48;
+const FLASH = [0.96, 0.81, 0.65, 0.56, 0.48, 0.42, 0.37, 0.33, 0.29, 0.25, 0.21, 0.17, 0.13, 0.08, 0.04, 0.01];
+export const flashAt = (step) => FLASH[Math.max(0, step - FLASH_FROM)] ?? 0;
+
 // Modes the clip shader knows; see drawMode.
-export const MODE = { NORMAL: 0, SHADOW: 1, CLOAK: 2, HALLUCINATION: 3, GLOW: 4, WARP: 5, SELECTION: 6, FOG: 7, SOLID: 8, SKIP: -1 };
+export const MODE = { NORMAL: 0, SHADOW: 1, CLOAK: 2, HALLUCINATION: 3, FLASH: 4, WARP: 5, SELECTION: 6, FOG: 7, SOLID: 8, SKIP: -1 };
 
 // drawMode maps images.dat's draw functions to the shader's modes. Selection circles and health bars are
 // the interface's, not the game's. A remapped image (fire, Dark Swarm, Irradiate, Glave Wurm hits) has its
@@ -375,10 +389,10 @@ export const MODE = { NORMAL: 0, SHADOW: 1, CLOAK: 2, HALLUCINATION: 3, GLOW: 4,
 export function drawMode(modifier) {
   switch (modifier) {
     case 2: case 3: case 4: case 5: case 6: case 7: return MODE.CLOAK;
-    case 17: return MODE.GLOW;
+    case 17: return MODE.FLASH;
     case 10: return MODE.SHADOW;
     case 11: case 13: return MODE.SKIP;
-    case 12: return MODE.WARP;
+    case WARP_MODIFIER: return MODE.WARP;
     case 16: return MODE.HALLUCINATION;
     default: return MODE.NORMAL;
   }
@@ -412,8 +426,9 @@ const RUN_ON_SECONDS = 15;
 const LONGEST_SECONDS = 60;
 
 // A moment with no length of its own (a base going up, a unit coming out, a player leaving) plays this long
-// around it, as seconds before and after.
-const MOMENT_AROUND = { expansion: [2, 6], leave_game: [6, 1], player_dropped: [6, 1], mass_disconnect: [6, 1], player_stopped_playing: [6, 1] };
+// around it, as seconds before and after. An expansion is over once its building starts: its second is rounded
+// down, so two leave it at least one on screen.
+const MOMENT_AROUND = { expansion: [2, 2], leave_game: [6, 2], player_dropped: [6, 2], mass_disconnect: [6, 2], player_stopped_playing: [6, 2] };
 const MOMENT_DEFAULT = [4, 4];
 
 // How some kinds open and close where the defaults do not suit them. lead is the seconds before the event

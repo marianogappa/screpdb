@@ -1,4 +1,4 @@
-import { MODE, STAT_BYTES, drawMode, frameLinks, trackAt } from './hdClip.js';
+import { MODE, STAT_BYTES, WARP_TEXTURE, drawMode, flashAt, frameLinks, trackAt } from './hdClip.js';
 
 const VERTEX = `#version 300 es
 in vec2 a_pos;
@@ -17,7 +17,8 @@ void main() {
   v_mode = int(a_mode + 0.5);
 }`;
 
-// Output is premultiplied: GLOW adds light without covering what is under it.
+// Output is premultiplied. FLASH is white over the image's outline, as much as its tint says. WARP fills the outline
+// with the warp texture, bound in the team colour's place, from where its tint says.
 const FRAGMENT = `#version 300 es
 precision mediump float;
 uniform sampler2D u_diffuse;
@@ -35,8 +36,8 @@ void main() {
   if (v_mode == ${MODE.SHADOW}) { o = vec4(0.0, 0.0, 0.0, a * 0.5); return; }
   if (v_mode == ${MODE.CLOAK}) a *= 0.3;
   if (v_mode == ${MODE.HALLUCINATION}) c *= vec3(0.55, 0.75, 1.5);
-  if (v_mode == ${MODE.WARP}) { c = mix(c, vec3(0.3, 0.6, 1.0), 0.5); a *= 0.8; }
-  if (v_mode == ${MODE.GLOW}) { o = vec4(c * a, 0.0); return; }
+  if (v_mode == ${MODE.WARP}) { o = vec4(texture(u_team, v_tint.xy).rgb * a, a); return; }
+  if (v_mode == ${MODE.FLASH}) { o = vec4(v_tint.r * a); return; }
   if (v_mode == ${MODE.SELECTION}) { o = vec4(v_tint * a, a); return; }
   if (v_mode == ${MODE.FOG}) { o = vec4(0.0, 0.0, 0.0, d.r); return; }
   if (v_mode == ${MODE.SOLID}) { o = vec4(v_tint, 1.0); return; }
@@ -111,7 +112,8 @@ export function createRenderer(canvas, keep = false) {
   };
 }
 
-function pushQuad(r, n, x0, y0, x1, y1, u0, v0, u1, v1, tint, mode) {
+// tint is the whole quad's, or, with to, runs from its top left corner to its bottom right one.
+function pushQuad(r, n, x0, y0, x1, y1, u0, v0, u1, v1, tint, mode, to = tint) {
   const need = (n + 1) * 6 * FLOATS_PER_VERTEX;
   if (need > r.verts.length) {
     const grown = new Float32Array(r.verts.length * 2);
@@ -120,11 +122,20 @@ function pushQuad(r, n, x0, y0, x1, y1, u0, v0, u1, v1, tint, mode) {
   }
   let o = n * 6 * FLOATS_PER_VERTEX;
   const corner = (x, y, u, v) => {
-    r.verts.set([x, y, u, v, tint[0], tint[1], tint[2], mode], o);
+    r.verts.set([x, y, u, v, (x === x1 ? to : tint)[0], (y === y1 ? to : tint)[1], tint[2], mode], o);
     o += FLOATS_PER_VERTEX;
   };
   corner(x0, y0, u0, v0); corner(x1, y0, u1, v0); corner(x0, y1, u0, v1);
   corner(x0, y1, u0, v1); corner(x1, y0, u1, v0); corner(x1, y1, u1, v1);
+}
+
+// warpFill is what a building warping in is drawn with: its own outline, and at each corner of its box where to read
+// the warp texture's frame step, laid over the box from its top left corner as the game does.
+export function warpFill(own, warp, step, f) {
+  const from = warp.anim.frames[Math.min(step, warp.anim.frames.length - 1)];
+  const { texW, texH } = warp.anim;
+  const [u, v] = [from.x / 2 / texW, from.y / 2 / texH];
+  return { tex: { diffuse: own.tex.diffuse, team: warp.tex.diffuse }, corners: [[u, v, 0], [u + f.w / 2 / texW, v + f.h / 2 / texH, 0]] };
 }
 
 function drawRuns(r, runs, n) {
@@ -265,12 +276,16 @@ export function drawFrame(r, clip, frameIndex, along, view, art, terrain, select
     const left = d.flipped ? x + (grpW / 2 - f.xOff - f.w) / 4 : x + (f.xOff - grpW / 2) / 4;
     const top = y + (f.yOff - grpH / 2) / 4;
     if (left > view.x + view.w || top > view.y + view.h || left + f.w / 4 < view.x || top + f.h / 4 < view.y) continue;
-    use(a.tex);
+    const fill = mode === MODE.WARP && art.has(WARP_TEXTURE) ? warpFill(a, art.get(WARP_TEXTURE), d.modData, f) : null;
+    if (mode === MODE.WARP && !fill) continue;
+    use(fill ? fill.tex : a.tex);
     let u0 = f.x / 2 / texW;
     let u1 = (f.x + f.w) / 2 / texW;
     if (d.flipped) [u0, u1] = [u1, u0];
-    const tint = d.owner < 12 ? clip.colors[d.owner] : NO_TINT;
-    pushQuad(r, n, left, top, left + f.w / 4, top + f.h / 4, u0, f.y / 2 / texH, u1, (f.y + f.h) / 2 / texH, tint, mode);
+    let tint = d.owner < 12 ? clip.colors[d.owner] : NO_TINT;
+    if (mode === MODE.FLASH) tint = [flashAt(d.modData), 0, 0];
+    if (fill) [tint] = fill.corners;
+    pushQuad(r, n, left, top, left + f.w / 4, top + f.h / 4, u0, f.y / 2 / texH, u1, (f.y + f.h) / 2 / texH, tint, mode, fill ? fill.corners[1] : tint);
     n += 1;
   }
   if (fog) {
@@ -319,7 +334,7 @@ export function unitBoxes(clip, frameIndex, art) {
       box.x0 = Math.min(box.x0, x0); box.y0 = Math.min(box.y0, y0);
       box.x1 = Math.max(box.x1, x1); box.y1 = Math.max(box.y1, y1);
     } else {
-      boxes.set(d.unit, { x0, y0, x1, y1, cx: d.x, cy: d.y });
+      boxes.set(d.unit, { x0, y0, x1, y1, cx: d.x, cy: d.y, seen: d.seen });
     }
   }
   return boxes;

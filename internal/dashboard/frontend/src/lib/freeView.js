@@ -69,6 +69,11 @@ export function focusView({ x, y }, width, height, aspect = 4 / 3) {
   return view;
 }
 
+// openingView is where a free view opens: exactly focus.view when it names one, else centred on focus.
+export function openingView(focus, width, height) {
+  return focus.view ? clampView(focus.view, width, height) : focusView(focus, width, height);
+}
+
 // A player's base as the game opens is shown from far enough out to tell where on the map it is; any other
 // moment that is not a fight, from close enough to see it happen.
 const BASE_W = 1600;
@@ -86,4 +91,26 @@ export function freeDetailsWindow(start, now, duration) {
   const from = start + into;
   const to = duration > 0 ? Math.min(duration, from + FREE_SECONDS * 2) : from + FREE_SECONDS * 2;
   return { from, to: Math.max(from + 1, to) };
+}
+
+// zoomOut grows a view about its centre, kept inside the map, so a title can find room beside the event.
+const zoomOut = (view, factor, width, height) => {
+  const w = Math.min(width, view.w * factor);
+  const h = Math.min(height, view.h * factor);
+  const x = Math.max(0, Math.min(width - w, view.x + view.w / 2 - w / 2));
+  const y = Math.max(0, Math.min(height - h, view.y + view.h / 2 - h / 2));
+  return { x, y, w, h };
+};
+
+// A title sits in the screen's top left corner: the view zooms out a little and sits higher than the event, so the
+// title covers the room above it, not the event.
+const TITLE_ROOM_ZOOM = 1.2;
+export const TITLE_ROOM_SHARE = 0.12;
+
+// roomForTitle is region from further out, moved up to leave a title room above it, but never so far that the bottom
+// of the region is lost: a base at the map's bottom edge has its minerals there.
+export function roomForTitle(region, width, height) {
+  const v = zoomOut(region, TITLE_ROOM_ZOOM, width, height);
+  const lowest = region.y + region.h - v.h;
+  return { ...v, y: Math.max(0, Math.min(height - v.h, Math.max(lowest, v.y - v.h * TITLE_ROOM_SHARE))) };
 }
