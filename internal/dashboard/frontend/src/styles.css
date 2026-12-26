@@ -7182,6 +7182,32 @@ h2 .featured-badge { font-size: 0.42em; vertical-align: middle; margin-left: 10p
   letter-spacing: -0.01em;
 }
 
+.view-mode-flash {
+  position: absolute;
+  top: 38%;
+  left: 50%;
+  z-index: 6;
+  max-width: 80%;
+  padding: 10px 22px;
+  border-radius: 999px;
+  background: rgba(8, 11, 18, 0.84);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+  color: #fff;
+  font-size: 20px;
+  font-weight: 700;
+  text-align: center;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  animation: view-mode-flash var(--flash-ms) ease-out both;
+}
+
+@keyframes view-mode-flash {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.92); }
+  12% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  75% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
 .result-card {
   position: absolute;
   top: 50%;
@@ -7290,6 +7316,31 @@ h2 .featured-badge { font-size: 0.42em; vertical-align: middle; margin-left: 10p
   color: #e0f2fe;
   text-shadow: none;
   animation: hd-callout-rise 0.45s ease-out backwards;
+}
+
+.hd-callout--stopped {
+  border-color: rgba(248, 113, 113, 0.65);
+  color: #fecaca;
+}
+
+.hd-callout--group {
+  margin-top: -20px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--owner, rgba(255, 255, 255, 0.4));
+  background: rgba(8, 12, 20, 0.62);
+  font-size: 12px;
+  font-weight: 700;
+  color: #f8fafc;
+  text-shadow: none;
+  animation: hd-callout-rise 0.2s ease-out backwards;
+}
+
+.unit-select-box {
+  position: absolute;
+  z-index: 5;
+  border: 1px solid #10fc18;
+  pointer-events: none;
 }
 
 .hd-callout--plain {
@@ -8395,9 +8446,32 @@ button.skill-compare-marker:hover { color: #fff; }
   box-shadow: 0 0 0 1.5px #86efac, 0 0 10px rgba(134, 239, 172, 0.35), inset 0 -2px 0 var(--tick-color, transparent);
 }
 
-.event-tick[data-tip]::after {
-  bottom: auto;
-  top: calc(100% + 4px);
+/* The timeline sits at the bottom of the window, so its labels open up over the map. */
+.event-timeline-row {
+  z-index: 7;
+}
+
+.event-tick:hover,
+.event-tick:focus-visible {
+  z-index: 5 !important;
+}
+
+.event-tick--start[data-tip]::after {
+  left: 0;
+  transform: translateY(3px);
+}
+
+.event-tick--end[data-tip]::after {
+  left: auto;
+  right: 0;
+  transform: translateY(3px);
+}
+
+.event-tick--start[data-tip]:hover::after,
+.event-tick--start[data-tip]:focus-visible::after,
+.event-tick--end[data-tip]:hover::after,
+.event-tick--end[data-tip]:focus-visible::after {
+  transform: translateY(0);
 }
 
 /* What is on screen: for now the clock and the keys that step through the events. */
@@ -8725,7 +8799,7 @@ button.skill-compare-marker:hover { color: #fff; }
 }
 
 /* The Auto-cam reviewer's tools: what the Observer is showing and why, and a note on it. */
-.autocam-review {
+.viewer-notes {
   flex-basis: 100%;
   display: flex;
   flex-direction: column;
@@ -8734,14 +8808,14 @@ button.skill-compare-marker:hover { color: #fff; }
   color: rgba(226, 232, 240, 0.8);
 }
 
-.autocam-review-shot {
+.viewer-notes-shot {
   display: flex;
   align-items: center;
   gap: 6px;
   font-variant-numeric: tabular-nums;
 }
 
-.autocam-review-note {
+.viewer-notes-draft {
   width: 100%;
   min-height: 52px;
   padding: 6px 8px;
@@ -8753,8 +8827,48 @@ button.skill-compare-marker:hover { color: #fff; }
   resize: vertical;
 }
 
-.autocam-review-saved {
-  color: #86efac;
+.viewer-notes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 132px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.viewer-notes-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.viewer-notes-list button {
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.viewer-notes-list button:hover {
+  background: rgba(148, 163, 184, 0.18);
+}
+
+.viewer-notes-open {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.viewer-notes-open strong {
+  margin-right: 6px;
+  color: #fde047;
+  font-variant-numeric: tabular-nums;
 }
 
 /* The step buttons flank the progress bar and the timeline under it, which both leave them room. */
@@ -9354,6 +9468,7 @@ button.skill-compare-marker:hover { color: #fff; }
 }
 
 .viewer-unit {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -9490,6 +9605,14 @@ button.skill-compare-marker:hover { color: #fff; }
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 4px;
+}
+
+.viewer-unit-count {
+  position: absolute;
+  bottom: 4px;
+  right: 10px;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
 }
 
 .viewer-unit-group .viewer-unit-cargo-slot img {

@@ -40,6 +40,8 @@ export default function EventTimeline({ stops, duration, selectedKey, onSelect }
     const at = (Math.min(duration, Math.max(0, second)) / duration) * width;
     return Math.min(Math.max(at - ICON_PX / 2, 0), width - ICON_PX) - (at - ICON_PX / 2);
   };
+  // A label at either end opens inwards, where there is room for it.
+  const edge = (second) => (second < duration * 0.15 ? ' event-tick--start' : second > duration * 0.85 ? ' event-tick--end' : '');
   return (
     <div className="event-timeline" ref={trackRef}>
       {duration > 0 ? stops.map((stop) => {
@@ -49,7 +51,7 @@ export default function EventTimeline({ stops, duration, selectedKey, onSelect }
           <button
             key={stop.key}
             type="button"
-            className={`event-tick${withIcon ? ' event-tick--icon' : ''}${selected ? ' event-tick--selected' : ''}${stop.why ? ' event-tick--why' : ''}`}
+            className={`event-tick${withIcon ? ' event-tick--icon' : ''}${selected ? ' event-tick--selected' : ''}${stop.why ? ' event-tick--why' : ''}${edge(stop.second)}`}
             style={{ left: left(stop.second), zIndex: selected ? 3 : withIcon ? 2 : 1, '--tick-color': stop.color || 'transparent' }}
             data-tip={stop.label}
             aria-label={stop.label}

@@ -10,7 +10,7 @@ test('splitOpeners gives each player their own opener at their base', () => {
   assert.equal(out.length, 2);
   assert.deepEqual(out[0].build_orders, [{ player_id: 2, build_order: '1 Gate Core' }]);
   assert.deepEqual(out[0].engine.region, { x: 2496, y: 0, w: 1600, h: 1200 });
-  assert.deepEqual(out[1].engine.clip_seconds, [0, 7]);
+  assert.deepEqual(out[1].engine.clip_seconds, [0, 4]);
   assert.equal(out[1].actor.player_id, 1);
 });
 

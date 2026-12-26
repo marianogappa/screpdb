@@ -33,8 +33,8 @@ export const VIEW_MODES = ['events', 'auto', 'manual'];
 
 const MODE_KEYS = {
   events: [{ keys: ['left', 'right'], label: 'viewer.keyStep' }, { keys: ['V'], label: 'viewer.keyView' }, { keys: ['P'], label: 'viewer.keyPause' }],
-  auto: [{ keys: ['V'], label: 'viewer.keyView' }, { keys: ['P'], label: 'viewer.keyPause' }],
-  manual: [{ keys: ['left', 'up', 'down', 'right'], label: 'viewer.keyScroll' }, { keys: ['V'], label: 'viewer.keyView' }, { keys: ['P'], label: 'viewer.keyPause' }],
+  auto: [{ keys: ['left', 'right'], label: 'viewer.keySkip' }, { keys: ['V'], label: 'viewer.keyView' }, { keys: ['P'], label: 'viewer.keyPause' }],
+  manual: [{ keys: ['left', 'right'], label: 'viewer.keySkip' }, { keys: ['up', 'down'], label: 'viewer.keyScroll' }, { keys: ['V'], label: 'viewer.keyView' }, { keys: ['P'], label: 'viewer.keyPause' }],
 };
 
 // KeyTip is a control's hover card: what it does in a line, then each key it answers to, drawn as a key.

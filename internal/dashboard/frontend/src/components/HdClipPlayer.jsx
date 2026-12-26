@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { fetchAnim, uploadAnim } from '../lib/hdArt';
 import { CURSOR_MARKER, createFogTexture, createRenderer, drawFrame, loadTerrain, pickUnit, unitBoxes, uploadFog } from '../lib/hdRender';
-import { FRAME_MS, cameraTrack, camerasBySecond, fetchClip, framedActions, lerpView, selectedAt, statOf, trackAt } from '../lib/hdClip';
+import { FRAME_MS, cameraTrack, camerasBySecond, cssOf, fetchClip, framedActions, lerpView, secondAt, selectedAt, statOf, trackAt } from '../lib/hdClip';
 import { FREE_SECONDS } from '../lib/freeView';
 import { LOOK, OBSERVER, autoViews } from '../lib/autoCam';
 
@@ -11,6 +11,10 @@ import { DIP_IN, heldView, shortJump, shortPlan } from '../lib/clipShorten';
 import { createFog } from '../lib/hdFog';
 import { LANDED_SHOWN, calloutsAt, landedIn } from '../lib/unitCallouts';
 import { openerSpot } from '../lib/openerCard';
+import { createAirGroups } from '../lib/airGroups';
+import { createBuildingCounts } from '../lib/buildingCounts';
+import { stoppedResearch } from '../lib/stoppedResearch';
+import { NO_UNITS, unitsInBox, unitsLike } from '../lib/unitSelect';
 import { calloutLabel, calloutIcon } from '../lib/calloutText';
 import { useT } from '../lib/i18nContext';
 import { loadSound, playSound, soundsBetween } from '../lib/hdSound';
@@ -25,8 +29,9 @@ import { loadSound, playSound, soundsBetween } from '../lib/hdSound';
 // one before plays, until that frame; onReady then says where each stretch starts.
 // paused holds the frame on screen; unmuted, it plays the game's sounds as they happen. creep (a snapshot's)
 // is painted on the terrain.
-// stage, a ref, is told what plays (clip, frame, camera) and how to pick the unit under a point, for a minimap
-// and a unit panel beside it; the newest player that plays tells it. selected (a unit, index + 1) is ringed.
+// stage, a ref, is told what plays (clip, frame, camera) and how to pick the units under a point or a box, for a minimap
+// and a unit panel beside it; the newest player that plays tells it, and shows how many air units a group has as
+// it comes by. selected (units, index + 1) are ringed.
 // overlay (clipOverlay's overlaySpec) counts the play's victims in a corner.
 // short (the event) plays the event's short cut (clipShorten), dipping to black where it skips.
 // look, when the box shows another place than the clip recorded (an outgoing clip while the next one loads),
@@ -40,8 +45,13 @@ const boxShaped = (place, box) => {
 };
 
 const OPENER_MARGIN = 10;
+const CALLOUT_CLASS = { kills: 'kills', group: 'group', building: 'group', lost: 'tech hd-callout--stopped', cancelled: 'tech hd-callout--stopped' };
+const COUNTED = new Set(['group', 'building']);
+const STOPPED = new Set(['lost', 'cancelled']);
+// A skip asked for from more than this many seconds off is about another moment than the one playing.
+const SKIP_AGREES = 1.5;
 
-export default function HdClipPlayer({ replayId, window: span, view, capture, focus, subject = '', framing = null, titleRoom = 0, terrain, creep = null, follow = true, autoCam = null, fogPlayers = null, zoom = 1, loop = true, paused = false, muted = true, startFrame = 0, streamUntil = 0, mapWidth, mapHeight, style, stage = null, selected = 0, overlay = null, short = null, fade = false, look = null, opener = null, onReady, onFrame, onCameras, onEnd, onFail }) {
+export default function HdClipPlayer({ replayId, window: span, view, capture, focus, subject = '', framing = null, titleRoom = 0, terrain, creep = null, follow = true, autoCam = null, fogPlayers = null, zoom = 1, loop = true, paused = false, muted = true, startFrame = 0, streamUntil = 0, mapWidth, mapHeight, style, stage = null, selected = NO_UNITS, buildingCounts = null, cancelledResearch = null, overlay = null, short = null, fade = false, look = null, opener = null, onReady, onFrame, onCameras, onEnd, onFail }) {
   const canvasRef = useRef(null);
   const overlayRef = useRef(null);
   const t = useT();
@@ -56,6 +66,10 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
   overlaySpecRef.current = overlay;
   const selectedRef = useRef(selected);
   selectedRef.current = selected;
+  const buildingCountsRef = useRef(buildingCounts);
+  buildingCountsRef.current = buildingCounts;
+  const cancelledResearchRef = useRef(cancelledResearch);
+  cancelledResearchRef.current = cancelledResearch;
   const stageRef = useRef(stage);
   stageRef.current = stage;
   const playerId = useRef(0);
@@ -237,8 +251,10 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
       const selections = () => {
         const track = trackAt(clip.tracks, frame);
         const out = [];
-        const picked = selection(track);
-        if (picked) out.push(picked);
+        for (const unit of picksNow()) {
+          const c = circled(track, unit);
+          if (c) out.push(withBars(c));
+        }
         const slot = povSlot();
         if (slot == null || !track) return out;
         for (const unit of selectedAt(clip.selections, slot, frame)) {
@@ -303,10 +319,10 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
         const track = trackAt(clip.tracks, frame);
         return selectedAt(clip.selections, slot, frame).filter((unit) => statOf(track, unit));
       };
-      const selection = (track) => {
-        const unit = selectedRef.current || autoPick();
-        const picked = unit ? circled(track, unit) : null;
-        return picked ? withBars(picked) : null;
+      const picksNow = () => {
+        if (selectedRef.current.length) return selectedRef.current;
+        const unit = autoPick();
+        return unit ? [unit] : NO_UNITS;
       };
       const publish = () => {
         const s = stageRef.current;
@@ -317,13 +333,41 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
         s.current.frame = frame;
         s.current.camera = shownCamera;
         s.current.fog = fogShown?.state || null;
-        s.current.autoPicks = selectedRef.current ? [] : autoPicks();
-        s.current.pickAt = (clientX, clientY) => {
+        const cam = autoCamRef.current;
+        const at = clip.from + frame;
+        s.current.observer = cam?.pov === OBSERVER ? { at, shot: cam.recentShots?.(at, 1)[0]?.frame ?? -1 } : null;
+        s.current.autoPicks = selectedRef.current.length ? NO_UNITS : autoPicks();
+        const mapPoint = (clientX, clientY) => {
           const rect = canvas.getBoundingClientRect();
-          if (!shownCamera || !rect.width) return 0;
-          const x = shownCamera.x + ((clientX - rect.left) / rect.width) * shownCamera.w;
-          const y = shownCamera.y + ((clientY - rect.top) / rect.height) * shownCamera.h;
-          return pickUnit(boxesNow(), x, y);
+          if (!shownCamera || !rect.width) return null;
+          return {
+            x: shownCamera.x + ((clientX - rect.left) / rect.width) * shownCamera.w,
+            y: shownCamera.y + ((clientY - rect.top) / rect.height) * shownCamera.h,
+          };
+        };
+        const known = () => ({ boxes: boxesNow(), track: trackAt(clip.tracks, frame), fogMask: fogShown?.mask || 0 });
+        s.current.pickAt = (clientX, clientY, alike) => {
+          const at = mapPoint(clientX, clientY);
+          const unit = at ? pickUnit(boxesNow(), at.x, at.y) : 0;
+          if (!unit) return NO_UNITS;
+          return alike ? unitsLike({ ...known(), unit, view: shownCamera }) : [unit];
+        };
+        // skip moves the game on (or back) by seconds from second at, if that is what plays and the moment is loaded.
+        s.current.skip = (seconds, at) => {
+          if (ended || Math.abs(secondAt(clip.from + frame) - at) > SKIP_AGREES) return false;
+          let to = frame + Math.round((seconds * 1000) / FRAME_MS);
+          if (clip.from === 0) to = Math.max(0, to);
+          if (to < 0 || to >= clip.frames.length - 1) return false;
+          played = to * FRAME_MS;
+          jumped = to;
+          return true;
+        };
+        s.current.pickIn = (a, b) => {
+          const p = mapPoint(a.x, a.y);
+          const q = mapPoint(b.x, b.y);
+          if (!p || !q) return NO_UNITS;
+          const rect = { x0: Math.min(p.x, q.x), y0: Math.min(p.y, q.y), x1: Math.max(p.x, q.x), y1: Math.max(p.y, q.y) };
+          return unitsInBox({ ...known(), rect, prefer: povSlot() });
         };
       };
       let fog = null;
@@ -370,26 +414,42 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
       };
       // Kill milestones and finished tech float over their units as DOM, kept while they last.
       const callouts = new Map();
+      const airGroups = stageRef.current ? createAirGroups() : null;
+      const wholeMap = cw >= mapWidth && ch >= mapHeight;
       const layCallouts = () => {
         const layer = overlayRef.current;
         if (!layer) return;
-        const now = shownCamera ? calloutsAt(clip, frame) : [];
+        const stopped = shownCamera ? stoppedResearch(cancelledResearchRef.current, clip, frame, shownCamera) : [];
+        const now = shownCamera ? calloutsAt(clip, frame).filter((c) => !stopped.some((r) => r.name === c.name && r.slot === c.owner)) : [];
+        now.push(...stopped);
         const sighting = shownCamera && autoCamRef.current?.sightingAt?.(clip.from + frame);
         const spotted = sighting && (clip.frames[frame] || []).find((d) => d.unit === sighting.unit);
         if (spotted) now.push({ ...sighting, kind: 'sighting', x: spotted.x, y: spotted.y, seen: spotted.seen, age: 0, frame: 0 });
         for (const first of (shownCamera && autoCamRef.current?.firstsAt?.(clip.from + frame, clip, shownCamera)) || []) {
           now.push({ ...first, kind: 'first', seen: first.saw, age: 0, frame: 0 });
         }
+        for (const group of airGroups && shownCamera ? airGroups.at(clip, frame, shownCamera, fogShown?.mask || 0, wholeMap) : []) {
+          now.push({ ...group, kind: 'group', seen: ~0 });
+        }
+        const s = stageRef.current?.current;
+        if (s && shownCamera && (s.player || 0) <= playerId.current) {
+          if (s.buildingsOf !== replayId) {
+            s.buildingsOf = replayId;
+            s.buildings = createBuildingCounts();
+          }
+          for (const b of s.buildings.at(buildingCountsRef.current, clip, frame, shownCamera)) now.push({ ...b, kind: 'building' });
+        }
         const live = new Set();
         for (const c of now) {
           if (fogShown && !(c.seen & fogShown.mask)) continue;
-          const key = `${c.kind}:${c.unit}:${c.frame}`;
+          const key = COUNTED.has(c.kind) || STOPPED.has(c.kind) ? `${c.kind}:${c.key}:${c.count}` : `${c.kind}:${c.unit}:${c.frame}`;
           live.add(key);
           let el = callouts.get(key);
           if (!el) {
             el = document.createElement('span');
-            el.className = `hd-callout hd-callout--${c.kind === 'kills' ? 'kills' : 'tech'}${c.label ? ' hd-callout--plain' : ''}`;
-            const icon = c.label ? null : calloutIcon(c);
+            el.className = `hd-callout hd-callout--${CALLOUT_CLASS[c.kind] || 'tech'}${c.label ? ' hd-callout--plain' : ''}`;
+            if (COUNTED.has(c.kind)) el.style.setProperty('--owner', cssOf(clip.colors[c.slot]));
+            const icon = c.label || COUNTED.has(c.kind) ? null : calloutIcon(c);
             if (icon) {
               const img = document.createElement('img');
               img.src = icon;

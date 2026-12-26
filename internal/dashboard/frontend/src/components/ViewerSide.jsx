@@ -2,9 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import { FOG_EXPLORED, FOG_HIDDEN, FOG_SEEN } from '../lib/hdFog';
 import { useT } from '../lib/i18nContext';
 import { upgradeLabel } from '../lib/calloutText';
-import { cargoOf, forEachDot, statOf, trackAt, workName, workOf, upgradesOf } from '../lib/hdClip';
+import { cargoOf, cssOf, forEachDot, statOf, trackAt, workName, workOf, upgradesOf } from '../lib/hdClip';
 import { unitName } from '../lib/boStory';
 import { slugKey } from '../lib/i18n';
+import { NO_UNITS, observerTakesBack } from '../lib/unitSelect';
 import { getResourceIcon, getUnitIcon, getUpgradeIcon } from '../lib/gameAssets';
 
 const NEUTRAL = 11;
@@ -17,8 +18,6 @@ const MINIMAP_MOST_VW = 14;
 const MINIMAP_MOST_VH = 30;
 // The rest of the column is the controls', whose three views have to fit beside it.
 const MINIMAP_MOST_OF_COLUMN = 48;
-
-const cssOf = (rgb) => (rgb ? `rgb(${Math.round(rgb[0] * 255)}, ${Math.round(rgb[1] * 255)}, ${Math.round(rgb[2] * 255)})` : '#e2e8f0');
 
 // ViewerMinimap is the game's minimap beside the Replay Viewer: the map, every unit as the game last sampled it
 // and the camera's box, under the fog of war the viewer shows (stage.fog), which hides what it hides. A click or a drag on it moves the camera there. Its size sets the height of the column
@@ -231,12 +230,29 @@ function CargoSlot({ unit, color }) {
   );
 }
 
-// ViewerUnit is what the game shows of the unit picked on the map (or, with none, stage.autoPicks: what the
+// The box lifts for a moment as the reader picks something on the map, to lead the eye to what it says.
+const PICKED_MS = 450;
+const PICKED_LIFT = [
+  { transform: 'none', borderColor: 'rgba(255, 255, 255, 0.12)', boxShadow: '0 0 0 rgba(16, 252, 24, 0)' },
+  { transform: 'translateY(-4px) scale(1.03)', borderColor: '#10fc18', boxShadow: '0 6px 18px rgba(16, 252, 24, 0.35)', offset: 0.35 },
+  { transform: 'none', borderColor: 'rgba(255, 255, 255, 0.12)', boxShadow: '0 0 0 rgba(16, 252, 24, 0)' },
+];
+
+// ViewerUnit is what the game shows of the units picked on the map (or, with none, stage.autoPicks: what the
 // watched player has selected, or the unit the Observer clicked). One unit shows its name and owner, hit points, shields,
 // energy and kills, and what it carries; several, as the game does, each one's icon and bars. All kept up as the game
 // plays. Its box keeps its size with nothing in it, before a unit is
-// picked and once the unit dies or leaves the view, so nothing around it moves.
-export function ViewerUnit({ stage, selected, players, onGone }) {
+// picked and once the unit dies or leaves the view, so nothing around it moves. It lifts each time picks grows.
+// In the Observer's view a pick is a quick look: the Observer's own picks come back after it (observerTakesBack).
+export function ViewerUnit({ stage, selected, picks = 0, players, onGone }) {
+  const boxRef = useRef(null);
+  useEffect(() => {
+    if (!picks || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    boxRef.current?.animate(PICKED_LIFT, { duration: PICKED_MS, easing: 'ease-out' });
+  }, [picks]);
+  // Where the Observer was when the reader picked what is selected.
+  const pickedIn = useRef(null);
+  useEffect(() => { pickedIn.current = null; }, [picks]);
   const onGoneRef = useRef(onGone);
   onGoneRef.current = onGone;
   const t = useT();
@@ -244,11 +260,30 @@ export function ViewerUnit({ stage, selected, players, onGone }) {
   useEffect(() => {
     setShown(null);
     let lastKey = '';
+    const met = new Set();
     const read = () => {
       const s = stage?.current || {};
-      const units = selected ? [selected] : s.autoPicks || [];
+      if (!selected.length || !s.observer) pickedIn.current = null;
+      else if (!pickedIn.current) pickedIn.current = s.observer;
+      else if (observerTakesBack(pickedIn.current, s.observer)) {
+        pickedIn.current = null;
+        onGoneRef.current?.(NO_UNITS);
+        return;
+      }
+      const units = selected.length ? selected : s.autoPicks || [];
       const unit = units.length === 1 ? units[0] : 0;
       const track = s.clip ? trackAt(s.clip.tracks, s.frame) : null;
+      // A unit that died or was loaded leaves the selection, as in the game. One not shown yet stays in it: the
+      // moment it was selected for may still be loading.
+      if (track && selected.length) {
+        const here = new Set(selected.filter((u) => statOf(track, u)));
+        const left = selected.filter((u) => here.has(u) || !met.has(u));
+        here.forEach((u) => met.add(u));
+        if (left.length < selected.length) {
+          onGoneRef.current?.(left.length ? left : NO_UNITS);
+          return;
+        }
+      }
       if (units.length > 1) {
         const group = units.map((u) => statOf(track, u)).filter(Boolean).map((st) => {
           const kind = s.clip.unitTypes.get(st.type);
@@ -298,28 +333,28 @@ export function ViewerUnit({ stage, selected, players, onGone }) {
       if (key === lastKey) return;
       lastKey = key;
       setShown(next);
-      if (!next && selected) onGoneRef.current?.();
     };
     read();
     const id = setInterval(read, PANEL_MS);
     return () => clearInterval(id);
   }, [stage, selected]);
 
-  if (!shown) return <div className="viewer-unit viewer-unit--empty" aria-hidden="true" />;
+  if (!shown) return <div ref={boxRef} className="viewer-unit viewer-unit--empty" aria-hidden="true" />;
   const player = players.find((p) => p.id === shown.owner);
   if (shown.group) {
     return (
-      <div className="viewer-unit">
+      <div ref={boxRef} className="viewer-unit">
         <div className="viewer-unit-group">
           {shown.group.map((u) => <CargoSlot key={u.unit} unit={u} color={player?.css || shown.color} />)}
         </div>
+        <strong className="viewer-unit-count">{shown.group.length}</strong>
         <UpgradeRow upgrades={shown.upgrades} />
       </div>
     );
   }
   const icon = shown.typeName ? getUnitIcon(shown.typeName, { color: player?.css || shown.color }) : null;
   return (
-    <div className="viewer-unit">
+    <div ref={boxRef} className="viewer-unit">
       <div className="viewer-unit-head">
         {icon ? <img className="viewer-unit-icon" src={icon} alt="" /> : null}
         <div className="viewer-unit-title">

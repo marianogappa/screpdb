@@ -83,7 +83,7 @@ const region = { x: 0, y: 0, w: 640, h: 480 };
 
 test('clipWindow plays fights for as long as they last and other moments a few seconds around', () => {
   assert.deepEqual(clipWindow({ type: 'maxed_out', second: 600, engine: { snapshot_second: 600, region } }), { from: frameAt(596), to: frameAt(604), keep: frameAt(604) });
-  assert.deepEqual(clipWindow({ type: 'expansion', second: 1, engine: { snapshot_second: 13, region } }), { from: 0, to: frameAt(7), keep: frameAt(7) });
+  assert.deepEqual(clipWindow({ type: 'expansion', second: 1, engine: { snapshot_second: 13, region } }), { from: 0, to: frameAt(3), keep: frameAt(3) });
   assert.deepEqual(clipWindow({ type: 'bo_openers', second: 0, engine: { clip_seconds: [0, 7], region } }), { from: 0, to: frameAt(7), keep: frameAt(7) });
   assert.equal(clipWindow({ type: 'attack', second: 600, engine: { snapshot_second: 600 } }), null);
   const attack = clipWindow({ type: 'attack', second: 590, engine: { snapshot_second: 600, end_second: 590, region } });

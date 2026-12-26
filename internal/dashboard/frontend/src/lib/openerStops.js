@@ -1,7 +1,7 @@
 import { baseView } from './freeView.js';
 
 // How long each player's opening plays, from the start of the game.
-export const OPENER_CLIP_SECONDS = 7;
+export const OPENER_CLIP_SECONDS = 4;
 
 // splitOpeners turns the game's one openers event into one per player, in the order the players start: their
 // own opener only, looking at their base from far enough out to see where on the map it is. With no start

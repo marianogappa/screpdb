@@ -168,6 +168,26 @@ func (d *Dashboard) applyEngineEvents(detail *workflowGameDetail, layout *models
 		}
 		return e, e.Actor != nil
 	}
+	for _, c := range moments.BuildingCounts(dg, bases, players) {
+		p, u := player(c.Owner), repcmd.UnitByID(c.Type)
+		if p == nil || u == nil {
+			continue
+		}
+		detail.BuildingCounts = append(detail.BuildingCounts, workflowBuildingCount{PlayerID: p.PlayerID, Type: c.Type, Building: u.Name, Count: c.Count, X: c.X, Y: c.Y, FromFrame: c.Frame, ToFrame: c.Until})
+	}
+	for _, c := range moments.CancelledResearches(dg) {
+		p, kind, name := player(c.Owner), "research", ""
+		if u := repcmd.UpgradeByID(c.ID); c.Upgrade && u != nil {
+			kind, name = "upgrade", u.Name
+		}
+		if tech := repcmd.TechByID(c.ID); !c.Upgrade && tech != nil {
+			name = tech.Name
+		}
+		if p == nil || name == "" {
+			continue
+		}
+		detail.CancelledResearch = append(detail.CancelledResearch, workflowCancelledResearch{PlayerID: p.PlayerID, Kind: kind, Research: name, Level: c.Level, X: c.X, Y: c.Y, Frame: c.Frame, Destroyed: c.Destroyed})
+	}
 	events, _ := moments.Combine(append(moments.ChainPushes(moments.Detect(dg, bases, players)), moments.DetectInsights(dg, bases, players).Events...), -1)
 	you := d.youSlot(rec)
 	tp := moments.TurningPoints(dg, bases, players, events, you)

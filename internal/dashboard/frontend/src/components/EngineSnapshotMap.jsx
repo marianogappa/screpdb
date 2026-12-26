@@ -4,11 +4,13 @@ import { api } from '../api';
 import { GAME_ASSET_MAP_RENDER_VERSION, getUnitIcon, normalizeUnitName, spriteKeyOf } from '../lib/gameAssets';
 import { highlightedItems } from '../lib/eventHighlight';
 import GameMap from './GameMap';
+import { NO_UNITS } from '../lib/unitSelect';
+import { createScrollGuard } from '../lib/scrollGuard';
 import HdClipPlayer from './HdClipPlayer';
 import { useScreenBackdrop } from '../lib/screenBackdrop';
 import { captureView, clipKey, clipWindow, fetchClip, frameAt, isFightEvent, secondAt, clipFraming, fightFocus, clipSubject } from '../lib/hdClip';
 import { overlaySpec } from '../lib/clipOverlay';
-import { baseView, clampView, focusView, QUIET_W, freeWindow, isSeek, panView, wheelIntent, zoomView } from '../lib/freeView';
+import { baseView, clampView, openingView, QUIET_W, freeWindow, isSeek, panView, roomForTitle, TITLE_ROOM_SHARE, wheelIntent, zoomView } from '../lib/freeView';
 
 const TILE = 32;
 // scmapanalyzer's sprites are Remastered HD2 art: two sprite pixels per map pixel.
@@ -208,32 +210,16 @@ export const clampRegion = (region, width, height) => {
   return { x, y, w: Math.min(region.w, width - x), h: Math.min(region.h, height - y) };
 };
 
-// zoomOut grows a view about its centre, kept inside the map, so a title can find room beside the event.
-const zoomOut = (view, factor, width, height) => {
-  const w = Math.min(width, view.w * factor);
-  const h = Math.min(height, view.h * factor);
-  const x = Math.max(0, Math.min(width - w, view.x + view.w / 2 - w / 2));
-  const y = Math.max(0, Math.min(height - h, view.y + view.h / 2 - h / 2));
-  return { x, y, w, h };
-};
-
-// A title sits in the screen's top left corner; the view zooms out a little and sits lower than the event so
-// the title covers the room above it, not the event.
 const DRAG_START_PX = 4;
 // In the reader's own camera the arrow keys move it this share of a screen.
 // Held arrow keys scroll every frame, as the game does, this many view widths a second.
 const ARROW_PAN_PER_SECOND = 1.1;
-const ARROW_PAN = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+const ARROW_PAN = { ArrowUp: [0, -1], ArrowDown: [0, 1] };
+// The map counts as in place this near the window's top.
+const DOCKED_PX = 4;
 const FAILED_DWELL_MS = 4000;
 const CROSSFADE_MS = 450;
 const CREEP_SECONDS = 20;
-const TITLE_ROOM_ZOOM = 1.2;
-const TITLE_ROOM_SHARE = 0.12;
-
-const roomForTitle = (region, width, height) => {
-  const v = zoomOut(region, TITLE_ROOM_ZOOM, width, height);
-  return { ...v, y: Math.max(0, Math.min(height - v.h, v.y - v.h * TITLE_ROOM_SHARE)) };
-};
 
 // The Ghost painting a nuke stands within its sight range of the target: 11 tiles with Ocular Implants.
 const NUKE_GHOST_REACH = 14 * TILE;
@@ -277,7 +263,7 @@ export function eventRegion(event, width, height, hdClips) {
 // bar with a wrench while it is being built), every unit at its real size and place. It opens zoomed to the event.
 // eventSeconds are the snapshot seconds of every event of this game: the first exact request computes
 // them all in one engine pass, so moving between events afterwards is instant.
-export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUrl, mapWidth, mapHeight, colorByPlayerId, leaveMarker, mapAlt, title, centerTitle, progress, overlay, maxHeight = '100vh', screen = false, onClipSecond, onClipCameras, freeSecond = null, freeFocus = null, onFree, durationSeconds = 0, frameClassName = '', onSnapshot, hdClips = false, loop = true, paused = false, muted = true, onClipEnd, nextEvent = null, autoCam = null, fogPlayers = null, autoZoom = 1, onAutoZoom, stage = null, selectedUnit = 0, onSelectUnit, shortClip = false, opener = null, closing = null }) {
+export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUrl, mapWidth, mapHeight, colorByPlayerId, leaveMarker, mapAlt, title, centerTitle, progress, overlay, maxHeight = '100vh', screen = false, onClipSecond, onClipCameras, freeSecond = null, freeFocus = null, onFree, durationSeconds = 0, frameClassName = '', onSnapshot, hdClips = false, loop = true, paused = false, muted = true, onClipEnd, nextEvent = null, autoCam = null, fogPlayers = null, autoZoom = 1, onAutoZoom, onTakeOver, onScrollHeld, stage = null, selectedUnits = NO_UNITS, onSelectUnits, buildingCounts = null, cancelledResearch = null, shortClip = false, opener = null, closing = null }) {
   const t = useT();
   const rootRef = useRef(null);
   const screenRef = useRef(null);
@@ -416,6 +402,7 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
         outgoing.current = null;
       }
       clipClock.current = { from, second: -1 };
+      setPlayedSecond(-1);
       setClip({ ready: true, from: secondAt(from), to: secondAt(from + frames - 1) });
     },
     onFrame: (frame, frames) => {
@@ -425,6 +412,7 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
       const second = Math.floor(secondAt(clipClock.current.from + frame));
       if (second !== clipClock.current.second) {
         clipClock.current.second = second;
+        setPlayedSecond(second);
         onClipSecondRef.current?.(second);
         const { free: streaming, freeSecond: from } = freeRef.current;
         const step = Math.floor(second / CREEP_SECONDS) * CREEP_SECONDS;
@@ -447,6 +435,7 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
       failedDwell.current = setTimeout(() => onClipEndRef.current?.(), FAILED_DWELL_MS);
     },
   }), []);
+  const [playedSecond, setPlayedSecond] = useState(-1);
   const [freeView, setFreeView] = useState(null);
   const freeViewRef = useRef(null);
   const startViewRef = useRef(null);
@@ -455,36 +444,91 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
   onFreeRef.current = onFree;
   const autoZoomRef = useRef(null);
   autoZoomRef.current = autoCam && free ? onAutoZoom : null;
+  const takeOverRef = useRef(null);
+  takeOverRef.current = autoCam && free ? onTakeOver : null;
+  const onScrollHeldRef = useRef(onScrollHeld);
+  onScrollHeldRef.current = onScrollHeld;
   const lookAtRef = useRef(null);
-  const onSelectUnitRef = useRef(onSelectUnit);
-  onSelectUnitRef.current = onSelectUnit;
+  const onSelectUnitsRef = useRef(onSelectUnits);
+  onSelectUnitsRef.current = onSelectUnits;
+  const selectBoxRef = useRef(null);
+  const spaceHeld = useRef(false);
   if (stage) stage.current.lookAt = (pt) => lookAtRef.current?.(pt);
   useEffect(() => { if (!free) setFreeView(null); }, [free]);
   // Before paint, so the whole map never flashes by ahead of the camera's view.
   useLayoutEffect(() => {
-    if (free && !freeView && width && height) setFreeView(freeFocus ? focusView(freeFocus, width, height) : startViewRef.current());
+    if (free && !freeView && width && height) setFreeView(freeFocus ? openingView(freeFocus, width, height) : startViewRef.current());
   }, [free, freeView, width, height, freeFocus]);
   useEffect(() => {
-    if (free && freeFocus && width && height) setFreeView(focusView(freeFocus, width, height));
+    if (free && freeFocus && width && height) setFreeView(openingView(freeFocus, width, height));
   }, [freeFocus]); // eslint-disable-line react-hooks/exhaustive-deps
   const mounted = width > 0 && height > 0;
-  // A click that does not drag picks the unit under it, as in the game; a click on nothing lets go of it.
+  // As in the game, a click picks the unit under it, with Ctrl or Cmd every one like it in view, and a drag those
+  // in its box; one on nothing lets go of them. The right button, Space and a drag, or a finger pan instead.
   useEffect(() => {
     const el = rootRef.current;
     if (!el || !stage) return undefined;
     let press = null;
-    const down = (e) => { press = e.button === 0 ? { x: e.clientX, y: e.clientY } : null; };
+    const hideBox = () => { if (selectBoxRef.current) selectBoxRef.current.hidden = true; };
+    const down = (e) => {
+      press = e.button === 0 && !spaceHeld.current ? { x: e.clientX, y: e.clientY, boxes: e.pointerType !== 'touch', boxing: false } : null;
+    };
+    const move = (e) => {
+      if (!press?.boxes) return;
+      if (!press.boxing) {
+        if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < DRAG_START_PX) return;
+        press.boxing = true;
+        el.setPointerCapture?.(e.pointerId);
+      }
+      const box = selectBoxRef.current;
+      const rect = el.getBoundingClientRect();
+      if (!box) return;
+      const within = (v, most) => Math.max(0, Math.min(most, v));
+      const x0 = within(Math.min(press.x, e.clientX) - rect.left, rect.width);
+      const y0 = within(Math.min(press.y, e.clientY) - rect.top, rect.height);
+      const x1 = within(Math.max(press.x, e.clientX) - rect.left, rect.width);
+      const y1 = within(Math.max(press.y, e.clientY) - rect.top, rect.height);
+      Object.assign(box.style, { left: `${x0}px`, top: `${y0}px`, width: `${x1 - x0}px`, height: `${y1 - y0}px` });
+      box.hidden = false;
+    };
     const up = (e) => {
       const p = press;
       press = null;
-      if (!p || Math.hypot(e.clientX - p.x, e.clientY - p.y) >= DRAG_START_PX || !stage.current.pickAt) return;
-      onSelectUnitRef.current?.(stage.current.pickAt(e.clientX, e.clientY));
+      hideBox();
+      if (!p || !stage.current.pickAt) return;
+      if (p.boxing) onSelectUnitsRef.current?.(stage.current.pickIn(p, { x: e.clientX, y: e.clientY }));
+      else if (Math.hypot(e.clientX - p.x, e.clientY - p.y) < DRAG_START_PX) onSelectUnitsRef.current?.(stage.current.pickAt(e.clientX, e.clientY, e.metaKey || e.ctrlKey));
     };
+    const cancel = () => {
+      press = null;
+      hideBox();
+    };
+    const onMenu = (e) => e.preventDefault();
+    const isControl = (target) => target?.isContentEditable || ['input', 'textarea', 'select', 'button'].includes(String(target?.tagName || '').toLowerCase());
+    const onKey = (e) => {
+      if (e.code !== 'Space' || isControl(e.target)) return;
+      e.preventDefault();
+      spaceHeld.current = true;
+    };
+    const onKeyUp = (e) => { if (e.code === 'Space') spaceHeld.current = false; };
+    const release = () => { spaceHeld.current = false; };
     el.addEventListener('pointerdown', down);
+    el.addEventListener('pointermove', move);
     el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', cancel);
+    el.addEventListener('contextmenu', onMenu);
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', release);
     return () => {
       el.removeEventListener('pointerdown', down);
+      el.removeEventListener('pointermove', move);
       el.removeEventListener('pointerup', up);
+      el.removeEventListener('pointercancel', cancel);
+      el.removeEventListener('contextmenu', onMenu);
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', release);
     };
   }, [mounted, stage]);
   // Panning and zooming the map leaves the event views for the reader's own camera, which then plays on.
@@ -494,9 +538,15 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
     const frameRect = () => el.querySelector('.engine-snapshot-frame')?.getBoundingClientRect();
     const apply = (move) => {
       const g = gesture.current;
-      const base = g.free && freeViewRef.current ? freeViewRef.current : startViewRef.current();
+      // Taking over from Auto-cam starts where its camera is.
+      const following = takeOverRef.current && stage?.current.camera ? clampView(stage.current.camera, g.width, g.height) : null;
+      const base = following || (g.free && freeViewRef.current ? freeViewRef.current : startViewRef.current());
       const next = move(base, g);
       if (!g.free) onFreeRef.current?.(g.second);
+      if (following) {
+        takeOverRef.current();
+        takeOverRef.current = null;
+      }
       freeViewRef.current = next;
       setFreeView(next);
     };
@@ -516,13 +566,33 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
         apply((v, g) => panView(v, (x * v.w) / rect.width, (y * v.w) / rect.width, g.width, g.height));
       });
     };
+    const guard = createScrollGuard();
     const onWheel = (e) => {
       const rect = frameRect();
       if (!rect?.width) return;
-      e.preventDefault();
       const intent = wheelIntent(e);
-      if (autoZoomRef.current) {
-        if (intent.zoom) autoZoomRef.current(intent.zoom);
+      const page = document.scrollingElement;
+      const pageDown = page.scrollTop + page.clientHeight < page.scrollHeight - 1;
+      const layout = el.closest('.workflow-events-layout');
+      const whose = guard({
+        at: e.timeStamp,
+        dx: e.deltaX,
+        dy: e.deltaY,
+        pinch: e.ctrlKey,
+        docked: !layout || !pageDown || layout.getBoundingClientRect().top <= DOCKED_PX,
+        pageUp: page.scrollTop > 0,
+        pageDown,
+        manual: gesture.current.free && !autoZoomRef.current,
+        zooms: Boolean(autoZoomRef.current && intent.zoom),
+      });
+      if (whose === 'page') return;
+      e.preventDefault();
+      if (whose === 'held') {
+        onScrollHeldRef.current?.();
+        return;
+      }
+      if (autoZoomRef.current && intent.zoom) {
+        autoZoomRef.current(intent.zoom);
         return;
       }
       if (intent.pan) {
@@ -538,7 +608,8 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
     let drag = null;
     const down = (e) => {
       if (autoZoomRef.current) return;
-      if (e.button === 0) drag = { x: e.clientX, y: e.clientY, moved: false, id: e.pointerId };
+      const pans = stage && e.pointerType !== 'touch' ? e.button === 2 || (e.button === 0 && spaceHeld.current) : e.button === 0;
+      if (pans) drag = { x: e.clientX, y: e.clientY, moved: false, id: e.pointerId };
     };
     const move = (e) => {
       if (!drag) return;
@@ -680,6 +751,8 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
   const crop = showZoomed ? terrainCrop(replayId, view, width, height) : null;
   const color = (id) => colorByPlayerId?.get(id) || '#e2e8f0';
   const still = !spanKey || Boolean(clip?.failed);
+  // The mark goes up as the player leaves, not over the seconds of the clip before it.
+  const leaveDue = still || (Boolean(clip?.ready) && playedSecond >= (Number(event?.second) || 0));
   // Under a clip the still map's own units may keep loading, which nobody sees: only a wait with nothing to watch shows.
   const waiting = still ? loadingExact : Boolean(clip?.loading) && !going;
   // Bars and icons keep a readable size on screen whether the view is a base or the whole map.
@@ -868,9 +941,9 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
           </>
         )}
       >
-        {going ? <HdClipPlayer key={going.key} {...going.props} view={view} look={going.look} paused={paused} muted={muted} stage={stage} selected={selectedUnit} fogPlayers={fogPlayers} onFrame={going.onFrame} /> : null}
-        {player ? <HdClipPlayer key={spanKey} {...player} view={view} paused={paused} muted={muted} stage={stage} selected={selectedUnit} fogPlayers={fogPlayers} opener={free ? null : opener} startFrame={startFrame.current} fade={fadeIn.current && Boolean(going)} {...clipCallbacks} /> : null}
-        {leaveMarker && leavePoint && !free ? (
+        {going ? <HdClipPlayer key={going.key} {...going.props} view={view} look={going.look} paused={paused} muted={muted} stage={stage} selected={selectedUnits} buildingCounts={buildingCounts} cancelledResearch={cancelledResearch} fogPlayers={fogPlayers} onFrame={going.onFrame} /> : null}
+        {player ? <HdClipPlayer key={spanKey} {...player} view={view} paused={paused} muted={muted} stage={stage} selected={selectedUnits} buildingCounts={buildingCounts} cancelledResearch={cancelledResearch} fogPlayers={fogPlayers} opener={free ? null : opener} startFrame={startFrame.current} fade={fadeIn.current && Boolean(going)} {...clipCallbacks} /> : null}
+        {leaveMarker && leavePoint && leaveDue && !free ? (
           <div className="workflow-event-map-leave-marker" style={{ left: `${(leavePoint.x / width) * 100}%`, top: `${(leavePoint.y / height) * 100}%` }}>
             <div
               className="engine-leave-marker"
@@ -885,6 +958,7 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
           </div>
         ) : null}
       </GameMap>
+      {stage ? <div className="unit-select-box" ref={selectBoxRef} hidden /> : null}
       {title && centerTitle && !free ? <div className="engine-title engine-title--center">{title}</div> : null}
       {title && !centerTitle && !free ? <div className="engine-title engine-title--tag">{title}</div> : null}
       {screen ? null : progressBar}

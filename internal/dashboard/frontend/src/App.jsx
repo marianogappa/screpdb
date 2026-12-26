@@ -30,7 +30,9 @@ import SummaryClip from './components/SummaryClip';
 import EventTimeline from './components/EventTimeline';
 import MomentDetails from './components/MomentDetails';
 import ViewerControls, { MOST_POV_BUTTONS } from './components/ViewerControls';
-import AutoCamReview from './components/AutoCamReview';
+import ViewerNotes from './components/ViewerNotes';
+import ViewModeFlash from './components/ViewModeFlash';
+import { NO_UNITS } from './lib/unitSelect';
 import VideoExportModal from './components/VideoExportModal';
 import ClipDownloadMenu from './components/ClipDownloadMenu';
 import HighlightVideo from './components/HighlightVideo';
@@ -2340,6 +2342,9 @@ const CARRIER_SWITCH_TYPES = [169, 72];
 const MOMENT_LEAD_SECONDS = 5;
 // The timeline has no events to stop at until the game has its Summary.
 const NO_STOPS = [];
+// What Left and Right skip in Auto-cam and Manual, as YouTube does.
+const SKIP_SECONDS = 5;
+const SKIP_SETTLES_MS = 250;
 // An event with nothing to play stands this long before the next one in Events.
 const STILL_EVENT_MS = 4000;
 
@@ -5038,6 +5043,17 @@ function App() {
     if (mainManual && !mainMomentsOpen) setMainFreeSecond(null);
   }, [mainManual, mainMomentsOpen]);
   const zoomMainAutoCam = useCallback((factor) => setMainAutoZoom((z) => Math.min(3, Math.max(0.5, z * factor))), []);
+  const leaveMainAutoCam = useCallback(() => setMainAutoPov(null), []);
+  // Counts the scrolls held back, a gesture each, so the viewer says what scrolling again would do.
+  const [mainScrollHint, setMainScrollHint] = useState(0);
+  const mainScrollHintAt = useRef(0);
+  const hintMainScroll = useCallback(() => {
+    const now = performance.now();
+    if (now - mainScrollHintAt.current > 2000) {
+      mainScrollHintAt.current = now;
+      setMainScrollHint((n) => n + 1);
+    }
+  }, []);
   const [mainCycleLit, setMainCycleLit] = useState(false);
   const mainCycleLitRelease = useRef(0);
   useEffect(() => () => clearTimeout(mainCycleLitRelease.current), []);
@@ -5051,12 +5067,36 @@ function App() {
     unlockAudio();
     setMainMuted((m) => !m);
   }, []);
-  // The Replay Viewer's minimap and unit panel read what plays from mainStage; mainSelectedUnit is the unit
-  // picked on the map (its index + 1), for the game being watched.
+  // The Replay Viewer's minimap and unit panel read what plays from mainStage; mainSelectedUnits are the units
+  // picked on the map (index + 1 each), for the game being watched.
   const mainStage = useRef({});
-  const [mainSelectedUnit, setMainSelectedUnit] = useState(0);
-  useEffect(() => { setMainSelectedUnit(0); }, [mainGame?.replay_id]);
-  const clearMainSelectedUnit = useCallback(() => setMainSelectedUnit(0), []);
+  const [mainSelectedUnits, setMainSelectedUnits] = useState(NO_UNITS);
+  useEffect(() => { setMainSelectedUnits(NO_UNITS); }, [mainGame?.replay_id]);
+  const [mainPicks, setMainPicks] = useState(0);
+  const pickMainUnits = useCallback((units) => {
+    setMainSelectedUnits(units);
+    if (units.length) setMainPicks((n) => n + 1);
+  }, []);
+  // Skips past what is loaded add up, and only the moment they end on is loaded: a held key asks for dozens.
+  const mainSkip = useRef({ to: null, timer: 0 });
+  const dropMainSkip = useCallback(() => {
+    clearTimeout(mainSkip.current.timer);
+    mainSkip.current = { to: null, timer: 0 };
+  }, []);
+  useEffect(() => dropMainSkip, [mainGame?.replay_id, mainFreeSecond, mainAutoPov, dropMainSkip]);
+  const skipMain = useCallback((dir) => {
+    const pending = mainSkip.current.to;
+    const at = pending ?? (Number.isFinite(mainClipSecond) ? mainClipSecond : mainFreeSecond);
+    if (pending == null && mainStage.current.skip?.(dir * SKIP_SECONDS, at)) return;
+    const to = Math.min(Math.max(0, at + dir * SKIP_SECONDS), Math.max(0, (Number(mainGame?.duration_seconds) || 0) - 1));
+    clearTimeout(mainSkip.current.timer);
+    setMainClipSecond(to);
+    mainSkip.current = { to, timer: setTimeout(() => {
+      dropMainSkip();
+      // Asked for the second it last opened at, the viewer would stay where the game has played on to.
+      enterMainFree(to > 0 && to === mainFreeSecond ? to - 1 : to);
+    }, SKIP_SETTLES_MS) };
+  }, [mainClipSecond, mainFreeSecond, mainGame?.duration_seconds, enterMainFree, dropMainSkip]);
   const [mainMusic, setMainMusic] = useState(false);
   const toggleMainMusic = useCallback(() => {
     unlockAudio();
@@ -5096,6 +5136,15 @@ function App() {
     setMainViewMode(mode, pov);
     lightMainCycleKey();
   }, [setMainViewMode, lightMainCycleKey]);
+  // A note opens held on what its writer saw: the moment, the camera and the units selected.
+  const openMainNote = useCallback((note) => {
+    const at = Math.round(Number(note.second) || 0);
+    setMainAutoPov(null);
+    setMainPaused(true);
+    // Asked for the second it last opened at, the viewer would stay where the game has played on to.
+    enterMainFree(at > 0 && at === mainFreeSecond ? at - 1 : at, note.camera ? { view: note.camera } : null);
+    setMainSelectedUnits(note.units?.length ? note.units.map((u) => u.unit) : NO_UNITS);
+  }, [enterMainFree, mainFreeSecond]);
   const [playsReview, setPlaysReview] = useState(null);
   // A click on the minimap takes the camera there, leaving Auto-cam for the reader's own camera.
   const lookMainMinimap = useCallback((pt) => {
@@ -5153,7 +5202,7 @@ function App() {
     return () => clearTimeout(timer);
   }, [eventsTabOpen, mainAutoplay, mainPaused, mainEventHasClip, advanceMainEvent]);
   // Left/Right step through the events; the step buttons beside the progress bar light up with them, so the keys teach
-  // themselves. In Manual the arrows move the camera instead. P pauses. Ignored while typing in a text field.
+  // themselves. In Auto-cam and Manual they skip through the game instead. P pauses. Ignored while typing in a text field.
   useEffect(() => {
     if (!eventsTabOpen) return undefined;
     const handler = (e) => {
@@ -5171,9 +5220,13 @@ function App() {
         return;
       }
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-      if (mainManual) return;
+      if (mainManual && (e.metaKey || e.ctrlKey || e.altKey)) return;
       e.preventDefault();
       const dir = e.key === 'ArrowRight' ? 1 : -1;
+      if (mainManual) {
+        skipMain(dir);
+        return;
+      }
       stepMainEvent(dir);
       setMainEventArrow(dir > 0 ? 'next' : 'prev');
       clearTimeout(mainEventArrowRelease.current);
@@ -5181,7 +5234,7 @@ function App() {
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [eventsTabOpen, stepMainEvent, mainManual, mainMomentsOpen, toggleMainPaused, cycleMainView]);
+  }, [eventsTabOpen, stepMainEvent, skipMain, mainManual, mainMomentsOpen, toggleMainPaused, cycleMainView]);
   // The event's title sits on its map; an event with no place of its own (a game phase, the openers) has it
   // in the middle. Game time is the progress bar along the stage, not part of the title.
   const stageEventType = normalizeEventType(selectedMainGameEvent?.type);
@@ -6166,9 +6219,13 @@ function App() {
                               fogPlayers={mainFogIds}
                               autoZoom={mainAutoZoom}
                               onAutoZoom={zoomMainAutoCam}
+                              onTakeOver={leaveMainAutoCam}
+                              onScrollHeld={hintMainScroll}
                               stage={mainStage}
-                              selectedUnit={mainSelectedUnit}
-                              onSelectUnit={setMainSelectedUnit}
+                              selectedUnits={mainSelectedUnits}
+                              onSelectUnits={pickMainUnits}
+                              buildingCounts={mainGame.building_counts}
+                              cancelledResearch={mainGame.cancelled_research}
                             />
                           ) : mainPlaysEarly ? (
                             <div className="engine-snapshot-screen" />
@@ -6193,6 +6250,7 @@ function App() {
                             </div>
                           )}
                           </div>
+                          {mainMomentsOpen ? <ViewModeFlash gameKey={mainGame.replay_id} mode={mainViewMode} pov={mainAutoPov} povs={mainPovPlayers} hint={mainScrollHint} /> : null}
                           {mainSummaryReady && (stageClipEvent || summaryClipEvents.length) ? (
                             <div className="stage-clip-actions">
                               <ClipDownloadMenu onClip={stageClipEvent ? downloadStageClip : null} onSummary={summaryClipEvents.length ? downloadSummary : null} fresh={freshFor('download')} onSeen={() => seenFresh('download')} />
@@ -6271,7 +6329,7 @@ function App() {
                                 />
                               ) : <span />}
                               <div className="viewer-side-main">
-                                <ViewerUnit stage={mainStage} selected={mainSelectedUnit} players={mainPovPlayers} onGone={clearMainSelectedUnit} />
+                                <ViewerUnit stage={mainStage} selected={mainSelectedUnits} picks={mainPicks} players={mainPovPlayers} onGone={setMainSelectedUnits} />
                                 <ViewerControls
                                   summary={mainSummaryReady}
                                   summaryFresh={freshFor('summary')}
@@ -6291,8 +6349,15 @@ function App() {
                                   onMute={toggleMainMuted}
                                   music={mainMusic}
                                   onMusic={toggleMainMusic}
-                                  review={mainViewMode === 'auto' ? (
-                                    <AutoCamReview
+                                  review={(
+                                    <ViewerNotes
+                                      key={mainGame.replay_id}
+                                      stage={mainStage}
+                                      mode={mainViewMode}
+                                      event={mainViewMode === 'events' ? selectedMainGameEvent : null}
+                                      selected={mainSelectedUnits}
+                                      fogIds={mainFogIds}
+                                      onOpen={openMainNote}
                                       autoCam={mainAutoCam}
                                       replayId={mainGame.replay_id}
                                       fileName={mainGame.file_name}
@@ -6302,7 +6367,7 @@ function App() {
                                       paused={mainPaused}
                                       setPaused={setMainPaused}
                                     />
-                                  ) : null}
+                                  )}
                                 />
                               </div>
                             </div>
