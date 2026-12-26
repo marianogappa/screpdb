@@ -293,18 +293,18 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 
 <!-- IO-AUDIT:START -->
 ```
-2026-12-25  OK. The Replay Viewer plays a game while its engine pass still runs, engine passes go newest file first, and the exact snapshots file is now capped at 50 MB: the same app-data cache files through iofacade, thread priority calls for an opened game, and one engine ready message on the page's existing local socket. The embedded example replays are gone; when no StarCraft replay folder is found, downloaded replays go to a replays folder inside the app-data directory. Nothing outside the already permitted directories.
+2026-12-26  OK. Hydra busts stop at the first Hydralisk drop and count every wave, and manner pylons must stand between the town hall and its minerals or geysers: both read the engine digest in memory and the replay already parsed. No new I/O paths.
 ```
 
 <details>
 <summary>Older I/O safety audit entries (click to expand, five most recent)</summary>
 
 ```
+2026-12-25  OK. The Replay Viewer plays a game while its engine pass still runs, engine passes go newest file first, and the exact snapshots file is now capped at 50 MB: the same app-data cache files through iofacade, thread priority calls for an opened game, and one engine ready message on the page's existing local socket. The embedded example replays are gone; when no StarCraft replay folder is found, downloaded replays go to a replays folder inside the app-data directory. Nothing outside the already permitted directories.
 2026-12-25  OK. Exported videos show each player's minerals, gas and supply in a broadcast style panel, read from the existing per-second moment endpoint the Replay Viewer already uses; clock removed; export clip cards redesigned. No new endpoints or file paths.
 2026-12-25  OK. Opener scenes draw the build order beside the base; spells can no longer be selected; calmer export dialog; video player panel styled like broadcast observer panels, tall titles at the bottom. Frontend only, from clip data already fetched: no new I/O paths.
 2026-12-25  OK. Game Events timeline restyled: slim progress rail, icon chips with the player's colour, edge icons kept clear of the step arrows. Frontend styling only: no new I/O paths.
 2026-12-25  OK. Kill milestones and finished tech float over units in the viewer and exported videos; videos carry player names, colours and game time; the export dialog fits the screen; the summary includes openers; the Observer follows early scouts and clicks each player's first building of a kind. All from clip data already fetched plus upgrade icons the app ships: no new I/O paths.
-2026-12-25  OK. Clips are always the short cut; the clip star and reel button are gone and the download button offers this clip or the whole game summary (clips can be hidden, not removed); fog names show a tooltip and hover only. Frontend only: no new I/O paths.
 ```
 
 </details>
