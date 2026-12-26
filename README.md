@@ -293,7 +293,7 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 
 <!-- IO-AUDIT:START -->
 ```
-2026-12-25  OK. The Replay Viewer plays a game while its engine pass still runs, engine passes go newest file first, and the exact snapshots file is now capped at 50 MB: the same app-data cache files through iofacade, thread priority calls for an opened game, and one engine ready message on the page's existing local socket. No new I/O paths.
+2026-12-25  OK. The Replay Viewer plays a game while its engine pass still runs, engine passes go newest file first, and the exact snapshots file is now capped at 50 MB: the same app-data cache files through iofacade, thread priority calls for an opened game, and one engine ready message on the page's existing local socket. The embedded example replays are gone; when no StarCraft replay folder is found, downloaded replays go to a replays folder inside the app-data directory. Nothing outside the already permitted directories.
 ```
 
 <details>
