@@ -1,5 +1,27 @@
 # Changelog
 
+## [2.10.0](https://github.com/marianogappa/screpdb/compare/v2.9.0...v2.10.0) (2026-12-26)
+
+
+### New
+
+* download a pro's ShieldBattery games from their profile ([#644](https://github.com/marianogappa/screpdb/issues/644)) ([7e1890a](https://github.com/marianogappa/screpdb/commit/7e1890a4029d7d0e30795adc21a1688c1f622a31))
+* Replay Viewer callouts, opener build orders, broadcast style video panel and a smarter Observer ([#649](https://github.com/marianogappa/screpdb/issues/649)) ([9270b94](https://github.com/marianogappa/screpdb/commit/9270b9421d15333ffa7ed39f168da4ad899848e7))
+* Replay Viewer fog of war follows the engine exactly, first person camera guesses scrolling and shows selections and clicks, calmer Observer ([#647](https://github.com/marianogappa/screpdb/issues/647)) ([9cf7f6c](https://github.com/marianogappa/screpdb/commit/9cf7f6cb443fc7e664daf9725e720c736b1ec158))
+* Replay Viewer modes, highlight reels and a reviewed set of highlight plays ([#641](https://github.com/marianogappa/screpdb/issues/641)) ([dc22338](https://github.com/marianogappa/screpdb/commit/dc223380d2c55724e9e9290edc56daba84c41ac9))
+* Replay Viewer selects groups, labels buildings and research, skips with the arrow keys and draws Protoss warp ins like the game ([#653](https://github.com/marianogappa/screpdb/issues/653)) ([026f602](https://github.com/marianogappa/screpdb/commit/026f6024d5ba9498000b3beae980e8c9e98299fc))
+* Replay Viewer starts instantly, Auto-cam follows PvZ like a human observer, and simpler replay settings ([#651](https://github.com/marianogappa/screpdb/issues/651)) ([fd02589](https://github.com/marianogappa/screpdb/commit/fd02589a8de4de997005793b83ed08a827e34778))
+* short cuts of highlight clips, one total per play, health bars and cargo in the Replay Viewer, and no more win chance ([#643](https://github.com/marianogappa/screpdb/issues/643)) ([9ef50c2](https://github.com/marianogappa/screpdb/commit/9ef50c25b4fe5109d6a700612c64501dd61213c9))
+* the Replay Viewer plays game events as HD clips with sound, drawn from engine checkpoints ([#639](https://github.com/marianogappa/screpdb/issues/639)) ([bfa30a8](https://github.com/marianogappa/screpdb/commit/bfa30a8c5cc7abffc4bf5e7b354c4404951c858b))
+
+
+### Fixed
+
+* **bo:** don't repeat the Hatchery count after an N Hatch before Pool opener ([#630](https://github.com/marianogappa/screpdb/issues/630)) ([89bc3bf](https://github.com/marianogappa/screpdb/commit/89bc3bfac05466d6c2d394a1714932b12e666514))
+* manner pylons must block mining, and Hydra busts end at a Hydralisk drop and count every wave ([#652](https://github.com/marianogappa/screpdb/issues/652)) ([8c65a29](https://github.com/marianogappa/screpdb/commit/8c65a29358d31fe5251644d51be5bc87090ae74a))
+* map images no longer show garbled tiles on some maps ([#635](https://github.com/marianogappa/screpdb/issues/635)) ([87e638b](https://github.com/marianogappa/screpdb/commit/87e638b4507dec6eaa58981ce3538e0d14b09d34))
+* progamer timing ranges on the Build Orders tab are no longer minutes wide ([#637](https://github.com/marianogappa/screpdb/issues/637)) ([f07569f](https://github.com/marianogappa/screpdb/commit/f07569f57453051e563c7f9015b65cd1444c5563))
+
 ## [2.9.0](https://github.com/marianogappa/screpdb/compare/v2.8.0...v2.9.0) (2026-12-19)
 
 
