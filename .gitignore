@@ -12,7 +12,5 @@
 resource_windows_amd64.syso
 cmd/windows-dashboard/resource_windows_amd64.syso
 
-# Extracted embedded sample replays (created at runtime alongside the DB)
-sample_replays/
 
 # README screenshot tooling (dev-only)

@@ -1,17 +1,14 @@
-import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useId, useMemo, useRef, useState } from 'react';
 import { useT } from '../lib/i18nContext';
 import { api } from '../api';
 import { GAME_ASSET_MAP_RENDER_VERSION, getUnitIcon, normalizeUnitName, spriteKeyOf } from '../lib/gameAssets';
-import { formatDuration } from '../lib/formatters';
-import { placeLabels } from '../lib/labelPlacement';
-import { baseOutline } from '../lib/baseOutline';
 import { highlightedItems } from '../lib/eventHighlight';
 import GameMap from './GameMap';
 import HdClipPlayer from './HdClipPlayer';
 import { useScreenBackdrop } from '../lib/screenBackdrop';
-import { captureView, clipWindow, fetchClip, frameAt, isFightEvent, secondAt, clipFraming, fightFocus, clipSubject } from '../lib/hdClip';
+import { captureView, clipKey, clipWindow, fetchClip, frameAt, isFightEvent, secondAt, clipFraming, fightFocus, clipSubject } from '../lib/hdClip';
 import { overlaySpec } from '../lib/clipOverlay';
-import { baseView, clampView, focusView, QUIET_W, freeWindow, panView, wheelIntent, zoomView } from '../lib/freeView';
+import { baseView, clampView, focusView, QUIET_W, freeWindow, isSeek, panView, wheelIntent, zoomView } from '../lib/freeView';
 
 const TILE = 32;
 // scmapanalyzer's sprites are Remastered HD2 art: two sprite pixels per map pixel.
@@ -264,48 +261,7 @@ const polygonCentroid = (polygon) => {
   };
 };
 
-const polygonOutline = (polygon) => baseOutline(polygon, TILE);
-
-const polygonPoints = (polygon) => polygonOutline(polygon).map((p) => `${p.x},${p.y}`).join(' ');
-
-// The label's size on screen, in CSS pixels: the pill's padding, dot and gap, then the name.
-const labelCssSize = (name) => ({ w: 30 + 7.2 * name.length, h: 22 });
-
-const baseKey = (b) => `${b.name}-${b.clock}-${b.polygon[0].x}`;
-
-const baseKindLabel = (t, base, nameOf) => {
-  if (base.kind === 'main') return t('events.base.main');
-  if (base.kind === 'natural') {
-    return base.natural_of && base.natural_of !== base.player_id
-      ? t('events.base.naturalOf', { player: nameOf(base.natural_of) })
-      : t('events.base.natural');
-  }
-  return t('events.expansion');
-};
-
-function BaseTooltip({ hover, color, nameOf }) {
-  const t = useT();
-  const { base } = hover;
-  const icon = getUnitIcon(base.town_hall);
-  return (
-    <div className="workflow-event-map-tooltip engine-base-tooltip" style={{ left: `${hover.x}px`, top: `${hover.y}px` }}>
-      <span className="workflow-event-map-tooltip-dot" style={{ background: color(base.player_id) }} />
-      <span className="workflow-event-map-tooltip-text">
-        <strong>{nameOf(base.player_id)}</strong>
-        <span className="workflow-event-map-tooltip-base engine-base-tooltip-kind">
-          {icon ? <img src={icon} alt="" className="engine-base-tooltip-icon" /> : null}
-          {baseKindLabel(t, base, nameOf)}
-        </span>
-        {base.complete ? null : (
-          <span className="workflow-event-map-tooltip-base">{t('snapshot.underConstruction', { unit: base.town_hall })}</span>
-        )}
-        {base.since != null ? (
-          <span className="workflow-event-map-tooltip-base">{t('events.base.since', { time: formatDuration(base.since) })}</span>
-        ) : null}
-      </span>
-    </div>
-  );
-}
+const NO_SECONDS = [];
 
 // eventRegion is the part of the map an event is shown on: its own screen for a fight, close around its spot
 // for a quiet moment played as a clip.
@@ -321,25 +277,16 @@ export function eventRegion(event, width, height, hdClips) {
 // bar with a wrench while it is being built), every unit at its real size and place. It opens zoomed to the event.
 // eventSeconds are the snapshot seconds of every event of this game: the first exact request computes
 // them all in one engine pass, so moving between events afterwards is instant.
-export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUrl, mapWidth, mapHeight, colorByPlayerId, nameByPlayerId, teamColorByPlayerId, leaveMarker, mapAlt, title, centerTitle, progress, overlay, maxHeight = '100vh', screen = false, onClipSecond, onClipCameras, freeSecond = null, freeFocus = null, onFree, durationSeconds = 0, frameClassName = '', fallbackSnapshot = null, onSnapshot, hdClips = false, loop = true, paused = false, muted = true, onClipEnd, nextEvent = null, autoCam = null, fogPlayers = null, autoZoom = 1, onAutoZoom, stage = null, selectedUnit = 0, onSelectUnit, shortClip = false, opener = null }) {
+export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUrl, mapWidth, mapHeight, colorByPlayerId, leaveMarker, mapAlt, title, centerTitle, progress, overlay, maxHeight = '100vh', screen = false, onClipSecond, onClipCameras, freeSecond = null, freeFocus = null, onFree, durationSeconds = 0, frameClassName = '', onSnapshot, hdClips = false, loop = true, paused = false, muted = true, onClipEnd, nextEvent = null, autoCam = null, fogPlayers = null, autoZoom = 1, onAutoZoom, stage = null, selectedUnit = 0, onSelectUnit, shortClip = false, opener = null, closing = null }) {
   const t = useT();
-  const [hover, setHover] = useState(null);
   const rootRef = useRef(null);
   const screenRef = useRef(null);
   const backdrop = useScreenBackdrop(screen ? mapUrl : '');
-  const [frameWidth, setFrameWidth] = useState(0);
-  useEffect(() => {
-    const el = rootRef.current;
-    if (!el) return undefined;
-    const ro = new ResizeObserver(([entry]) => setFrameWidth(Math.round(entry.contentRect.width / 20) * 20));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [mapWidth, mapHeight]);
   const ids = useId().replace(/:/g, '');
   const engine = event?.engine;
   const free = Number.isFinite(freeSecond);
   const second = free ? freeSecond : (engine?.snapshot_second ?? event?.second ?? 0);
-  const [fetched, setSnapshot] = useState(null);
+  const [snapshot, setSnapshot] = useState(null);
   // The quick snapshot comes from the digest, which has no creep: a clip waits for the exact one, or for it
   // to fail, so it never starts on bare ground and has creep pop in under it.
   const [groundSecond, setGroundSecond] = useState(null);
@@ -349,8 +296,7 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
   const freeSpan = free ? freeWindow(freeSecond, Number(durationSeconds) || 0) : null;
   const spanKey = (() => {
     if (freeSpan && hdClips) return `${frameAt(freeSpan.from)},${frameAt(freeSpan.to)},${frameAt(freeSpan.to)}`;
-    const w = hdClips ? clipWindow(event) : null;
-    return w ? `${w.from},${w.to},${w.keep}` : '';
+    return hdClips ? clipKey(event) : '';
   })();
   const clipSpan = useMemo(() => {
     if (!spanKey) return null;
@@ -358,10 +304,10 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
     return { from, to, keep };
   }, [spanKey]);
   useEffect(() => { setClip(spanKey ? { loading: true } : null); }, [replayId, spanKey]);
-  // A game the engine cannot run still shows what the caller knows, rather than bare terrain.
-  const snapshot = fetched || (unavailable ? fallbackSnapshot : null);
-  useEffect(() => { if (fetched) onSnapshot?.(fetched); }, [fetched, onSnapshot]);
+  useEffect(() => { if (snapshot) onSnapshot?.(snapshot); }, [snapshot, onSnapshot]);
 
+  // Free play shows no event, so the events arriving while the game plays on reload nothing.
+  const askedSeconds = free ? NO_SECONDS : eventSeconds;
   useEffect(() => {
     let cancelled = false;
     let exactArrived = false;
@@ -373,7 +319,7 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
         setSnapshot(data);
       })
       .catch(() => { if (!cancelled) setUnavailable(true); });
-    api.getEngineSnapshot(replayId, second, { exact: true, seconds: eventSeconds || [] })
+    api.getEngineSnapshot(replayId, second, { exact: true, seconds: askedSeconds || [] })
       .then((data) => {
         if (cancelled) return;
         exactArrived = true;
@@ -387,7 +333,7 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
         setLoadingExact(false);
       });
     return () => { cancelled = true; };
-  }, [replayId, second, eventSeconds]);
+  }, [replayId, second, askedSeconds]);
 
   const width = Number(mapWidth) || 0;
   const height = Number(mapHeight) || 0;
@@ -401,29 +347,8 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
     ...(snapshot?.units || []).map((u) => metricKey(u.unit_type, u.burrowed)),
   ])].filter(Boolean).sort(), [snapshot]);
   const metricOf = useSpriteMetrics(metricKeys);
-  // Owner labels go where they cover the least of the map; placed once per snapshot and frame size, so
-  // they hold still while the event is on screen. The title then takes the emptiest patch left, wrapping
-  // to fit it, and the view zooms out a step at a time while no patch is empty enough.
   const tagged = Boolean(title) && !centerTitle;
-  const layout = useMemo(() => {
-    const whole = { x: 0, y: 0, w: width, h: height };
-    if (!width || !height || !frameWidth) return { view: region, labelSpots: new Map() };
-    const obstacles = [
-      ...(snapshot?.buildings || []).map((b) => ({ x: b.x - b.w / 2, y: b.y - b.h / 2, w: b.w, h: b.h })),
-      ...(snapshot?.units || []).map((u) => ({ x: u.x - 14, y: u.y - 14, w: 28, h: 28 })),
-    ];
-    let view = whole;
-    if (region) view = tagged ? roomForTitle(region, width, height) : region;
-    const mapPerCss = view.w / frameWidth;
-    const labels = (snapshot?.bases || [])
-      .filter((b) => (b.polygon || []).length >= 3 && nameByPlayerId?.get(b.player_id))
-      .map((b) => {
-        const size = labelCssSize(nameByPlayerId.get(b.player_id));
-        return { key: baseKey(b), outline: polygonOutline(b.polygon), w: size.w * mapPerCss, h: size.h * mapPerCss };
-      });
-    const labelSpots = placeLabels({ labels, obstacles, avoid: focus ? [focus] : [], view, width, height });
-    return { view: region ? view : null, labelSpots };
-  }, [snapshot, region, focus, width, height, frameWidth, nameByPlayerId, tagged]);
+  const eventView = useMemo(() => (region && tagged ? roomForTitle(region, width, height) : region), [region, tagged, width, height]);
   const highlighted = useMemo(() => highlightedItems(event, snapshot), [event, snapshot]);
   const capture = useMemo(() => {
     if (free) return { x: 0, y: 0, w: width, h: height };
@@ -535,7 +460,8 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
   onSelectUnitRef.current = onSelectUnit;
   if (stage) stage.current.lookAt = (pt) => lookAtRef.current?.(pt);
   useEffect(() => { if (!free) setFreeView(null); }, [free]);
-  useEffect(() => {
+  // Before paint, so the whole map never flashes by ahead of the camera's view.
+  useLayoutEffect(() => {
     if (free && !freeView && width && height) setFreeView(freeFocus ? focusView(freeFocus, width, height) : startViewRef.current());
   }, [free, freeView, width, height, freeFocus]);
   useEffect(() => {
@@ -687,11 +613,10 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
       window.removeEventListener('blur', release);
     };
   }, [free, autoCam, width, height]);
-  const view = free && freeView ? freeView : layout.view;
+  const view = free && freeView ? freeView : eventView;
   freeViewRef.current = freeView;
-  startViewRef.current = () => clampView(clipCameras.current?.get(clipClock.current.second) || layout.view || { x: 0, y: 0, w: width, h: width * 0.75 }, width, height);
+  startViewRef.current = () => clampView(clipCameras.current?.get(clipClock.current.second) || eventView || { x: 0, y: 0, w: width, h: width * 0.75 }, width, height);
   gesture.current = { free, view, second: clipClock.current.second >= 0 ? clipClock.current.second : second, width, height };
-  const labelSpots = layout.labelSpots;
   // A clip waits for the creep of its moment, so it never starts on bare ground and grows creep a moment later.
   const groundKnown = groundSecond === second || unavailable || lastPlayer.current?.key === spanKey;
   const player = clip && clipSpan && Boolean(view) && capture && groundKnown ? {
@@ -717,11 +642,15 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
   if (lastPlayer.current && lastPlayer.current.key !== spanKey) {
     const was = lastPlayer.current;
     const from = clipClock.current.from;
-    startFrame.current = clipSpan && headFrame.current > clipSpan.from && headFrame.current < clipSpan.to ? headFrame.current : 0;
+    const sought = free && isSeek(freeSecond, headFrame.current >= 0 ? secondAt(headFrame.current) : NaN);
+    // The same stretch seen from elsewhere, like the next player's start, plays from its beginning.
+    const again = !free && clipSpan?.from === from;
+    startFrame.current = clipSpan && !sought && !again && headFrame.current > clipSpan.from && headFrame.current < clipSpan.to ? headFrame.current : 0;
     // An event that picks up where the game is plays straight on; one elsewhere in the game fades in over the
-    // last, which meanwhile keeps its own clock to itself, since it no longer tells where the game is.
-    const continuous = startFrame.current > 0 || free;
-    fadeIn.current = !continuous;
+    // last. Unless it plays on, the last keeps its own clock to itself meanwhile, since it no longer tells where
+    // the game is.
+    const continuous = startFrame.current > 0 || (free && !sought);
+    fadeIn.current = !continuous && !free;
     outgoing.current = was.ready && was.replayId === replayId ? {
       key: was.key,
       props: was.props,
@@ -750,8 +679,9 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
   // Terrain, then creep on the floor, then minerals and geysers, then everything else.
   const crop = showZoomed ? terrainCrop(replayId, view, width, height) : null;
   const color = (id) => colorByPlayerId?.get(id) || '#e2e8f0';
-  const nameOf = (id) => nameByPlayerId?.get(id) || '';
-  const bases = (snapshot?.bases || []).filter((b) => (b.polygon || []).length >= 3);
+  const still = !spanKey || Boolean(clip?.failed);
+  // Under a clip the still map's own units may keep loading, which nobody sees: only a wait with nothing to watch shows.
+  const waiting = still ? loadingExact : Boolean(clip?.loading) && !going;
   // Bars and icons keep a readable size on screen whether the view is a base or the whole map.
   const uiScale = showZoomed ? Math.max(1, view.w / 1100) : Math.max(2.5, width / 1100);
   const segmentsId = `${ids}-seg`;
@@ -759,10 +689,6 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
   const warpId = `${ids}-warp`;
   const focusId = `${ids}-focus`;
 
-  const hoverBase = (e, base) => {
-    const box = rootRef.current?.getBoundingClientRect();
-    if (box) setHover({ base, x: e.clientX - box.left + 14, y: e.clientY - box.top + 14 });
-  };
 
   // place puts an image so its anchor lands on (x, y), at the given map-pixel scale.
   const place = (m, x, y, scale) => ({
@@ -886,14 +812,6 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
             {creep && tileset ? <CreepTiles id={creepId} creep={snapshot.creep} path={creep} edgesWidth={showZoomed ? edgesWidth : 0} /> : null}
             {creep && !tileset ? <path d={creep} fill="#000" filter={`url(#${creepId})`} opacity={0.92} /> : null}
             {crop ? <image href={crop.resourcesUrl} x={crop.x} y={crop.y} width={crop.w} height={crop.h} preserveAspectRatio="none" /> : null}
-            {bases.map((b) => (
-              <polygon
-                key={`base-${b.name}-${b.clock}-${b.polygon[0].x}`}
-                className={`engine-base${b.complete ? '' : ' engine-base--building'}`}
-                points={polygonPoints(b.polygon)}
-                style={{ fill: color(b.player_id), stroke: teamColorByPlayerId?.get(b.player_id) || color(b.player_id), strokeWidth: (teamColorByPlayerId ? 7 : 3) * uiScale, strokeDasharray: b.complete ? undefined : `${12 * uiScale} ${8 * uiScale}` }}
-              />
-            ))}
             {shadows}
             {ground.map((g) => g.node)}
             {air.map((a) => a.node)}
@@ -947,21 +865,11 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
                 )))}
               </g>
             ) : null}
-            {bases.map((b) => (
-              <polygon
-                key={`base-hit-${b.name}-${b.clock}-${b.polygon[0].x}`}
-                className="engine-base-hit"
-                points={polygonPoints(b.polygon)}
-                onMouseEnter={(e) => hoverBase(e, b)}
-                onMouseMove={(e) => hoverBase(e, b)}
-                onMouseLeave={() => setHover(null)}
-              />
-            ))}
           </>
         )}
       >
         {going ? <HdClipPlayer key={going.key} {...going.props} view={view} look={going.look} paused={paused} muted={muted} stage={stage} selected={selectedUnit} fogPlayers={fogPlayers} onFrame={going.onFrame} /> : null}
-        {player ? <HdClipPlayer key={spanKey} {...player} view={view} paused={paused} muted={muted} stage={stage} selected={selectedUnit} fogPlayers={fogPlayers} opener={opener} startFrame={startFrame.current} fade={fadeIn.current && Boolean(going)} {...clipCallbacks} /> : null}
+        {player ? <HdClipPlayer key={spanKey} {...player} view={view} paused={paused} muted={muted} stage={stage} selected={selectedUnit} fogPlayers={fogPlayers} opener={free ? null : opener} startFrame={startFrame.current} fade={fadeIn.current && Boolean(going)} {...clipCallbacks} /> : null}
         {leaveMarker && leavePoint && !free ? (
           <div className="workflow-event-map-leave-marker" style={{ left: `${(leavePoint.x / width) * 100}%`, top: `${(leavePoint.y / height) * 100}%` }}>
             <div
@@ -976,25 +884,11 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
             </div>
           </div>
         ) : null}
-        {bases.map((b) => {
-          const c = labelSpots.get(baseKey(b));
-          return c && nameOf(b.player_id) && b !== leaveBase && !hdShown ? (
-            <span
-              key={`base-label-${baseKey(b)}`}
-              className="engine-base-label map-pill"
-              style={{ left: `${(c.x / width) * 100}%`, top: `${(c.y / height) * 100}%`, borderColor: color(b.player_id) }}
-            >
-              <span className="map-pill-dot" style={{ background: color(b.player_id) }} />
-              {nameOf(b.player_id)}
-            </span>
-          ) : null;
-        })}
       </GameMap>
       {title && centerTitle && !free ? <div className="engine-title engine-title--center">{title}</div> : null}
       {title && !centerTitle && !free ? <div className="engine-title engine-title--tag">{title}</div> : null}
       {screen ? null : progressBar}
-      {(loadingExact || clip?.loading) && !going ? <div className="engine-loading" role="status" aria-label={t('snapshot.loading')} title={t('snapshot.loading')} /> : null}
-      {hover && !hdShown ? <BaseTooltip hover={hover} color={color} nameOf={nameOf} /> : null}
+      {waiting ? <div className="engine-loading" role="status" aria-label={t('snapshot.loading')} title={t('snapshot.loading')} /> : null}
     </div>
   );
   if (!screen) return body;
@@ -1003,6 +897,7 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
     <div className="engine-snapshot-screen" ref={screenRef} style={backdrop ? { '--screen-backdrop': backdrop } : undefined}>
       {body}
       {progressBar}
+      {closing}
     </div>
   );
 }

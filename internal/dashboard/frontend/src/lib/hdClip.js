@@ -3,7 +3,7 @@
 export const FRAME_MS = 42;
 const DRAW_BYTES = 15;
 // CLIP_VERSION tells the browser's cache a clip of the same frames is now recorded differently.
-const CLIP_VERSION = '17';
+const CLIP_VERSION = '18';
 
 export const frameAt = (second) => Math.ceil((Math.max(0, second) * 1000) / FRAME_MS);
 export const secondAt = (frame) => (frame * FRAME_MS) / 1000;
@@ -86,7 +86,7 @@ const WORK_NAME_KINDS = ['unit', 'tech', 'upgrade'];
 export const SELECTION_CIRCLE = 561;
 
 export function parseUnitTracks(v, at) {
-  const out = { unitTypes: new Map(), tracks: [], workNames: new Map(), fog: [], selections: [] };
+  const out = { unitTypes: new Map(), tracks: [], workNames: new Map(), fog: [], selections: [], typeUpgrades: new Map(), upgrades: [] };
   let o = at;
   const has = (n) => o + n <= v.byteLength;
   if (!has(2)) return out;
@@ -176,7 +176,55 @@ export function parseUnitTracks(v, at) {
     o += n * 2;
     out.selections.push({ frame, owner, units });
   }
+  parseUpgrades(v, o, out);
   return out;
+}
+
+// parseUpgrades reads what upgrades matter to each unit type (typeUpgrades: levelled upgrade ids, weapons first,
+// then armour and shields, and perks { kind, id }), and the players' upgrades as they change (upgrades: { frame,
+// owner, kind, id, level }, those on frame 0 being what they already had).
+function parseUpgrades(v, at, out) {
+  let o = at;
+  const has = (n) => o + n <= v.byteLength;
+  const kindAt = (i) => (v.getUint8(i) ? 'research' : 'upgrade');
+  if (!has(2)) return;
+  const types = v.getUint16(o, true);
+  o += 2;
+  for (let i = 0; i < types && has(3); i += 1) {
+    const type = v.getUint16(o, true);
+    const n = v.getUint8(o + 2);
+    o += 3;
+    if (!has(n + 1)) return;
+    const levelled = Array.from({ length: n }, (_, k) => v.getUint8(o + k));
+    const m = v.getUint8(o + n);
+    o += n + 1;
+    if (!has(m * 2)) return;
+    const perks = Array.from({ length: m }, (_, k) => ({ kind: kindAt(o + k * 2), id: v.getUint8(o + k * 2 + 1) }));
+    o += m * 2;
+    out.typeUpgrades.set(type, { levelled, perks });
+  }
+  if (!has(4)) return;
+  const changes = v.getUint32(o, true);
+  o += 4;
+  for (let i = 0; i < changes && has(6); i += 1, o += 6) {
+    out.upgrades.push({ frame: v.getUint16(o, true), owner: v.getUint8(o + 2), kind: kindAt(o + 3), id: v.getUint8(o + 4), level: v.getUint8(o + 5) });
+  }
+}
+
+// upgradesOf is what the player in slot has at frame for a unit of type, as its panel shows it: levels
+// ({ name, level }, level 0 included) and perks, the names of the ones they have.
+export function upgradesOf(clip, type, slot, frame) {
+  const wants = clip?.typeUpgrades?.get(type);
+  if (!wants || slot >= 8) return { levels: [], perks: [] };
+  const have = new Map();
+  for (const u of clip.upgrades) {
+    if (u.frame > frame) break;
+    if (u.owner === slot) have.set(`${u.kind}:${u.id}`, u.level);
+  }
+  return {
+    levels: wants.levelled.map((id) => ({ name: workName(clip.workNames, 'upgrade', id), level: have.get(`upgrade:${id}`) || 0 })),
+    perks: wants.perks.filter((p) => have.get(`${p.kind}:${p.id}`)).map((p) => workName(clip.workNames, p.kind, p.id)),
+  };
 }
 
 // selectedAt is what the player in slot has selected at frame (counted from the clip's first).
@@ -418,6 +466,15 @@ export function clipWindow(event) {
   const spanEnd = Math.max(moment + AFTER_SECONDS, Number(engine.end_second) || 0, Number(engine.action_end_second) || 0, second + (Number(event.duration_seconds) || 0));
   const to = Math.min(from + LONGEST_SECONDS, spanEnd + RUN_ON_SECONDS);
   return { from: frameAt(from), to: frameAt(to), keep: frameAt(Math.min(spanEnd, to)) };
+}
+
+// clipKey tells one event's clip from another's: its frames, then where it looks, as players' starts and other
+// events at one moment share their frames.
+export function clipKey(event) {
+  const w = clipWindow(event);
+  if (!w) return '';
+  const { x, y } = event.engine.region;
+  return [w.from, w.to, w.keep, x, y].join(',');
 }
 
 // clipSubject is the units an event's camera follows, as the clip request spells them: the actor's slot, the

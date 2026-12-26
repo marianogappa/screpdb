@@ -47,11 +47,18 @@ export function wheelIntent({ ctrlKey, deltaMode, deltaX, deltaY }) {
   return { pan: true };
 }
 
+// The clock counts whole seconds, so a view that plays on opens this near to where the clip is.
+const CARRY_ON_SECONDS = 1.5;
+
 // freeWindow is the stretch of game a free view plays next from second: FREE_SECONDS, or to the game's end.
 export function freeWindow(second, duration) {
   const to = duration > 0 ? Math.min(duration, second + FREE_SECONDS) : second + FREE_SECONDS;
   return { from: second, to: Math.max(second + 1, to) };
 }
+
+// isSeek is whether a free view opening at second goes elsewhere in the game, rather than playing on from where
+// the last clip is (playing, NaN when none is).
+export const isSeek = (second, playing) => !(Math.abs(second - playing) <= CARRY_ON_SECONDS);
 
 // focusView is a view of aspect centred on the map point, or as near as the map's edges let it be.
 export function focusView({ x, y }, width, height, aspect = 4 / 3) {

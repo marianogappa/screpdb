@@ -403,7 +403,7 @@ func (e *Engine) Finalize() {
 	// emits guard on base lookups returning -1.
 	e.runRushPass(ownership)
 
-	e.emitFirstTechTimingEvents()
+	e.emitFirstReaverEvents()
 
 	if len(e.bases) > 0 {
 		e.emitOwnershipTransitions(ownership)
@@ -1314,9 +1314,9 @@ func (e *Engine) tryEmitMannerPylonEvent(command *models.Command, pid byte, sec 
 	)
 }
 
-// Only a first Reaver / Corsair / Zealot-speed before 10:00 is a meaningful
-// opener signal worth a timeline item.
-const firstTechTimingWindowSec = 10 * 60
+// Only a first Reaver before 10:00 is a meaningful opener signal worth a
+// timeline item.
+const firstReaverWindowSec = 10 * 60
 
 func (e *Engine) opponentRace(pid byte) string {
 	if len(e.humanPlayerIDs) != 2 {
@@ -1332,71 +1332,27 @@ func (e *Engine) opponentRace(pid byte) string {
 	return ""
 }
 
-// The timeline counterpart of the First Reaver / First Corsair / Speedlot pills.
-func (e *Engine) emitFirstTechTimingEvents() {
+// The timeline counterpart of the First Reaver pill.
+func (e *Engine) emitFirstReaverEvents() {
 	if !e.isTwoHumanGame() {
 		return
 	}
-	type firstKey struct {
-		pid       byte
-		eventType string
-	}
-	firstSec := map[firstKey]int{}
-	order := []firstKey{}
-	note := func(pid byte, eventType string, sec int) {
-		k := firstKey{pid, eventType}
-		if _, seen := firstSec[k]; seen {
-			return
-		}
-		firstSec[k] = sec
-		order = append(order, k)
-	}
+	seen := map[byte]bool{}
 	for i, ec := range e.stream {
-		cmd := e.streamCommands[i]
-		pid, ok := e.playerIDFromCommand(cmd)
-		if !ok {
+		if ec.Kind != cmdenrich.KindMakeUnit || ec.Subject != models.GeneralUnitReaver || ec.Second >= firstReaverWindowSec {
 			continue
 		}
-		switch {
-		case ec.Kind == cmdenrich.KindMakeUnit && ec.Subject == models.GeneralUnitReaver:
-			note(pid, "first_reaver", ec.Second)
-		case ec.Kind == cmdenrich.KindMakeUnit && ec.Subject == models.GeneralUnitCorsair:
-			note(pid, "first_corsair", ec.Second)
-		case ec.Kind == cmdenrich.KindUpgrade && ec.Subject == models.UpgradeLegEnhancementZealotSpeed:
-			note(pid, "speedlot", ec.Second)
-		}
-	}
-	for _, k := range order {
-		sec := firstSec[k]
-		if sec >= firstTechTimingWindowSec {
+		pid, ok := e.playerIDFromCommand(e.streamCommands[i])
+		if !ok || seen[pid] {
 			continue
 		}
-		player, ok := e.players[k.pid]
-		if !ok || player == nil || !strings.EqualFold(player.Race, "Protoss") {
+		seen[pid] = true
+		player := e.players[pid]
+		opp := e.opponentRace(pid)
+		if player == nil || !strings.EqualFold(player.Race, "Protoss") || (!strings.EqualFold(opp, "Protoss") && !strings.EqualFold(opp, "Terran")) {
 			continue
 		}
-		opp := e.opponentRace(k.pid)
-		var desc, icon string
-		switch k.eventType {
-		case "first_reaver":
-			if !strings.EqualFold(opp, "Protoss") && !strings.EqualFold(opp, "Terran") {
-				continue
-			}
-			desc, icon = fmt.Sprintf("%s trains their first Reaver", e.playerName(k.pid)), models.GeneralUnitReaver
-		case "first_corsair":
-			if !strings.EqualFold(opp, "Zerg") {
-				continue
-			}
-			desc, icon = fmt.Sprintf("%s trains their first Corsair", e.playerName(k.pid)), models.GeneralUnitCorsair
-		case "speedlot":
-			if !strings.EqualFold(opp, "Zerg") {
-				continue
-			}
-			desc, icon = fmt.Sprintf("%s starts Zealot Speed research", e.playerName(k.pid)), models.GeneralUnitZealot
-		default:
-			continue
-		}
-		e.emitEvent(k.eventType, sec, desc, e.playerRef(k.pid), nil, -1, []string{icon})
+		e.emitEvent("first_reaver", ec.Second, fmt.Sprintf("%s trains their first Reaver", e.playerName(pid)), e.playerRef(pid), nil, -1, []string{models.GeneralUnitReaver})
 	}
 }
 

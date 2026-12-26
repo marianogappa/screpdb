@@ -38,3 +38,6 @@ func LowerThreadPriority() {
 	runtime.LockOSThread()
 	_ = unix.Setpriority(prioDarwinThread, 0, prioDarwinBG)
 }
+
+// NormalThreadPriority undoes LowerThreadPriority on the calling thread.
+func NormalThreadPriority() { _ = unix.Setpriority(prioDarwinThread, 0, 0) }

@@ -246,4 +246,11 @@ export function mainRouteSnapshotEqual(searchA, searchB) {
 export const buildOrderKey = (bo) => `${bo?.player_id}:${bo?.feature_key}`;
 
 /** The Game Events tab keeps a tab state after the game page closes, so its page-wide effects need both. */
+// A game the engine could not run has only the tabs that need no engine; any other leads to its Summary.
+const ENGINELESS_GAME_TABS = ['summary', 'hotkeys', 'alliances'];
+export const openableGameTab = (tab, engineUnavailable, gameMissing = false) => {
+  if (gameMissing && tab === 'events') return 'summary';
+  return engineUnavailable && !ENGINELESS_GAME_TABS.includes(tab) ? 'summary' : tab;
+};
+
 export const gameEventsOpen = (activeView, gameTab) => activeView === 'game' && gameTab === 'events';

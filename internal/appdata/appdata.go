@@ -3,7 +3,7 @@
 //
 // Consolidating writes here is the prerequisite for the Windows Low-integrity
 // sandbox: the launcher marks this one directory Low-writable so the Low worker
-// can write the database, cache, logs, crash reports, and sample replays while
+// can write the database, cache, logs, crash reports, and downloaded replays while
 // every other write (e.g. from a compromised parser) is blocked by the OS.
 //
 // The root is:

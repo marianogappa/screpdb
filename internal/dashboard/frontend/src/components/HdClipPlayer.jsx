@@ -9,7 +9,7 @@ const MARKER_LIFE = Math.round(500 / FRAME_MS);
 import { tollAt, tollIcon } from '../lib/clipOverlay';
 import { DIP_IN, heldView, shortJump, shortPlan } from '../lib/clipShorten';
 import { createFog } from '../lib/hdFog';
-import { calloutsAt } from '../lib/unitCallouts';
+import { LANDED_SHOWN, calloutsAt, landedIn } from '../lib/unitCallouts';
 import { openerSpot } from '../lib/openerCard';
 import { calloutLabel, calloutIcon } from '../lib/calloutText';
 import { useT } from '../lib/i18nContext';
@@ -38,6 +38,8 @@ const boxShaped = (place, box) => {
   const h = (place.w * box.h) / box.w;
   return { x: place.x, y: place.y + (place.h - h) / 2, w: place.w, h };
 };
+
+const OPENER_MARGIN = 10;
 
 export default function HdClipPlayer({ replayId, window: span, view, capture, focus, subject = '', framing = null, titleRoom = 0, terrain, creep = null, follow = true, autoCam = null, fogPlayers = null, zoom = 1, loop = true, paused = false, muted = true, startFrame = 0, streamUntil = 0, mapWidth, mapHeight, style, stage = null, selected = 0, overlay = null, short = null, fade = false, look = null, opener = null, onReady, onFrame, onCameras, onEnd, onFail }) {
   const canvasRef = useRef(null);
@@ -262,7 +264,7 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
           }
         } else {
           for (const shot of autoCamRef.current.recentShots?.(clip.from + frame, 2) || []) {
-            if (shot.kind === 'fight') add(shot.frame - clip.from, shot.x, shot.y);
+            if (shot.kind === 'fight' || shot.kind === 'sighting') add(shot.frame - clip.from, shot.x, shot.y);
           }
         }
         if (out.length) loadArt(CURSOR_MARKER);
@@ -372,6 +374,12 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
         const layer = overlayRef.current;
         if (!layer) return;
         const now = shownCamera ? calloutsAt(clip, frame) : [];
+        const sighting = shownCamera && autoCamRef.current?.sightingAt?.(clip.from + frame);
+        const spotted = sighting && (clip.frames[frame] || []).find((d) => d.unit === sighting.unit);
+        if (spotted) now.push({ ...sighting, kind: 'sighting', x: spotted.x, y: spotted.y, seen: spotted.seen, age: 0, frame: 0 });
+        for (const first of (shownCamera && autoCamRef.current?.firstsAt?.(clip.from + frame, clip, shownCamera)) || []) {
+          now.push({ ...first, kind: 'first', seen: first.saw, age: 0, frame: 0 });
+        }
         const live = new Set();
         for (const c of now) {
           if (fogShown && !(c.seen & fogShown.mask)) continue;
@@ -380,15 +388,15 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
           let el = callouts.get(key);
           if (!el) {
             el = document.createElement('span');
-            el.className = `hd-callout hd-callout--${c.kind === 'kills' ? 'kills' : 'tech'}`;
-            const icon = calloutIcon(c);
+            el.className = `hd-callout hd-callout--${c.kind === 'kills' ? 'kills' : 'tech'}${c.label ? ' hd-callout--plain' : ''}`;
+            const icon = c.label ? null : calloutIcon(c);
             if (icon) {
               const img = document.createElement('img');
               img.src = icon;
               img.alt = '';
               el.appendChild(img);
             }
-            el.appendChild(document.createTextNode(calloutLabel(tRef.current, c)));
+            el.appendChild(document.createTextNode(c.label || calloutLabel(tRef.current, c)));
             layer.appendChild(el);
             callouts.set(key, el);
           }
@@ -402,11 +410,53 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
           callouts.delete(key);
         }
       };
+      // An upgrade that lands mid fight shows at the top of the screen, as its building is elsewhere. What is up is
+      // kept on the stage: the next stretch of the game goes on showing it.
+      const banners = new Map();
+      const layLanded = () => {
+        const layer = overlayRef.current;
+        const s = stageRef.current?.current;
+        if (!layer || !s || !shownCamera) return;
+        const at = clip.from + frame;
+        const up = (s.landed || []).filter((b) => b.replayId === replayId && at >= b.from && at < b.from + LANDED_SHOWN);
+        const overBuilding = calloutsAt(clip, frame).filter((c) => c.x >= shownCamera.x && c.x <= shownCamera.x + shownCamera.w && c.y >= shownCamera.y && c.y <= shownCamera.y + shownCamera.h);
+        const news = (autoCamRef.current?.newsAt?.(at, clip, shownCamera) || []).map((n) => ({ ...n, owner: clip.slots?.get(Number(n.player)), key: `news:${n.player}:${n.name}` })).filter((n) => n.owner != null);
+        for (const u of [...news, ...landedIn(clip, frame, shownCamera)]) {
+          if (fogShown && !(fogShown.mask & (1 << u.owner))) continue;
+          if (up.some((b) => b.key === u.key || (b.owner === u.owner && b.name === u.name && b.kind === u.kind)) || overBuilding.some((c) => c.owner === u.owner && c.name === u.name)) continue;
+          up.push({ ...u, replayId, from: at });
+        }
+        s.landed = up;
+        up.forEach((b, i) => {
+          let el = banners.get(b.key);
+          if (!el) {
+            el = document.createElement('div');
+            el.className = 'hd-landed';
+            el.style.setProperty('--owner', `rgb(${clip.colors[b.owner].map((c) => Math.round(c * 255)).join(',')})`);
+            const img = document.createElement('img');
+            img.src = b.icon || calloutIcon(b);
+            img.alt = '';
+            el.append(img, document.createTextNode(b.label || calloutLabel(tRef.current, b)));
+            layer.appendChild(el);
+            banners.set(b.key, el);
+          }
+          const age = (at - b.from) / LANDED_SHOWN;
+          el.style.top = `${16 + i * 48}px`;
+          el.style.opacity = String(age > 0.85 ? (1 - age) / 0.15 : 1);
+        });
+        for (const [key, el] of banners) {
+          if (up.some((b) => b.key === key)) continue;
+          el.remove();
+          banners.delete(key);
+        }
+      };
       let openerCard = null;
       const layOpener = () => {
         const want = openerRef.current;
         const layer = overlayRef.current;
-        if (openerCard && openerCard.want !== want) {
+        // By content: the page hands over a new object each second, and a rebuilt card fades in all over again.
+        const key = want ? JSON.stringify(want) : '';
+        if (openerCard && openerCard.key !== key) {
           openerCard.el.remove();
           openerCard = null;
         }
@@ -429,11 +479,13 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
           bo.textContent = want.bo;
           el.append(who, bo);
           layer.appendChild(el);
-          openerCard = { want, el, spot: openerSpot(clip, want.point) };
+          openerCard = { key, el, spot: openerSpot(clip, want.point), w: el.offsetWidth, h: el.offsetHeight };
         }
-        const { el, spot } = openerCard;
-        el.style.left = `${((spot.x - shownCamera.x) / shownCamera.w) * 100}%`;
-        el.style.top = `${((spot.y - shownCamera.y) / shownCamera.h) * 100}%`;
+        const { el, spot, w, h } = openerCard;
+        // Beside the base, but always whole on screen.
+        const kept = (at, size, shift) => `clamp(${OPENER_MARGIN - shift * size}px, ${at * 100}%, calc(100% - ${(1 + shift) * size + OPENER_MARGIN}px))`;
+        el.style.left = kept((spot.x - shownCamera.x) / shownCamera.w, w, spot.ax);
+        el.style.top = kept((spot.y - shownCamera.y) / shownCamera.h, h, spot.ay);
         el.style.transform = `translate(${spot.ax * 100}%, ${spot.ay * 100}%)`;
       };
       draw = () => {
@@ -443,6 +495,7 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
         drawFrame(renderer, clip, frame, along, shownCamera, art, ground, selections(), fogShown, markers());
         layBadges();
         layCallouts();
+        layLanded();
         layOpener();
         publish();
       };

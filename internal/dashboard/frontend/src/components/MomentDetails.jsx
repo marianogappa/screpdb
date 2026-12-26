@@ -4,6 +4,7 @@ import { slugKey } from '../lib/i18n';
 import { getResourceIcon, getUnitIcon } from '../lib/gameAssets';
 import { momentQuery, momentSecondOf } from '../lib/momentQuery';
 import { teamsAt } from '../lib/teamsAt';
+import { supplyClass } from '../lib/supply';
 
 const SUPPLY_UNIT = { terran: 'Supply Depot', protoss: 'Pylon', zerg: 'Overlord' };
 const RACE_WORKER = { terran: 'SCV', protoss: 'Probe', zerg: 'Drone' };
@@ -24,7 +25,7 @@ function Stock({ p, tip }) {
     <span className="moment-stock">
       <span className="moment-stock-item"><img src={getResourceIcon('minerals', race)} alt="" />{num(p.minerals ?? 0, 4)}</span>
       <span className="moment-stock-item"><img src={getResourceIcon('gas', race)} alt="" />{num(p.gas ?? 0, 4)}</span>
-      <span className={`moment-stock-item moment-supply${p.blocked ? ' moment-supply--blocked' : ''}`} data-tip={tip}>
+      <span className={`moment-stock-item moment-supply${supplyClass(p)}`} data-tip={tip}>
         {supply ? <img src={supply} alt="" /> : null}
         {num(`${Math.floor(p.supply_used / 2)}/${Math.floor(p.supply_max / 2)}`, 7)}
       </span>
@@ -89,7 +90,7 @@ function PlayersTable({ teams, byPlayer, byId, t }) {
                 {cell(getResourceIcon('minerals', race), num(p.minerals, 5))}
                 {cell(getResourceIcon('gas', race), num(p.gas, 5))}
                 {cell(getUnitIcon(RACE_WORKER[race] || 'SCV'), num(p.workers ?? 0, 3))}
-                {cell(getUnitIcon(SUPPLY_UNIT[race] || 'Supply Depot'), <>{num(Math.floor(p.supply_used / 2), 3)}/{num(Math.floor(p.supply_max / 2), 3)}</>, p.blocked ? ' moment-supply--blocked' : '', p.blocked ? t('details.blocked') : '')}
+                {cell(getUnitIcon(SUPPLY_UNIT[race] || 'Supply Depot'), <>{num(Math.floor(p.supply_used / 2), 3)}/{num(Math.floor(p.supply_max / 2), 3)}</>, supplyClass(p), p.blocked ? t('details.blocked') : '')}
               </div>
             );
           })}

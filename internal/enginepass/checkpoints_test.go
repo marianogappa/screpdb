@@ -122,7 +122,10 @@ func TestOpenedPassStoresCheckpoints(t *testing.T) {
 	if r.snapCache, err = digestcache.Open(filepath.Join(tmp, "s.bin"), func(digestcache.Key) bool { return true }); err != nil {
 		t.Fatal(err)
 	}
-	r.passJob(&job{checksum: rec.Checksum, id: rec.ID, path: rec.Path(), opened: true})
+	r.passJob(&job{checksum: rec.Checksum, id: rec.ID, path: rec.Path(), opened: true, dense: r.densePassLocked(rec.Checksum)})
+	if len(r.denseCheckpoints(rec.Checksum)) == 0 {
+		t.Fatal("an opened game's pass left its viewer no checkpoints")
+	}
 	set := r.Checkpoints(rec.Checksum)
 	if set == nil || len(set.Checkpoints) == 0 {
 		t.Fatalf("no checkpoints stored: %+v", set)

@@ -30,7 +30,7 @@ func OpenGameData() (*Data, error) {
 
 // Pass runs the replay through the engine. It stops early with ctx's error, at the next game second.
 func Pass(ctx context.Context, replay []byte, data *Data) (*Digest, error) {
-	d, _, err := PassWithCheckpoints(ctx, replay, data, nil)
+	d, _, err := PassWithCheckpoints(ctx, replay, data, nil, PassHooks{})
 	return d, err
 }
 
@@ -44,13 +44,22 @@ func PassOptions(data *Data) openbw.Options {
 	}
 }
 
+// PassHooks are what a pass calls, on its own goroutine, while it runs; nil ones are left out.
+type PassHooks struct {
+	// Tick runs on every economy sample.
+	Tick func()
+	Live *LiveCheckpoints
+}
+
 // PassWithCheckpoints is Pass that also leaves checkpoints behind when policy is not nil and the pass runs
-// long enough to need them. A checkpoint that fails is not retried; the pass goes on without more of them.
-func PassWithCheckpoints(ctx context.Context, replay []byte, data *Data, policy *CheckpointPolicy) (*Digest, *CheckpointSet, error) {
+// long enough to need them, and calls hooks as it goes. A checkpoint that fails is not retried; the
+// pass goes on without more of them.
+func PassWithCheckpoints(ctx context.Context, replay []byte, data *Data, policy *CheckpointPolicy, hooks PassHooks) (*Digest, *CheckpointSet, error) {
 	g, err := screpsim.Open(replay, screpsim.Options{Engine: PassOptions(data)})
 	if err != nil {
 		return nil, nil, fmt.Errorf("engine pass: %w", err)
 	}
+	live := hooks.Live
 	var collector *checkpointCollector
 	if policy != nil {
 		collector = newCheckpointCollector(*policy)
@@ -63,15 +72,25 @@ func PassWithCheckpoints(ctx context.Context, replay []byte, data *Data, policy 
 			if ctx.Err() != nil {
 				return nil, nil, ctx.Err()
 			}
-			if collector != nil {
-				if elapsed := time.Since(start); collector.due(elapsed) {
-					blob, err := g.Engine().Checkpoint()
-					if err != nil {
-						collector = nil
-						continue
-					}
-					collector.add(g.Engine().Frame(), elapsed, time.Since(start)-elapsed, blob)
-				}
+			if hooks.Tick != nil {
+				hooks.Tick()
+			}
+			elapsed := time.Since(start)
+			keep, show := collector != nil && collector.due(elapsed), live != nil && live.due(elapsed)
+			if !keep && !show {
+				continue
+			}
+			blob, err := g.Engine().Checkpoint()
+			if err != nil {
+				collector, live = nil, nil
+				continue
+			}
+			frame, cost := g.Engine().Frame(), time.Since(start)-elapsed
+			if keep {
+				collector.add(frame, elapsed, cost, blob)
+			}
+			if show {
+				live.add(Checkpoint{Frame: frame, Elapsed: elapsed, Data: blob}, cost)
 			}
 		}
 	}

@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { FOG_EXPLORED, FOG_HIDDEN, FOG_SEEN } from '../lib/hdFog';
 import { useT } from '../lib/i18nContext';
-import { cargoOf, forEachDot, statOf, trackAt, workName, workOf } from '../lib/hdClip';
+import { upgradeLabel } from '../lib/calloutText';
+import { cargoOf, forEachDot, statOf, trackAt, workName, workOf, upgradesOf } from '../lib/hdClip';
 import { unitName } from '../lib/boStory';
 import { slugKey } from '../lib/i18n';
 import { getResourceIcon, getUnitIcon, getUpgradeIcon } from '../lib/gameAssets';
@@ -14,6 +15,8 @@ const MINIMAP_SHADE = { [FOG_SEEN]: 0, [FOG_EXPLORED]: 130, [FOG_HIDDEN]: 235 };
 const PANEL_MS = 150;
 const MINIMAP_MOST_VW = 14;
 const MINIMAP_MOST_VH = 30;
+// The rest of the column is the controls', whose three views have to fit beside it.
+const MINIMAP_MOST_OF_COLUMN = 48;
 
 const cssOf = (rgb) => (rgb ? `rgb(${Math.round(rgb[0] * 255)}, ${Math.round(rgb[1] * 255)}, ${Math.round(rgb[2] * 255)})` : '#e2e8f0');
 
@@ -132,7 +135,7 @@ export function ViewerMinimap({ stage, mapUrl, mapWidth, mapHeight, onLook }) {
     <canvas
       ref={canvasRef}
       className="viewer-minimap"
-      style={{ aspectRatio: `${mapWidth} / ${mapHeight}`, width: `min(calc(${MINIMAP_MOST_VH}vh * ${mapWidth / mapHeight}), ${MINIMAP_MOST_VW}vw)` }}
+      style={{ aspectRatio: `${mapWidth} / ${mapHeight}`, width: `min(calc(${MINIMAP_MOST_VH}vh * ${mapWidth / mapHeight}), ${MINIMAP_MOST_VW}vw, ${MINIMAP_MOST_OF_COLUMN}cqw)` }}
       role="img"
       aria-label={t('viewer.minimap')}
     />
@@ -180,6 +183,38 @@ function WorkBox({ work, color }) {
   );
 }
 
+// groupUpgrades is what a selection of units has between them: the levels reached, and the rest.
+function groupUpgrades(clip, stats, frame) {
+  const levels = new Map();
+  const perks = new Set();
+  for (const type of new Set(stats.map((st) => st.type))) {
+    const has = upgradesOf(clip, type, stats[0].owner, frame);
+    has.levels.filter((l) => l.level > 0).forEach((l) => levels.set(l.name, l));
+    has.perks.forEach((p) => perks.add(p));
+  }
+  return { levels: [...levels.values()], perks: [...perks] };
+}
+
+// UpgradeRow is a unit's upgrades as the game's panel shows them: a picture and level for its weapons, armour and
+// shields, then the ones bought once.
+function UpgradeRow({ upgrades }) {
+  const t = useT();
+  if (!upgrades?.levels.length && !upgrades?.perks.length) return null;
+  return (
+    <div className="viewer-unit-upgrades">
+      {upgrades.levels.map((l) => (
+        <span key={l.name} className={`viewer-unit-upgrade${l.level ? '' : ' viewer-unit-upgrade--none'}`} title={upgradeLabel(t, { ...l, kind: 'upgrade' })}>
+          <img src={getUpgradeIcon(l.name)} alt="" />
+          <strong>{l.level ? `+${l.level}` : 0}</strong>
+        </span>
+      ))}
+      {upgrades.perks.map((name) => (
+        <span key={name} className="viewer-unit-upgrade" title={upgradeLabel(t, { name })}><img src={getUpgradeIcon(name)} alt="" /></span>
+      ))}
+    </div>
+  );
+}
+
 const hpClass = (share) => (share > 2 / 3 ? 'high' : share > 1 / 3 ? 'mid' : 'low');
 
 // CargoSlot is one unit in a transport, as the game's panel shows it: its picture and how much of it is left.
@@ -220,7 +255,7 @@ export function ViewerUnit({ stage, selected, players, onGone }) {
           return { unit: st.unit, owner: st.owner, typeName: kind?.name || '', hp: st.hp, shields: st.shields, mostHp: kind?.hp || 0, mostShields: kind?.shields || 0 };
         });
         const owner = group.length ? [...(s.clip.slots || new Map())].find(([, slot]) => slot === group[0].owner)?.[0] : null;
-        const next = { group, owner, color: group.length ? cssOf(s.clip.colors[group[0].owner]) : '' };
+        const next = { group, upgrades: groupUpgrades(s.clip, units.map((u) => statOf(track, u)).filter(Boolean), s.frame), owner, color: group.length ? cssOf(s.clip.colors[group[0].owner]) : '' };
         const key = JSON.stringify(next);
         if (key !== lastKey) {
           lastKey = key;
@@ -257,6 +292,7 @@ export function ViewerUnit({ stage, selected, players, onGone }) {
         color: cssOf(s.clip.colors[stat.owner]),
         cargo,
         work: named,
+        upgrades: upgradesOf(s.clip, stat.type, stat.owner, s.frame),
       } : null;
       const key = next ? JSON.stringify(next) : 'gone';
       if (key === lastKey) return;
@@ -277,6 +313,7 @@ export function ViewerUnit({ stage, selected, players, onGone }) {
         <div className="viewer-unit-group">
           {shown.group.map((u) => <CargoSlot key={u.unit} unit={u} color={player?.css || shown.color} />)}
         </div>
+        <UpgradeRow upgrades={shown.upgrades} />
       </div>
     );
   }
@@ -300,7 +337,10 @@ export function ViewerUnit({ stage, selected, players, onGone }) {
           <strong>{shown.work.done}</strong>
         </div>
       ) : null}
-      {shown.noKills ? null : <div className="viewer-unit-kills"><span>{t('viewer.kills')}</span><strong>{shown.kills}</strong></div>}
+      <div className="viewer-unit-foot">
+        <UpgradeRow upgrades={shown.upgrades} />
+        {shown.noKills ? null : <div className="viewer-unit-kills"><span>{t('viewer.kills')}</span><strong>{shown.kills}</strong></div>}
+      </div>
       {shown.work && shown.work.kind !== 'resources' && shown.work.name ? <WorkBox work={shown.work} color={player?.css || shown.color} /> : null}
       {shown.cargo.length ? (
         <div className="viewer-unit-cargo">

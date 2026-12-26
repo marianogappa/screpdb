@@ -1,4 +1,4 @@
-import { FRAME_MS, statOf, workName, workOf, worksIn } from './hdClip.js';
+import { FRAME_MS, statOf, trackAt, workName, workOf, worksIn } from './hdClip.js';
 
 const sec = (s) => Math.round((s * 1000) / FRAME_MS);
 
@@ -55,4 +55,43 @@ export function calloutsAt(clip, frame) {
     if (d) shown.push({ ...c, x: d.x, y: d.y, seen: d.seen, age: (frame - c.frame) / (c.until - c.frame) });
   }
   return shown;
+}
+
+// An upgrade that lands while its units fight is announced this long, if the camera gets to the fight within
+// LANDED_LATE of it.
+export const LANDED_SHOWN = sec(3.5);
+export const LANDED_LATE = sec(2);
+// Shots in view over the seconds around it that make a fight: those of the smallest one the Observer goes to.
+const FIGHT_SHOTS = 60;
+const FIGHT_BEFORE = sec(2);
+const FIGHT_AFTER = sec(1);
+// Workers, Larvae, Eggs and Overlords gain armour too, but an upgrade is not about them.
+const NOT_FIGHTING = new Set([7, 41, 64, 42, 35, 36]);
+const FIRST_BUILDING = 106;
+
+const inside = (p, view) => p.x >= view.x && p.x <= view.x + view.w && p.y >= view.y && p.y <= view.y + view.h;
+
+// landedIn lists the upgrades and techs that finished shortly before frame and matter to units fighting in view
+// ({ x, y, w, h }, map pixels) then: { key, owner, kind, name, level }.
+export function landedIn(clip, frame, view) {
+  const fresh = (clip?.upgrades || []).filter((u) => u.frame > 0 && frame >= u.frame && frame < u.frame + LANDED_LATE);
+  if (!fresh.length) return [];
+  let shots = 0;
+  for (const h of clip.heat || []) {
+    if (h.frame >= frame - FIGHT_BEFORE && h.frame <= frame + FIGHT_AFTER && inside(h, view)) shots += h.shots;
+  }
+  if (shots < FIGHT_SHOTS) return [];
+  const track = trackAt(clip.tracks, frame);
+  const here = new Set();
+  for (const d of clip.frames[frame] || []) {
+    if (!d.unit || !inside(d, view)) continue;
+    const st = statOf(track, d.unit);
+    if (st && st.type < FIRST_BUILDING && !NOT_FIGHTING.has(st.type)) here.add(`${st.owner}:${st.type}`);
+  }
+  const matters = (u) => [...here].some((k) => {
+    const [owner, type] = k.split(':').map(Number);
+    const wants = clip.typeUpgrades.get(type);
+    return owner === u.owner && wants && ((u.kind === 'upgrade' && wants.levelled.includes(u.id)) || wants.perks.some((p) => p.kind === u.kind && p.id === u.id));
+  });
+  return fresh.filter(matters).map((u) => ({ key: `${u.owner}:${u.kind}:${u.id}:${u.level}`, owner: u.owner, kind: u.kind, name: workName(clip.workNames, u.kind, u.id), level: u.level }));
 }

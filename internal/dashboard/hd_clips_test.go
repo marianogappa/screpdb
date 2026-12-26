@@ -86,6 +86,7 @@ func TestAppendUnitTracks(t *testing.T) {
 	want = append(want, name...)
 	want = append(want, 1, 0, 7, 0, 3, 0, 0, 0, 0xf4, 0x01, 0, 0, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff)
 	want = append(want, 0, 0, 0, 0)
+	want = append(want, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 	if !bytes.Equal(b, want) {
 		t.Fatalf("got % x\nwant % x", b, want)
 	}
@@ -128,11 +129,6 @@ func TestHandlerGameClip(t *testing.T) {
 		r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, url, nil))
 		return rec
 	}
-	if rec := get("/api/custom/games/1/clip?from=0&to=10&x=0&y=0&w=10&h=10"); rec.Code != http.StatusNotFound {
-		t.Fatalf("flag off: %d", rec.Code)
-	}
-	putFeatureFlag(t, r, featureFlagHDClips, true)
-	t.Cleanup(func() { putFeatureFlag(t, r, featureFlagHDClips, false) })
 	for url, code := range map[string]int{
 		"/api/custom/games/x/clip?from=0&to=10&x=0&y=0&w=10&h=10":                     http.StatusBadRequest,
 		"/api/custom/games/1/clip?from=0&to=10&x=0&y=0&w=10":                          http.StatusBadRequest,
@@ -249,5 +245,16 @@ func TestAppendSelections(t *testing.T) {
 	want := []byte{2, 0, 0, 0, 3, 0, 1, 2, 7, 0, 0x2c, 1, 9, 0, 1, 0}
 	if got := appendSelections(nil, c); !bytes.Equal(got, want) {
 		t.Fatalf("selections % x, want % x", got, want)
+	}
+}
+
+func TestAppendUpgrades(t *testing.T) {
+	got := appendUpgrades(nil, &engine.Clip{
+		Limits:   map[uint16]engine.TypeLimits{65: {Levelled: []uint8{13, 5}, Perks: []engine.Perk{{ID: 34}, {Tech: true, ID: 2}}}},
+		Upgrades: []engine.UpgradeStep{{Frame: 300, Owner: 1, ID: 13, Level: 2}, {Frame: 301, Owner: 1, Tech: true, ID: 2, Level: 1}},
+	})
+	want := []byte{1, 0, 65, 0, 2, 13, 5, 2, 0, 34, 1, 2, 2, 0, 0, 0, 0x2c, 1, 1, 0, 13, 2, 0x2d, 1, 1, 1, 2, 1}
+	if !bytes.Equal(got, want) {
+		t.Fatalf("got % x\nwant % x", got, want)
 	}
 }

@@ -295,10 +295,6 @@ func (d *Dashboard) handlerSBDownload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	folder := d.library.Folder()
-	if folder == "" || d.library.IsSampleSetActive() {
-		writeSBDownload(w, http.StatusConflict, sbDownloadStatus{State: sbDownloadFailed, Error: sbDownloadErrNoFolder})
-		return
-	}
 	if wait, ok := s.reserve(); !ok {
 		writeSBDownload(w, http.StatusTooManyRequests, sbDownloadStatus{State: sbDownloadCooldownS, CooldownMs: wait.Milliseconds()})
 		return

@@ -66,6 +66,8 @@ type Clip struct {
 	Fog []FogStep
 	// Selections are the players' selections, each time one changes.
 	Selections []SelectionStep
+	// Upgrades are the players' upgrade levels and techs, each time one changes.
+	Upgrades []UpgradeStep
 	// Looks are the players' commands in the clip and where they happened, for a camera that follows a player
 	// or decides who to watch.
 	Looks []Look
@@ -259,6 +261,7 @@ func RenderSubjectClip(ctx context.Context, replay []byte, data *Data, starts []
 	units := map[*bwgame.Sprite]*bwgame.Unit{}
 	var fog []FogTile
 	var selected [selectionOwners][]uint16
+	var upgraded playerUpgrades
 	drawn := view.Inset(-clipMargin)
 	hearing := view.Inset(-earshot)
 	at := int32(0)
@@ -299,6 +302,7 @@ func RenderSubjectClip(ctx context.Context, replay []byte, data *Data, starts []
 			clip.Fog = append(clip.Fog, FogStep{Frame: at, Tiles: changed})
 		}
 		selected = selectionChanges(e, at, selected, &clip.Selections)
+		upgraded = upgradeChanges(st, at, upgraded, &clip.Upgrades)
 		shots = append(shots, shotsIn(st, view))
 		if subject != nil {
 			clip.subjects = append(clip.subjects, subjectIn(e, subject, view))
@@ -577,6 +581,7 @@ func (c *Clip) TrimQuietTail(keep, pad int32) {
 		c.Sounds = slices.DeleteFunc(c.Sounds, func(s Sound) bool { return s.Frame >= int32(len(c.Frames)) })
 		c.Looks = slices.DeleteFunc(c.Looks, func(l Look) bool { return l.Frame >= int32(len(c.Frames)) })
 		c.Selections = slices.DeleteFunc(c.Selections, func(x SelectionStep) bool { return x.Frame >= int32(len(c.Frames)) })
+		c.Upgrades = slices.DeleteFunc(c.Upgrades, func(x UpgradeStep) bool { return x.Frame >= int32(len(c.Frames)) })
 		c.Tracks = slices.DeleteFunc(c.Tracks, func(tr Track) bool { return tr.Frame >= int32(len(c.Frames)) })
 		c.Fog = slices.DeleteFunc(c.Fog, func(f FogStep) bool { return f.Frame >= int32(len(c.Frames)) })
 		c.shots = c.shots[:min(len(c.shots), len(c.Frames))]

@@ -33,35 +33,34 @@ import (
 var embeddedFrontendBuild embed.FS
 
 type Dashboard struct {
-	ctx                 context.Context
-	dbStore             dashboarddb.Reader
-	library             *libraryRuntime
-	libraryHub          *libraryHub
-	enginePass          enginePassHolder
-	enginePassEnabled   bool
-	digests             digestMemo
-	plays               playsCache
-	hdArt               hdArtHolder
-	clips               clipMemo
-	traitSeries         traitSeriesCache
-	sampleSetAutoLoaded atomic.Bool
-	headless            bool
-	anonymise           bool
-	debug               bool
-	shutdown            func()
-	fpDatasetOnce       sync.Once
-	fpDataset           *scfingerprint.Dataset
-	fpDatasetErr        error
-	fpArchiveOnce       sync.Once
-	fpArchiveDataset    *scfingerprint.Dataset
-	fpArchiveErr        error
-	fpMatchCacheMu      sync.RWMutex
-	fpMatchCacheView    *library.View
-	fpMatchCache        map[string]fingerprintOutcome
-	bnetState           atomic.Value // stores bnetStatus
-	bnetAddr            atomic.Value // stores string
-	bnetDisabled        atomic.Bool
-	bnetGateway         atomic.Int64 // active SC:R gateway (e.g. 20 = Europe, 30 = Korea)
+	ctx               context.Context
+	dbStore           dashboarddb.Reader
+	library           *libraryRuntime
+	libraryHub        *libraryHub
+	enginePass        enginePassHolder
+	enginePassEnabled bool
+	digests           digestMemo
+	plays             playsCache
+	hdArt             hdArtHolder
+	clips             clipMemo
+	traitSeries       traitSeriesCache
+	headless          bool
+	anonymise         bool
+	debug             bool
+	shutdown          func()
+	fpDatasetOnce     sync.Once
+	fpDataset         *scfingerprint.Dataset
+	fpDatasetErr      error
+	fpArchiveOnce     sync.Once
+	fpArchiveDataset  *scfingerprint.Dataset
+	fpArchiveErr      error
+	fpMatchCacheMu    sync.RWMutex
+	fpMatchCacheView  *library.View
+	fpMatchCache      map[string]fingerprintOutcome
+	bnetState         atomic.Value // stores bnetStatus
+	bnetAddr          atomic.Value // stores string
+	bnetDisabled      atomic.Bool
+	bnetGateway       atomic.Int64 // active SC:R gateway (e.g. 20 = Europe, 30 = Korea)
 	// bnetBackfillActive counts in-flight profile backfills, so the country-code
 	// endpoint can tell a polling page whether more flags are still on the way.
 	bnetBackfillActive atomic.Int64
@@ -115,8 +114,8 @@ func (d *Dashboard) SetShutdownFunc(fn func()) {
 
 // Options configures a dashboard server.
 type Options struct {
-	// Root is the app-data directory: settings.json, the Battle.net caches and
-	// the extracted example replays live here.
+	// Root is the app-data directory: settings.json and the Battle.net caches
+	// live here.
 	Root string
 	// ReplayDir overrides the saved replay folder, for headless callers.
 	ReplayDir string
@@ -156,7 +155,6 @@ func New(ctx context.Context, opts Options) (*Dashboard, error) {
 	dashboard.sbProfiles = newSBProfiles(runtime.root)
 	dashboard.sbDownloads = newSBDownloader()
 	dashboard.dbStore = runtime.store
-	dashboard.sampleSetAutoLoaded.Store(runtime.sampleSetAutoLoaded.Load())
 	dashboard.refreshYouKeysBestEffort(ctx)
 	return dashboard, nil
 }
@@ -335,7 +333,6 @@ func (d *Dashboard) setupRouter() *mux.Router {
 	r.HandleFunc("/api/custom/game-assets/map-crop", d.handlerMapTerrainCrop).Methods(http.MethodGet)
 	r.HandleFunc("/api/custom/build-order/map-data", d.handlerBuildOrderMapData).Methods(http.MethodGet)
 	r.HandleFunc("/api/custom/markers/definitions", d.handlerMarkersDefinitions).Methods(http.MethodGet)
-	r.HandleFunc("/api/custom/sample-set/load", d.handlerLoadSampleSet).Methods(http.MethodPost)
 	r.HandleFunc("/api/custom/update/status", d.handlerUpdateStatus).Methods(http.MethodGet)
 	r.HandleFunc("/api/custom/update/apply", d.handlerUpdateApply).Methods(http.MethodPost)
 	r.HandleFunc("/api/custom/bnet/status", d.handlerBnetStatus).Methods(http.MethodGet)

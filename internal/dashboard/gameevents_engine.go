@@ -132,7 +132,7 @@ func (d *Dashboard) applyEngineEvents(detail *workflowGameDetail, layout *models
 			e.Base, e.TargetBase, e.TargetOwner = base(m.SourceBase), base(m.Base), player(m.Target)
 			e.TargetPoint = e.Engine.Point
 		}
-		if e.Base == nil && m.Type != "first_corsair" && m.Type != "first_reaver" && m.Type != "speedlot" {
+		if e.Base == nil && m.Type != "first_reaver" {
 			e.Base = openFieldBase(m, metas, rec, playersBySlot, startClockByPlayerID, detail.Players)
 		}
 		for _, p := range m.Path {

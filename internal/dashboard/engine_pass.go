@@ -46,6 +46,7 @@ func (d *Dashboard) startEnginePass() {
 		SnapshotPath:   filepath.Join(d.library.root, engineSnapshotCacheFile),
 		CheckpointPath: filepath.Join(d.library.root, engineCheckpointFile),
 		Workers:        d.enginePassWorkers,
+		Ready:          d.libraryHub.publishEngineReady,
 		LowPriority:    true,
 		Features:       d.engineFeatures,
 	})

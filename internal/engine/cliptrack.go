@@ -47,6 +47,10 @@ type TypeLimits struct {
 	Resource Resource
 	// NoHP is a type the game shows no hit points for: a mineral field or a bare geyser.
 	NoHP bool
+	// Levelled are the weapon, armour and shield upgrades its panel shows a level of, and Perks what else makes
+	// it better.
+	Levelled []uint8
+	Perks    []Perk
 }
 
 // Resource is what a unit holds for gathering.
@@ -223,6 +227,7 @@ func noteLimits(u *bwgame.Unit, limits map[uint16]TypeLimits) uint16 {
 	if !l.NoKills && cannotKill(u.UnitType) {
 		l.NoKills = true
 	}
+	l.Levelled, l.Perks = levelledUpgrades(u.UnitType), unitPerks[u.UnitType.ID]
 	limits[t] = l
 	return t
 }

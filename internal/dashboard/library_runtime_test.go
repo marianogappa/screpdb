@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/marianogappa/screpdb/internal/fileops"
 	"github.com/marianogappa/screpdb/internal/iofacade"
 	"github.com/marianogappa/screpdb/internal/library"
 	"github.com/marianogappa/screpdb/internal/library/persist"
@@ -81,9 +82,6 @@ func TestLibraryRuntimeLoadsTheGivenFolder(t *testing.T) {
 	if got := runtime.Folder(); got != folder {
 		t.Fatalf("folder = %q, want %q", got, folder)
 	}
-	if runtime.sampleSetAutoLoaded.Load() {
-		t.Fatal("an explicit folder is not the example replays")
-	}
 	if err := runtime.Start(context.Background()); err != nil {
 		t.Fatalf("Start: %v", err)
 	}
@@ -102,9 +100,6 @@ func TestLibraryRuntimeRemembersTheFolderAcrossRestarts(t *testing.T) {
 	second := newTestRuntime(t, libraryRuntimeOptions{Root: root})
 	if got := second.Folder(); got != folder {
 		t.Fatalf("a restart forgot the folder: %q", got)
-	}
-	if second.sampleSetAutoLoaded.Load() {
-		t.Fatal("a remembered folder is not the example replays")
 	}
 }
 
@@ -140,19 +135,32 @@ func TestLibraryRuntimeSwitchesFolders(t *testing.T) {
 	}
 }
 
-func TestLibraryRuntimeUsesTheExampleReplaysWhenAskedTo(t *testing.T) {
-	folder := replayFolder(t, "SomaJyJ.rep")
-	runtime := newTestRuntime(t, libraryRuntimeOptions{ReplayDir: folder})
+func TestLibraryRuntimeWithoutAFolderUsesItsOwn(t *testing.T) {
+	if _, err := fileops.ResolveDefaultReplayDir(); err == nil {
+		t.Skip("this computer has a StarCraft replay folder")
+	}
+	root := t.TempDir()
+	runtime := newTestRuntime(t, libraryRuntimeOptions{Root: root})
+	if want := filepath.Join(root, ownReplaysDirName); runtime.Folder() != want {
+		t.Fatalf("folder = %q, want %q", runtime.Folder(), want)
+	}
+	if got := runtime.settings.Settings().ReplayFolder; got != "" {
+		t.Fatalf("the app's own folder was saved as the user's choice: %q", got)
+	}
 	if err := runtime.Start(context.Background()); err != nil {
+		t.Fatalf("Start on an empty folder: %v", err)
+	}
+}
+
+func TestLibraryRuntimeForgetsTheOldExampleReplays(t *testing.T) {
+	root := t.TempDir()
+	examples := filepath.Join(root, "sample_replays")
+	if err := os.Rename(replayFolder(t, "SomaJyJ.rep"), examples); err != nil {
 		t.Fatal(err)
 	}
-
-	dir, err := runtime.UseSampleSet(context.Background())
-	if err != nil {
-		t.Fatalf("UseSampleSet: %v", err)
-	}
-	if dir != runtime.sampleSetDir() || !runtime.IsSampleSetActive() {
-		t.Fatalf("sample set not active: folder %q", runtime.Folder())
+	newTestRuntime(t, libraryRuntimeOptions{Root: root, ReplayDir: examples}).Close()
+	if got := newTestRuntime(t, libraryRuntimeOptions{Root: root}).Folder(); got == examples {
+		t.Fatal("still on the example replays earlier versions bundled")
 	}
 }
 

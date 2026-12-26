@@ -165,7 +165,7 @@ test('marchesIn follows an army sent at the enemy until it gets there, and ignor
   assert.equal(marchAt(5), null, 'not before the order');
   const m = marchAt(20);
   assert.ok(m && m.slot === 1 && m.pick === 1);
-  assert.ok(m.x > 820 && m.x < 3264, 'framed around the army and some of the way ahead');
+  assert.ok(m.x > 820 && m.x < 820 + m.w / 2, 'framed around the army and a little of the way ahead');
   assert.ok(m.w >= 960);
   assert.equal(marchAt(185), null, 'the worker sent alone is not a march, and the army has arrived');
 });
@@ -230,4 +230,97 @@ test('scoutsIn follows a worker that left home as it nears the enemy, early in t
   const s = scoutAt(99);
   assert.ok(s && s.pick === 3 && s.slot === 0, 'the worker away from home, not the one mining');
   assert.equal(scoutsIn({ ...clip, from: 24 * 400 }, [0, 1])(99), null, 'not late in the game');
+});
+
+const statRows = (rows) => {
+  const v = new DataView(new ArrayBuffer(rows.length * 16));
+  rows.forEach(([unit, type, owner, hp = 100], i) => {
+    v.setUint16(i * 16, unit, true);
+    v.setUint16(i * 16 + 2, type, true);
+    v.setUint8(i * 16 + 4, owner);
+    v.setUint16(i * 16 + 6, hp, true);
+  });
+  return v;
+};
+
+const spottingClip = () => ({
+  from: 2400,
+  frames: Array.from({ length: 480 }, () => [{ unit: 1, x: 3000, y: 3000, seen: 0b11 }, { unit: 2, x: 2700, y: 3000, seen: 0b11 }, { unit: 3, x: 500, y: 500, seen: 0b10 }]),
+  tracks: [{ frame: 0, dots: new Uint8Array(), stats: statRows([[1, 72, 1], [2, 3, 0], [3, 154, 1]]) }],
+  selections: [], looks: [look(0, LOOK.SELECT, 500, 500)], heat: [], deaths: [], slots: new Map([[10, 0], [11, 1]]),
+});
+
+test('the Observer goes to a sighting, clicks what was seen, calls it out, then moves on', () => {
+  const cam = createAutoCam({ pov: OBSERVER, playerIds: [10, 11], sightings: () => [{ second: 105, player: 10, types: [169, 72], label: 'Carriers spotted' }] });
+  cam.centres(spottingClip());
+  const at = Math.round(105 * (1000 / 42));
+  assert.equal(cam.sightingAt(at - 1), null, 'not called out before it is seen');
+  assert.deepEqual(cam.sightingAt(at + 1), { unit: 1, label: 'Carriers spotted' });
+  assert.equal(cam.shotAt(at + 24).kind, 'sighting');
+  assert.equal(cam.pickAt(at + 24), 1);
+  assert.equal(cam.sightingAt(at + 24 * 6), null);
+  assert.equal(cam.shotAt(at + 24 * 8).kind, 'player');
+});
+
+test('the Observer keeps a unit clicked in a fight nobody is hurt in, and replaces one that dies', () => {
+  const draw = (unit, x) => ({ unit, x, y: 1000, seen: 3 });
+  const clip = {
+    from: 0,
+    frames: Array.from({ length: 480 }, () => [draw(1, 1000), draw(2, 1100)]),
+    tracks: [{ frame: 0, dots: new Uint8Array(), stats: statRows([[1, 65, 0], [2, 65, 1]]) }, { frame: 200, dots: new Uint8Array(), stats: statRows([[2, 65, 1]]) }],
+    heat: Array.from({ length: 480 }, (_, frame) => ({ frame, x: 1000, y: 1000, shots: 10 })),
+    selections: [], looks: [look(0, LOOK.SELECT, 1000, 1000)], deaths: [], slots: new Map([[10, 0], [11, 1]]),
+  };
+  const cam = createAutoCam({ pov: OBSERVER, playerIds: [10, 11] });
+  cam.centres(clip);
+  assert.equal(cam.shotAt(100).kind, 'fight');
+  assert.equal(cam.pickAt(100), 1);
+  assert.equal(cam.pickAt(230), 2, 'the first died');
+  cam.centres({ ...clip, from: 480 });
+  assert.equal(cam.pickAt(500), 1, 'a fight that goes on into the next clip keeps its clicks');
+});
+
+test('marchesIn follows a loaded Shuttle, and not a loaded Carrier', () => {
+  const cargo = new DataView(new ArrayBuffer(8));
+  cargo.setUint16(0, 1, true);
+  const drop = (type) => marchesIn({
+    from: 0,
+    frames: Array.from({ length: 100 }, () => [{ unit: 1, x: 500, y: 500 }]),
+    tracks: [{ frame: 0, dots: new Uint8Array(), stats: statRows([[1, type, 0]]), cargo }],
+    selections: [{ frame: 0, owner: 0, units: [1] }],
+    looks: [look(2, LOOK.TARGET, 3000, 3000, { owner: 0 })],
+  }, [0, 1], 100)(20);
+  assert.equal(drop(69)?.drop, true);
+  assert.equal(drop(72), null);
+});
+
+test('a first unit is labelled from when it is in view, and an upgrade waits for its units', () => {
+  const news = [
+    { second: 10, player: 1, type: 60, kind: 'unit', name: 'Corsair', label: '1st Corsair 0:10' },
+    { second: 10, player: 1, type: 65, kind: 'upgrade', name: 'Zealot Speed' },
+  ];
+  const cam = createAutoCam({ pov: OBSERVER, playerIds: [1, 2], mapWidth: 4096, mapHeight: 4096, news: () => news });
+  const count = 500;
+  const stats = new DataView(new ArrayBuffer(32));
+  [[7, 60], [8, 65]].forEach(([unit, type], i) => {
+    stats.setUint16(i * 16, unit, true);
+    stats.setUint16(i * 16 + 2, type, true);
+    stats.setUint8(i * 16 + 4, 0);
+  });
+  const clip = {
+    from: 0, looks: [], heat: [], deaths: [], selections: [], fog: [], slots: new Map([[1, 0], [2, 1]]),
+    frames: Array.from({ length: count }, () => [{ unit: 7, x: 1000, y: 1000, seen: 3 }, { unit: 8, x: 3000, y: 3000, seen: 3 }]),
+    tracks: [{ frame: 0, stats, dots: [] }],
+  };
+  cam.centres(clip);
+  const away = { x: 0, y: 0, w: 500, h: 500 };
+  const onCorsair = { x: 800, y: 800, w: 500, h: 500 };
+  const onZealot = { x: 2800, y: 2800, w: 500, h: 500 };
+  assert.deepEqual(cam.firstsAt(250, clip, away), []);
+  assert.equal(cam.firstsAt(300, clip, onCorsair)[0].label, '1st Corsair 0:10');
+  assert.equal(cam.firstsAt(410, clip, onCorsair).length, 1);
+  assert.equal(cam.firstsAt(425, clip, onCorsair).length, 0);
+  assert.deepEqual(cam.newsAt(250, clip, away), []);
+  assert.equal(cam.newsAt(260, clip, onZealot)[0].name, 'Zealot Speed');
+  assert.deepEqual(cam.newsAt(320, clip, onZealot), []);
 });

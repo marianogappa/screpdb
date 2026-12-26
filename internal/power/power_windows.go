@@ -12,7 +12,10 @@ var (
 	procSetThreadPriority = kernel32.NewProc("SetThreadPriority")
 )
 
-const threadPriorityLowest = -2
+const (
+	threadPriorityLowest = -2
+	threadPriorityNormal = 0
+)
 
 // starCraftRunning reads the process names from a Toolhelp snapshot, which needs no handle to the
 // processes themselves, so it works from the Low-integrity worker.
@@ -37,4 +40,9 @@ func LowerThreadPriority() {
 	runtime.LockOSThread()
 	priority := int32(threadPriorityLowest)
 	_, _, _ = procSetThreadPriority.Call(uintptr(windows.CurrentThread()), uintptr(priority))
+}
+
+// NormalThreadPriority undoes LowerThreadPriority on the calling thread.
+func NormalThreadPriority() {
+	_, _, _ = procSetThreadPriority.Call(uintptr(windows.CurrentThread()), threadPriorityNormal)
 }
