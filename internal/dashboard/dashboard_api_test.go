@@ -73,9 +73,6 @@ func TestDashboardAPI_LibrarySettingsUpdateAndGet(t *testing.T) {
 	if resp.ReplayDir != replayDir {
 		t.Fatalf("expected replay dir %q, got %q", replayDir, resp.ReplayDir)
 	}
-	if resp.IsSampleSet {
-		t.Fatal("a corpus folder is not the example replays")
-	}
 }
 
 func TestDashboardAPI_LibrarySettingsRejectsFolderWithoutReplays(t *testing.T) {

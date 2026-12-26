@@ -41,6 +41,21 @@ func TestQueueOrder(t *testing.T) {
 	}
 }
 
+func TestQueueTakesTheNewestFileFirstHoweverOldItsGame(t *testing.T) {
+	q := newQueue()
+	now := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	q.push(&job{checksum: [32]byte{1}, id: 1, arrived: now.Add(-time.Hour), date: now.Add(-time.Hour)})
+	q.push(&job{checksum: [32]byte{2}, id: 2, arrived: now, date: now.AddDate(-3, 0, 0)})
+	q.push(&job{checksum: [32]byte{3}, id: 3, arrived: now.Add(-time.Hour), date: now.Add(-2 * time.Hour)})
+	var got []byte
+	for j := q.pop(); j != nil; j = q.pop() {
+		got = append(got, j.checksum[0])
+	}
+	if want := []byte{2, 1, 3}; string(got) != string(want) {
+		t.Fatalf("order %v, want %v", got, want)
+	}
+}
+
 func TestNoInstallTurnsTheEnginePassOff(t *testing.T) {
 	lib := library.New(library.Options{})
 	defer lib.Close()

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MODE, cameraTrack, cargoOf, workName, workOf, forEachDot, parseUnitTracks, selectedAt, statOf, trackAt, captureView, clipSubject, clipWindow, drawMode, frameAt, isFightEvent, parseClip, clipFraming, framedActions, fightFocus, frameLinks, lerpView } from './hdClip.js';
+import { MODE, cameraTrack, cargoOf, workName, workOf, forEachDot, parseUnitTracks, selectedAt, statOf, trackAt, captureView, clipKey, clipSubject, clipWindow, drawMode, frameAt, isFightEvent, parseClip, clipFraming, framedActions, fightFocus, frameLinks, lerpView, upgradesOf } from './hdClip.js';
 import { decodeDXT, parseAnim } from './hdArt.js';
 
 function clipBytes() {
@@ -286,4 +286,27 @@ test('selectedAt is what a player has selected at a frame', () => {
   assert.deepEqual(selectedAt(selections, 1, 7), [3]);
   assert.deepEqual(selectedAt(selections, 1, 8), [4, 6]);
   assert.deepEqual(selectedAt(selections, 2, 4), []);
+});
+
+test('parseUnitTracks reads upgrades, and upgradesOf what a player has by a frame', () => {
+  const name = [...'Leg'].map((c) => c.charCodeAt(0));
+  const bytes = new Uint8Array([
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    1, 0, 2, 34, 0, 3, ...name,
+    0, 0, 0, 0,
+    1, 0, 65, 0, 2, 13, 5, 1, 0, 34,
+    3, 0, 0, 0, 0, 0, 1, 0, 13, 1, 50, 0, 1, 0, 13, 2, 60, 0, 1, 0, 34, 1,
+  ]);
+  const clip = parseUnitTracks(new DataView(bytes.buffer), 0);
+  assert.deepEqual(upgradesOf(clip, 65, 1, 10), { levels: [{ name: '', level: 1 }, { name: '', level: 0 }], perks: [] });
+  assert.deepEqual(upgradesOf(clip, 65, 1, 70), { levels: [{ name: '', level: 2 }, { name: '', level: 0 }], perks: ['Leg'] });
+  assert.deepEqual(upgradesOf(clip, 65, 0, 70).levels.map((l) => l.level), [0, 0], 'the other player has none');
+  assert.deepEqual(upgradesOf(clip, 7, 1, 70), { levels: [], perks: [] });
+});
+
+test('clipKey tells apart events that share their frames', () => {
+  const start = (x, y) => ({ type: 'player_start', second: 0, engine: { region: { x, y, w: 768, h: 576 } } });
+  assert.equal(clipKey(start(0, 0)), clipKey(start(0, 0)));
+  assert.notEqual(clipKey(start(0, 0)), clipKey(start(3000, 0)));
+  assert.equal(clipKey({ type: 'player_start', second: 0 }), '');
 });

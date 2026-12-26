@@ -5,6 +5,7 @@ import {
   parseMainRouteSearch,
   buildMainRouteSearch,
   mainRouteSnapshotEqual,
+  openableGameTab,
 } from './mainRoute.js';
 
 test('old Skill proxies links open Skill', () => {
@@ -54,4 +55,17 @@ test('a link to army units of one phase round-trips on the all timings view only
   assert.equal(buildMainRouteSearch({ ...state, mainGameTab: 'summary' }), 'view=game&replay=42');
   assert.equal(parseMainRouteSearch('view=game&replay=42&gameTab=timings&show=x&phase=y').timingPhase, '');
   assert.ok(!mainRouteSnapshotEqual(search, 'view=game&replay=42&gameTab=timings&show=army'));
+});
+
+test('a game the engine could not run opens only the tabs that need no engine', () => {
+  for (const tab of ['events', 'build-orders', 'timings', 'economy', 'skill']) {
+    assert.equal(openableGameTab(tab, true), 'summary');
+    assert.equal(openableGameTab(tab, false), tab);
+  }
+  for (const tab of ['summary', 'hotkeys', 'alliances']) assert.equal(openableGameTab(tab, true), tab);
+});
+
+test('without StarCraft installed only the Replay Viewer is out of reach', () => {
+  assert.equal(openableGameTab('events', false, true), 'summary');
+  for (const tab of ['summary', 'build-orders', 'timings', 'hotkeys']) assert.equal(openableGameTab(tab, false, true), tab);
 });

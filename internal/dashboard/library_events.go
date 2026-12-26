@@ -49,6 +49,7 @@ type libraryCorpus struct {
 // libraryEngine reports engine pass upgrades: which replays changed mode since the last batch, and how
 // many games of the filtered corpus have engine data now.
 type libraryEngine struct {
+	Ready    bool    `json:"ready,omitempty"`
 	Upgraded []int64 `json:"upgraded,omitempty"`
 	State    string  `json:"state"`
 	engineCoverage
@@ -176,6 +177,13 @@ func (h *libraryHub) publishEngine(ids []int64) {
 	batch := h.takeEnginePendingLocked()
 	h.mu.Unlock()
 	h.broadcast(libraryEventMessage{Type: engineEventType, Engine: h.engineMessage(batch)})
+}
+
+// publishEngineReady tells a page whose game was opened before the engine pass started to ask about it again.
+func (h *libraryHub) publishEngineReady() {
+	msg := h.engineMessage(nil)
+	msg.Ready = true
+	h.broadcast(libraryEventMessage{Type: engineEventType, Engine: msg})
 }
 
 func (h *libraryHub) flushEngine() {

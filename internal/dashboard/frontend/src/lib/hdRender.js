@@ -65,6 +65,18 @@ function compile(gl, type, src) {
   return s;
 }
 
+let drawable = null;
+
+// canDrawClips is whether this browser has the WebGL 2 the clips are drawn with, found once.
+export function canDrawClips() {
+  if (drawable == null) {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    drawable = Boolean(gl);
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  }
+  return drawable;
+}
+
 // keep holds each drawn frame for the caller to copy out, as the video export does.
 export function createRenderer(canvas, keep = false) {
   const gl = canvas.getContext('webgl2', { premultipliedAlpha: true, alpha: false, preserveDrawingBuffer: keep });

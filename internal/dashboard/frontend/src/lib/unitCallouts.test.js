@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { KILLS_SHOWN, calloutsAt, calloutsIn } from './unitCallouts.js';
+import { KILLS_SHOWN, LANDED_LATE, calloutsAt, calloutsIn, landedIn } from './unitCallouts.js';
 
 const stats = (rows) => {
   const v = new DataView(new ArrayBuffer(rows.length * 16));
@@ -60,4 +60,21 @@ test('calloutsAt places a callout on its unit while it lasts', () => {
   assert.equal(c.count, 20);
   assert.deepEqual([c.x, c.y], [300, 400]);
   assert.deepEqual(calloutsAt(clip, 10 + KILLS_SHOWN), []);
+});
+
+test('landedIn announces an upgrade only over a fight its units are in', () => {
+  const clip = {
+    workNames: new Map([['upgrade:13', 'Protoss Ground Weapons'], ['upgrade:14', 'Protoss Air Weapons']]),
+    typeUpgrades: new Map([[65, { levelled: [13, 5, 15], perks: [{ kind: 'upgrade', id: 34 }] }], [64, { levelled: [5], perks: [] }]]),
+    upgrades: [{ frame: 0, owner: 1, kind: 'upgrade', id: 13, level: 1 }, { frame: 100, owner: 1, kind: 'upgrade', id: 13, level: 2 }, { frame: 100, owner: 1, kind: 'upgrade', id: 14, level: 1 }, { frame: 100, owner: 0, kind: 'upgrade', id: 13, level: 1 }, { frame: 100, owner: 1, kind: 'upgrade', id: 5, level: 1 }],
+    heat: [{ frame: 95, x: 1000, y: 1000, shots: 80 }],
+    frames: Array.from({ length: 300 }, () => [{ unit: 1, x: 1000, y: 1000 }, { unit: 2, x: 1010, y: 1000 }]),
+    tracks: [{ frame: 0, stats: stats([[1, 65, 1], [2, 64, 0]]) }],
+  };
+  const view = { x: 600, y: 600, w: 960, h: 720 };
+  assert.deepEqual(landedIn(clip, 110, view).map((u) => [u.name, u.level, u.owner]), [['Protoss Ground Weapons', 2, 1], ['', 1, 1]]);
+  assert.deepEqual(landedIn(clip, 99, view), [], 'not before it lands');
+  assert.deepEqual(landedIn(clip, 100 + LANDED_LATE, view), [], 'nor long after');
+  assert.deepEqual(landedIn(clip, 110, { ...view, x: 3000 }), [], 'nor away from the fight');
+  assert.deepEqual(landedIn({ ...clip, heat: [] }, 110, view), [], 'nor with no fight');
 });

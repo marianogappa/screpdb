@@ -178,18 +178,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GenericValue"
-  /api/custom/sample-set/load:
-    post:
-      operationId: loadSampleSet
-      tags: [operational]
-      summary: Queue ingestion of the bundled sample replay set. Served by a hand-written handler (not generated).
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/GenericValue"
   /api/custom/bnet/status:
     get:
       operationId: bnetStatus

@@ -84,8 +84,11 @@ func TestTrackSample(t *testing.T) {
 	if s := tr.Stats[1]; s.Energy != 75 || s.MaxEnergy != 200 {
 		t.Fatalf("queen stat: %+v", s)
 	}
-	if limits[uint16(bwgame.UnitTypesProtossZealot)] != (TypeLimits{HP: 100, Shields: 60}) || limits[uint16(bwgame.UnitTypesZergMutalisk)] != (TypeLimits{HP: 120, Circle: 2, CircleY: 14, MainImage: 22}) {
-		t.Fatalf("limits: %+v", limits)
+	if l := limits[uint16(bwgame.UnitTypesProtossZealot)]; l.HP != 100 || l.Shields != 60 || !slices.Equal(l.Levelled, []uint8{uint8(bwgame.UpgradeTypesProtossPlasmaShields)}) || !slices.Equal(l.Perks, []Perk{{ID: uint8(bwgame.UpgradeTypesLegEnhancements)}}) {
+		t.Fatalf("zealot: %+v", l)
+	}
+	if l := limits[uint16(bwgame.UnitTypesZergMutalisk)]; l.HP != 120 || l.Circle != 2 || l.CircleY != 14 || l.MainImage != 22 || len(l.Perks) != 0 {
+		t.Fatalf("mutalisk: %+v", l)
 	}
 
 	if !limits[uint16(bwgame.UnitTypesZergHatchery)].NoKills || limits[uint16(bwgame.UnitTypesZergMutalisk)].NoKills {

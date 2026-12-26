@@ -99,12 +99,9 @@ function GlobalReplayFilterModal({
   savedReplayDir,
   librarySettingsLoading,
   librarySettingsSaving,
-  isSampleSet,
   detectedReplayDir,
-  sampleSetLoading,
   onReplayDirChange,
   onSaveReplayDir,
-  onLoadSampleSet,
   onUseDetectedFolder,
   onDismissMessage,
   initialTab = 'folder',
@@ -117,12 +114,13 @@ function GlobalReplayFilterModal({
   // with no further work here.
   const labsAvailable = LABS_FEATURES.length > 0;
 
-  const folderBusy = librarySettingsLoading || librarySettingsSaving || sampleSetLoading;
+  const folderBusy = librarySettingsLoading || librarySettingsSaving;
   const replayDirDirty = String(replayDirInput || '').trim() !== String(savedReplayDir || '').trim();
-  const detectedIsCurrent = Boolean(detectedReplayDir) && String(detectedReplayDir).trim() === String(savedReplayDir || '').trim();
+  const detected = String(detectedReplayDir || '').trim();
+  const onDetected = Boolean(detected) && detected === String(savedReplayDir || '').trim() && !replayDirDirty;
   // Colour by the message itself, not the library status: an error can arrive
   // while the folder is still happily loading, and it must still show red.
-  const libraryMessageIsSuccess = libraryMessage === t('library.folderSaved') || libraryMessage === t('library.switchedToExamples');
+  const libraryMessageIsSuccess = libraryMessage === t('library.folderSaved');
 
   useEffect(() => {
     if (settingsTab === 'labs' && !labsAvailable) setSettingsTab('folder');
@@ -183,15 +181,6 @@ function GlobalReplayFilterModal({
             <button
               type="button"
               role="tab"
-              aria-selected={settingsTab === 'scope'}
-              className={`workflow-production-tab${settingsTab === 'scope' ? ' workflow-production-tab-active' : ''}`}
-              onClick={() => setSettingsTab('scope')}
-            >
-              {t('globalFilter.tab.scope')}
-            </button>
-            <button
-              type="button"
-              role="tab"
               aria-selected={settingsTab === 'spicy'}
               aria-label={t('globalFilter.tab.spicy')}
               title={t('globalFilter.tab.spicy')}
@@ -214,7 +203,7 @@ function GlobalReplayFilterModal({
           </div>
         </div>
         {settingsTab === 'folder' ? (
-          <div className="edit-form ingest-form ingest-form-plain settings-modal-tab-panel">
+          <div className="edit-form settings-modal-tab-panel global-filter-panel">
             {libraryMessage ? (
               <div
                 className={`ingest-header-message ${libraryMessageIsSuccess ? 'is-success' : 'is-error'}`}
@@ -232,8 +221,8 @@ function GlobalReplayFilterModal({
               </div>
             ) : null}
 
-            <div className="ingest-plain-block">
-              <div className="ingest-title">{t('library.folderPath')}</div>
+            <div className="global-filter-dimension">
+              <h3>{t('library.folderPath')}</h3>
               <div className="ingest-field ingest-path-field">
                 <div className="ingest-path-row">
                   <input
@@ -253,83 +242,22 @@ function GlobalReplayFilterModal({
                   </button>
                 </div>
                 <span className="ingest-helper-text">
-                  {t('library.folderHelp')}
+                  {onDetected ? t('library.onDetectedFolder') : t('library.folderHelp')}
                 </span>
               </div>
-            </div>
-
-            <div className="ingest-plain-block">
-              <label className="global-filter-toggle">
-                <input
-                  type="checkbox"
-                  checked={Boolean(featureFlags?.disable_complete_replays)}
-                  disabled={featureFlagsSaving}
-                  onChange={(e) => onFeatureFlagToggle('disable_complete_replays', e.target.checked)}
-                />
-                <span>{t('library.completeGamesOptOut')}</span>
-              </label>
-              {featureFlagsMessage ? (
-                <span className={featureFlagsMessageIsError ? 'error-message' : 'ingest-helper-text'}>
-                  {featureFlagsMessage}
-                </span>
+              {detected && !onDetected ? (
+                <div className="settings-detected-folder">
+                  <div>
+                    <span className="ingest-helper-text">{t('library.switchHelp')}</span>
+                    <span className="settings-detected-path" title={detected}>{detected}</span>
+                  </div>
+                  <button type="button" className="btn-save" disabled={folderBusy} onClick={onUseDetectedFolder}>
+                    {t('library.useMyFolder')}
+                  </button>
+                </div>
               ) : null}
             </div>
 
-            <div className="ingest-section-row">
-              <div className="ingest-plain-block ingest-col">
-                <div className="ingest-title">{t('library.yourReplays')}</div>
-                {detectedReplayDir && !detectedIsCurrent ? (
-                  <>
-                    <span className="ingest-helper-text">{t('library.switchHelp')}</span>
-                    <button
-                      type="button"
-                      className="btn-save ingest-start"
-                      disabled={folderBusy}
-                      onClick={onUseDetectedFolder}
-                    >
-                      {t('library.useMyFolder')}
-                    </button>
-                    <span className="ingest-helper-text" title={detectedReplayDir}>{detectedReplayDir}</span>
-                  </>
-                ) : detectedIsCurrent ? (
-                  <span className="ingest-helper-text">{t('library.onDetectedFolder')}</span>
-                ) : (
-                  <span className="ingest-helper-text">{t('library.setFolderHelp')}</span>
-                )}
-              </div>
-
-              <div className="ingest-plain-block ingest-col">
-                <div className="ingest-title">{t('library.exampleReplays')}</div>
-                {!isSampleSet ? (
-                  <div className="ingest-sample-col">
-                    <button
-                      type="button"
-                      className="btn-save ingest-load-sample"
-                      disabled={folderBusy}
-                      onClick={onLoadSampleSet}
-                    >
-                      {sampleSetLoading ? t('library.switchingToExamples') : t('library.loadExamples')}
-                    </button>
-                    <span className="ingest-helper-text">{t('library.examplesHelp')}</span>
-                  </div>
-                ) : (
-                  <div className="ingest-sample-col">
-                    <span className="ingest-helper-text ingest-sample-active">{t('library.usingExamples')}</span>
-                    <button
-                      type="button"
-                      className="btn-save ingest-load-sample"
-                      disabled={folderBusy}
-                      onClick={onLoadSampleSet}
-                    >
-                      {sampleSetLoading ? t('library.switchingToExamples') : t('library.reloadExamples')}
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        ) : settingsTab === 'scope' ? (
-          <div className="edit-form settings-modal-tab-panel global-filter-panel">
             {error ? <div className="error-message">{error}</div> : null}
 
             <div className="global-filter-dimension">
@@ -367,6 +295,23 @@ function GlobalReplayFilterModal({
               selectedValues={expandForDisplay(formState.map_kinds, ALL_MAP_KINDS)}
               onToggle={(value) => toggleArrayValue('map_kinds', value, ALL_MAP_KINDS)}
             />
+
+            <div className="ingest-plain-block">
+              <label className="global-filter-toggle">
+                <input
+                  type="checkbox"
+                  checked={Boolean(featureFlags?.disable_complete_replays)}
+                  disabled={featureFlagsSaving}
+                  onChange={(e) => onFeatureFlagToggle('disable_complete_replays', e.target.checked)}
+                />
+                <span>{t('library.completeGamesOptOut')}</span>
+              </label>
+              {featureFlagsMessage ? (
+                <span className={featureFlagsMessageIsError ? 'error-message' : 'ingest-helper-text'}>
+                  {featureFlagsMessage}
+                </span>
+              ) : null}
+            </div>
           </div>
         ) : settingsTab === 'spicy' ? (
           <div className="edit-form settings-modal-tab-panel">

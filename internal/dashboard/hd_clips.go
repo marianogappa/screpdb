@@ -24,9 +24,6 @@ import (
 	"github.com/marianogappa/screpdb/internal/library"
 )
 
-// featureFlagHDClips turns on the animated HD game clips on game events.
-const featureFlagHDClips = "hd_clips"
-
 const clipMagic = "CLP3"
 
 type hdArtHolder struct {
@@ -152,10 +149,6 @@ func (m *clipMemo) put(k clipKey, b []byte) {
 // handlerGameClip answers from, to (frames) and x, y, w, h (map pixels) with the gzipped clip (encodeClip).
 // With keep (a frame), the clip stops once the fighting does, but not before keep.
 func (d *Dashboard) handlerGameClip(w http.ResponseWriter, r *http.Request) {
-	if !d.featureFlagEnabled(r.Context(), featureFlagHDClips) {
-		http.Error(w, "HD clips are off", http.StatusNotFound)
-		return
-	}
 	replayID, err := strconv.ParseInt(mux.Vars(r)["replayID"], 10, 64)
 	if err != nil {
 		http.Error(w, "bad replay id", http.StatusBadRequest)
@@ -214,6 +207,7 @@ func (d *Dashboard) handlerGameClip(w http.ResponseWriter, r *http.Request) {
 		checksum: rec.Checksum, from: int32(nums["from"]), to: int32(nums["to"]), keep: int32(keep),
 		view: image.Rect(nums["x"], nums["y"], nums["x"]+nums["w"], nums["y"]+nums["h"]),
 	}
+	cacheControl := "private, max-age=3600"
 	body, ok := d.clips.get(k)
 	if !ok {
 		clip, err := runner.Clip(r.Context(), k.checksum, rec.Path(), k.from, k.to, k.view, subject)
@@ -229,11 +223,16 @@ func (d *Dashboard) handlerGameClip(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		d.clips.put(k, body)
+		// A clip played before the engine pass ends has no deaths yet, so it is not kept: the next one will.
+		if dg == nil {
+			cacheControl = "no-store"
+		} else {
+			d.clips.put(k, body)
+		}
 	}
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Content-Encoding", "gzip")
-	w.Header().Set("Cache-Control", "private, max-age=3600")
+	w.Header().Set("Cache-Control", cacheControl)
 	_, _ = w.Write(body)
 }
 
@@ -424,6 +423,9 @@ func appendCameraCues(b []byte, c *engine.Clip, deaths []cameraDeath, players []
 //	none)
 //	then the players' selections: u32 change count, per change: u16 frame, u8 owner slot, u8 unit count, u16
 //	per unit
+//	then what upgrades matter to each type: u16 type count, per type: u16 unit type, u8 levelled count, u8 upgrade
+//	id each, u8 perk count, per perk: u8 1 for a tech, u8 id; and the players' upgrades: u32 change count, per
+//	change: u16 frame, u8 owner slot, u8 1 for a tech, u8 id, u8 level (frame 0: what they already had)
 //
 // A type's flags: 1 shows no kills, 2 shows no hit points, 4 holds minerals, 8 holds gas.
 func appendUnitTracks(b []byte, c *engine.Clip) []byte {
@@ -494,7 +496,35 @@ func appendUnitTracks(b []byte, c *engine.Clip) []byte {
 			}
 		}
 	}
-	return appendSelections(appendWork(b, c), c)
+	return appendUpgrades(appendSelections(appendWork(b, c), c), c)
+}
+
+func appendUpgrades(b []byte, c *engine.Clip) []byte {
+	le := binary.LittleEndian
+	b = le.AppendUint16(b, uint16(len(c.Limits)))
+	for _, t := range slices.Sorted(maps.Keys(c.Limits)) {
+		l := c.Limits[t]
+		b = le.AppendUint16(b, t)
+		b = append(b, uint8(len(l.Levelled)))
+		b = append(b, l.Levelled...)
+		b = append(b, uint8(len(l.Perks)))
+		for _, p := range l.Perks {
+			b = append(b, techByte(p.Tech), p.ID)
+		}
+	}
+	b = le.AppendUint32(b, uint32(len(c.Upgrades)))
+	for _, u := range c.Upgrades {
+		b = le.AppendUint16(b, uint16(u.Frame))
+		b = append(b, u.Owner, techByte(u.Tech), u.ID, u.Level)
+	}
+	return b
+}
+
+func techByte(tech bool) byte {
+	if tech {
+		return 1
+	}
+	return 0
 }
 
 func appendSelections(b []byte, c *engine.Clip) []byte {
@@ -558,6 +588,21 @@ func appendWork(b []byte, c *engine.Clip) []byte {
 			for _, q := range w.Queue {
 				note(workNameUnit, q)
 			}
+		}
+	}
+	noteUpgrade := func(tech bool, id uint8) {
+		if tech {
+			note(workNameTech, uint16(id))
+		} else {
+			note(workNameUpgrade, uint16(id))
+		}
+	}
+	for _, l := range c.Limits {
+		for _, id := range l.Levelled {
+			noteUpgrade(false, id)
+		}
+		for _, p := range l.Perks {
+			noteUpgrade(p.Tech, p.ID)
 		}
 	}
 	keys := slices.SortedFunc(maps.Keys(names), func(a, b key) int {

@@ -14,7 +14,7 @@ const AUDIO_BITRATE = 192000;
 
 const megabytes = (bits) => `${Math.max(0.1, bits / 8 / 1e6).toFixed(bits / 8 / 1e6 < 10 ? 1 : 0)} MB`;
 
-function TrimBar({ item, playhead, onTrim, onSeek }) {
+function TrimBar({ item, playhead, titleInput, onTrim, onSeek }) {
   const t = useT();
   const ref = useRef(null);
   const length = itemSeconds(item);
@@ -40,7 +40,7 @@ function TrimBar({ item, playhead, onTrim, onSeek }) {
       <div className="video-trim-head">
         <ScissorsIcon />
         <span className="video-trim-label">{t('video.trimClip')}</span>
-        <span className="video-trim-title" title={item.title}>{item.title}</span>
+        {titleInput || <span className="video-trim-title" title={item.title}>{item.title}</span>}
       </div>
       <div
         className="video-trim-track"
@@ -295,6 +295,17 @@ export default function VideoExportModal({ sources, reel = false, summary = fals
   const startOf = (i) => (i >= 0 ? line.starts[i] : 0);
   const playhead = currentIndex >= 0 && clock >= startOf(currentIndex) && clock < startOf(currentIndex) + line.durations[currentIndex] ? clock - startOf(currentIndex) : null;
   const update = (key, patch) => setItems((list) => list.map((i) => (i.key === key ? { ...i, ...patch } : i)));
+  const titleInput = current ? (
+    <input
+      type="text"
+      className="video-title-input"
+      value={current.title || ''}
+      maxLength={TITLE_MAX}
+      disabled={busy || !titles}
+      onChange={(e) => update(current.key, { title: e.target.value })}
+      aria-label={t('video.titleLabel')}
+    />
+  ) : null;
   const select = (i) => {
     setSelected(i);
     const at = playable.indexOf(items[i]);
@@ -424,6 +435,7 @@ export default function VideoExportModal({ sources, reel = false, summary = fals
               <TrimBar
                 item={current}
                 playhead={playhead}
+                titleInput={several ? titleInput : null}
                 onSeek={(s) => seek(startOf(currentIndex) + Math.max(0, s))}
                 onTrim={(trimIn, trimOut, which) => {
                   update(current.key, { trimIn, trimOut });
@@ -449,17 +461,7 @@ export default function VideoExportModal({ sources, reel = false, summary = fals
                 <input type="checkbox" checked={titles} disabled={busy} onChange={(e) => setTitles(e.target.checked)} />
                 <span>{t('video.showTitle')}</span>
               </label>
-              {current ? (
-                <input
-                  type="text"
-                  className="video-title-input"
-                  value={current.title || ''}
-                  maxLength={TITLE_MAX}
-                  disabled={busy || !titles}
-                  onChange={(e) => update(current.key, { title: e.target.value })}
-                  aria-label={t('video.titleLabel')}
-                />
-              ) : null}
+              {several ? null : titleInput}
             </div>
             <label className="video-check">
               <input type="checkbox" checked={overlays} disabled={busy} onChange={(e) => setOverlays(e.target.checked)} />

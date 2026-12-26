@@ -64,7 +64,7 @@ func TestRerunStatusCountsBackgroundUpgradesAsUpdating(t *testing.T) {
 
 	r := New(Options{Library: lib})
 	r.queue.push(&job{checksum: queued.Checksum, id: queued.ID, upgrade: true})
-	r.markRunningLocked(running.Checksum)
+	r.markRunningLocked(&job{checksum: running.Checksum})
 
 	if s := r.RerunStatus(); s.Outdated != 3 || s.Updating != 2 || s.Queued != 1 {
 		t.Fatalf("status %+v, want the queued and running background upgrades counted as updating", s)

@@ -42,7 +42,6 @@ var insightFeatures = map[string]bool{
 var knownFeatureFlags = map[string]struct{}{
 	featureFlagDisableCompleteReplays: {},
 	featureFlagEnginePassAllCores:     {},
-	featureFlagHDClips:                {},
 }
 
 func (d *Dashboard) featureFlags(ctx context.Context) (map[string]bool, error) {
@@ -96,7 +95,7 @@ func (d *Dashboard) handlerFeatureFlags(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "failed to load feature flags", http.StatusInternalServerError)
 		return
 	}
-	writeFeatureFlags(w, flags)
+	d.writeFeatureFlags(w, flags)
 }
 
 func (d *Dashboard) handlerSetFeatureFlag(w http.ResponseWriter, r *http.Request) {
@@ -113,12 +112,16 @@ func (d *Dashboard) handlerSetFeatureFlag(w http.ResponseWriter, r *http.Request
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	writeFeatureFlags(w, flags)
+	d.writeFeatureFlags(w, flags)
 }
 
-func writeFeatureFlags(w http.ResponseWriter, flags map[string]bool) {
+// writeFeatureFlags answers with the switches and whether the installed game's art, which clips are drawn with,
+// can be read.
+func (d *Dashboard) writeFeatureFlags(w http.ResponseWriter, flags map[string]bool) {
+	_, artErr := d.hdArt.get()
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(struct {
 		FeatureFlags map[string]bool `json:"feature_flags"`
-	}{FeatureFlags: flags})
+		GameArt      bool            `json:"game_art"`
+	}{FeatureFlags: flags, GameArt: artErr == nil})
 }

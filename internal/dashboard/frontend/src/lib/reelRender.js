@@ -372,6 +372,20 @@ function drawSkull(ctx, cx, cy, s) {
 
 const rgbCss = (rgb, alpha = 1) => (rgb ? `rgba(${Math.round(rgb[0] * 255)}, ${Math.round(rgb[1] * 255)}, ${Math.round(rgb[2] * 255)}, ${alpha})` : `rgba(226, 232, 240, ${alpha})`);
 
+// Columns of the scoreboard hold this many digits from the start, so a player's row stays put as numbers grow.
+const STOCK_DIGITS = 5;
+const SUPPLY_DIGITS = 3;
+
+// digitWidth is the room one digit takes, as wide as the widest of them.
+const digitWidth = (ctx) => Math.max(...[...'0123456789'].map((d) => ctx.measureText(d).width));
+
+// drawDigits writes a number a digit to a cell, so none moves as another changes, its last one ending at right.
+function drawDigits(ctx, text, right, y, cell) {
+  ctx.textAlign = 'center';
+  [...text].forEach((d, i) => ctx.fillText(d, right - (text.length - i - 0.5) * cell, y));
+  ctx.textAlign = 'left';
+}
+
 // drawScoreboard is the observer panel in the top right corner of StarCraft broadcasts: each player's name in
 // their colour with their minerals, gas and supply, in both shapes.
 function drawScoreboard(stage, item, frame, alpha, x) {
@@ -402,7 +416,7 @@ function drawScoreboard(stage, item, frame, alpha, x) {
   const numbers = (r) => (r.stock ? [
     ['minerals', String(r.stock.minerals ?? 0)],
     ['gas', String(r.stock.gas ?? 0)],
-    ['supply', `${Math.floor((r.stock.supply_used ?? 0) / 2)} / ${Math.floor((r.stock.supply_max ?? 0) / 2)}`],
+    ['supply', String(Math.floor((r.stock.supply_used ?? 0) / 2)), String(Math.floor((r.stock.supply_max ?? 0) / 2))],
   ] : []);
   ctx.save();
   ctx.globalAlpha = alpha;
@@ -410,12 +424,11 @@ function drawScoreboard(stage, item, frame, alpha, x) {
   font(700, size);
   const nameW = Math.min(width * 0.3, Math.max(...rows.map((r) => ctx.measureText(r.name).width)));
   font(600, size);
-  // Each column is as wide as its widest number, so the rows line up as in the game's observer panel.
-  const cols = [0, 1, 2].map((c) => Math.max(0, ...rows.map((r) => {
-    const n = numbers(r)[c];
-    return n ? icon + iconGap + ctx.measureText(n[1]).width : 0;
-  })));
-  const statsW = cols.reduce((a, b) => a + (b ? b + colGap : 0), 0);
+  const cell = digitWidth(ctx);
+  const slash = ctx.measureText(' / ').width;
+  const lead = icon + iconGap;
+  const cols = stock?.size ? [lead + STOCK_DIGITS * cell, lead + STOCK_DIGITS * cell, lead + 2 * SUPPLY_DIGITS * cell + slash] : [];
+  const statsW = cols.reduce((a, b) => a + b + colGap, 0);
   const w = nameW + statsW + 2 * padX;
   const h = rows.length * lineH + 2 * padY;
   const bx = x + width - margin - w;
@@ -440,10 +453,15 @@ function drawScoreboard(stage, item, frame, alpha, x) {
     font(600, size);
     ctx.fillStyle = '#e2e8f0';
     let cx = bx + padX + nameW + colGap;
-    numbers(r).forEach(([kind, text], c) => {
+    numbers(r).forEach(([kind, text, most], c) => {
       const image = stockImages?.get(r.icons[kind]);
       if (image) ctx.drawImage(image, cx, cy - icon / 2, icon, icon);
-      ctx.fillText(text, cx + icon + iconGap, cy + u);
+      const right = cx + lead + (most ? SUPPLY_DIGITS : STOCK_DIGITS) * cell;
+      drawDigits(ctx, text, right, cy + u, cell);
+      if (most) {
+        ctx.fillText(' / ', right, cy + u);
+        drawDigits(ctx, most, right + slash + most.length * cell, cy + u, cell);
+      }
       cx += cols[c] + colGap;
     });
   });

@@ -11,7 +11,7 @@ var rootCmd = &cobra.Command{
 	Long:  `Reads a folder of StarCraft: Brood War replays into memory and serves them as a dashboard, a JSON API and an MCP server.`,
 	// PersistentPreRunE runs before every subcommand. It creates and registers
 	// the single app-data root as a permitted I/O root (issue #237): settings,
-	// cache, logs, crash reports, and sample replays all live under it.
+	// cache, logs, crash reports, and downloaded replays all live under it.
 	// Commands register the read-only replays folder as they resolve it.
 	PersistentPreRunE: func(_ *cobra.Command, _ []string) error {
 		_, err := appdata.Dir()

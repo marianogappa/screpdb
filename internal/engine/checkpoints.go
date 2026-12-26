@@ -117,6 +117,26 @@ func (c *checkpointCollector) pick(total time.Duration) *CheckpointSet {
 	return set
 }
 
+// LiveCheckpoints hands out a pass's checkpoints while it runs, so someone already watching the game can jump
+// anywhere the pass has been without a second run of the game.
+type LiveCheckpoints struct {
+	// Every is the engine time between checkpoints.
+	Every time.Duration
+	// Wanted reports whether anyone still uses them; while it is false the pass takes none.
+	Wanted func() bool
+	Emit   func(Checkpoint)
+	next   time.Duration
+}
+
+func (l *LiveCheckpoints) due(elapsed time.Duration) bool {
+	return elapsed >= max(l.next, l.Every) && l.Wanted()
+}
+
+func (l *LiveCheckpoints) add(c Checkpoint, cost time.Duration) {
+	l.next = c.Elapsed + max(l.Every, denseCostSpacing*cost)
+	l.Emit(c)
+}
+
 func absDuration(d time.Duration) time.Duration {
 	if d < 0 {
 		return -d

@@ -16,3 +16,6 @@ func LowerThreadPriority() {
 	runtime.LockOSThread()
 	_ = unix.Setpriority(unix.PRIO_PROCESS, unix.Gettid(), lowNice)
 }
+
+// NormalThreadPriority does nothing: Linux lets an ordinary process lower a thread's priority, not raise it back.
+func NormalThreadPriority() {}

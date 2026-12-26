@@ -24,7 +24,6 @@ func TestSettingsRoundTripAndDefaults(t *testing.T) {
 	s.ReplayFolder = "/replays"
 	s.GlobalFilter = library.FilterConfig{GameTypes: []string{"Melee", "melee"}, ExcludeComputers: true}
 	s.FeatureFlags = map[string]bool{"gaming_session": true}
-	s.SampleSetAutoLoaded = true
 	if err := SaveSettings(root, s); err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +35,7 @@ func TestSettingsRoundTripAndDefaults(t *testing.T) {
 	if err != nil || !found {
 		t.Fatalf("found=%v err=%v", found, err)
 	}
-	if loaded.ReplayFolder != "/replays" || !loaded.SampleSetAutoLoaded || !loaded.FeatureFlags["gaming_session"] {
+	if loaded.ReplayFolder != "/replays" || !loaded.FeatureFlags["gaming_session"] {
 		t.Fatalf("loaded %+v", loaded)
 	}
 	if !loaded.GlobalFilter.Equal(library.FilterConfig{GameTypes: []string{"melee"}, MapKinds: []string{}, ExcludeComputers: true}) {
@@ -51,7 +50,7 @@ func TestSettingsRoundTripAndDefaults(t *testing.T) {
 	if err := json.Unmarshal(raw, &onDisk); err != nil {
 		t.Fatal(err)
 	}
-	for _, key := range []string{"version", "replay_folder", "global_filter", "feature_flags", "sample_set_auto_loaded", "updated_at"} {
+	for _, key := range []string{"version", "replay_folder", "global_filter", "feature_flags", "updated_at"} {
 		if _, ok := onDisk[key]; !ok {
 			t.Fatalf("settings.json lacks %q", key)
 		}

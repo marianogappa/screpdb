@@ -52,19 +52,6 @@ export const api = {
     return response.json();
   },
 
-  loadSampleSet: async () => {
-    const response = await fetch(`${API_CUSTOM}/sample-set/load`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({}),
-    });
-    if (!response.ok) {
-      const text = await response.text();
-      throw new Error(text || 'Failed to load example replays');
-    }
-    return response.json();
-  },
-
   createLibraryEventsSocket: () => new WebSocket(buildWebSocketURL(`${API_CUSTOM}/library/events`)),
 
   getHealth: async () => {

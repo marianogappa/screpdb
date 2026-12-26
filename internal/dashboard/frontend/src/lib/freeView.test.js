@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { baseView, clampView, focusView, freeDetailsWindow, freeWindow, panView, wheelIntent, zoomView } from './freeView.js';
+import { baseView, clampView, focusView, freeDetailsWindow, freeWindow, isSeek, panView, wheelIntent, zoomView } from './freeView.js';
 
 const W = 4096;
 const H = 4096;
@@ -53,4 +53,12 @@ test('freeDetailsWindow reads the stretch playing and the next one', () => {
 test('baseView shows a base from far out, slid inside the map', () => {
   assert.deepEqual(baseView({ x: 124, y: 3836 }, 4096, 4096), { x: 0, y: 2896, w: 1600, h: 1200 });
   assert.deepEqual(baseView({ x: 2048, y: 2048 }, 4096, 4096), { x: 1248, y: 1448, w: 1600, h: 1200 });
+});
+
+test('isSeek tells going elsewhere from playing on', () => {
+  assert.equal(isSeek(100, 100.9), false);
+  assert.equal(isSeek(101, 100.5), false);
+  assert.equal(isSeek(90, 100), true, 'a short way back is a seek too');
+  assert.equal(isSeek(103, 100), true);
+  assert.equal(isSeek(100, NaN), true);
 });

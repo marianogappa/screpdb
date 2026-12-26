@@ -25,7 +25,7 @@ func (r *Runner) RerunStatus() RerunStatus {
 			continue
 		}
 		s.Outdated++
-		if _, queued := r.queue.byChecksum[rec.Checksum]; queued || r.running[rec.Checksum] {
+		if _, queued := r.queue.byChecksum[rec.Checksum]; queued || r.running[rec.Checksum] != nil {
 			s.Updating++
 		}
 	}
@@ -48,7 +48,7 @@ func (r *Runner) Rerun() int {
 	}
 	queued := 0
 	for _, rec := range r.lib.Snapshot().Replays {
-		if !outdated(rec) || r.running[rec.Checksum] {
+		if !outdated(rec) || r.running[rec.Checksum] != nil {
 			continue
 		}
 		if _, ok := r.queue.byChecksum[rec.Checksum]; ok {

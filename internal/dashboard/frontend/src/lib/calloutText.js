@@ -1,16 +1,14 @@
 import { slugKey } from './i18n';
 import { getUpgradeIcon } from './gameAssets';
+import { shortUpgradeName } from './upgradeName.js';
 
-// Upgrades bought again and again (weapons, armour, shields) say which level they reached.
-const LEVELLED = /(Weapons|Armor|Plating|Attacks|Carapace|Shields)\b/;
-// A name's note in brackets is for the unit box; over the map it is noise.
-const plain = (name) => String(name || '').replace(/\s*\(.*\)\s*$/, '');
+// upgradeLabel is an upgrade's short name in the reader's language, with its level if it has levels.
+export const upgradeLabel = (t, u) => shortUpgradeName(u, String(t.server(`server.name.${slugKey(u.name)}`, u.name) || ''));
 
 // calloutLabel is what a callout from calloutsIn says, in the reader's language.
 export function calloutLabel(t, c) {
   if (c.kind === 'kills') return t('viewer.killStreak', { count: c.count });
-  const name = plain(t.server(`server.name.${slugKey(c.name)}`, c.name));
-  return c.kind === 'upgrade' && c.level > 0 && LEVELLED.test(c.name) ? `+${c.level} ${name}` : name;
+  return t('viewer.upgradeDone', { name: upgradeLabel(t, c) });
 }
 
 export const calloutIcon = (c) => (c.kind === 'kills' ? null : getUpgradeIcon(c.name) || null);

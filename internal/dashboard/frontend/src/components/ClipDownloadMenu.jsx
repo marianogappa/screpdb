@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useT } from '../lib/i18nContext';
 
 // ClipDownloadMenu is the stage's download button: a video of the clip on screen, or of the whole game's summary.
-export default function ClipDownloadMenu({ onClip, onSummary }) {
+// fresh points the button out as it arrives, until onSeen.
+export default function ClipDownloadMenu({ onClip, onSummary, fresh = false, onSeen }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
@@ -25,7 +26,8 @@ export default function ClipDownloadMenu({ onClip, onSummary }) {
     <div className="clip-download" ref={ref}>
       <button
         type="button"
-        className={`stage-clip-btn${open ? ' is-on' : ''}`}
+        className={`stage-clip-btn${open ? ' is-on' : ''}${fresh ? ' is-fresh' : ''}`}
+        onAnimationEnd={onSeen}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={t('video.downloadTip')}

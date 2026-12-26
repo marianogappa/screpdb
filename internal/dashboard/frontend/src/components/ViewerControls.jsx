@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useT } from '../lib/i18nContext';
 import { OBSERVER } from '../lib/autoCam';
+import { getWorkerIconForRace } from '../lib/gameAssets';
 
 const Icon = ({ children }) => (
   <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
@@ -52,17 +53,84 @@ function KeyTip({ text, rows = [] }) {
   );
 }
 
+// Up to this many players get a button each to see through their eyes; more are picked from a list by name, since a
+// row of same looking eyes says little and does not fit.
+export const MOST_POV_BUTTONS = 2;
+
+function PovName({ p }) {
+  const icon = p.css ? getWorkerIconForRace(p.race) : null;
+  return (
+    <>
+      {p.css ? <span className="viewer-pov-dot" style={{ background: p.css }} /> : <Eye />}
+      {icon ? <img className="viewer-pov-race" src={icon} alt="" /> : null}
+      <span className="viewer-pov-name">{p.name}</span>
+    </>
+  );
+}
+
+// PovMenu is one button that says whose view plays and opens the list of the others.
+function PovMenu({ pov, povs, onPov }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const away = (e) => { if (!ref.current?.contains(e.target)) setOpen(false); };
+    const esc = (e) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('pointerdown', away);
+    window.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('pointerdown', away);
+      window.removeEventListener('keydown', esc);
+    };
+  }, [open]);
+  const choices = [{ id: OBSERVER, name: t('viewer.observer') }, ...povs];
+  const current = choices.find((p) => p.id === pov) || choices[0];
+  return (
+    <div className="viewer-pov-menu" ref={ref}>
+      <button type="button" className="viewer-button viewer-pov-toggle" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        <PovName p={current} />
+        <Icon><path d={open ? ARROW_PATHS.down : ARROW_PATHS.up} /></Icon>
+      </button>
+      {open ? (
+        <div className="viewer-pov-list" role="menu">
+          {choices.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              role="menuitemradio"
+              aria-checked={p.id === current.id}
+              className={`viewer-pov-choice${p.id === current.id ? ' is-on' : ''}`}
+              onClick={() => { setOpen(false); onPov(p.id); }}
+            >
+              <PovName p={p} />
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 // ViewerControls is how the Replay Viewer plays: event to event, an automatic camera (the Observer's, or a
 // player's own), or the reader's own camera over the game as it plays on; pausing; the game's sound and
 // music, off until asked for; and, in Auto-cam, whose eyes it sees through. The views light up whenever V
 // picks one, so the key teaches itself.
-export default function ViewerControls({ mode, onMode, pov, povs = [], onPov, keyLit = false, paused, onPause, muted, onMute, music = false, onMusic, review = null }) {
+// Without summary, that view is not offered yet; summaryFresh points it out as it arrives, until onSummarySeen.
+export default function ViewerControls({ summary = true, summaryFresh = false, onSummarySeen, mode, onMode, pov, povs = [], onPov, keyLit = false, paused, onPause, muted, onMute, music = false, onMusic, review = null }) {
   const t = useT();
   return (
     <div className="viewer-controls">
       <div className={`viewer-mode${keyLit ? ' is-lit' : ''}`} role="group">
-        {VIEW_MODES.map((m) => (
-          <button key={m} type="button" className={`viewer-mode-option viewer-has-tip${mode === m ? ' is-on' : ''}`} aria-pressed={mode === m} onClick={() => onMode(m)}>
+        {VIEW_MODES.filter((m) => summary || m !== 'events').map((m) => (
+          <button
+            key={m}
+            type="button"
+            className={`viewer-mode-option viewer-has-tip${mode === m ? ' is-on' : ''}${m === 'events' && summaryFresh ? ' is-fresh' : ''}`}
+            aria-pressed={mode === m}
+            onAnimationEnd={m === 'events' ? onSummarySeen : undefined}
+            onClick={() => onMode(m)}
+          >
             {t(`viewer.${m}`)}
             <KeyTip text={t(`viewer.${m}Tip`)} rows={MODE_KEYS[m]} />
           </button>
@@ -89,15 +157,14 @@ export default function ViewerControls({ mode, onMode, pov, povs = [], onPov, ke
         </button>
       ) : null}
       {onPov && mode === 'auto' ? (
-        <span className="viewer-povs" role="group">
-          {[{ id: OBSERVER, name: t('viewer.observer') }, ...povs].map((p) => {
-            const on = mode === 'auto' && pov === p.id;
-            return (
+        povs.length > MOST_POV_BUTTONS ? <PovMenu pov={pov} povs={povs} onPov={onPov} /> : (
+          <span className="viewer-povs" role="group">
+            {[{ id: OBSERVER, name: t('viewer.observer') }, ...povs].map((p) => (
               <button
                 key={p.id}
                 type="button"
-                className={`viewer-button viewer-pov${on ? ' is-on' : ''}`}
-                aria-pressed={on}
+                className={`viewer-button viewer-pov${pov === p.id ? ' is-on' : ''}`}
+                aria-pressed={pov === p.id}
                 aria-label={p.name}
                 data-tip={p.name}
                 style={p.css ? { '--pov-color': p.css } : undefined}
@@ -106,9 +173,9 @@ export default function ViewerControls({ mode, onMode, pov, povs = [], onPov, ke
                 <Eye />
                 {p.css ? null : <span className="viewer-pov-obs">{t('viewer.obs')}</span>}
               </button>
-            );
-          })}
-        </span>
+            ))}
+          </span>
+        )
       ) : null}
       {review}
     </div>

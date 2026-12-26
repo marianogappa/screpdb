@@ -41,7 +41,7 @@ const (
 	proxyEarlyBy      = 240
 	proxyLateBy       = 300
 	mannerPylonBy     = 480
-	firstTechBefore   = 600
+	firstReaverBefore = 600
 	// Drops: unloads by one player at one base within 20 s are one drop.
 	dropGapSeconds   = 20
 	dropFollowUp     = 30
@@ -223,7 +223,7 @@ func Detect(d *engine.Digest, bases []Base, players []Player) []Event {
 	out = append(out, g.proxies()...)
 	out = append(out, g.mannerPylons()...)
 	out = append(out, g.gasSteals()...)
-	out = append(out, g.firstTech()...)
+	out = append(out, g.firstReavers()...)
 	out = append(out, g.becameRace()...)
 	out = append(out, g.drops()...)
 	out = append(out, g.teleports()...)
@@ -767,9 +767,8 @@ func (g *game) mannerPylons() []Event {
 	return out
 }
 
-// firstTech marks a Protoss player's first Reaver (against Protoss or Terran) or first Corsair (against
-// Zerg) the moment it is out, and the start of Zealot speed research (against Zerg), all before 10:00.
-func (g *game) firstTech() []Event {
+// firstReavers marks a Protoss player's first Reaver against Protoss or Terran the moment it is out, before 10:00.
+func (g *game) firstReavers() []Event {
 	hs := g.humans()
 	if len(hs) != 2 {
 		return nil
@@ -783,50 +782,17 @@ func (g *game) firstTech() []Event {
 		if enemy.Slot == p.Slot {
 			enemy = hs[1]
 		}
-		first := func(kind string, t bwgame.UnitTypes) {
-			for _, pr := range g.d.Productions {
-				if pr.Owner == p.Slot && pr.Type == ut(t) && pr.Complete != engine.NoFrame && second(pr.Complete) < firstTechBefore {
-					out = append(out, g.event(kind, second(pr.Complete), p.Slot, NoPlayer, NoBase, pr.X, pr.Y, []uint16{pr.Type}).shownAt(second(pr.Complete)+arrivalLead))
-					return
-				}
-			}
-		}
 		if enemy.Race == openbw.RaceZerg {
-			first("first_corsair", bwgame.UnitTypesProtossCorsair)
-			for _, r := range g.d.Research {
-				if r.Owner == p.Slot && r.Upgrade && r.ID == uint8(bwgame.UpgradeTypesLegEnhancements) && second(r.Start) < firstTechBefore {
-					x, y, b := int32(0), int32(0), NoBase
-					if px, py, ok := g.placeOf(r.Producer); ok {
-						x, y, b = px, py, g.baseOf(px, py)
-					}
-					e := g.event("speedlot", second(r.Start), p.Slot, NoPlayer, b, x, y, []uint16{ut(bwgame.UnitTypesProtossZealot)})
-					if b == NoBase {
-						e.Region = around(x, y, buildingFocus)
-					}
-					out = append(out, e)
-					break
-				}
+			continue
+		}
+		for _, pr := range g.d.Productions {
+			if pr.Owner == p.Slot && pr.Type == ut(bwgame.UnitTypesProtossReaver) && pr.Complete != engine.NoFrame && second(pr.Complete) < firstReaverBefore {
+				out = append(out, g.event("first_reaver", second(pr.Complete), p.Slot, NoPlayer, NoBase, pr.X, pr.Y, []uint16{pr.Type}).shownAt(second(pr.Complete)+arrivalLead))
+				break
 			}
-		} else {
-			first("first_reaver", bwgame.UnitTypesProtossReaver)
 		}
 	}
 	return out
-}
-
-// placeOf is where a building or unit was made, or where it stood at the start.
-func (g *game) placeOf(unit uint32) (int32, int32, bool) {
-	for _, pr := range g.d.Productions {
-		if pr.Unit == unit {
-			return pr.X, pr.Y, true
-		}
-	}
-	for _, u := range g.d.Initial {
-		if u.Unit == unit {
-			return u.X, u.Y, true
-		}
-	}
-	return 0, 0, false
 }
 
 // becameRace marks a Protoss player's first building of another race, raised with a mind-controlled worker.

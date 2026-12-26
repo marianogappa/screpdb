@@ -140,7 +140,7 @@ func TestPassCheckpointsResumeToTheSameEnd(t *testing.T) {
 	}
 	plainTime := time.Since(start)
 	start = time.Now()
-	d, set, err := PassWithCheckpoints(context.Background(), replay, data, &CheckpointPolicy{Target: plainTime / 4, Cores: 3})
+	d, set, err := PassWithCheckpoints(context.Background(), replay, data, &CheckpointPolicy{Target: plainTime / 4, Cores: 3}, PassHooks{})
 	if err != nil {
 		t.Fatal(err)
 	}

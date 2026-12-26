@@ -362,18 +362,6 @@ func TestNormalizePlayerKey(t *testing.T) {
 	}
 }
 
-func TestSamePath(t *testing.T) {
-	if !samePath("/a/b/../b/c", "/a/b/c") {
-		t.Error("cleaned equivalent paths should match")
-	}
-	if samePath("/a/b", "/a/c") {
-		t.Error("different paths should not match")
-	}
-	if !samePath("  /x  ", "/x") {
-		t.Error("whitespace should be trimmed before comparison")
-	}
-}
-
 func TestResolveWorkflowMapVisual(t *testing.T) {
 	d := &Dashboard{}
 	if v := d.resolveWorkflowMapVisual(1, "", "/path.rep", "ck"); v.Available || v.ResolutionNote == "" {

@@ -98,3 +98,13 @@ func TestEngineFieldsKeepOneShape(t *testing.T) {
 		t.Fatalf("low %+v until %d", low, *low.EngineTrustedUntilSeconds)
 	}
 }
+
+func TestLibraryHubTellsThePageTheEnginePassIsReady(t *testing.T) {
+	hub := newLibraryHub()
+	_, ch, unsubscribe := hub.subscribe()
+	defer unsubscribe()
+	hub.publishEngineReady()
+	if msg := nextEngineMessage(t, ch, time.Second); msg == nil || !msg.Ready || len(msg.Upgraded) != 0 {
+		t.Fatalf("message = %+v", msg)
+	}
+}

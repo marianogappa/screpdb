@@ -22,11 +22,10 @@ const (
 
 // Settings is everything the dashboard remembers between runs.
 type Settings struct {
-	Version             int                  `json:"version"`
-	ReplayFolder        string               `json:"replay_folder"`
-	GlobalFilter        library.FilterConfig `json:"global_filter"`
-	FeatureFlags        map[string]bool      `json:"feature_flags"`
-	SampleSetAutoLoaded bool                 `json:"sample_set_auto_loaded"`
+	Version      int                  `json:"version"`
+	ReplayFolder string               `json:"replay_folder"`
+	GlobalFilter library.FilterConfig `json:"global_filter"`
+	FeatureFlags map[string]bool      `json:"feature_flags"`
 	// MaxReplays caps how many of the newest replays in the folder are read.
 	// Zero means the built-in default; a negative value reads all of them.
 	MaxReplays int       `json:"max_replays"`

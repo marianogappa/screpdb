@@ -112,7 +112,7 @@ func TestResolveRejectsEverythingElse(t *testing.T) {
 		{"/api/custom/ingest", "not an exposed endpoint"},
 		{"/api/custom/update/apply", "not an exposed endpoint"},
 		{"/api/custom/bnet/profile", "not an exposed endpoint"},
-		{"/api/custom/sample-set/load", "not an exposed endpoint"},
+		{"/api/custom/library/rescan", "not an exposed endpoint"},
 		{"/api/custom/pros/1/photo", "not an exposed endpoint"},
 		{"/api/games?sql=DROP", "does not accept sql"},
 		{"/api/health?verbose=1", "takes no query parameters"},
@@ -174,7 +174,7 @@ func TestExposedSurfaceMatchesTheSpec(t *testing.T) {
 	}
 	for _, mustNotBeExposed := range []string{
 		"/api/games/{replayID}/see",
-		"/api/custom/sample-set/load",
+		"/api/custom/library/rescan",
 		"/api/custom/update/apply",
 		"/api/custom/bnet/profile",
 		"/api/custom/pros/{proID}/photo",

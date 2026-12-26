@@ -426,6 +426,16 @@ func exactSnapshotWire(snap engine.Snapshot, playerBySlot map[int8]int64) engine
 	return out
 }
 
+// pendingReplay is the replay while it waits for, or is in, its first engine pass, else nil: the Replay Viewer
+// plays it before its digest exists.
+func (d *Dashboard) pendingReplay(replayID int64) *library.Replay {
+	if d.library == nil || !d.enginePending(replayID) {
+		return nil
+	}
+	rec, _ := d.library.lib.Snapshot().ByID(replayID)
+	return rec
+}
+
 func (d *Dashboard) handlerEngineSnapshot(w http.ResponseWriter, r *http.Request) {
 	replayID, err := strconv.ParseInt(mux.Vars(r)["replayID"], 10, 64)
 	if err != nil {
@@ -437,8 +447,12 @@ func (d *Dashboard) handlerEngineSnapshot(w http.ResponseWriter, r *http.Request
 		http.Error(w, "bad second", http.StatusBadRequest)
 		return
 	}
+	wantsExact := r.URL.Query().Get("exact") == "1"
 	dg, rec := d.engineDigest(replayID)
-	if dg == nil {
+	if dg == nil && wantsExact {
+		rec = d.pendingReplay(replayID)
+	}
+	if rec == nil {
 		http.Error(w, "no engine data for this game", http.StatusNotFound)
 		return
 	}
@@ -448,7 +462,7 @@ func (d *Dashboard) handlerEngineSnapshot(w http.ResponseWriter, r *http.Request
 	}
 	var out engineSnapshot
 	exact := false
-	if r.URL.Query().Get("exact") == "1" {
+	if wantsExact {
 		seconds := []int{sec}
 		for _, field := range strings.Split(r.URL.Query().Get("seconds"), ",") {
 			if v, err := strconv.Atoi(strings.TrimSpace(field)); err == nil && v >= 0 {
@@ -468,9 +482,15 @@ func (d *Dashboard) handlerEngineSnapshot(w http.ResponseWriter, r *http.Request
 		// A second past the engine's last frame has no exact snapshot; the digest still has one.
 		if snap, ok := snaps[sec]; ok {
 			out = exactSnapshotWire(snap, playerBySlot)
-			out.Bases = snapshotBases(dg, rec, sec, exactHalls(snap), playerBySlot)
+			if dg != nil {
+				out.Bases = snapshotBases(dg, rec, sec, exactHalls(snap), playerBySlot)
+			}
 			exact = true
 		}
+	}
+	if !exact && dg == nil {
+		http.Error(w, "no engine data for this game", http.StatusNotFound)
+		return
 	}
 	if !exact {
 		coarse := moments.SnapshotAt(dg, sec)

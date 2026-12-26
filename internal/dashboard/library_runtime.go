@@ -7,7 +7,6 @@ import (
 	"log"
 	"path/filepath"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	dashboarddb "github.com/marianogappa/screpdb/internal/dashboard/db"
@@ -18,8 +17,9 @@ import (
 	"github.com/marianogappa/screpdb/internal/library/load"
 	"github.com/marianogappa/screpdb/internal/library/persist"
 	"github.com/marianogappa/screpdb/internal/library/watch"
-	"github.com/marianogappa/screpdb/internal/sampledata"
 )
+
+const ownReplaysDirName = "replays"
 
 // libraryRuntime owns everything the dashboard needs to answer reads from the
 // replay folder: the in-memory corpus, the loader and watcher that keep it in
@@ -36,15 +36,11 @@ type libraryRuntime struct {
 	hub        *libraryHub
 	stars      *starStore
 	highlights *highlightStore
-
-	// sampleSetAutoLoaded records that no replay folder could be found and the
-	// bundled example replays were used instead, so the browser can say so.
-	sampleSetAutoLoaded atomic.Bool
 }
 
 type libraryRuntimeOptions struct {
-	// Root is the app-data directory holding settings.json, the Battle.net
-	// caches and the extracted example replays.
+	// Root is the app-data directory holding settings.json and the Battle.net
+	// caches.
 	Root string
 	// ReplayDir overrides the persisted folder, for headless callers.
 	ReplayDir string
@@ -122,8 +118,9 @@ func newLibraryRuntime(ctx context.Context, opts libraryRuntimeOptions) (*librar
 }
 
 // resolveFolder decides which folder the corpus mirrors: an explicit override,
-// then the persisted choice, then the user's StarCraft folder, and finally the
-// bundled example replays so a first run still has something to explore.
+// then the persisted choice, then the user's StarCraft folder, and finally a
+// folder of the app's own, which downloaded replays go into. That last one is
+// not persisted, so a StarCraft folder that turns up later is still picked up.
 func (r *libraryRuntime) resolveFolder(ctx context.Context, override string) (string, error) {
 	if dir := strings.TrimSpace(override); dir != "" {
 		if err := r.settings.SetIngestInputDir(ctx, globalReplayFilterConfigKey, dir); err != nil {
@@ -134,6 +131,10 @@ func (r *libraryRuntime) resolveFolder(ctx context.Context, override string) (st
 	}
 
 	stored := strings.TrimSpace(r.settings.Settings().ReplayFolder)
+	// Earlier versions fell back to bundled example replays and saved their folder.
+	if stored == filepath.Join(r.root, "sample_replays") {
+		stored = ""
+	}
 	if stored != "" {
 		_ = iofacade.AllowDir(stored)
 		if err := fileops.ValidateReplayDir(stored); err == nil {
@@ -150,24 +151,12 @@ func (r *libraryRuntime) resolveFolder(ctx context.Context, override string) (st
 		return detected, nil
 	}
 
-	sample := r.sampleSetDir()
-	if err := sampledata.Extract(sample); err != nil {
-		return "", fmt.Errorf("extract the example replays: %w", err)
+	own := filepath.Join(r.root, ownReplaysDirName)
+	if err := iofacade.MkdirAll(own, 0o755); err != nil {
+		return "", fmt.Errorf("create the replay folder: %w", err)
 	}
-	if err := r.settings.SetIngestInputDir(ctx, globalReplayFilterConfigKey, sample); err != nil {
-		return "", err
-	}
-	r.sampleSetAutoLoaded.Store(true)
-	log.Printf("No StarCraft replay folder found; using the example replays in %s", sample)
-	return sample, nil
-}
-
-func (r *libraryRuntime) sampleSetDir() string {
-	dir := filepath.Join(r.root, sampleSetDirName)
-	if abs, err := filepath.Abs(dir); err == nil {
-		return abs
-	}
-	return dir
+	log.Printf("No StarCraft replay folder found; using %s", own)
+	return own, nil
 }
 
 // Start begins loading the folder and watching it. It returns as soon as the
@@ -185,20 +174,7 @@ func (r *libraryRuntime) SetFolder(ctx context.Context, folder string) error {
 	if err := r.settings.SetIngestInputDir(ctx, globalReplayFilterConfigKey, folder); err != nil {
 		return err
 	}
-	r.sampleSetAutoLoaded.Store(false)
 	return r.manager.SetFolder(ctx, folder)
-}
-
-// UseSampleSet extracts the bundled example replays and switches to them.
-func (r *libraryRuntime) UseSampleSet(ctx context.Context) (string, error) {
-	dir := r.sampleSetDir()
-	if err := sampledata.Extract(dir); err != nil {
-		return "", fmt.Errorf("extract the example replays: %w", err)
-	}
-	if err := r.SetFolder(ctx, dir); err != nil {
-		return "", err
-	}
-	return dir, nil
 }
 
 // MaxReplays is the cap in effect: a positive count of the newest replays, or -1 for all of them.
@@ -225,10 +201,6 @@ func (r *libraryRuntime) SetMaxReplays(n int) error {
 func (r *libraryRuntime) Rescan() { r.manager.Rescan() }
 
 func (r *libraryRuntime) Folder() string { return r.manager.Folder() }
-
-func (r *libraryRuntime) IsSampleSetActive() bool {
-	return samePath(r.Folder(), r.sampleSetDir())
-}
 
 func (r *libraryRuntime) Close() {
 	if r.manager != nil {

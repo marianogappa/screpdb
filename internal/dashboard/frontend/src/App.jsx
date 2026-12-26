@@ -20,6 +20,7 @@ import { downloadSvgAsPng } from './lib/svgPng';
 import { bnetFreshness } from './lib/bnetFreshness';
 import SkillExplainerLink from './components/SkillExplainer';
 import EngineSnapshotMap from './components/EngineSnapshotMap';
+import ResultCard from './components/ResultCard';
 import GameMap from './components/GameMap';
 import GamingSessionPanel from './components/GamingSessionPanel';
 import NoValue from './components/NoValue';
@@ -28,7 +29,7 @@ import { StarButton, StarNoteInput } from './components/GameStar';
 import SummaryClip from './components/SummaryClip';
 import EventTimeline from './components/EventTimeline';
 import MomentDetails from './components/MomentDetails';
-import ViewerControls from './components/ViewerControls';
+import ViewerControls, { MOST_POV_BUTTONS } from './components/ViewerControls';
 import AutoCamReview from './components/AutoCamReview';
 import VideoExportModal from './components/VideoExportModal';
 import ClipDownloadMenu from './components/ClipDownloadMenu';
@@ -37,11 +38,14 @@ import PlaysReview from './components/PlaysReview';
 import { clipSource, useHighlights } from './lib/highlights';
 import { eventHighlightKey, musicFor, reelTrack } from './lib/reel';
 import { clipWindow, secondAt } from './lib/hdClip';
+import { canDrawClips } from './lib/hdRender';
 import { unlockAudio } from './lib/hdSound';
 import { createViewerMusic } from './lib/viewerMusic';
 import { ViewerMinimap, ViewerUnit } from './components/ViewerSide';
 import { freeDetailsWindow } from './lib/freeView';
 import { OBSERVER, createAutoCam } from './lib/autoCam';
+import { pvzNews } from './lib/pvzNews';
+import { unitName } from './lib/boStory';
 import { splitOpeners } from './lib/openerStops';
 import LanguageSwitcher from './components/LanguageSwitcher';
 import TimingExplorer from './components/charts/TimingExplorer';
@@ -147,6 +151,7 @@ import {
   mainRouteSnapshotEqual,
   buildOrderKey,
   gameEventsOpen,
+  openableGameTab,
   MAIN_GAME_TABS,
   MAIN_PLAYER_TABS,
 } from './lib/mainRoute';
@@ -506,11 +511,11 @@ const chartOfEvent = (event) => {
 };
 
 // A pill drawn from a game event carries the event's time on its top border and opens it in Game Events.
-const renderGameSummarySignalPill = (pill, openEvent) => {
+const renderGameSummarySignalPill = (pill, { openEvent, viewerHidden }) => {
   // Backwards-compat: older entries use { icon }, drop pills use { icons: [] }.
   const icons = Array.isArray(pill.icons) ? pill.icons : (pill.icon ? [pill.icon] : []);
   // A pill opens its event only when the events list shows it; a minor event (key false) is not listed.
-  const event = openEvent && pill.event && (pill.event.key !== false || chartOfEvent(pill.event)) ? pill.event : null;
+  const event = openEvent && pill.event && ((pill.event.key !== false && !viewerHidden) || chartOfEvent(pill.event)) ? pill.event : null;
   const timed = pill.event || null;
   const content = (
     <>
@@ -1049,8 +1054,6 @@ const gameEventLeadDescription = (event, registry) => {
     return actor ? t('events.sentence.mannerPylon', { actor }) : t('events.mannerPylon');
   }
   if (eventType === 'first_reaver') return actor ? t('events.sentence.firstReaver', { actor }) : t('events.firstReaver');
-  if (eventType === 'first_corsair') return actor ? t('events.sentence.firstCorsair', { actor }) : t('events.firstCorsair');
-  if (eventType === 'speedlot') return actor ? t('events.sentence.speedlot', { actor }) : t('events.zealotSpeed');
   if (eventType === 'location_inactive') return location ? t('events.locationInactive', { location }) : t('events.locationInactiveNoLocation');
   if (eventType === 'expansion') {
     if (actor && isActorAtOwnNaturalBase(event)) return t('events.sentence.expandsToNatural', { actor });
@@ -1721,8 +1724,6 @@ const renderGameEventLeadDescription = (event, registry, playerRaceByID) => {
     return actorName ? fill('events.sentence.mannerPylon', { actor: actorSpan }) : t('events.mannerPylon');
   }
   if (eventType === 'first_reaver') return actorName ? fill('events.sentence.firstReaver', { actor: actorSpan }) : t('events.firstReaver');
-  if (eventType === 'first_corsair') return actorName ? fill('events.sentence.firstCorsair', { actor: actorSpan }) : t('events.firstCorsair');
-  if (eventType === 'speedlot') return actorName ? fill('events.sentence.speedlot', { actor: actorSpan }) : t('events.zealotSpeed');
   if (eventType === 'location_inactive') return location ? t('events.locationInactive', { location }) : t('events.locationInactiveNoLocation');
   if (eventType === 'expansion') {
     if (actorName && isActorAtOwnNaturalBase(event)) return fill('events.sentence.expandsToNatural', { actor: actorSpan });
@@ -2081,91 +2082,6 @@ const mapBoundsFromDimensions = (widthPixels, heightPixels) => {
   return { minX: 0, minY: 0, maxX: w, maxY: h };
 };
 
-// polygonCenter is the vertex average, which is visually closer to "the middle
-// of the painted area" than scmapanalyzer's base.center (biased toward mineral
-// mass). Used to position the townhall overlay icon on expansion events.
-const polygonCenter = (polygon) => {
-  if (!Array.isArray(polygon) || polygon.length < 3) return null;
-  let sumX = 0;
-  let sumY = 0;
-  let count = 0;
-  polygon.forEach((p) => {
-    const x = Number(p?.x);
-    const y = Number(p?.y);
-    if (Number.isFinite(x) && Number.isFinite(y)) {
-      sumX += x;
-      sumY += y;
-      count += 1;
-    }
-  });
-  if (count === 0) return null;
-  return { x: sumX / count, y: sumY / count };
-};
-
-// Axis-aligned min/max in the polygon's own coordinate space — pixels for raw
-// event polygons, percent for already-converted overlay polys. Null for
-// malformed polygons (<3 vertices).
-const polygonBoundingBox = (polygon) => {
-  if (!Array.isArray(polygon) || polygon.length < 3) return null;
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  let count = 0;
-  polygon.forEach((p) => {
-    const x = Number(p?.x);
-    const y = Number(p?.y);
-    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-    if (x < minX) minX = x;
-    if (y < minY) minY = y;
-    if (x > maxX) maxX = x;
-    if (y > maxY) maxY = y;
-    count += 1;
-  });
-  if (count === 0) return null;
-  return { minX, minY, maxX, maxY };
-};
-
-// The area of the axis-aligned BOUNDING BOX, not the polygon's true area. Used
-// to compare the relative size of a player's bases when picking an anchor
-// polygon for the trained-units overlay.
-const polygonBoundingBoxArea = (polygon) => {
-  const bb = polygonBoundingBox(polygon);
-  if (!bb) return 0;
-  return Math.max(0, bb.maxX - bb.minX) * Math.max(0, bb.maxY - bb.minY);
-};
-
-// Infinity if either argument is missing.
-const distanceBetween = (a, b) => {
-  if (!a || !b) return Infinity;
-  const dx = Number(a.x) - Number(b.x);
-  const dy = Number(a.y) - Number(b.y);
-  if (!Number.isFinite(dx) || !Number.isFinite(dy)) return Infinity;
-  return Math.sqrt(dx * dx + dy * dy);
-};
-
-// Clamped at the segment endpoints, so points "past" either end measure to that
-// endpoint rather than to the infinite line.
-const distanceToSegment = (p, from, to) => {
-  if (!p || !from || !to) return Infinity;
-  const px = Number(p.x);
-  const py = Number(p.y);
-  const ax = Number(from.x);
-  const ay = Number(from.y);
-  const bx = Number(to.x);
-  const by = Number(to.y);
-  if (![px, py, ax, ay, bx, by].every(Number.isFinite)) return Infinity;
-  const dx = bx - ax;
-  const dy = by - ay;
-  const lenSq = dx * dx + dy * dy;
-  if (lenSq <= 1e-9) return Math.sqrt((px - ax) * (px - ax) + (py - ay) * (py - ay));
-  let t = ((px - ax) * dx + (py - ay) * dy) / lenSq;
-  t = Math.max(0, Math.min(1, t));
-  const cx = ax + t * dx;
-  const cy = ay + t * dy;
-  return Math.sqrt((px - cx) * (px - cx) + (py - cy) * (py - cy));
-};
-
 const mapBoundsFromGameEvents = (events) => {
   const points = [];
   (Array.isArray(events) ? events : []).forEach((event) => {
@@ -2227,12 +2143,6 @@ const mapPointToPercent = (point, bounds) => {
   const clamp = (value) => Math.max(0, Math.min(100, value));
   return { x: clamp(px), y: clamp(py) };
 };
-
-// Recall is in this list now that the backend infers the destination — the
-// arrow draws from the cast point (source) to the inferred Arbiter location.
-// The recall arrow is suppressed at render time when no destination was
-// inferred (target_base missing) so we don't draw a misleading vector.
-const isArrowEventType = (eventType) => ['attack', 'scout', ...DROP_EVENT_TYPES, 'nydus_attack', 'nuke', 'cannon_rush', 'bunker_rush', 'zergling_rush', 'proxy_gate', 'proxy_rax', 'proxy_factory', 'proxy_starport', 'recall'].includes(String(eventType || '').toLowerCase());
 
 const fallbackOverlayUnitNamesForEvent = (eventType, actorRace) => {
   const normalized = normalizeEventType(eventType);
@@ -2421,8 +2331,15 @@ const DEFENSIVE_BUILDING_KEYS = new Set([
 
 // Engine event views are 4:3 (regionAspect on the server) and fill the viewport's height; the title sits on the map.
 const ENGINE_EVENT_ASPECT = 4 / 3;
+// dropClickFocus lets go of a button clicked with the mouse. Left focused, the next shortcut key would make the
+// browser show it as keyboard focus, and its hover card with it, until something else is clicked.
+const dropClickFocus = (e) => { if (e.detail > 0) e.target.closest?.('button')?.blur(); };
+// The Fleet Beacon and the Carrier, as the engine numbers them.
+const CARRIER_SWITCH_TYPES = [169, 72];
 // A timing opens the Replay Viewer this long before the thing finished, so it is seen finishing.
 const MOMENT_LEAD_SECONDS = 5;
+// The timeline has no events to stop at until the game has its Summary.
+const NO_STOPS = [];
 // An event with nothing to play stands this long before the next one in Events.
 const STILL_EVENT_MS = 4000;
 
@@ -2530,9 +2447,9 @@ const renderPlayerFeaturingPills = (game, player, registry, links) => {
   return (
     <OneRowPills className="workflow-pattern-pills">
       {bo.map((pattern, idx) => renderPatternPill(pattern, `${prefix}-bo-${idx}`, undefined, registry, links.buildOrder(pattern)))}
-      {parts.positive.filter(isStrongPill).map((pill) => renderGameSummarySignalPill(pill, links.openEvent))}
+      {parts.positive.filter(isStrongPill).map((pill) => renderGameSummarySignalPill(pill, links))}
       {rest.map((pattern, idx) => renderPatternPill(pattern, `${prefix}-${idx}`, undefined, registry, links.patternEvent(pattern), true))}
-      {parts.positive.filter((p) => !isStrongPill(p)).map((pill) => renderGameSummarySignalPill(pill, links.openEvent))}
+      {parts.positive.filter((p) => !isStrongPill(p)).map((pill) => renderGameSummarySignalPill(pill, links))}
       <SpellcastsPill spells={collectPlayerSpells(phases)} />
     </OneRowPills>
   );
@@ -2685,10 +2602,7 @@ function App() {
   const [savedReplayDir, setSavedReplayDir] = useState('');
   const [librarySettingsLoading, setLibrarySettingsLoading] = useState(false);
   const [librarySettingsSaving, setLibrarySettingsSaving] = useState(false);
-  const [isSampleSet, setIsSampleSet] = useState(false);
   const [detectedReplayDir, setDetectedReplayDir] = useState('');
-  const [sampleSetLoading, setSampleSetLoading] = useState(false);
-  const [sampleNotice, setSampleNotice] = useState('');
   // The most recent `corpus` block seen on a list/insight response. Preferred
   // over the websocket status for "is the corpus complete?" because it is the
   // truth about the data actually on screen; the websocket is the fallback
@@ -2777,6 +2691,7 @@ function App() {
   const mainGamesRef = useRef([]);
   const mainGameRef = useRef(null);
   const applyEngineUpgradesRef = useRef(null);
+  const askEngineAgainRef = useRef(null);
   // The game whose engine pass just finished while it was open: the tab row says so for a few seconds.
   const [mainEngineReadyFor, setMainEngineReadyFor] = useState(null);
   const [mainPlayer, setMainPlayer] = useState(null);
@@ -2966,6 +2881,14 @@ function App() {
   const refreshOpenGameSilently = async (replayId) => {
     const data = await api.getGame(replayId);
     if (mainGameRef.current?.replay_id === replayId) setMainGame(gameWithShownNames(data));
+  };
+
+  // A game opened before the engine pass started was not in its queue yet, so its page shows neither a pass
+  // running nor one done.
+  const askEngineAgain = async () => {
+    const game = mainGameRef.current;
+    if (activeViewRef.current !== 'game' || !game || game.mode === 'engine' || game.engine_pending || game.engine_unavailable) return;
+    await refreshOpenGameSilently(game.replay_id).catch(() => {});
   };
 
   const applyEngineUpgrades = async (ids) => {
@@ -3243,15 +3166,7 @@ function App() {
       const nextReplayDir = String(data?.replay_dir || '');
       setReplayDirInput(nextReplayDir);
       setSavedReplayDir(nextReplayDir);
-      setIsSampleSet(Boolean(data?.is_sample_set));
       setDetectedReplayDir(String(data?.detected_replay_dir || ''));
-      if (data?.sample_auto_loaded) {
-        // The backend fell back to the example replays because it couldn't find
-        // the user's replay folder. Suppress the empty-library auto-open of the
-        // modal and show a dismissable notice instead.
-        emptyDbAutoOpenRef.current = true;
-        setSampleNotice(t('library.message.sampleNotice'));
-      }
       return nextReplayDir;
     } catch (err) {
       setLibraryMessage(err.message || t('library.message.loadSettingsFailed'));
@@ -3273,29 +3188,10 @@ function App() {
       const nextReplayDir = String(data?.replay_dir || trimmed);
       setReplayDirInput(nextReplayDir);
       setSavedReplayDir(nextReplayDir);
-      setIsSampleSet(Boolean(data?.is_sample_set));
       setDetectedReplayDir(String(data?.detected_replay_dir || ''));
       return nextReplayDir;
     } finally {
       setLibrarySettingsSaving(false);
-    }
-  };
-
-  const handleLoadSampleSet = async () => {
-    const confirmed = window.confirm(t('library.message.confirmLoadSample'));
-    if (!confirmed) {
-      return;
-    }
-    setLibraryMessage('');
-    setSampleSetLoading(true);
-    try {
-      await api.loadSampleSet();
-      await loadLibrarySettings();
-      setLibraryMessage(t('library.switchedToExamples'));
-    } catch (err) {
-      setLibraryMessage(err.message || t('library.message.loadSampleFailed'));
-    } finally {
-      setSampleSetLoading(false);
     }
   };
 
@@ -3406,6 +3302,12 @@ function App() {
   const bnetCoolingDown = Boolean(bnetCooldownUntil) && bnetCooldownUntil > new Date();
 
   const [featureFlags, setFeatureFlags] = useState({});
+  // Clips are drawn with the installed game's own art; without it, or where the browser cannot draw them, events
+  // show a still.
+  const [gameArt, setGameArt] = useState(null);
+  const clipsPlay = Boolean(gameArt) && canDrawClips();
+  // Without the game there is no engine to play a replay with, so there is nothing for the Replay Viewer to show.
+  const gameMissing = gameArt === false;
   const [featureFlagsSaving, setFeatureFlagsSaving] = useState(false);
   const [featureFlagsMessage, setFeatureFlagsMessage] = useState('');
   const [featureFlagsMessageIsError, setFeatureFlagsMessageIsError] = useState(false);
@@ -3419,7 +3321,10 @@ function App() {
     (async () => {
       try {
         const res = await api.getFeatureFlags();
-        if (!cancelled) setFeatureFlags(res?.feature_flags || {});
+        if (!cancelled) {
+          setFeatureFlags(res?.feature_flags || {});
+          setGameArt(Boolean(res?.game_art));
+        }
       } catch {
         // Flags default off; a failed load simply leaves the previews hidden.
       }
@@ -3612,6 +3517,7 @@ function App() {
   };
 
   const buildOrderLinkFor = (player, pattern) => {
+    if (mainGame?.engine_unavailable) return undefined;
     const bo = (mainGame?.build_orders || []).find((b) => b.player_id === player.player_id && b.feature_key === pattern?.event_type);
     if (!bo) return undefined;
     const key = buildOrderKey(bo);
@@ -3845,6 +3751,7 @@ function App() {
             if (message.engine) setEngineCoverage(message.engine);
             const upgraded = message.engine?.upgraded || [];
             void applyEngineUpgradesRef.current?.(upgraded);
+            if (message.engine?.ready) void askEngineAgainRef.current?.();
             // The session's Skill is computed from engine data, which lands after the session first loads.
             const session = gamingSessionRef.current;
             if (session?.has_session && upgraded.length > 0
@@ -4080,6 +3987,7 @@ function App() {
   mainGamesRef.current = mainGames;
   mainGameRef.current = mainGame;
   applyEngineUpgradesRef.current = applyEngineUpgrades;
+  askEngineAgainRef.current = askEngineAgain;
 
   // Aggregates recompute at every tenth of engine coverage, not on every batch, so a page that
   // stays open during a cold start redraws ten times rather than once every few seconds.
@@ -4595,7 +4503,7 @@ function App() {
   const mainMapVisualURL = String(mainMapVisual?.url || '').trim();
   const mainMapVisualThumbURL = String(mainMapVisual?.thumbnail_url || mainMapVisualURL).trim();
   const mainMapVisualAvailable = Boolean(mainMapVisual?.available && mainMapVisualURL);
-  const mainScreenBackdrop = useScreenBackdrop(mainMapVisualAvailable && mainEngineEventSeconds.length > 0 ? mainMapVisualURL : '');
+  const mainScreenBackdrop = useScreenBackdrop(mainMapVisualAvailable ? mainMapVisualURL : '');
   const mainEventMapBounds = useMemo(
     () =>
       mapBoundsFromDimensions(mainGame?.map_width_pixels, mainGame?.map_height_pixels) ||
@@ -4659,14 +4567,21 @@ function App() {
     />
   ) : null;
   const mainGameIsEngine = mainGame?.mode === 'engine';
+  const mainEngineUnavailable = Boolean(mainGame?.engine_unavailable);
+  const mainViewerHidden = mainEngineUnavailable || gameMissing;
+  const SummaryMapBox = mainViewerHidden ? 'div' : 'button';
   const mainGameHasSkill = mainGame?.skill_status === 'ok';
   const mainGameSkillUnratedReason = { too_short: 'skill.status.tooShort', custom_rules: 'skill.status.customRules' }[mainGame?.skill_status];
-  const mainGameShowsSkill = mainGame?.skill_status === 'ok' && mainGamePlayers.some((p) => p.skill?.combined);
+  const mainGameShowsSkill = !mainEngineUnavailable && mainGame?.skill_status === 'ok' && mainGamePlayers.some((p) => p.skill?.combined);
   // Engine supply is worth its own tab; the command-inferred estimate stays a Timings sub-tab.
   const mainSupplyFromEngine = mainGamePlayers.length > 0
     && mainGamePlayers.every((p) => Array.isArray(p.supply_curve) && p.supply_curve.length > 0);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!mainGame || mainGame.replay_id !== selectedReplayId) return;
+    setMainGameTab((tab) => openableGameTab(tab, mainEngineUnavailable, gameMissing));
+  }, [mainGame, selectedReplayId, mainGameTab, mainEngineUnavailable, gameMissing]);
+  useEffect(() => {
+    if (!mainGame || mainGame.replay_id !== selectedReplayId || mainEngineUnavailable) return;
     if (mainGameTab === 'economy' && !mainSupplyFromEngine) {
       setMainGameTab('timings');
       setMainTimingCategory('supply');
@@ -4674,7 +4589,7 @@ function App() {
       setMainTimingCategory('expansion_gas');
       setMainGameTab('economy');
     }
-  }, [mainGame, selectedReplayId, mainGameTab, mainTimingCategory, mainSupplyFromEngine]);
+  }, [mainGame, selectedReplayId, mainGameTab, mainTimingCategory, mainSupplyFromEngine, mainEngineUnavailable]);
   // A team game has a turning point per losing team; the summary shows the last, the one that ended it.
   const mainGameYouWhy = useMemo(() => (mainGame?.game_events || []).find((e) => e?.why_roles?.includes('you')) || null, [mainGame]);
   const mainGameFinalWhy = useMemo(() => (mainGame?.game_events || []).find((e) => e?.why_roles?.includes('final')) || null, [mainGame]);
@@ -4708,6 +4623,7 @@ function App() {
   };
   // gameEventLink opens the listed game event of a type in Game Events, or is null when the list does not show one.
   const gameEventLink = (type) => {
+    if (mainViewerHidden) return null;
     const event = topicFilteredGameEvents.find((e) => e?.type === type);
     return event ? () => showInGameEvents(event) : null;
   };
@@ -4735,9 +4651,13 @@ function App() {
         {event ? (
           <>
             <span className="insight-why-label">{t(labelKey)} · {formatDuration(event.second)}</span>
-            <button type="button" className="insight-why-watch-text" data-opens-tab="events" onClick={() => showInGameEvents(event)}>
-              {renderTurningPoint(event)}
-            </button>
+            {mainViewerHidden ? (
+              <span className="insight-why-watch-text insight-why-watch-text--static">{renderTurningPoint(event)}</span>
+            ) : (
+              <button type="button" className="insight-why-watch-text" data-opens-tab="events" onClick={() => showInGameEvents(event)}>
+                {renderTurningPoint(event)}
+              </button>
+            )}
           </>
         ) : null}
         <div className="workflow-game-stage-buttons">
@@ -4759,7 +4679,7 @@ function App() {
       {mainGameSeeLoading ? t('game.stage.copying') : t(labelKey)}
     </button>
   );
-  const armyTimingsLink = (phase) => ((mainGame?.unit_composition_markers || []).some((m) => m.phase === phase && m.units?.length) ? {
+  const armyTimingsLink = (phase) => (!mainEngineUnavailable && (mainGame?.unit_composition_markers || []).some((m) => m.phase === phase && m.units?.length) ? {
     href: `?view=game&replay=${mainGame.replay_id}&gameTab=timings&show=army&phase=${phase}`,
     tab: 'timings',
     onOpen: () => {
@@ -4778,6 +4698,7 @@ function App() {
   // A marker pill opens the game event it matches, the same kind by the same player near its time, when the
   // events list shows one.
   const patternEventLink = (player, pattern) => {
+    if (mainEngineUnavailable) return undefined;
     if (opensMutaliskChart(mainGame, pattern)) {
       return {
         href: `?view=game&replay=${mainGame.replay_id}&gameTab=timings&timing=mutalisk`,
@@ -4801,6 +4722,7 @@ function App() {
     if (!event || !mainGame?.replay_id) return undefined;
     const chart = chartOfEvent(event);
     if (chart) return { href: `?view=game&replay=${mainGame.replay_id}&gameTab=timings&timing=${chart}`, tab: 'timings', onOpen: () => openMainGameEvent(event) };
+    if (mainViewerHidden) return undefined;
     return { href: `?view=game&replay=${mainGame.replay_id}&gameTab=events`, tab: 'events', onOpen: () => openMainGameEvent(event) };
   };
   const selectedMainGameEventKeyResolved = useMemo(() => {
@@ -4854,32 +4776,6 @@ function App() {
       ? { teamColor: getTeamColor(team), strokeWidth: 0.9 }
       : { teamColor: ownerColor, strokeWidth: 0.4 }
   );
-  const selectedMainGameOwnershipPolygons = useMemo(() => {
-    const ownership = Array.isArray(selectedMainGameEvent?.ownership) ? selectedMainGameEvent.ownership : [];
-    return ownership
-      .map((entry, idx) => {
-        const polygon = Array.isArray(entry?.base?.polygon) ? entry.base.polygon : [];
-        if (polygon.length < 3 || !entry?.owner || !mainEventMapBounds) return null;
-        const points = polygon
-          .map((point) => mapPointToPercent(point, mainEventMapBounds))
-          .filter(Boolean)
-          .map((point) => `${point.x},${point.y}`)
-          .join(' ');
-        if (!points) return null;
-        const ownerColor = playerColorToCss(entry.owner.color);
-        const team = mainGameTeamByPlayerID.get(String(entry.owner.player_id));
-        return {
-          key: `ownership-${idx}-${entry.base?.name || 'base'}`,
-          points,
-          ownerName: entry.owner.name,
-          ownerPlayerID: Number(entry.owner.player_id || 0),
-          baseName: String(entry.base?.name || '').trim(),
-          ownerColor,
-          ...polygonStrokeFor(ownerColor, team),
-        };
-      })
-      .filter(Boolean);
-  }, [selectedMainGameEvent, mainEventMapBounds, mainGameTeamByPlayerID, isTeamGame]);
   const selectedMainGameLegend = useMemo(() => {
     return (Array.isArray(mainGamePlayers) ? mainGamePlayers : [])
       .map((player) => ({
@@ -4925,338 +4821,6 @@ function App() {
     });
     return acc;
   }, [mainGame?.game_events, mainGame?.map_width_pixels, mainEventMapBounds, mainGameTeamByPlayerID, isTeamGame, t]);
-  // The BO openers event sits at 0:00 with no persisted ownership snapshot, so
-  // draw the starting-location polygons directly from the player_start events.
-  // Every other event keeps using its ownership snapshot.
-  const selectedMainGameMapPolygons = useMemo(() => {
-    const nt = normalizeEventType(selectedMainGameEvent?.type);
-    if (nt === 'bo_openers') return summaryMapStartPolygons;
-    // When a player leaves or stops playing, their territory vanishes from the
-    // map (the marker takes its place at the last-known location).
-    if (nt === 'leave_game' || nt === 'player_dropped' || nt === 'mass_disconnect' || nt === 'player_stopped_playing') {
-      const goneID = Number(selectedMainGameEvent?.actor?.player_id || 0);
-      if (goneID > 0) {
-        return selectedMainGameOwnershipPolygons.filter((p) => p.ownerPlayerID !== goneID);
-      }
-    }
-    return selectedMainGameOwnershipPolygons;
-  }, [selectedMainGameEvent, summaryMapStartPolygons, selectedMainGameOwnershipPolygons]);
-  // Per-start-location labels for the consolidated BO openers event: race icon
-  // + crown + name on line 1, BO name(s) on line 2, painted on each player's
-  // starting polygon. Only computed when that event is selected.
-  const selectedMainGameBOLabels = useMemo(() => {
-    if (normalizeEventType(selectedMainGameEvent?.type) !== 'bo_openers') return [];
-    const lines = boOpenerLines(selectedMainGameEvent);
-    if (lines.length === 0) return [];
-    const lineByPlayer = new Map(lines.map((line) => [String(line.playerID), line]));
-    return summaryMapStartPolygons
-      .map((poly) => {
-        const line = poly.playerID != null ? lineByPlayer.get(String(poly.playerID)) : null;
-        if (!line || !poly.centroid) return null;
-        return {
-          key: `bo-label-${poly.key}`,
-          x: poly.centroid.x,
-          y: poly.centroid.y,
-          name: line.name,
-          color: playerColorToCss(line.color),
-          rawColor: line.color,
-          race: line.race,
-          teamWon: line.teamWon,
-          boNames: line.boNames,
-        };
-      })
-      .filter(Boolean);
-  }, [selectedMainGameEvent, summaryMapStartPolygons]);
-  const selectedMainGameArrow = useMemo(() => {
-    if (!selectedMainGameEvent || !isArrowEventType(selectedMainGameEvent.type)) return null;
-    // Recall arrow: source (cast click) → target (inferred Arbiter location).
-    // Suppress when no destination was inferred — drawing a vector to the
-    // source would be a misleading "from→to itself".
-    if (normalizeEventType(selectedMainGameEvent.type) === 'recall') {
-      const targetAnchor = polygonCenter(selectedMainGameEvent?.target_base?.polygon)
-        || selectedMainGameEvent?.target_base?.center
-        || selectedMainGameEvent?.target_point;
-      if (!targetAnchor) return null;
-      const sourceAnchor = polygonCenter(selectedMainGameEvent?.base?.polygon)
-        || selectedMainGameEvent?.base?.center
-        || selectedMainGameEvent?.source_point;
-      const fromRaw = mapPointToPercent(sourceAnchor, mainEventMapBounds);
-      const toRaw = mapPointToPercent(targetAnchor, mainEventMapBounds);
-      if (!fromRaw || !toRaw) return null;
-      // Pull both endpoints inward so the arrow doesn't crash into either
-      // overlay icon: head stays clear of the Arbiter at the destination, and
-      // the tail starts a few % past the recalled-units cluster at the source.
-      // The pullback is clamped to a fraction of the arrow length so very
-      // short arrows don't invert.
-      const dx = toRaw.x - fromRaw.x;
-      const dy = toRaw.y - fromRaw.y;
-      const len = Math.sqrt(dx * dx + dy * dy);
-      const headPullback = Math.min(6, len * 0.4);
-      const tailPullback = Math.min(6, len * 0.4);
-      const headFactor = len > 0 ? Math.max(0, len - headPullback) / len : 1;
-      const tailFactor = len > 0 ? Math.min(1, tailPullback / len) : 0;
-      const adjustedTo = {
-        x: fromRaw.x + dx * headFactor,
-        y: fromRaw.y + dy * headFactor,
-      };
-      const adjustedFrom = {
-        x: fromRaw.x + dx * tailFactor,
-        y: fromRaw.y + dy * tailFactor,
-      };
-      return {
-        from: adjustedFrom,
-        to: adjustedTo,
-        sourceAnchor: fromRaw,
-        color: playerColorToCss(selectedMainGameEvent?.actor?.color),
-      };
-    }
-    // Drop arrow: source_base (where the player loaded — falls back to start
-    // base on the backend when no Load was paired) → event.base (destination,
-    // where the unload happened). The dropped-unit overlay is anchored at the
-    // source so the user sees "here's what got loaded" at the tail.
-    const eventType = normalizeEventType(selectedMainGameEvent.type);
-    if ([...DROP_EVENT_TYPES, 'nydus_attack'].includes(eventType)) {
-      const sourceAnchor = polygonCenter(selectedMainGameEvent?.source_base?.polygon)
-        || selectedMainGameEvent?.source_base?.center
-        || selectedMainGameEvent?.source_point;
-      const targetAnchor = polygonCenter(selectedMainGameEvent?.base?.polygon)
-        || selectedMainGameEvent?.base?.center
-        || selectedMainGameEvent?.target_point;
-      const fromRaw = mapPointToPercent(sourceAnchor, mainEventMapBounds);
-      const toRaw = mapPointToPercent(targetAnchor, mainEventMapBounds);
-      if (!fromRaw || !toRaw) return null;
-      const dx = toRaw.x - fromRaw.x;
-      const dy = toRaw.y - fromRaw.y;
-      const len = Math.sqrt(dx * dx + dy * dy);
-      const headPullback = Math.min(6, len * 0.4);
-      const tailPullback = Math.min(6, len * 0.4);
-      const headFactor = len > 0 ? Math.max(0, len - headPullback) / len : 1;
-      const tailFactor = len > 0 ? Math.min(1, tailPullback / len) : 0;
-      return {
-        from: { x: fromRaw.x + dx * tailFactor, y: fromRaw.y + dy * tailFactor },
-        to: { x: fromRaw.x + dx * headFactor, y: fromRaw.y + dy * headFactor },
-        sourceAnchor: fromRaw,
-        color: playerColorToCss(selectedMainGameEvent?.actor?.color),
-      };
-    }
-    // actor_origin is the source player's starting location. If inactivity
-    // rules have stripped ownership of that starting base, anchor the arrow
-    // at any base the actor still owns at event time so the visual matches
-    // the player's actual map presence.
-    const actorID = Number(selectedMainGameEvent?.actor?.player_id || 0);
-    const ownership = Array.isArray(selectedMainGameEvent?.ownership) ? selectedMainGameEvent.ownership : [];
-    const ownedByActor = ownership.filter((entry) => Number(entry?.owner?.player_id || 0) === actorID && entry?.base?.center);
-    const startingOwned = ownedByActor.some((entry) => String(entry?.base?.kind || '').toLowerCase() === 'starting');
-    let originPoint = selectedMainGameEvent?.actor_origin;
-    if (!startingOwned && ownedByActor.length > 0) {
-      originPoint = ownedByActor[0]?.base?.center;
-    }
-    const from = mapPointToPercent(originPoint, mainEventMapBounds);
-    const to = mapPointToPercent(selectedMainGameEvent?.base?.center, mainEventMapBounds);
-    if (!from || !to) return null;
-    return {
-      from,
-      to,
-      color: playerColorToCss(selectedMainGameEvent?.actor?.color),
-    };
-  }, [selectedMainGameEvent, mainEventMapBounds]);
-  // Map sprites take the acting player's color in their team-color areas, as in the game.
-  const selectedActorIconOpts = useMemo(() => {
-    const actorPid = Number(selectedMainGameEvent?.actor?.player_id || 0);
-    const actorRow = mainGamePlayers.find((player) => Number(player?.player_id || 0) === actorPid);
-    return { color: actorRow ? playerColorToCss(actorRow.color) : undefined };
-  }, [selectedMainGameEvent, mainGamePlayers]);
-  const selectedMainGameArrowUnits = useMemo(() => {
-    if (!selectedMainGameArrow || !selectedMainGameEvent) return [];
-    const actorPid = Number(selectedMainGameEvent?.actor?.player_id || 0);
-    const actorRow = mainGamePlayers.find((player) => Number(player?.player_id || 0) === actorPid);
-    let unitNames = Array.isArray(selectedMainGameEvent.attack_unit_types) && selectedMainGameEvent.attack_unit_types.length > 0
-      ? selectedMainGameEvent.attack_unit_types
-      : fallbackOverlayUnitNamesForEvent(selectedMainGameEvent.type, actorRow?.race);
-    // For recalls: show recalled units (Zealot/Dragoon/etc.) at the source
-    // for any inference path (attack-coincidence or post-recall activity)
-    // — the backend harvests army composition either way. Always strip
-    // "Arbiter" — the recall overlay paints it separately at the
-    // destination; painting it at source too would duplicate the icon.
-    const eventTypeForOverlay = normalizeEventType(selectedMainGameEvent.type);
-    if (eventTypeForOverlay === 'recall') {
-      // No destination → no source→target arrow → no source units.
-      if (!selectedMainGameEvent?.target_base) return [];
-      unitNames = unitNames.filter((name) => String(name || '').toLowerCase() !== 'arbiter');
-    }
-    // For drops: strip the transport itself (Dropship/Shuttle/Overlord) from
-    // the source-side unit overlay — the transport icon is painted separately
-    // at the destination. Workers (SCV/Probe/Drone) and combat units stay.
-    if (DROP_EVENT_TYPES.includes(eventTypeForOverlay)) {
-      const transports = new Set(['dropship', 'shuttle', 'overlord']);
-      unitNames = unitNames.filter((name) => !transports.has(String(name || '').toLowerCase()));
-    }
-    return unitNames
-      .map((name) => ({ name, icon: getUnitIcon(name, selectedActorIconOpts) }))
-      .filter((item) => item.icon)
-      .slice(0, 4);
-  }, [selectedMainGameArrow, selectedMainGameEvent, mainGamePlayers, selectedActorIconOpts]);
-  const selectedMainGameExpansionOverlay = useMemo(() => {
-    if (normalizeEventType(selectedMainGameEvent?.type) !== 'expansion') return null;
-    // Prefer the polygon's geometric center over scmapanalyzer's base.center —
-    // the latter is pulled toward mineral-cluster mass and lands visibly
-    // off-center on asymmetric bases. Fall back to base.center when polygon
-    // data is missing.
-    const anchor = polygonCenter(selectedMainGameEvent?.base?.polygon)
-      || selectedMainGameEvent?.base?.center;
-    if (!anchor) return null;
-    const playerID = Number(selectedMainGameEvent?.actor?.player_id || 0);
-    const actorRow = mainGamePlayers.find((player) => Number(player?.player_id || 0) === playerID);
-    const icon = getExpansionMarkerIconForRace(actorRow?.race, selectedActorIconOpts);
-    if (!icon) return null;
-    const point = mapPointToPercent(anchor, mainEventMapBounds);
-    if (!point) return null;
-    return { icon, point };
-  }, [selectedMainGameEvent, mainGamePlayers, mainEventMapBounds, selectedActorIconOpts]);
-  // Drop overlay: anchor the race-correct transport vessel (Dropship/Shuttle/
-  // Overlord) at the destination, mirroring the Arbiter overlay used for
-  // recalls. Always render when the event is a drop variant — drops are
-  // defined by the vessel and the icon is the most recognizable signal.
-  const selectedMainGameDropOverlay = useMemo(() => {
-    const evType = normalizeEventType(selectedMainGameEvent?.type);
-    if (!DROP_EVENT_TYPES.includes(evType)) return null;
-    const anchor = polygonCenter(selectedMainGameEvent?.base?.polygon)
-      || selectedMainGameEvent?.base?.center
-      || selectedMainGameEvent?.target_point;
-    if (!anchor) return null;
-    const actorPid = Number(selectedMainGameEvent?.actor?.player_id || 0);
-    const actorRow = mainGamePlayers.find((player) => Number(player?.player_id || 0) === actorPid);
-    const icon = dropTransportIconForRace(actorRow?.race, selectedActorIconOpts);
-    if (!icon) return null;
-    const point = mapPointToPercent(anchor, mainEventMapBounds);
-    if (!point) return null;
-    return { icon, point };
-  }, [selectedMainGameEvent, mainGamePlayers, mainEventMapBounds, selectedActorIconOpts]);
-  // Recall overlay: anchor the Arbiter at the inferred destination when known
-  // (target_base populated by the backend's attack-coincidence / post-recall
-  // activity proxies); otherwise fall back to the cast point. The arrow
-  // useMemo above already draws source→target when both endpoints exist.
-  const selectedMainGameRecallOverlay = useMemo(() => {
-    if (normalizeEventType(selectedMainGameEvent?.type) !== 'recall') return null;
-    const targetAnchor = polygonCenter(selectedMainGameEvent?.target_base?.polygon)
-      || selectedMainGameEvent?.target_base?.center
-      || selectedMainGameEvent?.target_point;
-    const sourceAnchor = polygonCenter(selectedMainGameEvent?.base?.polygon)
-      || selectedMainGameEvent?.base?.center
-      || selectedMainGameEvent?.source_point;
-    const anchor = targetAnchor || sourceAnchor;
-    if (!anchor) return null;
-    const icon = getUnitIcon('arbiter', selectedActorIconOpts);
-    if (!icon) return null;
-    const point = mapPointToPercent(anchor, mainEventMapBounds);
-    if (!point) return null;
-    return { icon, point };
-  }, [selectedMainGameEvent, mainEventMapBounds, selectedActorIconOpts]);
-  // Proxy building overlay: paint the proxied building (Gateway / Barracks /
-  // Factory / Starport) at its placement coordinates for any proxy_* event —
-  // the backend already populates base coordinates for these.
-  const selectedMainGameProxyBuildingOverlay = useMemo(() => {
-    const nt = normalizeEventType(selectedMainGameEvent?.type);
-    const iconKey = {
-      proxy_gate: 'gateway',
-      proxy_rax: 'barracks',
-      proxy_factory: 'factory',
-      proxy_starport: 'starport',
-    }[nt];
-    if (!iconKey) return null;
-    const anchor = polygonCenter(selectedMainGameEvent?.base?.polygon)
-      || selectedMainGameEvent?.base?.center;
-    if (!anchor) return null;
-    const icon = getUnitIcon(iconKey, selectedActorIconOpts);
-    if (!icon) return null;
-    const point = mapPointToPercent(anchor, mainEventMapBounds);
-    if (!point) return null;
-    return { icon, point };
-  }, [selectedMainGameEvent, mainEventMapBounds, selectedActorIconOpts]);
-  // Alliance overlay: for late_alliance events, render one 🤝 emoji per pair
-  // of allied players at the midpoint between their bases, plus a pair of
-  // bidirectional arrows running base↔🤝 in each player's color. The pair is
-  // skipped entirely when either player has no owned base at event time (per
-  // the spec — alliance is between active footprints, not absent ones).
-  const selectedMainGameAllianceOverlay = useMemo(() => {
-    if (normalizeEventType(selectedMainGameEvent?.type) !== 'late_alliance') return null;
-    if (!mainEventMapBounds) return null;
-    const teams = Array.isArray(selectedMainGameEvent?.alliance_teams) ? selectedMainGameEvent.alliance_teams : [];
-    if (teams.length === 0) return null;
-    const ownership = Array.isArray(selectedMainGameEvent?.ownership) ? selectedMainGameEvent.ownership : [];
-    const anchorForPlayer = (playerID) => {
-      const owned = ownership.filter((entry) => Number(entry?.owner?.player_id || 0) === playerID && entry?.base?.center);
-      if (owned.length === 0) return null;
-      const preferred = owned.find((entry) => String(entry?.base?.kind || '').toLowerCase() === 'starting') || owned[0];
-      const point = mapPointToPercent(preferred?.base?.center, mainEventMapBounds);
-      if (!point) return null;
-      return { point, base: preferred.base };
-    };
-    const pairs = [];
-    const consumedBases = [];
-    for (const team of teams) {
-      if (!Array.isArray(team) || team.length < 2) continue;
-      for (let i = 0; i < team.length; i += 1) {
-        for (let j = i + 1; j < team.length; j += 1) {
-          const a = team[i];
-          const b = team[j];
-          const aAnchor = anchorForPlayer(Number(a?.player_id || 0));
-          const bAnchor = anchorForPlayer(Number(b?.player_id || 0));
-          if (!aAnchor || !bAnchor) continue;
-          pairs.push({
-            key: `${Number(a?.player_id || 0)}-${Number(b?.player_id || 0)}`,
-            a: { from: aAnchor.point, color: playerColorToCss(a?.color) },
-            b: { from: bAnchor.point, color: playerColorToCss(b?.color) },
-            mid: { x: (aAnchor.point.x + bAnchor.point.x) / 2, y: (aAnchor.point.y + bAnchor.point.y) / 2 },
-          });
-          consumedBases.push(aAnchor.base, bAnchor.base);
-        }
-      }
-    }
-    if (pairs.length === 0) return null;
-    return { pairs, consumedBases };
-  }, [selectedMainGameEvent, mainEventMapBounds]);
-  // Animation category for the selected event — drives the per-type map
-  // animation (scoped via a class on the map frame) so each event type unfolds
-  // with its own choreography rather than a single generic fade.
-  const selectedEventAnimCategory = useMemo(() => {
-    const nt = normalizeEventType(selectedMainGameEvent?.type);
-    if (!nt) return '';
-    if (DROP_EVENT_TYPES.includes(nt)) return 'drop';
-    if (nt === 'recall') return 'recall';
-    if (nt === 'nuke') return 'nuke';
-    if (nt === 'leave_game' || nt === 'player_dropped' || nt === 'mass_disconnect' || nt === 'player_stopped_playing') return 'leaves';
-    if (nt === 'late_alliance') return 'alliance';
-    if (nt === 'became_terran' || nt === 'became_zerg') return 'became';
-    if (['cannon_rush', 'bunker_rush', 'zergling_rush', 'proxy_gate', 'proxy_rax', 'proxy_factory', 'proxy_starport'].includes(nt)) return 'rush';
-    if (nt === 'attack') return 'attack';
-    if (selectedMainGameExpansionOverlay) return 'expansion';
-    if (selectedMainGameArrow) return 'attack';
-    return '';
-  }, [selectedMainGameEvent, selectedMainGameExpansionOverlay, selectedMainGameArrow]);
-  // Last location the selected event's actor owned a base — found by scanning the
-  // ownership snapshots up to this event. Used to anchor events whose own snapshot
-  // doesn't carry a base (a player leaving, stopping, or being mind-controlled).
-  const selectedActorLastBasePoint = useMemo(() => {
-    if (!mainEventMapBounds) return null;
-    const actorID = Number(selectedMainGameEvent?.actor?.player_id || 0);
-    if (!actorID) return null;
-    const events = Array.isArray(mainGame?.game_events) ? mainGame.game_events : [];
-    const cutoff = Number(selectedMainGameEvent?.second);
-    let bestCenter = null;
-    let bestSecond = -1;
-    for (const ev of events) {
-      const sec = Number(ev?.second) || 0;
-      if (Number.isFinite(cutoff) && sec > cutoff) continue;
-      const own = Array.isArray(ev?.ownership) ? ev.ownership : [];
-      const mine = own.filter((o) => Number(o?.owner?.player_id || 0) === actorID && (o?.base?.center || o?.base?.polygon));
-      if (mine.length === 0 || sec < bestSecond) continue;
-      const preferred = mine.find((o) => String(o?.base?.kind || '').toLowerCase() === 'starting') || mine[0];
-      const c = polygonCenter(preferred?.base?.polygon) || preferred?.base?.center;
-      if (c) { bestCenter = c; bestSecond = sec; }
-    }
-    return bestCenter ? mapPointToPercent(bestCenter, mainEventMapBounds) : null;
-  }, [selectedMainGameEvent, mainGame?.game_events, mainEventMapBounds]);
   // Leave / stop-playing: the player's territory vanishes and a prominent flag
   // (left) or zzz (stopped) marker takes its place at their last-known base.
   const selectedLeaveMarker = useMemo(() => {
@@ -5270,56 +4834,6 @@ function App() {
     const label = nt === 'player_stopped_playing' ? t('events.stoppedPlaying') : t('events.leftGame');
     return { playerID: actorID, name, emoji, label, color: playerColorToCss(actorRow?.color) };
   }, [selectedMainGameEvent, mainGamePlayers, t]);
-  const selectedLeaveInfo = useMemo(() => (
-    selectedLeaveMarker && selectedActorLastBasePoint ? { ...selectedLeaveMarker, point: selectedActorLastBasePoint } : null
-  ), [selectedLeaveMarker, selectedActorLastBasePoint]);
-  // Became Terran/Zerg (mind control): a Dark Archon icon planted prominently at
-  // the mind-controlled player's last-known base.
-  const selectedBecameOverlay = useMemo(() => {
-    if (selectedEventAnimCategory !== 'became' || !selectedActorLastBasePoint) return null;
-    const icon = getUnitIcon('darkarchon', selectedActorIconOpts);
-    if (!icon) return null;
-    return { icon, point: selectedActorLastBasePoint };
-  }, [selectedEventAnimCategory, selectedActorLastBasePoint, selectedActorIconOpts]);
-  // Focal point of the selected event: where the action happens on the map, so
-  // the narration caption can sit right below it (rather than pinned to the map
-  // bottom). `travel` events move from source→target — the caption (and the
-  // moving icons) travel together along that path; static events anchor in place.
-  // Events with no map anchor (e.g. the opener summary) return null → the caption
-  // falls back to the bottom of the map.
-  const selectedEventFocus = useMemo(() => {
-    const cat = selectedEventAnimCategory;
-    const arrow = selectedMainGameArrow;
-    if ((cat === 'attack' || cat === 'rush' || cat === 'drop' || cat === 'nuke') && arrow) {
-      return { travel: true, from: arrow.from, to: arrow.to };
-    }
-    // Recall: units start at the source, the Arbiter crosses to the destination,
-    // and the units reappear there. Travel when both endpoints are known.
-    if (cat === 'recall' && selectedMainGameRecallOverlay) {
-      if (arrow) return { travel: true, from: arrow.from, to: selectedMainGameRecallOverlay.point };
-      return { travel: false, from: selectedMainGameRecallOverlay.point, to: selectedMainGameRecallOverlay.point };
-    }
-    if (cat === 'expansion' && selectedMainGameExpansionOverlay) {
-      return { travel: false, from: selectedMainGameExpansionOverlay.point, to: selectedMainGameExpansionOverlay.point };
-    }
-    if (cat === 'leaves' && selectedLeaveInfo) {
-      return { travel: false, from: selectedLeaveInfo.point, to: selectedLeaveInfo.point };
-    }
-    if (cat === 'became' && selectedBecameOverlay) {
-      return { travel: false, from: selectedBecameOverlay.point, to: selectedBecameOverlay.point };
-    }
-    if (cat === 'alliance' && selectedMainGameAllianceOverlay?.pairs?.length) {
-      const mid = selectedMainGameAllianceOverlay.pairs[0].mid;
-      return { travel: false, from: mid, to: mid };
-    }
-    if (selectedMainGameDropOverlay) {
-      return { travel: false, from: selectedMainGameDropOverlay.point, to: selectedMainGameDropOverlay.point };
-    }
-    if (selectedMainGameProxyBuildingOverlay) {
-      return { travel: false, from: selectedMainGameProxyBuildingOverlay.point, to: selectedMainGameProxyBuildingOverlay.point };
-    }
-    return null;
-  }, [selectedEventAnimCategory, selectedMainGameArrow, selectedMainGameExpansionOverlay, selectedMainGameRecallOverlay, selectedLeaveInfo, selectedBecameOverlay, selectedMainGameAllianceOverlay, selectedMainGameDropOverlay, selectedMainGameProxyBuildingOverlay]);
   // Map aspect ratio (w/h) so the frame can be capped by viewport height while
   // preserving shape. BW maps are typically square (→ 1).
   const mainEventMapAspect = useMemo(() => {
@@ -5327,7 +4841,7 @@ function App() {
     const h = Number(mainGame?.map_height_pixels) || 0;
     return (w > 0 && h > 0) ? w / h : 1;
   }, [mainGame?.map_width_pixels, mainGame?.map_height_pixels]);
-  const summaryShowsClip = Boolean(featureFlags?.hd_clips && mainGameWhyEvent && clipWindow(mainGameWhyEvent));
+  const summaryShowsClip = Boolean(clipsPlay && !mainGame?.engine_unavailable && mainGameWhyEvent && clipWindow(mainGameWhyEvent));
   // The Summary map, and the turning point loop beside it, grow until the page, footer included, fills the
   // window, leaving the column between them room for its card and buttons.
   useLayoutEffect(() => {
@@ -5362,8 +4876,7 @@ function App() {
       if (window.innerWidth <= 1100) { setMainEventsMapColPx(0); return; }
       const layoutW = el.clientWidth;
       const widthBound = 0.7 * layoutW;
-      const stageAspect = mainEngineEventSeconds.length ? ENGINE_EVENT_ASPECT : mainEventMapAspect;
-      const heightBound = stageAspect * (window.innerHeight - EVENT_TIMELINE_PX);
+      const heightBound = ENGINE_EVENT_ASPECT * (window.innerHeight - EVENT_TIMELINE_PX);
       setMainEventsMapColPx(Math.max(0, Math.round(Math.min(widthBound, heightBound))));
     };
     compute();
@@ -5371,7 +4884,7 @@ function App() {
     ro.observe(el);
     window.addEventListener('resize', compute);
     return () => { ro.disconnect(); window.removeEventListener('resize', compute); };
-  }, [eventsTabOpen, mainEventsLayoutEl, mainEventMapAspect, mainEngineEventSeconds.length]);
+  }, [eventsTabOpen, mainEventsLayoutEl]);
   // The events tab snaps the map and its title to the viewport once scrolled near, and holds there while the
   // reader browses events. It is set before paint, so no other tab ever renders with it and snaps.
   useLayoutEffect(() => {
@@ -5379,290 +4892,6 @@ function App() {
     document.documentElement.classList.add('events-snap');
     return () => document.documentElement.classList.remove('events-snap');
   }, [eventsTabOpen]);
-  // Slide the moving overlays (army icons, drop vessel, narration caption) from
-  // the event's source point to its target point. Done via the Web Animations
-  // API rather than CSS keyframes because @keyframes can't read the per-event
-  // endpoint values; left/top are % of the frame, so this stays correct at any
-  // map size. Re-runs on each selection (the elements remount with a fresh key).
-  useLayoutEffect(() => {
-    if (!eventsTabOpen) return;
-    const focus = selectedEventFocus;
-    if (!focus || !focus.travel) return;
-    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const frame = document.querySelector('.workflow-event-map-panel .workflow-event-map-frame');
-    if (!frame) return;
-    const cat = selectedEventAnimCategory;
-    const fromXY = { left: `${focus.from.x}%`, top: `${focus.from.y}%` };
-    const toXY = { left: `${focus.to.x}%`, top: `${focus.to.y}%` };
-    const slide = { duration: 2300, easing: 'cubic-bezier(0.4, 0.1, 0.5, 1)', fill: 'both' };
-    const run = (sel, keyframes, opts) => {
-      const el = frame.querySelector(sel);
-      if (el && typeof el.animate === 'function') el.animate(keyframes, opts);
-    };
-    // The caption always slides with the action.
-    run('.workflow-event-map-narration--travel', [fromXY, toXY], slide);
-    if (cat === 'drop') {
-      // Vessel crosses to the target, then vanishes (the cargo is unloaded).
-      run('.workflow-event-map-vessel--travel', [
-        { ...fromXY, opacity: 1, offset: 0 },
-        { ...toXY, opacity: 1, offset: 0.72 },
-        { ...toXY, opacity: 0, offset: 1 },
-      ], { duration: 2500, easing: 'ease-in', fill: 'both' });
-    } else if (cat === 'recall') {
-      // Arbiter crosses to the destination; the units blink out at the source
-      // and reappear at the destination as it arrives. The Arbiter rides an
-      // inset stretch of the path (like the old arrow) so it doesn't sit on top
-      // of the units waiting at either end.
-      const lerp = (a, b, t) => ({ left: `${a.x + (b.x - a.x) * t}%`, top: `${a.y + (b.y - a.y) * t}%` });
-      run('.workflow-event-map-arbiter--travel', [
-        lerp(focus.from, focus.to, 0.25),
-        lerp(focus.from, focus.to, 0.78),
-      ], { duration: 2600, easing: 'ease-in-out', fill: 'both' });
-      run('.workflow-event-map-unit-overlay', [
-        { ...fromXY, opacity: 1, offset: 0 },
-        { ...fromXY, opacity: 1, offset: 0.32 },
-        { ...fromXY, opacity: 0, offset: 0.46 },
-        { ...toXY, opacity: 0, offset: 0.6 },
-        { ...toXY, opacity: 1, offset: 1 },
-      ], { duration: 3200, easing: 'ease', fill: 'both' });
-    } else {
-      // Attack / rush / nuke: the army marches to the target.
-      run('.workflow-event-map-unit-overlay--travel', [fromXY, toXY], slide);
-    }
-  }, [eventsTabOpen, selectedEventFocus, selectedEventAnimCategory, selectedMainGameEventKeyResolved]);
-  // The located caption is centred on its focal point; near a map edge a wide
-  // line would spill past the frame (which clips). Cap its width to what fits on
-  // the tighter side of the point so it wraps to more lines instead of clipping.
-  useLayoutEffect(() => {
-    if (!eventsTabOpen) return;
-    const focus = selectedEventFocus;
-    const frame = document.querySelector('.workflow-event-map-panel .workflow-event-map-frame');
-    const cap = frame && frame.querySelector('.workflow-event-map-narration--located');
-    if (!focus || !cap) return;
-    const frameW = frame.clientWidth;
-    if (!frameW) return;
-    const centerX = (focus.to.x / 100) * frameW;
-    const avail = 2 * Math.min(centerX, frameW - centerX) - 16;
-    cap.style.maxWidth = `${Math.round(Math.max(96, Math.min(240, avail)))}px`;
-  }, [eventsTabOpen, selectedEventFocus, selectedMainGameEventKeyResolved, mainEventsMapColPx]);
-  // Trained-units overlay (issue #122): a chip with each player's army
-  // composition on their largest owned polygon at the selected event's moment.
-  // Workers and Overlord are filtered out by the backend.
-  //
-  // Pre-indexed per-player sample arrays sorted by second, memoized once per
-  // replay load, for the binary-search lookup below.
-  const mainGameTrainedUnitsByPlayer = useMemo(() => {
-    const timeline = Array.isArray(mainGame?.trained_units_timeline) ? mainGame.trained_units_timeline : [];
-    const byPlayer = new Map();
-    for (const s of timeline) {
-      const pid = Number(s?.player_id);
-      const sec = Number(s?.second);
-      const unit = String(s?.unit_type || '');
-      if (!Number.isFinite(pid) || !Number.isFinite(sec) || !unit) continue;
-      if (!byPlayer.has(pid)) byPlayer.set(pid, []);
-      byPlayer.get(pid).push({ sec, unit });
-    }
-    // The backend emits in command order, but adding build time can shuffle
-    // adjacent entries when fast units precede slow ones in the same morph row.
-    for (const arr of byPlayer.values()) arr.sort((a, b) => a.sec - b.sec);
-    return byPlayer;
-  }, [mainGame?.trained_units_timeline]);
-
-  // Top 4 unit types by count for the event's second; everything else collapses
-  // into a "+N" pill.
-  const selectedMainGameTrainedUnitsByPlayer = useMemo(() => {
-    const eventSec = Number(selectedMainGameEvent?.second);
-    if (!Number.isFinite(eventSec)) return new Map();
-    const out = new Map();
-    for (const [pid, samples] of mainGameTrainedUnitsByPlayer.entries()) {
-      // Binary search for the right boundary: samples with sec ≤ eventSec.
-      let lo = 0;
-      let hi = samples.length;
-      while (lo < hi) {
-        const mid = (lo + hi) >>> 1;
-        if (samples[mid].sec <= eventSec) lo = mid + 1;
-        else hi = mid;
-      }
-      if (lo === 0) continue;
-      const counts = new Map();
-      for (let i = 0; i < lo; i += 1) {
-        const u = samples[i].unit;
-        counts.set(u, (counts.get(u) || 0) + 1);
-      }
-      const ranked = Array.from(counts.entries())
-        .map(([name, count]) => ({ name, count }))
-        .sort((a, b) => (b.count - a.count) || a.name.localeCompare(b.name));
-      const items = ranked.slice(0, 4);
-      const more = ranked.slice(4).reduce((acc, x) => acc + x.count, 0);
-      out.set(pid, { items, more });
-    }
-    return out;
-  }, [mainGameTrainedUnitsByPlayer, selectedMainGameEvent?.second]);
-
-  // Per-player render data anchored at the centroid of the player's chosen base,
-  // in percent space. Placement is pessimistic and per-base:
-  //
-  //   1. Mark every base another overlay will paint on as off-limits (arrow
-  //      endpoints, the townhall icon, the leave-flag base). Arrow events claim
-  //      TWO bases, source and target.
-  //   2. Take the player's first non-off-limits base, preferring
-  //      starting → natural → other expansions.
-  //   3. Anchor at its polygon centroid, or skip the chip when every owned base
-  //      is off-limits.
-  const selectedMainGameTrainedUnitsAnchors = useMemo(() => {
-    if (!selectedMainGameEvent || !mainEventMapBounds) return [];
-    if (selectedMainGameTrainedUnitsByPlayer.size === 0) return [];
-    const ownership = Array.isArray(selectedMainGameEvent?.ownership) ? selectedMainGameEvent.ownership : [];
-    if (ownership.length === 0) return [];
-
-    // Hashes a polygon by its first three vertices, to test whether an ownership
-    // entry is the same base as the event's base / target_base / source_base.
-    const basePolygonKey = (polygon) => {
-      if (!Array.isArray(polygon) || polygon.length === 0) return '';
-      return polygon.slice(0, 3).map((p) => `${Math.round(Number(p?.x))}.${Math.round(Number(p?.y))}`).join('|');
-    };
-    const baseCenterKey = (center) => {
-      if (!center) return '';
-      return `c${Math.round(Number(center.x))}.${Math.round(Number(center.y))}`;
-    };
-    const offLimitsKeys = new Set();
-    const claimBase = (base) => {
-      if (!base) return;
-      const pk = basePolygonKey(base.polygon);
-      if (pk) offLimitsKeys.add(pk);
-      const ck = baseCenterKey(base.center);
-      if (ck) offLimitsKeys.add(ck);
-    };
-    // event.base is always off-limits — it's where the action's primary
-    // overlay (arrow target, expansion icon, leave flag, recall source,
-    // drop destination) is painted.
-    claimBase(selectedMainGameEvent.base);
-    // For arrow events, the source side is also off-limits.
-    // - Recall: event.target_base is the inferred Arbiter destination
-    //   (gets the Arbiter overlay).
-    // - Drop: event.source_base is the loading base (gets the units
-    //   overlay); event.target_base is the destination (gets the vessel
-    //   overlay, plus duplicates event.base).
-    // - Attack/scout/rush/nuke: the arrow originates from the actor's
-    //   start base, which sits in event.ownership too — we approximate
-    //   by claiming the polygon underneath selectedMainGameArrow.from.
-    claimBase(selectedMainGameEvent.target_base);
-    claimBase(selectedMainGameEvent.source_base);
-    // For attack/scout/rush/nuke events the source isn't a discrete base
-    // field — find the ownership entry whose center is closest to the
-    // arrow's from-anchor in percent space, and mark it off-limits.
-    if (selectedMainGameArrow?.from && !selectedMainGameEvent.source_base) {
-      let bestEntry = null;
-      let bestDist = Infinity;
-      for (const entry of ownership) {
-        const c = polygonCenter(entry?.base?.polygon) || entry?.base?.center;
-        const cp = c ? mapPointToPercent(c, mainEventMapBounds) : null;
-        if (!cp) continue;
-        const d = distanceBetween(cp, selectedMainGameArrow.from);
-        if (d < bestDist) {
-          bestDist = d;
-          bestEntry = entry;
-        }
-      }
-      if (bestEntry && bestDist < 8) claimBase(bestEntry.base);
-    }
-    // Alliance overlay: every base anchoring a 🤝 arrow is off-limits so
-    // the player's trained-units chip moves to a different owned base
-    // (preserving production info when one exists, hiding when it doesn't).
-    if (selectedMainGameAllianceOverlay?.consumedBases) {
-      for (const b of selectedMainGameAllianceOverlay.consumedBases) claimBase(b);
-    }
-
-    const isOffLimits = (base) => {
-      if (!base) return true;
-      const pk = basePolygonKey(base.polygon);
-      if (pk && offLimitsKeys.has(pk)) return true;
-      const ck = baseCenterKey(base.center);
-      if (ck && offLimitsKeys.has(ck)) return true;
-      return false;
-    };
-
-    const ownedByPlayer = new Map();
-    for (const entry of ownership) {
-      const pid = Number(entry?.owner?.player_id || 0);
-      if (!pid) continue;
-      if (!entry?.base?.polygon) continue;
-      if (!ownedByPlayer.has(pid)) ownedByPlayer.set(pid, []);
-      ownedByPlayer.get(pid).push(entry);
-    }
-
-    const playerIDs = Array.from(ownedByPlayer.keys()).sort((a, b) => a - b);
-    const out = [];
-
-    for (const pid of playerIDs) {
-      const composition = selectedMainGameTrainedUnitsByPlayer.get(pid);
-      if (!composition || composition.items.length === 0) continue;
-
-      const bases = ownedByPlayer.get(pid) || [];
-      if (bases.length === 0) continue;
-
-      // Priority: starting → natural → other expansions (by polygon
-      // bounding-box area as a stable tiebreak). Skip off-limits bases
-      // AND any base whose centroid would land within 9% of the arrow
-      // segment (the arrow is the event's primary visual — adjacent
-      // bases sometimes put a chip uncomfortably close to the line).
-      const ranked = [...bases].sort((a, b) => {
-        const ak = String(a.base?.kind || '').toLowerCase();
-        const bk = String(b.base?.kind || '').toLowerCase();
-        const rank = (k) => (k === 'starting' ? 0 : k === 'natural' ? 1 : 2);
-        const r = rank(ak) - rank(bk);
-        if (r !== 0) return r;
-        return polygonBoundingBoxArea(b.base.polygon) - polygonBoundingBoxArea(a.base.polygon);
-      });
-      const ARROW_AVOID_PCT = 9;
-      const arrowFrom = selectedMainGameArrow?.from || null;
-      const arrowTo = selectedMainGameArrow?.to || null;
-      // Alliance overlay segments base→midpoint per pair — chips should also
-      // stay clear of these so 🤝 + arrows aren't covered by production icons.
-      const allianceSegments = (selectedMainGameAllianceOverlay?.pairs || []).flatMap((pair) => ([
-        [pair.a.from, pair.mid],
-        [pair.b.from, pair.mid],
-      ]));
-      let anchorBase = null;
-      let point = null;
-      for (const b of ranked) {
-        if (isOffLimits(b.base)) continue;
-        const cRaw = polygonCenter(b.base.polygon) || b.base.center;
-        if (!cRaw) continue;
-        const pct = mapPointToPercent(cRaw, mainEventMapBounds);
-        if (!pct) continue;
-        if (arrowFrom && arrowTo) {
-          const d = distanceToSegment(pct, arrowFrom, arrowTo);
-          if (d < ARROW_AVOID_PCT) continue;
-        }
-        let tooClose = false;
-        for (const [from, to] of allianceSegments) {
-          if (distanceToSegment(pct, from, to) < ARROW_AVOID_PCT) { tooClose = true; break; }
-        }
-        if (tooClose) continue;
-        anchorBase = b;
-        point = pct;
-        break;
-      }
-      if (!anchorBase || !point) continue;
-
-      out.push({
-        playerID: pid,
-        color: playerColorToCss(anchorBase.owner?.color),
-        point,
-        items: composition.items,
-        more: composition.more,
-      });
-    }
-
-    return out;
-  }, [
-    selectedMainGameEvent,
-    mainEventMapBounds,
-    selectedMainGameTrainedUnitsByPlayer,
-    selectedMainGameArrow,
-    selectedMainGameAllianceOverlay,
-  ]);
 
   const mainPlayerNameWidthCh = useMemo(() => {
     const longestNameLength = mainGamePlayers.reduce((longest, player) => {
@@ -5704,7 +4933,16 @@ function App() {
     setMainFreeSecond(at);
     setMainFreeFocus(focus);
   }, []);
-  const mainMomentsOpen = Boolean(featureFlags?.hd_clips) && mainEngineEventSeconds.length > 0;
+  const mainSummaryReady = mainEngineEventSeconds.length > 0;
+  // While a game's engine pass runs, the viewer already plays it from the Observer's view: its Summary needs
+  // the pass to end, the game itself does not.
+  const mainPlaysEarly = clipsPlay && !mainSummaryReady && Boolean(mainGame?.engine_pending && mainGame?.map_width_pixels) && mainMapVisualAvailable;
+  const mainViewerOpen = mainSummaryReady || mainPlaysEarly;
+  const mainMomentsOpen = clipsPlay && mainViewerOpen;
+  // What to point out once a game that opened early has its Summary: the view itself, then its download.
+  const [mainFresh, setMainFresh] = useState(null);
+  const freshFor = (part) => Boolean(mainSummaryReady && mainFresh?.replayId === mainGame?.replay_id && mainFresh?.[part]);
+  const seenFresh = useCallback((part) => setMainFresh((f) => (f?.[part] ? { ...f, [part]: false } : f)), []);
   // openMainMoment plays the game in the Replay Viewer from a little before a player finished making subject,
   // centred on where it was made, so the reader sees it finish. With no place known it opens at the time alone.
   const openMainMoment = useCallback(async ({ playerId, subject, second }) => {
@@ -5724,14 +4962,18 @@ function App() {
   // Picking another event leaves free mode; the first event chosen as the viewer opens does not, so a moment
   // opened from another tab stays on.
   const lastMainEventKey = useRef('');
+  const lastMainEvents = useRef(null);
   useEffect(() => {
     const was = lastMainEventKey.current;
+    const sameEvents = lastMainEvents.current === mainGame?.game_events;
     lastMainEventKey.current = selectedMainGameEventKeyResolved;
-    if (!was) return;
+    lastMainEvents.current = mainGame?.game_events;
+    // The engine's events replacing the guessed ones is not the reader picking another: what plays goes on.
+    if (!was || !sameEvents) return;
     setMainClipSecond(null);
     setMainClipCameras(null);
     setMainFreeSecond(null);
-  }, [selectedMainGameEventKeyResolved]);
+  }, [selectedMainGameEventKeyResolved, mainGame?.game_events]);
   useEffect(() => {
     lastMainEventKey.current = '';
     setMainClipSecond(null);
@@ -5765,8 +5007,17 @@ function App() {
   const mainViewMode = !mainManual ? 'events' : mainAutoPov != null ? 'auto' : 'manual';
   const mainPovPlayers = useMemo(() => mainGamePlayers.map((p) => ({ id: p.player_id, name: p.name, race: p.race, css: playerColorToCss(p.color) })), [mainGamePlayers]);
   const mainPlayerIdsKey = mainPovPlayers.map((p) => p.id).join(',');
+  const mainSightingsRef = useRef([]);
+  mainSightingsRef.current = useMemo(
+    () => (mainGame?.game_events || [])
+      .filter((e) => e.type === 'carrier_spotted' && e.actor?.player_id)
+      .map((e) => ({ second: Number(e.second) || 0, player: e.actor.player_id, types: CARRIER_SWITCH_TYPES, label: t('events.carrierSpotted') })),
+    [mainGame?.game_events, t],
+  );
+  const mainNewsRef = useRef([]);
+  mainNewsRef.current = useMemo(() => pvzNews(mainGame).map((n) => (n.kind === 'unit' ? { ...n, label: t('viewer.firstUnit', { unit: unitName(t, n.name), time: formatDuration(n.second) }) } : n)), [mainGame, t]);
   const mainAutoCam = useMemo(
-    () => (mainAutoPov == null ? null : createAutoCam({ pov: mainAutoPov, playerIds: mainPlayerIdsKey ? mainPlayerIdsKey.split(',').map(Number) : [], mapWidth: mainGame?.map_width_pixels, mapHeight: mainGame?.map_height_pixels })),
+    () => (mainAutoPov == null ? null : createAutoCam({ pov: mainAutoPov, playerIds: mainPlayerIdsKey ? mainPlayerIdsKey.split(',').map(Number) : [], mapWidth: mainGame?.map_width_pixels, mapHeight: mainGame?.map_height_pixels, sightings: () => mainSightingsRef.current, news: () => mainNewsRef.current })),
     [mainAutoPov, mainPlayerIdsKey, mainGame?.replay_id, mainGame?.map_width_pixels, mainGame?.map_height_pixels],
   );
   // Whose fog of war the viewer shows: a player's own when seeing through their eyes, none otherwise, until the
@@ -5774,6 +5025,18 @@ function App() {
   const [mainFogIds, setMainFogIds] = useState([]);
   useEffect(() => { setMainFogIds(mainAutoPov != null && mainAutoPov !== OBSERVER ? [Number(mainAutoPov)] : []); }, [mainAutoPov]);
   const toggleMainFog = useCallback((id) => setMainFogIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id])), []);
+  useEffect(() => {
+    if (!eventsTabOpen || !mainPlaysEarly || mainManual) return;
+    // An event opened from another tab plays from a little before it; otherwise the game plays from its start.
+    const picked = parseGameEventTopicKey(selectedMainGameEventKeyResolved) > 0 ? Number(selectedMainGameEvent?.second) || 0 : 0;
+    enterMainFree(Math.max(0, picked - MOMENT_LEAD_SECONDS));
+    setMainAutoPov(OBSERVER);
+    setMainFresh({ replayId: mainGame?.replay_id, summary: true, download: true });
+  }, [eventsTabOpen, mainPlaysEarly, mainManual, mainGame?.replay_id, selectedMainGameEventKeyResolved, selectedMainGameEvent, enterMainFree]);
+  // A game whose pass gave nothing to play leaves the free views with the viewer.
+  useEffect(() => {
+    if (mainManual && !mainMomentsOpen) setMainFreeSecond(null);
+  }, [mainManual, mainMomentsOpen]);
   const zoomMainAutoCam = useCallback((factor) => setMainAutoZoom((z) => Math.min(3, Math.max(0.5, z * factor))), []);
   const [mainCycleLit, setMainCycleLit] = useState(false);
   const mainCycleLitRelease = useRef(0);
@@ -5802,7 +5065,7 @@ function App() {
   const viewerMusic = useRef(null);
   useEffect(() => () => viewerMusic.current?.dispose(), []);
   // Manual and Auto-cam play the game on from where it is, under the reader's camera or one that moves itself;
-  // Events goes back to the event nearest.
+  // Summary goes back to the event nearest.
   const setMainViewMode = useCallback((mode, pov = OBSERVER) => {
     const at = Number.isFinite(mainClipSecond) ? mainClipSecond : Number(selectedMainGameEvent?.second) || 0;
     if (mode === 'manual' || mode === 'auto') {
@@ -5816,13 +5079,14 @@ function App() {
     setMainFreeSecond(null);
     setMainSelectedGameEventKey(nearest.key);
   }, [mainClipSecond, selectedMainGameEvent, mainManual, mainEventStops, enterMainFree]);
-  // V steps through every view: Events, the Observer, each player's own, then Manual; Shift+V goes back.
+  // V steps through the views: Summary once it is ready, the Observer, the players' own, then Manual; Shift+V goes
+  // back. With more players than have a button each, only the one picked from the list is a stop.
   const mainViewStops = useMemo(() => [
-    { mode: 'events' },
+    ...(mainSummaryReady ? [{ mode: 'events' }] : []),
     { mode: 'auto', pov: OBSERVER },
-    ...mainPovPlayers.map((p) => ({ mode: 'auto', pov: p.id })),
+    ...mainPovPlayers.filter((p) => mainPovPlayers.length <= MOST_POV_BUTTONS || p.id === mainAutoPov).map((p) => ({ mode: 'auto', pov: p.id })),
     { mode: 'manual' },
-  ], [mainPovPlayers]);
+  ], [mainPovPlayers, mainSummaryReady, mainAutoPov]);
   const cycleMainView = useCallback((dir) => {
     const cur = mainViewStops.findIndex((v) => v.mode === mainViewMode && (v.mode !== 'auto' || v.pov === mainAutoPov));
     const next = mainViewStops[(Math.max(0, cur) + dir + mainViewStops.length) % mainViewStops.length];
@@ -5849,7 +5113,7 @@ function App() {
     if (!viewerMusic.current) viewerMusic.current = createViewerMusic();
     viewerMusic.current.play(mainMusicRace, Number(mainGame?.replay_id) || 1);
   }, [mainMusicOn, mainMusicRace, mainGame?.replay_id]);
-  // In Events each event plays once and the next follows; the last one stays. A play under review plays to its
+  // In Summary each event plays once and the next follows; the last one stays. A play under review plays to its
   // end and over again, so overlapping events cannot cut it short.
   const reviewingPlay = Boolean(playsReview?.queue?.length);
   const mainAutoplay = mainMomentsOpen && !mainManual && !reviewingPlay;
@@ -5869,6 +5133,15 @@ function App() {
     if (playing && mainClipSecond > secondAt(playing.to)) return;
     if (next && next.second > mainEventStops[cur].second && mainClipSecond >= next.second) advanceMainEvent();
   }, [mainAutoplay, mainPaused, mainClipSecond, mainEventStops, selectedMainGameEventKeyResolved, advanceMainEvent, selectedMainGameEvent]);
+  // Once the game has played to its end, or its Summary to its last event, the viewer says who won. mainEndedKey is
+  // what had played then, so going anywhere else in the game takes it down.
+  const [mainEndedKey, setMainEndedKey] = useState('');
+  const mainPlayingKey = [mainGame?.replay_id, mainManual ? `free:${mainFreeSecond}` : selectedMainGameEventKeyResolved].join('|');
+  const mainWinners = useMemo(() => mainGamePlayers.filter((p) => p.team_won).map((p) => ({ id: p.player_id, name: p.name, css: playerColorToCss(p.color) })), [mainGamePlayers]);
+  const onMainClipEnd = useCallback(() => {
+    if (mainManual || (mainAutoplay && mainEventStops[mainEventStops.length - 1]?.key === selectedMainGameEventKeyResolved)) setMainEndedKey(mainPlayingKey);
+    advanceMainEvent();
+  }, [mainManual, mainAutoplay, mainEventStops, selectedMainGameEventKeyResolved, mainPlayingKey, advanceMainEvent]);
   const mainNextStopEvent = useMemo(() => {
     const cur = mainEventStops.findIndex((stop) => stop.key === selectedMainGameEventKeyResolved);
     return cur >= 0 ? mainEventStops[cur + 1]?.event || null : null;
@@ -5921,12 +5194,12 @@ function App() {
     : allOpeners ? openersTitle
       : String(gameEventDescription(selectedMainGameEvent, markerRegistry) || '');
   const stageTitleCentered = allOpeners || !selectedMainGameEvent?.engine?.region;
-  const highlights = useHighlights(Boolean(featureFlags?.hd_clips));
+  const highlights = useHighlights(clipsPlay);
   const [videoModal, setVideoModal] = useState(null);
   const clipTitleOf = (event) => String(gameEventDescription(event, markerRegistry) || '');
-  const mainPlayerShowsPlays = Boolean(featureFlags?.hd_clips) && String(mainPlayer?.player_name || '').endsWith(YOU_MARKER);
-  const stageClipEvent = Boolean(featureFlags?.hd_clips) && mainViewMode === 'events' && selectedMainGameEvent && clipWindow(selectedMainGameEvent) && mainGame?.map_width_pixels ? selectedMainGameEvent : null;
-  const summaryClipEvents = Boolean(featureFlags?.hd_clips) && mainViewMode === 'events' && mainGame?.map_width_pixels
+  const mainPlayerShowsPlays = clipsPlay && String(mainPlayer?.player_name || '').endsWith(YOU_MARKER);
+  const stageClipEvent = clipsPlay && mainViewMode === 'events' && selectedMainGameEvent && clipWindow(selectedMainGameEvent) && mainGame?.map_width_pixels ? selectedMainGameEvent : null;
+  const summaryClipEvents = clipsPlay && mainViewMode === 'events' && mainGame?.map_width_pixels
     ? mainEventStops.map((stop) => stop.event).filter((e) => clipWindow(e))
     : [];
   const openVideo = (modal) => {
@@ -5991,25 +5264,11 @@ function App() {
     const uniqueTeams = new Set(mainGamePlayers.map((player) => player.team));
     return uniqueTeams.size > 1;
   }, [mainGamePlayers]);
-  const [mainEventMapPanelEl, setMainEventMapPanelEl] = useState(null);
   const hoverSummaryBase = (overlay, e) => {
     if (!overlay || !summaryMapEl) { setSummaryBaseHover(null); return; }
     const box = summaryMapEl.getBoundingClientRect();
     setSummaryBaseHover({ x: e.clientX - box.left, y: e.clientY - box.top, name: overlay.ownerName, color: overlay.ownerColor });
   };
-  // Hover tooltip for the Game Events map: surfaces the owner (and base) of the
-  // polygon under the cursor without crowding the map with always-on labels.
-  const [mainEventMapHover, setMainEventMapHover] = useState(null);
-  const updateMainEventMapHover = (event, payload) => {
-    if (!mainEventMapPanelEl) return;
-    const rect = mainEventMapPanelEl.getBoundingClientRect();
-    setMainEventMapHover({
-      x: event.clientX - rect.left + 12,
-      y: event.clientY - rect.top + 12,
-      ...payload,
-    });
-  };
-  const clearMainEventMapHover = () => setMainEventMapHover(null);
 
   const mainCarrierEvent = useMemo(
     () => (Array.isArray(mainGame?.game_events) ? mainGame.game_events : []).find((e) => e?.type === 'carrier_switch' && e?.carrier_reaction) || null,
@@ -6524,17 +5783,19 @@ function App() {
                     >
                       {t('tabs.summary')}
                     </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={mainGameTab === 'events'}
-                      className={`workflow-production-tab ${mainGameTab === 'events' ? 'workflow-production-tab-active' : ''}`}
-                      data-tab="events"
-                      onClick={() => setMainGameTab('events')}
-                    >
-                      {t('game.tabs.events')}
-                    </button>
-                    {Array.isArray(mainGame?.build_orders) && mainGame.build_orders.length > 0 ? (
+                    {mainViewerHidden ? null : (
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={mainGameTab === 'events'}
+                        className={`workflow-production-tab ${mainGameTab === 'events' ? 'workflow-production-tab-active' : ''}`}
+                        data-tab="events"
+                        onClick={() => setMainGameTab('events')}
+                      >
+                        {t('game.tabs.events')}
+                      </button>
+                    )}
+                    {!mainEngineUnavailable && Array.isArray(mainGame?.build_orders) && mainGame.build_orders.length > 0 ? (
                       <button
                         type="button"
                         role="tab"
@@ -6546,16 +5807,18 @@ function App() {
                         {t('game.tabs.buildOrders')}
                       </button>
                     ) : null}
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={mainGameTab === 'timings'}
-                      className={`workflow-production-tab ${mainGameTab === 'timings' ? 'workflow-production-tab-active' : ''}`}
-                      data-tab="timings"
-                      onClick={openTimingsTab}
-                    >
-                      {t('game.tabs.timings')}
-                    </button>
+                    {mainEngineUnavailable ? null : (
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={mainGameTab === 'timings'}
+                        className={`workflow-production-tab ${mainGameTab === 'timings' ? 'workflow-production-tab-active' : ''}`}
+                        data-tab="timings"
+                        onClick={openTimingsTab}
+                      >
+                        {t('game.tabs.timings')}
+                      </button>
+                    )}
                     {Array.isArray(mainGame?.alliance_timeline) && mainGame.alliance_timeline.length > 0 ? (
                       <button
                         type="button"
@@ -6568,7 +5831,7 @@ function App() {
                         {t('game.tabs.alliances')}{mainGame?.team_stacking ? ' 😈' : ''}
                       </button>
                     ) : null}
-                    {mainSupplyFromEngine ? (
+                    {!mainEngineUnavailable && mainSupplyFromEngine ? (
                       <button
                         type="button"
                         role="tab"
@@ -6590,7 +5853,7 @@ function App() {
                     >
                       {t('tabs.hotkeys')}
                     </button>
-                    {mainGameHasSkill ? (
+                    {mainEngineUnavailable ? null : mainGameHasSkill ? (
                       <button
                         type="button"
                         role="tab"
@@ -6643,12 +5906,14 @@ function App() {
                     <div className="workflow-summary-map-row">
                       <div className="workflow-summary-map-col">
                         {mainMapVisualAvailable ? (
-                          <button
-                            type="button"
-                            className="workflow-map-thumb-btn workflow-map-thumb-btn--events-link"
-                            data-opens-tab="events"
-                            onClick={() => setMainGameTab('events')}
-                            title={t('game.summary.openEvents')}
+                          <SummaryMapBox
+                            {...(mainViewerHidden ? { className: 'workflow-map-thumb-btn workflow-map-thumb-btn--static' } : {
+                              type: 'button',
+                              className: 'workflow-map-thumb-btn workflow-map-thumb-btn--events-link',
+                              'data-opens-tab': 'events',
+                              onClick: () => setMainGameTab('events'),
+                              title: t('game.summary.openEvents'),
+                            })}
                           >
                             <div className="workflow-map-thumb-btn-inner" ref={setSummaryMapEl}>
                               {summaryBaseHover ? (
@@ -6671,7 +5936,7 @@ function App() {
                                 onBaseHover: hoverSummaryBase,
                               })}
                             </div>
-                          </button>
+                          </SummaryMapBox>
                         ) : (
                           <div className="workflow-map-summary-fallback">
                             {t('game.summary.mapUnavailable')}
@@ -6817,7 +6082,8 @@ function App() {
                             <div className="wpt-cell wpt-featuring">
                               {renderPlayerFeaturingPills(mainGame, player, markerRegistry, {
                                 buildOrder: (pattern) => buildOrderLinkFor(player, pattern),
-                                openEvent: openMainGameEvent,
+                                openEvent: mainEngineUnavailable ? undefined : openMainGameEvent,
+                                viewerHidden: mainViewerHidden,
                                 patternEvent: (pattern) => patternEventLink(player, pattern),
                               })}
                             </div>
@@ -6859,9 +6125,10 @@ function App() {
                     <div
                       className="workflow-events-layout"
                       ref={setMainEventsLayoutEl}
+                      onClick={dropClickFocus}
                       style={mainEventsMapColPx ? { gridTemplateColumns: `${mainEventsMapColPx}px minmax(0, 1fr)` } : undefined}
                     >
-                        <div className="workflow-event-map-panel" ref={setMainEventMapPanelEl}>
+                        <div className="workflow-event-map-panel">
                           <div className="workflow-event-stage">
                           {mainMapVisualAvailable && (selectedMainGameEvent?.engine || Number.isFinite(mainFreeSecond)) && mainGame?.map_width_pixels ? (
                             <EngineSnapshotMap
@@ -6872,29 +6139,28 @@ function App() {
                               mapWidth={mainGame.map_width_pixels}
                               mapHeight={mainGame.map_height_pixels}
                               colorByPlayerId={new Map(mainGamePlayers.map((p) => [p.player_id, playerColorToCss(p.color)]))}
-                              nameByPlayerId={new Map(mainGamePlayers.map((p) => [p.player_id, p.name]))}
                               leaveMarker={selectedLeaveMarker}
-                              teamColorByPlayerId={isTeamGame ? new Map(mainGamePlayers.map((p) => [p.player_id, getTeamColor(p.team)])) : null}
                               mapAlt={t('events.mapAlt', { map: mainGame.map_name })}
                               title={stageTitle}
                               titleText={stageTitleText}
                               centerTitle={stageTitleCentered}
-                              progress={stageProgress != null ? <GameProgress progress={stageProgress} duration={Number(mainGame?.duration_seconds) || 0} onSeek={featureFlags?.hd_clips ? enterMainFree : undefined} /> : null}
-                              hdClips={Boolean(featureFlags?.hd_clips)}
-                              screen={mainEngineEventSeconds.length > 0}
+                              progress={stageProgress != null ? <GameProgress progress={stageProgress} duration={Number(mainGame?.duration_seconds) || 0} onSeek={clipsPlay ? enterMainFree : undefined} /> : null}
+                              hdClips={clipsPlay}
+                              screen
                               onClipSecond={setMainClipSecond}
                               onClipCameras={setMainClipCameras}
                               freeSecond={mainFreeSecond}
                               freeFocus={mainFreeFocus}
-                              onFree={featureFlags?.hd_clips ? enterMainFree : undefined}
+                              onFree={clipsPlay ? enterMainFree : undefined}
                               durationSeconds={Number(mainGame?.duration_seconds) || 0}
-                              maxHeight={mainEngineEventSeconds.length > 0 ? '100cqh' : `100vh - ${EVENT_TIMELINE_PX}px`}
+                              maxHeight="100cqh"
                               loop={!mainMomentsOpen || reviewingPlay}
                               paused={mainPaused}
                               muted={mainMuted}
                               shortClip={mainViewMode === 'events'}
                               opener={openerCardOf(selectedMainGameEvent)}
-                              onClipEnd={advanceMainEvent}
+                              onClipEnd={onMainClipEnd}
+                              closing={mainEndedKey === mainPlayingKey && mainWinners.length ? <ResultCard winners={mainWinners} /> : null}
                               nextEvent={mainAutoplay ? mainNextStopEvent : null}
                               autoCam={mainAutoCam}
                               fogPlayers={mainFogIds}
@@ -6904,359 +6170,21 @@ function App() {
                               selectedUnit={mainSelectedUnit}
                               onSelectUnit={setMainSelectedUnit}
                             />
+                          ) : mainPlaysEarly ? (
+                            <div className="engine-snapshot-screen" />
                           ) : mainMapVisualAvailable ? (
                             <div
-                              className={mainEngineEventSeconds.length > 0 ? 'engine-snapshot-screen' : 'workflow-event-plain-screen'}
-                              style={mainEngineEventSeconds.length > 0 && mainScreenBackdrop ? { '--screen-backdrop': mainScreenBackdrop } : undefined}
+                              className="engine-snapshot-screen"
+                              style={mainScreenBackdrop ? { '--screen-backdrop': mainScreenBackdrop } : undefined}
                             >
                               <GameMap
-                                className={`workflow-event-map-frame${selectedEventAnimCategory ? ` workflow-anim-${selectedEventAnimCategory}` : ''}`}
                                 mapUrl={mainMapVisualURL}
                                 mapWidth={mainGame.map_width_pixels}
                                 mapHeight={mainGame.map_height_pixels}
-                                maxHeight={mainEngineEventSeconds.length > 0 ? '100cqh' : `100vh - ${EVENT_TIMELINE_PX}px`}
+                                maxHeight="100cqh"
                                 alt={t('events.mapAlt', { map: mainGame.map_name })}
-                              >
-                                {selectedMainGameEvent ? (
-                                  <svg
-                                    className="workflow-event-map-overlay"
-                                    viewBox="0 0 100 100"
-                                    preserveAspectRatio="none"
-                                    aria-hidden="true"
-                                  >
-                                    <defs>
-                                      <marker
-                                        id="workflow-event-arrowhead"
-                                        markerWidth="5"
-                                        markerHeight="5"
-                                        refX="4.5"
-                                        refY="2.5"
-                                        orient="auto"
-                                      >
-                                        <polygon points="0 0, 5 2.5, 0 5" fill={selectedMainGameArrow?.color || 'currentColor'} />
-                                      </marker>
-                                      {/* Marker that inherits the line's stroke color via SVG2 context-stroke,
-                                          and auto-flips at markerStart via auto-start-reverse. Used by alliance
-                                          overlay arrows so each pair side is colorized to its player. */}
-                                      <marker
-                                        id="workflow-event-arrowhead-context"
-                                        markerWidth="5"
-                                        markerHeight="5"
-                                        refX="4.5"
-                                        refY="2.5"
-                                        orient="auto-start-reverse"
-                                      >
-                                        <polygon points="0 0, 5 2.5, 0 5" fill="context-stroke" />
-                                      </marker>
-                                    </defs>
-                                    {selectedMainGameMapPolygons.map((overlay) => {
-                                      const onEnter = (e) => updateMainEventMapHover(e, { ownerName: overlay.ownerName, baseName: overlay.baseName, ownerColor: overlay.ownerColor });
-                                      return (
-                                        <polygon
-                                          key={overlay.key}
-                                          points={overlay.points}
-                                          className={`workflow-event-map-base-polygon${overlay.engineStroke ? ' engine-base' : ''}`}
-                                          style={overlay.engineStroke
-                                            ? { fill: overlay.ownerColor, stroke: overlay.teamColor || overlay.ownerColor, strokeWidth: overlay.engineStroke }
-                                            : { fill: `${overlay.ownerColor}66`, stroke: overlay.teamColor || overlay.ownerColor, strokeWidth: overlay.strokeWidth || 0.4 }}
-                                          onMouseEnter={onEnter}
-                                          onMouseMove={onEnter}
-                                          onMouseLeave={clearMainEventMapHover}
-                                        />
-                                      );
-                                    })}
-                                    {selectedMainGameArrow && !selectedEventFocus?.travel ? (
-                                      <line
-                                        key={`arrow-${selectedMainGameEventKeyResolved}`}
-                                        x1={selectedMainGameArrow.from.x}
-                                        y1={selectedMainGameArrow.from.y}
-                                        x2={selectedMainGameArrow.to.x}
-                                        y2={selectedMainGameArrow.to.y}
-                                        className="workflow-event-map-attack-line"
-                                        style={{ color: selectedMainGameArrow.color, stroke: selectedMainGameArrow.color }}
-                                        markerEnd="url(#workflow-event-arrowhead)"
-                                        pathLength="1"
-                                      />
-                                    ) : null}
-                                  </svg>
-                                ) : null}
-                                {selectedMainGameAllianceOverlay ? (
-                                  <svg
-                                    className="workflow-event-map-overlay workflow-event-map-overlay-alliance"
-                                    viewBox="0 0 100 100"
-                                    preserveAspectRatio="none"
-                                    aria-hidden="true"
-                                  >
-                                    <defs>
-                                      <marker
-                                        id="workflow-event-arrowhead-alliance"
-                                        markerWidth="5"
-                                        markerHeight="5"
-                                        refX="4.5"
-                                        refY="2.5"
-                                        orient="auto-start-reverse"
-                                      >
-                                        <polygon points="0 0, 5 2.5, 0 5" fill="context-stroke" />
-                                      </marker>
-                                    </defs>
-                                    {selectedMainGameAllianceOverlay.pairs.flatMap((pair) => ([
-                                      <line
-                                        key={`alliance-${selectedMainGameEventKeyResolved}-${pair.key}-a`}
-                                        x1={pair.a.from.x}
-                                        y1={pair.a.from.y}
-                                        x2={pair.mid.x}
-                                        y2={pair.mid.y}
-                                        className="workflow-event-map-alliance-line"
-                                        style={{ stroke: pair.a.color }}
-                                        markerStart="url(#workflow-event-arrowhead-alliance)"
-                                        markerEnd="url(#workflow-event-arrowhead-alliance)"
-                                        pathLength="1"
-                                      />,
-                                      <line
-                                        key={`alliance-${selectedMainGameEventKeyResolved}-${pair.key}-b`}
-                                        x1={pair.b.from.x}
-                                        y1={pair.b.from.y}
-                                        x2={pair.mid.x}
-                                        y2={pair.mid.y}
-                                        className="workflow-event-map-alliance-line"
-                                        style={{ stroke: pair.b.color }}
-                                        markerStart="url(#workflow-event-arrowhead-alliance)"
-                                        markerEnd="url(#workflow-event-arrowhead-alliance)"
-                                        pathLength="1"
-                                      />,
-                                    ]))}
-                                  </svg>
-                                ) : null}
-                                {selectedMainGameTrainedUnitsAnchors.map((entry) => {
-                                  // Edge-aware anchoring: the chip extends inward
-                                  // toward the map center based on which map
-                                  // quadrant the anchor sits in. Prevents the
-                                  // chip from clipping the map frame when the
-                                  // player's polygon hugs an edge.
-                                  const x = entry.point.x;
-                                  const y = entry.point.y;
-                                  const tx = x < 20 ? '0%' : x > 80 ? '-100%' : '-50%';
-                                  const ty = y < 20 ? '0%' : y > 80 ? '-100%' : '-50%';
-                                  return (
-                                  <div
-                                    key={`trained-units-${selectedMainGameEventKeyResolved}-${entry.playerID}`}
-                                    className="workflow-event-map-trained-units"
-                                    style={{
-                                      left: `${x}%`,
-                                      top: `${y}%`,
-                                      transform: `translate(${tx}, ${ty})`,
-                                    }}
-                                  >
-                                    {entry.items.map((u) => {
-                                      const icon = getUnitIcon(u.name);
-                                      if (!icon) return null;
-                                      return (
-                                        <span key={`tu-${entry.playerID}-${u.name}`} className="workflow-event-map-trained-unit">
-                                          <img src={icon} alt={t.server(`server.name.${slugKey(u.name)}`, u.name)} title={t('events.unitCount', { unit: t.server(`server.name.${slugKey(u.name)}`, u.name), count: u.count })} />
-                                          <span className="workflow-event-map-trained-unit-count">×{u.count}</span>
-                                        </span>
-                                      );
-                                    })}
-                                    {entry.more > 0 ? (
-                                      <span className="workflow-event-map-trained-unit-more" title={t('events.moreUnits', { count: entry.more })}>+{entry.more}</span>
-                                    ) : null}
-                                  </div>
-                                  );
-                                })}
-                                {selectedMainGameArrow && selectedMainGameArrowUnits.length > 0 ? (() => {
-                                  const cat = selectedEventAnimCategory;
-                                  const isRecall = cat === 'recall';
-                                  const from = selectedMainGameArrow.from;
-                                  const to = selectedMainGameArrow.to;
-                                  const travel = cat === 'attack' || cat === 'rush';
-                                  // Where the army comes to rest. Attacks/rushes march to the
-                                  // target; drops unload at the target; nukes fire from the
-                                  // source; recalls pull from the source; otherwise midpoint.
-                                  let anchor;
-                                  if (travel || cat === 'drop' || isRecall) anchor = to;
-                                  else if (cat === 'nuke') anchor = from;
-                                  else anchor = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
-                                  return (
-                                    <div
-                                      key={`unit-overlay-${selectedMainGameEventKeyResolved}`}
-                                      className={[
-                                        'workflow-event-map-unit-overlay',
-                                        selectedMainGameArrowUnits.length > 2 ? 'workflow-event-map-unit-overlay--grid' : '',
-                                        isRecall ? 'workflow-event-map-unit-overlay--recall' : '',
-                                        travel ? 'workflow-event-map-unit-overlay--travel' : '',
-                                      ].filter(Boolean).join(' ')}
-                                      style={{
-                                        left: `${anchor.x}%`,
-                                        top: `${anchor.y}%`,
-                                      }}
-                                    >
-                                      {selectedMainGameArrowUnits.map((unit, unitIdx) => (
-                                        <img
-                                          key={`${selectedMainGameEventKeyResolved}-${unit.name}-${unitIdx}`}
-                                          src={unit.icon}
-                                          alt={t.server(`server.name.${slugKey(unit.name)}`, unit.name)}
-                                          title={t.server(`server.name.${slugKey(unit.name)}`, unit.name)}
-                                          className="workflow-event-map-unit-icon"
-                                        />
-                                      ))}
-                                    </div>
-                                  );
-                                })() : null}
-                                {selectedLeaveInfo ? (
-                                  <div
-                                    key={`leave-marker-${selectedMainGameEventKeyResolved}`}
-                                    className="workflow-event-map-leave-marker"
-                                    style={{ left: `${selectedLeaveInfo.point.x}%`, top: `${selectedLeaveInfo.point.y}%` }}
-                                  >
-                                    <span className="workflow-event-map-leave-emoji" role="img" aria-label={selectedLeaveInfo.emoji === '💤' ? t('events.stoppedPlaying') : t('events.leftGame')}>
-                                      {selectedLeaveInfo.emoji}
-                                    </span>
-                                    <span className="workflow-event-map-leave-name map-pill" style={{ borderColor: selectedLeaveInfo.color }}>
-                                      <span className="map-pill-dot" style={{ background: selectedLeaveInfo.color }} />
-                                      {selectedLeaveInfo.name}
-                                    </span>
-                                  </div>
-                                ) : null}
-                                {selectedMainGameAllianceOverlay
-                                  ? selectedMainGameAllianceOverlay.pairs.map((pair) => (
-                                    <div
-                                      key={`alliance-emoji-${selectedMainGameEventKeyResolved}-${pair.key}`}
-                                      className="workflow-event-map-flag-overlay workflow-event-map-alliance-handshake"
-                                      style={{ left: `${pair.mid.x}%`, top: `${pair.mid.y}%` }}
-                                      title={t('events.allianceFormed')}
-                                    >
-                                      <span role="img" aria-label={t('events.alliance')}>🤝</span>
-                                    </div>
-                                  ))
-                                  : null}
-                                {selectedMainGameExpansionOverlay ? (
-                                  <img
-                                    key={`expansion-${selectedMainGameEventKeyResolved}`}
-                                    src={selectedMainGameExpansionOverlay.icon}
-                                    alt={t('events.expansionBuildingAlt')}
-                                    className="workflow-event-map-expansion-overlay"
-                                    style={{
-                                      left: `${selectedMainGameExpansionOverlay.point.x}%`,
-                                      top: `${selectedMainGameExpansionOverlay.point.y}%`,
-                                    }}
-                                  />
-                                ) : null}
-                                {selectedBecameOverlay ? (
-                                  <img
-                                    key={`became-${selectedMainGameEventKeyResolved}`}
-                                    src={selectedBecameOverlay.icon}
-                                    alt={t('events.mindControlAlt')}
-                                    title={t('events.mindControlled')}
-                                    className="workflow-event-map-expansion-overlay workflow-event-map-became-overlay"
-                                    style={{
-                                      left: `${selectedBecameOverlay.point.x}%`,
-                                      top: `${selectedBecameOverlay.point.y}%`,
-                                    }}
-                                  />
-                                ) : null}
-                                {selectedMainGameRecallOverlay ? (
-                                  <img
-                                    key={`recall-${selectedMainGameEventKeyResolved}`}
-                                    src={selectedMainGameRecallOverlay.icon}
-                                    alt={t('events.recallDestinationAlt')}
-                                    title={selectedMainGameEvent?.target_base ? t('events.recallDestinationInferred') : t('events.recallCastPoint')}
-                                    className={`workflow-event-map-expansion-overlay workflow-event-map-expansion-overlay--recall-arbiter${selectedMainGameArrow ? ' workflow-event-map-arbiter--travel' : ''}`}
-                                    style={{
-                                      left: `${selectedMainGameRecallOverlay.point.x}%`,
-                                      top: `${selectedMainGameRecallOverlay.point.y}%`,
-                                    }}
-                                  />
-                                ) : null}
-                                {selectedMainGameDropOverlay ? (
-                                  <img
-                                    key={`drop-${selectedMainGameEventKeyResolved}`}
-                                    src={selectedMainGameDropOverlay.icon}
-                                    alt={t('events.dropTransportAlt')}
-                                    title={t('events.dropLandingPoint')}
-                                    className={`workflow-event-map-expansion-overlay workflow-event-map-expansion-overlay--recall-arbiter${selectedMainGameArrow ? ' workflow-event-map-vessel--travel' : ''}`}
-                                    style={{
-                                      left: `${selectedMainGameDropOverlay.point.x}%`,
-                                      top: `${selectedMainGameDropOverlay.point.y}%`,
-                                    }}
-                                  />
-                                ) : null}
-                                {selectedMainGameProxyBuildingOverlay ? (
-                                  <img
-                                    key={`proxy-building-${selectedMainGameEventKeyResolved}`}
-                                    src={selectedMainGameProxyBuildingOverlay.icon}
-                                    alt={t('events.proxyBuildingAlt')}
-                                    title={t('events.proxyBuildingPlacement')}
-                                    className="workflow-event-map-expansion-overlay"
-                                    style={{
-                                      left: `${selectedMainGameProxyBuildingOverlay.point.x}%`,
-                                      top: `${selectedMainGameProxyBuildingOverlay.point.y}%`,
-                                    }}
-                                  />
-                                ) : null}
-                                {selectedMainGameBOLabels.map((label) => {
-                                  const raceIcon = getRaceIcon(label.race);
-                                  return (
-                                    <div
-                                      key={label.key}
-                                      className="workflow-event-map-bo-label map-pill map-pill--block"
-                                      style={{
-                                        left: `${label.x}%`,
-                                        top: `${label.y}%`,
-                                        transform: `translate(${label.x < 15 ? '0%' : label.x > 85 ? '-100%' : '-50%'}, -50%)`,
-                                        borderColor: label.color,
-                                      }}
-                                    >
-                                      <div className="workflow-event-map-bo-label-name">
-                                        <span className="map-pill-dot" style={{ background: label.color }} />
-                                        {raceIcon ? <img src={raceIcon} alt={label.race || t('race.alt')} className="unit-icon-inline workflow-event-map-bo-label-race" /> : null}
-                                        {label.teamWon ? <span className="workflow-crown" title={t('common.winner')}>👑</span> : null}
-                                        {label.name}
-                                      </div>
-                                      {label.boNames.length > 0 ? (
-                                        <div className="workflow-event-map-bo-label-bo">{label.boNames.join(' / ')}</div>
-                                      ) : null}
-                                    </div>
-                                  );
-                                })}
-                                {selectedEventAnimCategory === 'nuke' && selectedMainGameArrow ? (
-                                  <span
-                                    key={`nuke-ring-${selectedMainGameEventKeyResolved}`}
-                                    className="workflow-event-map-shockwave workflow-event-map-shockwave--nuke"
-                                    style={{ left: `${selectedMainGameArrow.to.x}%`, top: `${selectedMainGameArrow.to.y}%` }}
-                                    aria-hidden="true"
-                                  />
-                                ) : null}
-                                {selectedEventAnimCategory === 'expansion' && selectedMainGameExpansionOverlay ? (
-                                  <span
-                                    key={`expand-ring-${selectedMainGameEventKeyResolved}`}
-                                    className="workflow-event-map-shockwave workflow-event-map-shockwave--expansion"
-                                    style={{ left: `${selectedMainGameExpansionOverlay.point.x}%`, top: `${selectedMainGameExpansionOverlay.point.y}%` }}
-                                    aria-hidden="true"
-                                  />
-                                ) : null}
-                                {selectedMainGameEvent && !selectedLeaveInfo && normalizeEventType(selectedMainGameEvent?.type) !== 'bo_openers' ? (
-                                  <div
-                                    key={`event-narration-${selectedMainGameEventKeyResolved}`}
-                                    className={[
-                                      'workflow-event-map-narration',
-                                      'map-pill',
-                                      'map-pill--block',
-                                      selectedEventFocus ? 'workflow-event-map-narration--located' : 'workflow-event-map-narration--bottom',
-                                      selectedEventFocus?.travel ? 'workflow-event-map-narration--travel' : '',
-                                      selectedEventFocus && selectedEventFocus.to.y > 78 ? 'workflow-event-map-narration--above' : '',
-                                    ].filter(Boolean).join(' ')}
-                                    style={{
-                                      ...(selectedEventFocus ? { left: `${selectedEventFocus.to.x}%`, top: `${selectedEventFocus.to.y}%` } : {}),
-                                      borderColor: playerColorToCss(selectedMainGameEvent?.actor?.color) || undefined,
-                                    }}
-                                  >
-                                    <span className="workflow-event-map-narration-text">
-                                      {renderGameEventDescription(selectedMainGameEvent, markerRegistry, mainEventRaceByPlayerID)}
-                                    </span>
-                                  </div>
-                                ) : null}
-                              </GameMap>
-                              {stageProgress != null ? <GameProgress progress={stageProgress} duration={Number(mainGame?.duration_seconds) || 0} onSeek={featureFlags?.hd_clips && mainEngineEventSeconds.length > 0 ? enterMainFree : undefined} /> : null}
+                              />
+                              {stageProgress != null ? <GameProgress progress={stageProgress} duration={Number(mainGame?.duration_seconds) || 0} onSeek={clipsPlay && mainViewerOpen ? enterMainFree : undefined} /> : null}
                             </div>
                           ) : (
                             <div className="workflow-map-summary-fallback">
@@ -7265,16 +6193,16 @@ function App() {
                             </div>
                           )}
                           </div>
-                          {stageClipEvent || summaryClipEvents.length ? (
+                          {mainSummaryReady && (stageClipEvent || summaryClipEvents.length) ? (
                             <div className="stage-clip-actions">
-                              <ClipDownloadMenu onClip={stageClipEvent ? downloadStageClip : null} onSummary={summaryClipEvents.length ? downloadSummary : null} />
+                              <ClipDownloadMenu onClip={stageClipEvent ? downloadStageClip : null} onSummary={summaryClipEvents.length ? downloadSummary : null} fresh={freshFor('download')} onSeen={() => seenFresh('download')} />
                             </div>
                           ) : null}
                           {stageTitle && !Number.isFinite(mainFreeSecond) && !(mainMapVisualAvailable && selectedMainGameEvent?.engine && mainGame?.map_width_pixels) ? (
                             <div className={stageTitleCentered ? 'workflow-event-stage-title workflow-event-stage-title--center' : 'engine-title engine-title--tag'}>{stageTitle}</div>
                           ) : null}
                           <div className="event-timeline-row">
-                            {['prev', 'next'].map((dir) => (
+                            {(mainPlaysEarly ? [] : ['prev', 'next']).map((dir) => (
                               <button
                                 key={dir}
                                 type="button"
@@ -7287,29 +6215,12 @@ function App() {
                               </button>
                             ))}
                             <EventTimeline
-                              stops={mainEventStops}
+                              stops={mainPlaysEarly ? NO_STOPS : mainEventStops}
                               duration={Number(mainGame?.duration_seconds) || 0}
                               selectedKey={selectedMainGameEventKeyResolved}
                               onSelect={selectMainEvent}
                             />
                           </div>
-                          {mainEventMapHover ? (
-                            <div
-                              className="workflow-event-map-tooltip"
-                              style={{ left: `${mainEventMapHover.x}px`, top: `${mainEventMapHover.y}px` }}
-                            >
-                              <span
-                                className="workflow-event-map-tooltip-dot"
-                                style={{ background: mainEventMapHover.ownerColor }}
-                              />
-                              <span className="workflow-event-map-tooltip-text">
-                                <strong>{mainEventMapHover.ownerName}</strong>
-                                {mainEventMapHover.baseName ? (
-                                  <span className="workflow-event-map-tooltip-base">{localizeBaseName(mainEventMapHover.baseName, t)}</span>
-                                ) : null}
-                              </span>
-                            </div>
-                          ) : null}
                         </div>
                         <aside className="workflow-events-details">
                           <div className="workflow-events-clock">
@@ -7318,6 +6229,7 @@ function App() {
                             </span>
                           </div>
                           <MomentDetails
+                            key={mainPlaysEarly ? 'early' : 'ready'}
                             replayId={mainGame.replay_id}
                             event={selectedMainGameEvent}
                             second={mainClipSecond}
@@ -7325,8 +6237,8 @@ function App() {
                             span={Number.isFinite(mainFreeSecond) ? freeDetailsWindow(mainFreeSecond, mainClipSecond, Number(mainGame?.duration_seconds) || 0) : null}
                             players={mainMomentPlayers}
                             alliances={mainGame.alliance_timeline}
-                            fogIds={mainMomentsOpen && featureFlags?.hd_clips ? mainFogIds : null}
-                            onFog={mainMomentsOpen && featureFlags?.hd_clips ? toggleMainFog : null}
+                            fogIds={mainMomentsOpen ? mainFogIds : null}
+                            onFog={mainMomentsOpen ? toggleMainFog : null}
                             mapWidth={mainGame.map_width_pixels}
                             mapHeight={mainGame.map_height_pixels}
                           />
@@ -7335,7 +6247,7 @@ function App() {
                               {t('events.teamWarning', { reason: mainGame?.team_info_incomplete ? t('games.teamInfoIncomplete') : t('games.noTeamInfo') })}
                             </div>
                           ) : null}
-                          {mainEngineEventSeconds.length ? null : (
+                          {mainViewerOpen ? null : (
                             <div className="workflow-section-warning workflow-events-warning">
                               {t('events.narrativeWarning')}
                             </div>
@@ -7361,8 +6273,14 @@ function App() {
                               <div className="viewer-side-main">
                                 <ViewerUnit stage={mainStage} selected={mainSelectedUnit} players={mainPovPlayers} onGone={clearMainSelectedUnit} />
                                 <ViewerControls
+                                  summary={mainSummaryReady}
+                                  summaryFresh={freshFor('summary')}
+                                  onSummarySeen={() => seenFresh('summary')}
                                   mode={mainViewMode}
-                                  onMode={(m) => pickMainView(m, m === 'auto' ? (mainAutoPov ?? OBSERVER) : undefined)}
+                                  onMode={(m) => {
+                                    if (m === 'events') seenFresh('summary');
+                                    pickMainView(m, m === 'auto' ? (mainAutoPov ?? OBSERVER) : undefined);
+                                  }}
                                   pov={mainAutoPov}
                                   povs={mainPovPlayers}
                                   onPov={(pov) => pickMainView('auto', pov)}
@@ -7973,6 +6891,7 @@ function App() {
                                         return { href: `?view=game&replay=${g.replay_id}&gameTab=build-orders`, tab: 'build-orders', onOpen: () => openMainGame(g.replay_id, { initialGameTab: 'build-orders', initialBuildOrder: key }) };
                                       },
                                       openEvent: (event) => openMainGame(g.replay_id, { initialEvent: event }),
+                                      viewerHidden: gameMissing,
                                       patternEvent: (pattern) => {
                                         if (opensMutaliskChart(detail, pattern)) {
                                           return { href: `?view=game&replay=${g.replay_id}&gameTab=timings&timing=mutalisk`, tab: 'timings', onOpen: () => openMainGame(g.replay_id, { initialGameTab: 'timings', initialTiming: 'mutalisk' }) };
@@ -7980,6 +6899,7 @@ function App() {
                                         const event = findPatternEvent(detail.game_events, detailPlayer, pattern);
                                         if (!event) return undefined;
                                         const chart = chartOfEvent(event);
+                                        if (!chart && gameMissing) return undefined;
                                         const href = chart ? `?view=game&replay=${g.replay_id}&gameTab=timings&timing=${chart}` : `?view=game&replay=${g.replay_id}&gameTab=events`;
                                         return { href, tab: chart ? 'timings' : 'events', onOpen: () => openMainGame(g.replay_id, { initialEvent: event }) };
                                       },
@@ -8095,31 +7015,14 @@ function App() {
           savedReplayDir={savedReplayDir}
           librarySettingsLoading={librarySettingsLoading}
           librarySettingsSaving={librarySettingsSaving}
-          isSampleSet={isSampleSet}
           detectedReplayDir={detectedReplayDir}
-          sampleSetLoading={sampleSetLoading}
           onReplayDirChange={setReplayDirInput}
           onSaveReplayDir={handleSaveReplayDir}
-          onLoadSampleSet={handleLoadSampleSet}
           onUseDetectedFolder={handleUseDetectedFolder}
           onDismissMessage={() => setLibraryMessage('')}
           initialTab={settingsInitialTab}
         />
       )}
-
-      {sampleNotice ? (
-        <div className="ingest-toast ingest-toast-dismissable" role="status">
-          <span>{sampleNotice}</span>
-          <button
-            type="button"
-            className="ingest-toast-dismiss"
-            aria-label={t('common.dismiss')}
-            onClick={() => setSampleNotice('')}
-          >
-            ×
-          </button>
-        </div>
-      ) : null}
 
       <div className="app-footer">
         <div className="footer-left">
