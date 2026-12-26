@@ -326,19 +326,61 @@ func TestProxies(t *testing.T) {
 	}
 }
 
-func TestMannerPylon(t *testing.T) {
-	d := digest()
-	d.Productions = []engine.Production{building(1, bwgame.UnitTypesProtossPylon, 40, 350, 350, f(300), f(318), engine.NoFrame)}
-	got := Detect(d, testBases, tvp)
-	if len(got) != 1 || got[0].Type != "manner_pylon" || got[0].Actor != 1 || got[0].Target != 0 || got[0].Base != 0 || got[0].SnapshotSecond != 306 {
-		t.Fatalf("a Pylon in a Terran main: %+v", got)
+// Fighting Spirit in replay 247280688482099: rhcn19 (slot 0) starts at 1 o'clock, (PHG) (slot 1) at 11.
+var (
+	fightingSpiritBases = []Base{
+		{Kind: BaseStart, X: 3988, Y: 284, Resources: [][2]int32{{4000, 368}, {4000, 400}, {3968, 432}, {4032, 336}, {4032, 272}, {4000, 240}, {4000, 176}, {4000, 304}, {4032, 208}, {3808, 96}}},
+		{Kind: BaseStart, X: 124, Y: 284, Resources: [][2]int32{{192, 400}, {128, 400}, {96, 368}, {96, 336}, {64, 304}, {96, 272}, {96, 240}, {64, 208}, {96, 176}, {288, 64}}},
 	}
-	if got := Detect(d, testBases, zvp); len(got) != 0 {
+	pvp = []Player{{Slot: 0, Race: openbw.RaceProtoss, Human: true}, {Slot: 1, Race: openbw.RaceProtoss, Human: true}}
+)
+
+func fightingSpirit(productions ...engine.Production) *engine.Digest {
+	d := digest()
+	d.Initial = []engine.InitialUnit{
+		{Unit: 1, Type: ut(bwgame.UnitTypesProtossNexus), Owner: 0, X: 3808, Y: 272},
+		{Unit: 2, Type: ut(bwgame.UnitTypesProtossNexus), Owner: 1, X: 288, Y: 240},
+	}
+	d.Productions = productions
+	return d
+}
+
+func TestMannerPylon(t *testing.T) {
+	mineralLine := building(1, bwgame.UnitTypesProtossPylon, 40, 3936, 288, f(180), f(199), engine.NoFrame)
+	corner := building(0, bwgame.UnitTypesProtossPylon, 41, 96, 128, f(395), f(414), engine.NoFrame)
+
+	got := Detect(fightingSpirit(mineralLine, corner), fightingSpiritBases, pvp)
+	manners := ofType(got, "manner_pylon")
+	if len(manners) != 1 || manners[0].Actor != 1 || manners[0].Target != 0 || manners[0].Base != 0 || manners[0].SnapshotSecond != 186 {
+		t.Fatalf("only the Pylon between the Nexus and its minerals is a manner pylon: %+v", manners)
+	}
+
+	resourceless := slices.Clone(fightingSpiritBases)
+	resourceless[0].Resources = nil
+	if got := ofType(Detect(fightingSpirit(mineralLine), resourceless, pvp), "manner_pylon"); len(got) != 0 {
+		t.Fatalf("without the minerals nothing proves a Pylon blocks them: %+v", got)
+	}
+
+	zvp := []Player{{Slot: 0, Race: openbw.RaceZerg, Human: true}, {Slot: 1, Race: openbw.RaceProtoss, Human: true}}
+	if got := ofType(Detect(fightingSpirit(mineralLine), fightingSpiritBases, zvp), "manner_pylon"); len(got) != 0 {
 		t.Fatalf("Zerg is not mannered by a Pylon: %+v", got)
 	}
-	d.Productions[0].Start = f(mannerPylonBy + 1)
-	if got := Detect(d, testBases, tvp); len(got) != 0 {
-		t.Fatalf("a late Pylon in the main: %+v", got)
+	late := mineralLine
+	late.Start = f(mannerPylonBy + 1)
+	if got := ofType(Detect(fightingSpirit(late), fightingSpiritBases, pvp), "manner_pylon"); len(got) != 0 {
+		t.Fatalf("a late Pylon in the mineral line: %+v", got)
+	}
+}
+
+func TestAPylonOutsideTheMineralLineIsACannonRushOnceCannonsFollow(t *testing.T) {
+	pylon := building(0, bwgame.UnitTypesProtossPylon, 41, 96, 128, f(180), f(199), engine.NoFrame)
+	cannon := building(0, bwgame.UnitTypesProtossPhotonCannon, 42, 160, 128, f(200), f(231), engine.NoFrame)
+	got := Detect(fightingSpirit(pylon, cannon), fightingSpiritBases, pvp)
+	if manners := ofType(got, "manner_pylon"); len(manners) != 0 {
+		t.Fatalf("the Pylon blocks no mining: %+v", manners)
+	}
+	if rushes := ofType(got, "cannon_rush"); len(rushes) != 1 || rushes[0].Actor != 0 || rushes[0].Target != 1 || rushes[0].Base != 1 {
+		t.Fatalf("the Cannons make it a cannon rush: %+v", rushes)
 	}
 }
 

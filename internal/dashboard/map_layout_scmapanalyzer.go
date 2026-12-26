@@ -32,6 +32,14 @@ func buildDashboardMapContextLayoutFromReplay(replayPath string) (*models.MapCon
 	if rep, repErr := screp.ParseFile(replayPath); repErr == nil && rep != nil {
 		layout.WidthTiles = int(rep.Header.MapWidth)
 		layout.HeightTiles = int(rep.Header.MapHeight)
+		if rep.MapData != nil {
+			for _, m := range rep.MapData.MineralFields {
+				layout.Resources = append(layout.Resources, models.MapResourcePosition{X: int(m.X), Y: int(m.Y)})
+			}
+			for _, g := range rep.MapData.Geysers {
+				layout.Resources = append(layout.Resources, models.MapResourcePosition{X: int(g.X), Y: int(g.Y)})
+			}
+		}
 	}
 	return layout, nil
 }

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/marianogappa/screpdb/internal/cmdenrich"
+	"github.com/marianogappa/screpdb/internal/mineline"
 	"github.com/marianogappa/screpdb/internal/models"
 	"github.com/marianogappa/screpdb/internal/utils"
 	"github.com/samber/lo"
@@ -151,6 +152,8 @@ type Engine struct {
 	ownerByBase []byte
 
 	startBaseByPID     map[byte]int
+	hallByPID          map[byte]mineline.Point
+	resources          []mineline.Point
 	naturalBaseByPID   map[byte]int
 	naturalOwnerByBase map[int]byte
 	playerBecameRace   map[byte]map[string]bool
@@ -228,6 +231,7 @@ func NewEngine(replay *models.Replay, players []*models.Player, mapCtx *models.R
 		teams:                 map[byte]byte{},
 		left:                  map[byte]bool{},
 		startBaseByPID:        map[byte]int{},
+		hallByPID:             map[byte]mineline.Point{},
 		naturalBaseByPID:      map[byte]int{},
 		naturalOwnerByBase:    map[int]byte{},
 		playerBecameRace:      map[byte]map[string]bool{},
@@ -256,6 +260,12 @@ func NewEngine(replay *models.Replay, players []*models.Player, mapCtx *models.R
 		return e
 	}
 
+	for _, m := range mapCtx.MineralFields {
+		e.resources = append(e.resources, mineline.Point{X: float64(m.X), Y: float64(m.Y)})
+	}
+	for _, g := range mapCtx.Geysers {
+		e.resources = append(e.resources, mineline.Point{X: float64(g.X), Y: float64(g.Y)})
+	}
 	e.bases = basesFromLayout(mapCtx)
 	if len(e.bases) == 0 {
 		points := make([]point, 0, len(mapCtx.MineralFields)+len(mapCtx.Geysers))
@@ -289,6 +299,7 @@ func NewEngine(replay *models.Replay, players []*models.Player, mapCtx *models.R
 		e.bases[idx].IsStarting = true
 		if pid, ok := slotToPID[sl.SlotID]; ok {
 			e.startBaseByPID[pid] = idx
+			e.hallByPID[pid] = mineline.Point{X: float64(sl.X), Y: float64(sl.Y)}
 		}
 	}
 	if mapCtx.Layout != nil {
@@ -1267,7 +1278,8 @@ func (e *Engine) tryEmitProxyBuildEvents(command *models.Command, pid byte, sec 
 const mannerPylonWindowSec = 8 * 60
 
 // The opposite of a proxy: a proxy sits between the bases, a manner pylon sits
-// inside the opponent's main. Two-human games only.
+// in the opponent's main, across its workers' mining paths. A Pylon elsewhere in
+// the main mines nothing and is left to the cannon rush detector. Two-human games only.
 func (e *Engine) tryEmitMannerPylonEvent(command *models.Command, pid byte, sec int, xPx, yPx float64) {
 	if command == nil || command.UnitType == nil || !e.isTwoHumanGame() {
 		return
@@ -1301,6 +1313,16 @@ func (e *Engine) tryEmitMannerPylonEvent(command *models.Command, pid byte, sec 
 	// fallback, which would accept a pylon at the player's OWN natural that merely
 	// lands near the enemy's base index (e.g. a proxy Gateway at one's own expa).
 	if !pointInBasePolygon(xPx, yPx, e.bases[enemyStart]) {
+		return
+	}
+	hall, ok := e.hallByPID[enemyPID]
+	if !ok {
+		return
+	}
+	// Build coordinates are the centre of the Pylon's top-left tile; the 2x2 footprint is centred a
+	// half tile further.
+	pylon := mineline.Point{X: xPx + 16, Y: yPx + 16}
+	if !mineline.Blocks(hall, pylon, 32, 32, e.resources) {
 		return
 	}
 	e.emitEvent(

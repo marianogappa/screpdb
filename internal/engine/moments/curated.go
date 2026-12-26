@@ -13,6 +13,7 @@ import (
 	"github.com/marianogappa/openbw-go"
 	"github.com/marianogappa/openbw-go/bwgame"
 	"github.com/marianogappa/screpdb/internal/engine"
+	"github.com/marianogappa/screpdb/internal/mineline"
 )
 
 const (
@@ -81,6 +82,8 @@ type Base struct {
 	X, Y    int32
 	Polygon [][2]int32
 	Chokes  []Choke
+	// Resources are the mineral fields and geysers near the base, when the caller knows them.
+	Resources [][2]int32
 }
 
 // Choke is a narrow passage out of a base's terrain, and the base it leads to, or NoBase.
@@ -741,6 +744,23 @@ func (g *game) naturalOf(natural int) int {
 	return best
 }
 
+// blocksMining tells whether a Pylon at x, y stands across the mining paths of the owner's first town
+// hall in base b. A Pylon elsewhere in the main blocks nothing: it is a cannon rush or proxy start, which
+// those detectors cover once Cannons or Gateways follow.
+func (g *game) blocksMining(owner int8, b int, x, y int32) bool {
+	var resources []mineline.Point
+	for _, r := range g.bases[b].Resources {
+		resources = append(resources, mineline.Point{X: float64(r[0]), Y: float64(r[1])})
+	}
+	for _, u := range g.d.Initial {
+		if u.Owner == owner && IsTownHall(u.Type) {
+			hall := mineline.Point{X: float64(u.X), Y: float64(u.Y)}
+			return mineline.Blocks(hall, mineline.Point{X: float64(x), Y: float64(y)}, 32, 32, resources)
+		}
+	}
+	return false
+}
+
 func (g *game) mannerPylons() []Event {
 	hs := g.humans()
 	if len(hs) != 2 {
@@ -755,7 +775,7 @@ func (g *game) mannerPylons() []Event {
 		}
 		b := g.baseOf(pr.X, pr.Y)
 		for _, enemy := range hs {
-			if enemy.Slot == pr.Owner || g.mains[enemy.Slot] != b || enemy.Race == openbw.RaceZerg {
+			if enemy.Slot == pr.Owner || g.mains[enemy.Slot] != b || enemy.Race == openbw.RaceZerg || !g.blocksMining(enemy.Slot, b, pr.X, pr.Y) {
 				continue
 			}
 			done[pr.Owner] = true

@@ -246,6 +246,13 @@ func (g *game) hydraBusts() []Event {
 		if contained && contain <= sec+bustFightAfter {
 			return nil
 		}
+		drop, dropped := g.hydraDropOn(zerg.Slot, inFight, arrival-bustArrivalLookBack)
+		if dropped && drop <= sec {
+			return nil
+		}
+		if dropped && (!contained || drop < contain) {
+			contain, contained = drop, true
+		}
 		stay := sec
 		for _, later := range g.d.Army[i+1:] {
 			s := second(later.Frame)
@@ -288,7 +295,7 @@ func (g *game) hydraBusts() []Event {
 		e := g.event(InsightHydraBust, arrival, zerg.Slot, prot.Slot, nat, nb.X, nb.Y, []uint16{hydralisk}).shownAt(peakOf(deaths))
 		e.Outcome = o
 		e.Result = result
-		e.Count = hydras
+		e.Count = g.hydrasCommitted(zerg.Slot, there, arrival, second(deaths[len(deaths)-1].Frame), hydras)
 		e.Seconds = max(0, second(deaths[len(deaths)-1].Frame)-arrival)
 		e.Region = fightRegion(deaths, g.regionOfBase(nat, nb.X, nb.Y), nb.X, nb.Y)
 		e.Hydra = g.hydraTimings(zerg.Slot, prot.Slot, there, arrival, e.SnapshotSecond, arrival+e.Seconds, deaths)
@@ -296,6 +303,26 @@ func (g *game) hydraBusts() []Event {
 		return []Event{e}
 	}
 	return nil
+}
+
+// hydrasCommitted is how many Hydralisks the bust sent to the front by its last death: the waves that follow a
+// first one that died are the same bust. Digests that do not know unit IDs only know the first wave.
+func (g *game) hydrasCommitted(zerg int8, there func(x, y int32) bool, from, to, first int) int {
+	if !g.d.UnitOrdersKnown() {
+		return first
+	}
+	ids := map[uint32]bool{}
+	for _, snap := range g.d.Army {
+		if s := second(snap.Frame); s < from || s > to {
+			continue
+		}
+		for _, u := range snap.Units {
+			if u.Owner == zerg && u.Type == hydralisk && there(armyCell(u)) {
+				ids[u.ID] = true
+			}
+		}
+	}
+	return max(first, len(ids))
 }
 
 // containOf is when the Zerg's Lurker contain on the Protoss that started after a bust's arrival began, if any:
@@ -307,6 +334,19 @@ func (g *game) containOf(zerg, prot int8, arrival int) (int, bool) {
 		}
 	}
 	return 0, false
+}
+
+// hydraDropOn is the Zerg's first Overlord unloading Hydralisks at the Protoss front or main after a second.
+// Hydralisks that came by Overlord are a drop of their own: before the bust's arrival the bust is that drop,
+// after it the bust ends there, even though Hydralisks camping the natural would otherwise keep it going.
+func (g *game) hydraDropOn(zerg int8, at func(x, y int32) bool, after int) (int, bool) {
+	first, found := 0, false
+	for _, u := range g.d.Unloads {
+		if s := second(u.Frame); u.Owner == zerg && s >= after && (!found || s < first) && slices.Contains(u.Cargo, hydralisk) && at(u.X, u.Y) {
+			first, found = s, true
+		}
+	}
+	return first, found
 }
 
 // bustArrival dates a bust back to when its Hydralisks first gathered at the front: over earlier snapshots

@@ -1263,11 +1263,6 @@
       },
       {
         "replay_player_id": 0,
-        "pattern_name": "Manner pylon",
-        "value": "175"
-      },
-      {
-        "replay_player_id": 0,
         "pattern_name": "Viewport Multitasking",
         "value": "{\"switches_per_minute\":15.800711743772242}"
       },
