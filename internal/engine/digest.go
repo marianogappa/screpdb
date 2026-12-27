@@ -12,7 +12,7 @@ package engine
 // of CPU nobody asked for. A game with an older readable digest is redone when someone opens it, or when the
 // user asks for every older game in Settings, where they can stop it.
 const (
-	EngineVersion               = 17
+	EngineVersion               = 18
 	OldestReadableEngineVersion = 7
 	BackgroundUpgradeBelow      = OldestReadableEngineVersion
 )
