@@ -223,7 +223,7 @@ func mineHydraGame(digests cachedDigests, path string) (hydraMined, bool) {
 		if pr.Owner == prot && pr.Type == ut(bwgame.UnitTypesProtossNexus) && pr.Cancel == engine.NoFrame {
 			if b := g.baseOf(pr.X, pr.Y); b != NoBase && b != main {
 				out.FirstExpo, out.FirstExpoKind, out.FirstExpoSec = b, string(g.bases[b].Kind), second(pr.Start)
-				out.ExpoNatOf = g.naturalOf(b)
+				out.ExpoNatOf = g.mainsOf(b)[0]
 				break
 			}
 		}
