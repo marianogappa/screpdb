@@ -82,8 +82,8 @@ test('decodeDXT reads DXT5 alpha indices', () => {
 const region = { x: 0, y: 0, w: 640, h: 480 };
 
 test('clipWindow plays fights for as long as they last and other moments a few seconds around', () => {
-  assert.deepEqual(clipWindow({ type: 'maxed_out', second: 600, engine: { snapshot_second: 600, region } }), { from: frameAt(596), to: frameAt(604), keep: frameAt(604) });
-  assert.deepEqual(clipWindow({ type: 'expansion', second: 1, engine: { snapshot_second: 13, region } }), { from: 0, to: frameAt(3), keep: frameAt(3) });
+  assert.deepEqual(clipWindow({ type: 'scout', second: 600, engine: { snapshot_second: 600, region } }), { from: frameAt(596), to: frameAt(604), keep: frameAt(604) });
+  assert.deepEqual(clipWindow({ type: 'expansion', second: 1, engine: { snapshot_second: 13, region } }), { from: 0, to: frameAt(4), keep: frameAt(4) });
   assert.deepEqual(clipWindow({ type: 'bo_openers', second: 0, engine: { clip_seconds: [0, 7], region } }), { from: 0, to: frameAt(7), keep: frameAt(7) });
   assert.equal(clipWindow({ type: 'attack', second: 600, engine: { snapshot_second: 600 } }), null);
   const attack = clipWindow({ type: 'attack', second: 590, engine: { snapshot_second: 600, end_second: 590, region } });
@@ -309,4 +309,10 @@ test('clipKey tells apart events that share their frames', () => {
   assert.equal(clipKey(start(0, 0)), clipKey(start(0, 0)));
   assert.notEqual(clipKey(start(0, 0)), clipKey(start(3000, 0)));
   assert.equal(clipKey({ type: 'player_start', second: 0 }), '');
+});
+
+test('an expansion holds the camera on its site all along', () => {
+  const framing = clipFraming({ type: 'expansion', second: 93, engine: { point: { x: 1000, y: 800 } } });
+  assert.deepEqual(framedActions([null, { x: 0, y: 0, w: 10, h: 10 }], 5000, framing), [framing.hold.box, framing.hold.box]);
+  assert.equal(framing.hold.box.x + framing.hold.box.w / 2, 1000);
 });

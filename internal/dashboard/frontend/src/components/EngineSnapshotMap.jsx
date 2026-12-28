@@ -263,7 +263,7 @@ export function eventRegion(event, width, height, hdClips) {
 // bar with a wrench while it is being built), every unit at its real size and place. It opens zoomed to the event.
 // eventSeconds are the snapshot seconds of every event of this game: the first exact request computes
 // them all in one engine pass, so moving between events afterwards is instant.
-export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUrl, mapWidth, mapHeight, colorByPlayerId, leaveMarker, mapAlt, title, centerTitle, progress, overlay, maxHeight = '100vh', screen = false, onClipSecond, onClipCameras, freeSecond = null, freeFocus = null, onFree, durationSeconds = 0, frameClassName = '', onSnapshot, hdClips = false, loop = true, paused = false, muted = true, onClipEnd, nextEvent = null, autoCam = null, fogPlayers = null, autoZoom = 1, onAutoZoom, onTakeOver, onScrollHeld, stage = null, selectedUnits = NO_UNITS, onSelectUnits, buildingCounts = null, cancelledResearch = null, shortClip = false, opener = null, closing = null }) {
+export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUrl, mapWidth, mapHeight, colorByPlayerId, leaveMarker, mapAlt, title, centerTitle, progress, overlay, maxHeight = '100vh', screen = false, onClipSecond, onClipCameras, freeSecond = null, freeFocus = null, onFree, durationSeconds = 0, frameClassName = '', onSnapshot, hdClips = false, loop = true, paused = false, muted = true, onClipEnd, nextEvent = null, autoCam = null, fogPlayers = null, autoZoom = 1, onAutoZoom, onTakeOver, onScrollHeld, stage = null, selectedUnits = NO_UNITS, onSelectUnits, buildingCounts = null, cancelledResearch = null, maxedOut = null, shortClip = false, opener = null, closing = null }) {
   const t = useT();
   const rootRef = useRef(null);
   const screenRef = useRef(null);
@@ -362,6 +362,7 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
   const [, setFaded] = useState(0);
   useEffect(() => () => clearTimeout(fadeDone.current), []);
   const lastPlayer = useRef(null);
+  const groundedKey = useRef('');
   const headFrame = useRef(-1);
   const startFrame = useRef(0);
   const onClipEndRef = useRef(onClipEnd);
@@ -375,8 +376,10 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
   const [liveCreep, setLiveCreep] = useState(null);
   const [creepSecond, setCreepSecond] = useState(null);
   const creepSecondRef = useRef(null);
+  const creepAfter = useRef(0);
   useEffect(() => {
     creepSecondRef.current = null;
+    creepAfter.current = freeSecond ?? 0;
     setCreepSecond(null);
     setLiveCreep(null);
   }, [replayId, free, freeSecond]);
@@ -414,9 +417,11 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
         clipClock.current.second = second;
         setPlayedSecond(second);
         onClipSecondRef.current?.(second);
-        const { free: streaming, freeSecond: from } = freeRef.current;
+        const { free: streaming } = freeRef.current;
+        // The snapshot it opened on is newer than the creep of the step it is in, until the reader goes back.
+        if (second < creepAfter.current) creepAfter.current = -1;
         const step = Math.floor(second / CREEP_SECONDS) * CREEP_SECONDS;
-        if (streaming && step > from && step !== creepSecondRef.current) {
+        if (streaming && step > creepAfter.current && step !== creepSecondRef.current) {
           creepSecondRef.current = step;
           setCreepSecond(step);
         }
@@ -688,9 +693,10 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
   freeViewRef.current = freeView;
   startViewRef.current = () => clampView(clipCameras.current?.get(clipClock.current.second) || eventView || { x: 0, y: 0, w: width, h: width * 0.75 }, width, height);
   gesture.current = { free, view, second: clipClock.current.second >= 0 ? clipClock.current.second : second, width, height };
-  // A clip waits for the creep of its moment, so it never starts on bare ground and grows creep a moment later.
-  const groundKnown = groundSecond === second || unavailable || lastPlayer.current?.key === spanKey;
-  const player = clip && clipSpan && Boolean(view) && capture && groundKnown ? {
+  // A clip waits for the creep of its moment (groundReady), so it never starts on bare ground and grows creep a moment later.
+  if (groundSecond === second || unavailable) groundedKey.current = spanKey;
+  const player = clip && clipSpan && Boolean(view) && capture ? {
+    groundReady: groundedKey.current === spanKey,
     replayId,
     window: clipSpan,
     capture,
@@ -704,7 +710,7 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
     autoCam: free ? autoCam : null,
     zoom: autoZoom,
     loop: !free && loop,
-    creep: (free && liveCreep && liveCreep.second >= freeSecond ? liveCreep.creep : snapshot?.creep) || null,
+    creep: (free && liveCreep ? liveCreep.creep : snapshot?.creep) || null,
     streamUntil: free ? frameAt(Number(durationSeconds) || freeSpan.to) : 0,
     terrain: captureCrop,
     mapWidth: width,
@@ -941,8 +947,8 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
           </>
         )}
       >
-        {going ? <HdClipPlayer key={going.key} {...going.props} view={view} look={going.look} paused={paused} muted={muted} stage={stage} selected={selectedUnits} buildingCounts={buildingCounts} cancelledResearch={cancelledResearch} fogPlayers={fogPlayers} onFrame={going.onFrame} /> : null}
-        {player ? <HdClipPlayer key={spanKey} {...player} view={view} paused={paused} muted={muted} stage={stage} selected={selectedUnits} buildingCounts={buildingCounts} cancelledResearch={cancelledResearch} fogPlayers={fogPlayers} opener={free ? null : opener} startFrame={startFrame.current} fade={fadeIn.current && Boolean(going)} {...clipCallbacks} /> : null}
+        {going ? <HdClipPlayer key={going.key} {...going.props} view={view} look={going.look} paused={paused} muted={muted} stage={stage} selected={selectedUnits} buildingCounts={buildingCounts} cancelledResearch={cancelledResearch} maxedOut={maxedOut} fogPlayers={fogPlayers} onFrame={going.onFrame} /> : null}
+        {player ? <HdClipPlayer key={spanKey} {...player} view={view} paused={paused} muted={muted} stage={stage} selected={selectedUnits} buildingCounts={buildingCounts} cancelledResearch={cancelledResearch} maxedOut={maxedOut} fogPlayers={fogPlayers} opener={free ? null : opener} startFrame={startFrame.current} fade={fadeIn.current && Boolean(going)} {...clipCallbacks} /> : null}
         {leaveMarker && leavePoint && leaveDue && !free ? (
           <div className="workflow-event-map-leave-marker" style={{ left: `${(leavePoint.x / width) * 100}%`, top: `${(leavePoint.y / height) * 100}%` }}>
             <div

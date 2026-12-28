@@ -179,6 +179,8 @@ type Outcome struct {
 	TownHall     bool
 	// TownHallType is the first town hall killed, for naming it: a Lair says more than "a base".
 	TownHallType uint16
+	// TownHallSecond is when the last one fell.
+	TownHallSecond int
 	// First is the actor's first attack on that target.
 	First bool
 	// KilledUnits is how many of the target's units died.
@@ -238,7 +240,6 @@ func Detect(d *engine.Digest, bases []Base, players []Player) []Event {
 	out = append(out, g.workerKills(out)...)
 	out = append(out, g.supplyBlocks()...)
 	out = append(out, g.mechTransition()...)
-	out = append(out, g.maxedOut()...)
 	out = append(out, g.carrierSwitch()...)
 	out = append(out, g.mutaArrivals()...)
 	out = append(out, g.forgeSnipes()...)
@@ -1688,6 +1689,7 @@ func (g *game) outcome(actor int8, deaths []engine.Death) Outcome {
 		case IsTownHall(x.Type):
 			if !o.TownHall {
 				o.TownHallType = x.Type
+				o.TownHallSecond = second(x.Frame)
 			}
 			o.TownHall = true
 			o.Buildings++

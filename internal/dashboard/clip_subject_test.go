@@ -21,6 +21,12 @@ func TestClipSubjectFollowsTheActorsTypesAndTheNamedUnits(t *testing.T) {
 	}
 }
 
+func TestClipSubjectOfAnExpansionIsNotThePlayersOtherTownHalls(t *testing.T) {
+	if s := clipSubject(nil, moments.Event{Type: "expansion", Units: []uint16{uint16(bwgame.UnitTypesZergHatchery)}}); s != nil {
+		t.Fatalf("an expansion's camera stays on its site: %+v", s)
+	}
+}
+
 func TestClipSubjectFollowsTheRecallsArbiterAndTheErasersIrradiatedVessels(t *testing.T) {
 	arbiter, dragoon := uint16(bwgame.UnitTypesProtossArbiter), uint16(bwgame.UnitTypesProtossDragoon)
 	if s := clipSubject(nil, moments.Event{Type: "recall", Units: []uint16{arbiter, dragoon}}); !slices.Equal(s.Types, []uint16{arbiter}) {

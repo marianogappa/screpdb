@@ -122,8 +122,28 @@ export function layersAt(line, t) {
   return out;
 }
 
-// titleAlpha fades a clip's title in after it starts and out before it ends.
-export const titleAlpha = (local, duration) => Math.max(0, Math.min(1, local / TITLE_FADE, (duration - local) / TITLE_FADE));
+// titleSpan is the seconds of clip i its title shows: those it has the screen to itself, so a title never comes
+// before its clip does nor stays over the next one.
+export const titleSpan = ({ overlaps, durations }, i) => [i > 0 ? overlaps[i - 1] : 0, durations[i] - (overlaps[i] || 0)];
+
+// titleAlpha fades a clip's title in after its span starts and out before it ends.
+export const titleAlpha = (local, [from, to]) => Math.max(0, Math.min(1, (local - from) / TITLE_FADE, (to - local) / TITLE_FADE));
+
+// titledSecond is the second of the video nearest to t where clip i's title is fully shown.
+export function titledSecond(line, i, t) {
+  const [from, to] = titleSpan(line, i);
+  const middle = (from + to) / 2;
+  const first = Math.min(middle, from + TITLE_FADE);
+  const last = Math.max(middle, to - TITLE_FADE);
+  return line.starts[i] + Math.min(last, Math.max(first, t - line.starts[i]));
+}
+
+// clipAt is the clip on screen at second t: during a transition, the one coming in once it is halfway.
+export function clipAt(line, t) {
+  let at = 0;
+  line.starts.forEach((start, i) => { if (t >= start + (i > 0 ? line.overlaps[i - 1] / 2 : 0)) at = i; });
+  return at;
+}
 
 // clipPlace is where in its clip a second of its trimmed part falls: the game frame and how far along to the next.
 export function clipPlace(local, trimIn, frames, frameMs) {
@@ -131,15 +151,6 @@ export function clipPlace(local, trimIn, frames, frameMs) {
   const frame = Math.min(frames - 1, Math.floor(ms / frameMs));
   const along = frame < frames - 1 ? ms / frameMs - frame : 0;
   return { frame, along };
-}
-
-// moveItem moves the item at from to to, for reordering the reel.
-export function moveItem(list, from, to) {
-  if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return list;
-  const next = list.slice();
-  const [item] = next.splice(from, 1);
-  next.splice(to, 0, item);
-  return next;
 }
 
 export const MUSIC_TRACKS = ['terran1', 'terran2', 'terran3', 'terran4', 'protoss1', 'protoss2', 'protoss3', 'protoss4', 'zerg1', 'zerg2', 'zerg3', 'zerg4'];
@@ -153,9 +164,28 @@ export const musicFor = (race) => {
 // fileName is a safe name for the video from its title.
 export const fileName = (title) => `${String(title || 'highlight').normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/\s+/g, '_').slice(0, 60) || 'highlight'}.mp4`;
 
-// highlightKey names one event of one game, as the server finds it again: type, second and actor.
-export const highlightKey = (replayId, type, second, actorPlayerId) => `${replayId}:${type}:${second}:${actorPlayerId || 0}`;
-export const eventHighlightKey = (replayId, event) => highlightKey(replayId, event?.type, event?.second, event?.actor?.player_id);
+// clipKey tells one event's clip from another's.
+export const clipKey = (replayId, event) => `${replayId}:${event?.type}:${event?.second}:${event?.actor?.player_id || 0}`;
+
+// clipSource is what the video export needs of one event: where it is, its title and who plays.
+export function clipSource({ key, replayId, event, game, title, opener = null }) {
+  const actor = (game.players || []).find((p) => p.player_id === event.actor?.player_id);
+  return {
+    key,
+    replayId,
+    event,
+    mapW: Number(game.map_width_pixels) || 0,
+    mapH: Number(game.map_height_pixels) || 0,
+    title: shortTitle(title),
+    trimIn: 0,
+    trimOut: 0,
+    skip: false,
+    longer: false,
+    race: actor?.race || '',
+    players: (game.players || []).map((p) => ({ id: p.player_id, name: p.name, race: String(p.race || '').toLowerCase() })),
+    opener,
+  };
+}
 
 // reelTrack is the music of the race most of the clips are about.
 export function reelTrack(sources) {
