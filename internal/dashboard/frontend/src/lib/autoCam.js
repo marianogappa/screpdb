@@ -6,6 +6,7 @@
 import { FRAME_MS, STAT_BYTES, cargoOf, forEachDot, selectedAt, statOf, trackAt, worksIn } from './hdClip.js';
 import { createFog } from './hdFog.js';
 import { ACTION_RANK, TOP_SCENE, createPvzWatch, isPvz } from './pvzScenes.js';
+import { createZvzWatch, isZvz } from './zvzScenes.js';
 
 export const LOOK = { SELECT: 1, TARGET: 2, BUILD: 3, RECALL: 4, ORDER: 5 };
 export const OBSERVER = 'observer';
@@ -202,6 +203,11 @@ const DEATH_REACH = 420;
 const SHOT_WEIGHT = 10;
 const VALUE_WEIGHT = 0.1;
 const WORKER_BONUS = 15;
+// Melee units fire nothing, so theirs are the fights where units keep dying at their hands: at least MELEE_MIN from
+// a second before to a second after, each worth MELEE_WEIGHT.
+const MELEE = new Set([7, 37, 39, 40, 41, 61, 64, 65]);
+const MELEE_MIN = 2;
+const MELEE_WEIGHT = 12;
 export const FIGHT_MIN = 25;
 // The Observer stays on a shot at least this long, never cutting away sooner unless something far bigger starts.
 export const MIN_DWELL = sec(7);
@@ -254,6 +260,7 @@ const PLAYER_STRAY = 0.5;
 const WORKERS = new Set([7, 41, 64]);
 // Command Center, Hatchery, Nexus: an expansion going up.
 const TOWN_HALLS = new Set([106, 131, 154]);
+const BASES = new Set([...TOWN_HALLS, 132, 133]);
 // Tech shown only once it is about to finish.
 const TECH_DONE = 0.85;
 // Not an army: workers, Overlords, Larvae, Eggs.
@@ -317,7 +324,18 @@ export function fightSeconds(heat, deaths, count) {
         fights.push({ x: c.x, y: c.y, shots: c.shots, x0: c.x - HEAT_CELL / 2, y0: c.y - HEAT_CELL / 2, x1: c.x + HEAT_CELL / 2, y1: c.y + HEAT_CELL / 2, r: HEAT_CELL / 2 });
       }
     }
+    const melee = deaths.filter((d) => MELEE.has(d.killerType) && d.killer >= 0 && d.killer !== d.owner && Math.abs(Math.floor(d.frame / FPS) - s) <= 1);
+    for (const d of melee) {
+      if (fights.some((f) => Math.hypot(d.x - f.x, d.y - f.y) <= DEATH_REACH + f.r)) continue;
+      const near = melee.filter((o) => Math.hypot(o.x - d.x, o.y - d.y) <= DEATH_REACH);
+      if (near.length < MELEE_MIN) continue;
+      const xs = near.map((o) => o.x);
+      const ys = near.map((o) => o.y);
+      const box = { x0: Math.min(...xs) - HEAT_CELL / 2, y0: Math.min(...ys) - HEAT_CELL / 2, x1: Math.max(...xs) + HEAT_CELL / 2, y1: Math.max(...ys) + HEAT_CELL / 2 };
+      fights.push({ ...middleOf(near), ...box, shots: 0, r: Math.max(box.x1 - box.x0, box.y1 - box.y0) / 2 });
+    }
     for (const f of fights) {
+      const slain = melee.filter((d) => Math.hypot(d.x - f.x, d.y - f.y) <= DEATH_REACH + f.r).length;
       f.value = 0;
       f.workers = 0;
       for (const d of deaths) {
@@ -326,7 +344,7 @@ export function fightSeconds(heat, deaths, count) {
         f.value += d.value;
         if (WORKERS.has(d.type)) f.workers += 1;
       }
-      f.score = (f.shots / FPS) * SHOT_WEIGHT + f.value * VALUE_WEIGHT + f.workers * WORKER_BONUS;
+      f.score = Math.max((f.shots / FPS) * SHOT_WEIGHT, slain >= MELEE_MIN ? slain * MELEE_WEIGHT : 0) + f.value * VALUE_WEIGHT + f.workers * WORKER_BONUS;
       f.second = s;
     }
     return fights.filter((f) => f.score > 0);
@@ -533,6 +551,7 @@ export function createAutoCam({ pov, playerIds, mapWidth = 0, mapHeight = 0, sig
   let lastCentre = null;
   let fightIds = 1;
   let pvz = createPvzWatch(OBSERVER_CLOSEST_W);
+  let zvz = createZvzWatch(OBSERVER_CLOSEST_W);
   const picks = [];
   const sights = new Map();
   const firsts = new Map();
@@ -549,6 +568,7 @@ export function createAutoCam({ pov, playerIds, mapWidth = 0, mapHeight = 0, sig
     sights.clear();
     visited.clear();
     pvz = createPvzWatch(OBSERVER_CLOSEST_W);
+    zvz = createZvzWatch(OBSERVER_CLOSEST_W);
   };
   // A player's spot is what they are doing: an expansion going up, tech about to finish, or else where they
   // look, with what they have selected clicked.
@@ -672,6 +692,21 @@ export function createAutoCam({ pov, playerIds, mapWidth = 0, mapHeight = 0, sig
     povStates.set(slot, { ...end, at: last ? { x: last.x, y: last.y } : end.at });
     return track;
   };
+  // A player who gives no command in a stretch says nothing about where they look, but the camera must still stand
+  // somewhere: at their base, else their units, else a base nobody owns, as theirs is once they leave the game,
+  // else any base, else the middle of the map.
+  const restingAt = (clip, slot = null) => {
+    let at = { x: mapWidth / 2, y: mapHeight / 2 };
+    let least = 4;
+    eachUnit(clip, 0, (st, d) => {
+      const base = BASES.has(st.type);
+      const rank = st.owner === slot ? (base ? 0 : 1) : base ? (st.owner >= 8 ? 2 : 3) : 4;
+      if (rank >= least) return;
+      least = rank;
+      at = d;
+    });
+    return { x: at.x, y: at.y, w: POV_W };
+  };
   const exploredBy = (clip, slot) => {
     if (!mapWidth || !mapHeight || !clip.fog?.length) return null;
     const fog = createFog(Math.ceil(mapWidth / 32), Math.ceil(mapHeight / 32), 1 << slot);
@@ -688,8 +723,8 @@ export function createAutoCam({ pov, playerIds, mapWidth = 0, mapHeight = 0, sig
     const slotOf = (id) => clip.slots?.get(Number(id));
     if (pov !== OBSERVER) {
       const slot = slotOf(pov);
-      if (slot == null) return new Array(count).fill(null);
-      return fill(povTrack(clip, slot, fightSeconds(clip.heat || [], clip.deaths || [], count)), count).map((c) => c && { ...c, screen: true });
+      const track = slot == null ? [] : povTrack(clip, slot, fightSeconds(clip.heat || [], clip.deaths || [], count));
+      return fill(track, count, restingAt(clip, slot)).map((c) => ({ ...c, screen: true }));
     }
     const listed = playerIds.map(slotOf).filter((slot) => slot != null);
     const slots = listed.length ? listed : [...new Set((clip.looks || []).map((l) => l.owner))];
@@ -699,8 +734,10 @@ export function createAutoCam({ pov, playerIds, mapWidth = 0, mapHeight = 0, sig
     fightIds = fights.nextId;
     const latest = news().map((n) => ({ ...n, frame: Math.round(n.second * FPS), slot: slotOf(n.player) }));
     findFirsts(clip, count, latest);
-    const watch = isPvz(unitsAt(clip, 0), slots) ? pvz : null;
-    const marchAt = orElse(marchesIn(clip, slots, count), watch && ((frame) => watch.sceneAt(unitsAt(clip, frame), clip.from + frame, latest)), scoutsIn(clip, slots));
+    const starting = unitsAt(clip, 0);
+    const watch = isPvz(starting, slots) ? pvz : null;
+    const scenes = watch || (isZvz(starting, slots) ? zvz : null);
+    const marchAt = orElse(marchesIn(clip, slots, count), scenes && ((frame) => scenes.sceneAt(unitsAt(clip, frame), clip.from + frame, latest, builtAt(clip, frame))), scoutsIn(clip, slots));
     // While an army or a scout is followed, a building someone starts is still worth a look.
     const pending = watch && ((frame) => {
       for (const slot of slots) {
@@ -714,7 +751,7 @@ export function createAutoCam({ pov, playerIds, mapWidth = 0, mapHeight = 0, sig
     observerState = end;
     const idOf = new Map([...(clip.slots || new Map())].map(([id, slot]) => [slot, id]));
     shots.forEach((x) => history.push({ ...x, frame: clip.from + x.frame, player: x.slot != null ? idOf.get(x.slot) : undefined }));
-    const track = fill(glide(shots, count, lastCentre, OBSERVER_EASE_S, OBSERVER_CLOSEST_W * OBSERVER_PAN_SCREENS), count).map((c) => c && { ...c, closest: OBSERVER_CLOSEST_W });
+    const track = fill(glide(shots, count, lastCentre, OBSERVER_EASE_S, OBSERVER_CLOSEST_W * OBSERVER_PAN_SCREENS), count, lastCentre || restingAt(clip)).map((c) => ({ ...c, closest: OBSERVER_CLOSEST_W }));
     lastCentre = track[count - 1] || lastCentre;
     return track;
   };
@@ -906,6 +943,12 @@ function eachUnit(clip, frame, fn) {
   }
 }
 
+// builtAt gives how much of a building stands at frame (0 to 1), or null when it is not going up.
+const builtAt = (clip, frame) => {
+  const works = worksIn(trackAt(clip.tracks, frame));
+  return (unit) => works.find((w) => w.unit === unit && w.kind === 'build')?.done ?? null;
+};
+
 // unitsAt lists the players' units a clip draws at frame.
 function unitsAt(clip, frame) {
   const out = [];
@@ -975,9 +1018,9 @@ function mostHurt(clip, frame, shot, count) {
   return best;
 }
 
-// fill gives the frames before the camera knows where to look the first place it looks.
-function fill(track, count) {
-  const first = track.find(Boolean) || null;
+// fill gives the frames before the camera knows where to look the first place it looks, or resting if it never does.
+function fill(track, count, resting = null) {
+  const first = track.find(Boolean) || resting;
   const out = new Array(count);
   let prev = first;
   for (let i = 0; i < count; i += 1) {

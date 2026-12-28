@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LOOK, OBSERVER, DOUBLE_TAP, MIN_DWELL, PLAYER_DWELL, attackLooks, createAutoCam, marchesIn, scoutsIn, engagements, fightSeconds, glide, observerShots, povJumps, scrollTrack } from './autoCam.js';
+import { FIGHT_MIN, LOOK, OBSERVER, DOUBLE_TAP, MIN_DWELL, PLAYER_DWELL, attackLooks, autoViews, createAutoCam, marchesIn, scoutsIn, engagements, fightSeconds, glide, observerShots, povJumps, scrollTrack } from './autoCam.js';
 
 const look = (frame, kind, x, y, extra = {}) => ({ frame, owner: 1, kind, group: 0, x, y, sx: -1, sy: -1, ...extra });
 
@@ -323,4 +323,32 @@ test('a first unit is labelled from when it is in view, and an upgrade waits for
   assert.deepEqual(cam.newsAt(250, clip, away), []);
   assert.equal(cam.newsAt(260, clip, onZealot)[0].name, 'Zealot Speed');
   assert.deepEqual(cam.newsAt(320, clip, onZealot), []);
+});
+
+test('the camera always stands somewhere, even through the eyes of a player who gives no commands', () => {
+  const silent = { ...spottingClip(), looks: [] };
+  const camera = (pov, clip, playerIds = [10, 11]) => {
+    const centres = createAutoCam({ pov, playerIds, mapWidth: 4096, mapHeight: 4096 }).centres(clip);
+    assert.equal(centres.length, clip.frames.length);
+    assert.ok(autoViews(centres, 4 / 3, 1, 4096, 4096).every(Boolean));
+    return centres[0];
+  };
+  assert.deepEqual([camera(11, silent).x, camera(11, silent).y], [500, 500], 'at their base');
+  assert.deepEqual([camera(10, silent).x, camera(10, silent).y], [2700, 3000], 'without a base, at their units');
+  assert.equal(camera(99, silent).x, 500, 'a player the stretch does not know: at a base');
+  const left = { ...silent, tracks: [{ frame: 0, dots: new Uint8Array(), stats: statRows([[1, 154, 0], [3, 131, 11]]) }] };
+  assert.equal(camera(11, left).x, 500, 'once they left the game: at the base they left, not the opponent\'s');
+  const empty = { ...silent, frames: Array.from({ length: 48 }, () => []), tracks: [] };
+  assert.equal(camera(11, empty).x, 2048, 'with no units at all: the middle of the map');
+  camera(OBSERVER, empty);
+});
+
+test('fightSeconds sees a fight where Zerglings bite and nothing shoots', () => {
+  const bite = (second, x, extra = {}) => ({ frame: Math.ceil((second * 1000) / 42) + 1, owner: 0, killer: 1, killerType: 37, type: 37, x, y: 1000, value: 25, ...extra });
+  const secs = fightSeconds([], [0, 1, 1, 2, 3].map((s, i) => bite(s, 1000 + i * 20)), 24 * 6);
+  assert.ok([0, 1, 2, 3].every((s) => secs[s].length === 1 && secs[s][0].score >= FIGHT_MIN));
+  assert.equal(engagements(secs).list.length, 1, 'one fight all along');
+  assert.deepEqual(fightSeconds([], [bite(1, 1000)], 72).flat(), [], 'one death is no fight');
+  assert.deepEqual(fightSeconds([], [bite(1, 1000), bite(1, 3000)], 72).flat(), [], 'nor are two far apart');
+  assert.deepEqual(fightSeconds([], [bite(1, 1000, { killer: 0 }), bite(1, 1000, { killer: 0 })], 72).flat(), [], 'nor units killed by their own');
 });

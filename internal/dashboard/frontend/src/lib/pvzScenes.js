@@ -104,7 +104,7 @@ export function scenesOf(units, narrowest) {
 
 // newsScene is the units of the latest news, wherever the most of them stand: null once it is old, or before any
 // of them is out. News is { frame, slot, type, kind }.
-const newsScene = (units, now, news, narrowest) => {
+export const newsScene = (units, now, news, narrowest) => {
   const n = news.findLast((x) => now >= x.frame && now < x.frame + NEWS[x.kind].watched);
   const squad = n ? squadOf(units.filter((u) => u.owner === n.slot && u.type === n.type)) : [];
   if (!squad.length) return null;
