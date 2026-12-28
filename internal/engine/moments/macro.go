@@ -1,24 +1,25 @@
 package moments
 
+import "github.com/marianogappa/screpdb/internal/engine"
+
 const maxedSupply = 400
 
-// maxedOut is each player's first moment at 200 supply.
-func (g *game) maxedOut() []Event {
-	var out []Event
+// MaxedOut is a player reaching 200 supply for the first time.
+type MaxedOut struct {
+	Owner int8
+	Frame int32
+}
+
+// MaxedOuts lists each player's first moment at 200 supply, in order.
+func MaxedOuts(d *engine.Digest) []MaxedOut {
+	var out []MaxedOut
 	seen := map[int8]bool{}
-	for _, e := range g.d.Economy {
+	for _, e := range d.Economy {
 		if seen[e.Owner] || e.SupplyUsed < maxedSupply {
 			continue
 		}
 		seen[e.Owner] = true
-		main, ok := g.mains[e.Owner]
-		if !ok {
-			continue
-		}
-		b := g.bases[main]
-		ev := g.event("maxed_out", second(e.Frame), e.Owner, NoPlayer, main, b.X, b.Y, nil)
-		ev.Count = int(e.Workers)
-		out = append(out, ev)
+		out = append(out, MaxedOut{Owner: e.Owner, Frame: e.Frame})
 	}
 	return out
 }

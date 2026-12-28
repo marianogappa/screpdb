@@ -32,7 +32,6 @@ export const MAIN_PLAYER_TABS = [
   'insights',
   'hotkeys',
   'chat-summary',
-  'plays',
 ];
 
 const normalizeSearch = (search) => {

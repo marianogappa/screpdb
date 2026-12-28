@@ -605,7 +605,6 @@
   "events.sentence.htDrops": "{actor}, {place}에 하이템플러 드랍",
   "events.sentence.lurkerDrops": "{actor}, {place}에 럴커 드랍",
   "insight.hydra_bust": "히드라 찌르기",
-  "events.maxedOut": "인구 200 달성",
   "events.sentence.maxedOut": "{actor}, 인구 200 달성",
   "insight.vulture_runby": "벌처 난입",
   "insight.zergling_runby": "저글링 난입",
@@ -714,6 +713,5 @@
   "games.star.remove": "즐겨찾기 해제",
   "games.star.notePlaceholder": "짧은 메모 추가",
   "events.previous": "이전 이벤트",
-  "events.next": "다음 이벤트",
-  "player.tabs.plays": "하이라이트 영상"
+  "events.next": "다음 이벤트"
 }

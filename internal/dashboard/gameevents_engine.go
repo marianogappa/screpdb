@@ -123,7 +123,15 @@ func (d *Dashboard) applyEngineEvents(detail *workflowGameDetail, layout *models
 			}
 		}
 		e.DurationSeconds = int64(m.Seconds)
-		if end := actionEndSecond(dg, m.Actor, m.Region, m.Second); end > m.Second {
+		end := actionEndSecond(dg, m.Actor, m.Region, m.Second, actionFighters[m.Type])
+		if fall := m.Outcome.TownHallSecond; m.Outcome.TownHall && fall > end {
+			if fall <= m.Second+townHallShown {
+				end = fall
+			} else {
+				e.Outcome.TownHall, e.Outcome.TownHallUnit = false, ""
+			}
+		}
+		if end > m.Second {
 			e.Engine.ActionEndSecond = int64(end)
 		}
 		e.Engine.Subject, e.Engine.StartSecond, e.Engine.ClipSeconds = clipSubject(dg, m), clipStart(dg, m), clipSeconds(dg, m)
@@ -188,6 +196,11 @@ func (d *Dashboard) applyEngineEvents(detail *workflowGameDetail, layout *models
 		}
 		detail.CancelledResearch = append(detail.CancelledResearch, workflowCancelledResearch{PlayerID: p.PlayerID, Kind: kind, Research: name, Level: c.Level, X: c.X, Y: c.Y, Frame: c.Frame, Destroyed: c.Destroyed})
 	}
+	for _, m := range moments.MaxedOuts(dg) {
+		if p := player(m.Owner); p != nil {
+			detail.MaxedOut = append(detail.MaxedOut, workflowMaxedOut{PlayerID: p.PlayerID, Frame: m.Frame})
+		}
+	}
 	events, _ := moments.Combine(append(moments.ChainPushes(moments.Detect(dg, bases, players)), moments.DetectInsights(dg, bases, players).Events...), -1)
 	you := d.youSlot(rec)
 	tp := moments.TurningPoints(dg, bases, players, events, you)
@@ -231,7 +244,33 @@ func (d *Dashboard) applyEngineEvents(detail *workflowGameDetail, layout *models
 	for _, t := range tellers {
 		detail.GameEvents = eventsTold(detail.GameEvents, t.told, t.keep)
 	}
+	for _, m := range moments.UntoldFights(dg, bases, players, tellings(detail.GameEvents)) {
+		if e, ok := toEvent(m); ok {
+			detail.GameEvents = append(detail.GameEvents, e)
+		}
+	}
 	sort.SliceStable(detail.GameEvents, func(i, j int) bool { return detail.GameEvents[i].Second < detail.GameEvents[j].Second })
+}
+
+// townHallShown is how long after an event starts a town hall may fall and still be in its clip: one that falls
+// later is not what the event shows, so the event does not say it.
+const townHallShown = 50
+
+// tellings are the fights events already show, each over the map part it frames until its killing stops.
+func tellings(events []workflowGameEvent) []moments.Told {
+	var out []moments.Told
+	for _, e := range events {
+		if e.Engine == nil || e.Engine.Region == nil || e.Outcome == nil && e.Engine.ActionEndSecond == 0 {
+			continue
+		}
+		r := e.Engine.Region
+		out = append(out, moments.Told{
+			From:   int(e.Second),
+			To:     int(max(e.Second, e.Engine.ActionEndSecond)),
+			Region: moments.Region{X: int32(r.X), Y: int32(r.Y), W: int32(r.W), H: int32(r.H)},
+		})
+	}
+	return out
 }
 
 // plainEventsTold are the plain events an insight already tells when it happened at the same base, by the

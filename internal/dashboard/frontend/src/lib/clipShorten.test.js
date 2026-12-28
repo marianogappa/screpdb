@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FRAME_MS } from './hdClip.js';
-import { DIP_IN, heldView, shortJump, shortPlace, shortPlan, shortSecond, cutsShort } from './clipShorten.js';
+import { FRAME_MS, framedActions } from './hdClip.js';
+import { DIP_IN, heldView, shortJump, shortPlace, shortPlan, shortSecond, cutsShort, fallOf, fitPlan } from './clipShorten.js';
 
 const at = (s) => Math.round((s * 1000) / FRAME_MS);
 const clipOf = (seconds, deaths) => ({ from: at(1000), frames: new Array(at(seconds)).fill([]), slots: new Map([[7, 2], [8, 1]]), deaths });
@@ -95,4 +95,59 @@ test('a last look holds the camera on the last kills', () => {
   assert.equal(heldView(plan, plan.segments[0][0], cam), cam);
   assert.deepEqual(heldView(plan, plan.segments[1][0] + 5, cam, { x: 0, y: 0, w: 1000, h: 800 }), { x: 600, y: 500, w: 400, h: 300 });
   assert.deepEqual(heldView(plan, plan.segments[1][0] + 5, cam, { x: 0, y: 0, w: 200, h: 800 }), { x: 0, y: 625, w: 200, h: 150 });
+});
+
+const lasts = (plan) => Math.round(plan.seconds);
+const plays = (plan, s) => shortSecond(plan, at(s)) != null;
+
+test('a cut grows into the fight that ran on, and is the whole clip when that fits', () => {
+  const clip = clipOf(60, [kill(12), kill(13), kill(20), kill(22)]);
+  const plan = shortPlan(drop, clip);
+  const grown = fitPlan(drop, clip, plan, plan.seconds + 8);
+  assert.equal(lasts(grown), Math.round(plan.seconds + 8));
+  assert.ok(plays(grown, 12) && plays(grown, 20) && plays(grown, 22));
+  assert.equal(fitPlan(drop, clip, plan, 59.5), null);
+});
+
+test('a cut that must be shorter keeps its killing', () => {
+  const clip = clipOf(60, [kill(12), kill(13)]);
+  const less = fitPlan(drop, clip, { segments: [[at(2), at(20)]], held: null }, 6);
+  assert.equal(lasts(less), 6);
+  assert.ok(plays(less, 12) && plays(less, 13));
+});
+
+test('a long clip with no cut of its own opens on its start and goes to its deadliest part', () => {
+  const flock = { type: 'muta_flock', second: 1002, actor: { player_id: 7 } };
+  const cut = fitPlan(flock, clipOf(60, [kill(10), kill(40), kill(42), kill(45)]), null, 15);
+  assert.equal(lasts(cut), 15);
+  assert.ok(plays(cut, 0) && plays(cut, 40) && plays(cut, 45));
+  const quiet = fitPlan({ ...flock, second: 1030 }, clipOf(60, []), null, 15);
+  assert.ok(plays(quiet, 30) && lasts(quiet) === 15);
+});
+
+test('a last look keeps its camera while it is a part of its own', () => {
+  const clip = clipOf(60, [kill(12), kill(13), kill(50)]);
+  const segments = [[at(8), at(15)], [at(49), at(51)]];
+  const plan = { segments, held: { from: at(49), x: 1, y: 1 } };
+  const fit = fitPlan(drop, clip, plan, 12);
+  assert.ok(fit.held && fit.segments.some(([a]) => a === fit.held.from));
+  assert.equal(fitPlan(drop, clip, plan, 55).held, null);
+});
+
+test('the camera is on a town hall as it falls, wherever the army it follows is', () => {
+  const event = { type: 'attack', second: 1010, actor: { player_id: 7 }, outcome: { town_hall: true } };
+  const fall = fallOf(event, clipOf(60, [kill(12), { ...kill(30, 300, 131), x: 288, y: 272 }]));
+  assert.ok(fall.from <= at(30) - at(2.5) && fall.to >= at(30) + at(1));
+  const army = { x: 1200, y: 1200, w: 100, h: 100 };
+  const framed = framedActions(new Array(at(60)).fill(army), 0, null, fall);
+  assert.deepEqual(framed[at(30)], { x: 128, y: 112, w: 320, h: 320 });
+  assert.equal(framed[at(10)], army);
+  assert.equal(fallOf({ ...event, outcome: {} }, clipOf(60, [kill(30, 300, 131)])), null);
+});
+
+test('a big battle is shown for longer than a skirmish', () => {
+  const clip = clipOf(60, Array.from({ length: 30 }, (_, i) => kill(12 + i)));
+  const cut = (killed) => shortPlan({ type: 'attack', second: 1010, actor: { player_id: 7 }, outcome: { killed, lost: 0 } }, clip).seconds;
+  assert.ok(cut(4500) - cut(0) > 13);
+  assert.equal(cut(90000), cut(9000));
 });

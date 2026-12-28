@@ -8,14 +8,26 @@ const CLIP_VERSION = '18';
 export const frameAt = (second) => Math.ceil((Math.max(0, second) * 1000) / FRAME_MS);
 export const secondAt = (frame) => (frame * FRAME_MS) / 1000;
 
-export async function fetchClip(replayId, { from, to, keep, view, focus, subject }) {
+function clipUrl(replayId, { from, to, keep, view, focus, subject }) {
   const params = new URLSearchParams({
     from: String(from), to: String(to), keep: String(keep ?? to), v: CLIP_VERSION,
     x: String(Math.round(view.x)), y: String(Math.round(view.y)), w: String(Math.round(view.w)), h: String(Math.round(view.h)),
   });
   if (focus) ['x', 'y', 'w', 'h'].forEach((k) => params.set(`f${k}`, String(Math.round(focus[k]))));
   if (subject) params.set('subject', subject);
-  const r = await fetch(`/api/custom/games/${encodeURIComponent(replayId)}/clip?${params}`);
+  return `/api/custom/games/${encodeURIComponent(replayId)}/clip?${params}`;
+}
+
+// prefetchClip leaves a clip in the browser's cache for fetchClip to find, and says whether it stays there.
+export async function prefetchClip(replayId, what, signal) {
+  const r = await fetch(clipUrl(replayId, what), { signal });
+  if (!r.ok) return false;
+  await r.arrayBuffer();
+  return !String(r.headers.get('Cache-Control') || '').includes('no-store');
+}
+
+export async function fetchClip(replayId, what) {
+  const r = await fetch(clipUrl(replayId, what));
   if (!r.ok) throw new Error((await r.text()) || 'clip unavailable');
   return parseClip(await r.arrayBuffer());
 }
@@ -426,9 +438,9 @@ const RUN_ON_SECONDS = 15;
 const LONGEST_SECONDS = 60;
 
 // A moment with no length of its own (a base going up, a unit coming out, a player leaving) plays this long
-// around it, as seconds before and after. An expansion is over once its building starts: its second is rounded
-// down, so two leave it at least one on screen.
-const MOMENT_AROUND = { expansion: [2, 2], leave_game: [6, 2], player_dropped: [6, 2], mass_disconnect: [6, 2], player_stopped_playing: [6, 2] };
+// around it, as seconds before and after. An expansion's show is its building going up: its second is rounded
+// down, so three leave it at least two on screen, one of them clear of a reel's transition.
+const MOMENT_AROUND = { expansion: [1, 3], leave_game: [6, 2], player_dropped: [6, 2], mass_disconnect: [6, 2], player_stopped_playing: [6, 2] };
 const MOMENT_DEFAULT = [4, 4];
 
 // How some kinds open and close where the defaults do not suit them. lead is the seconds before the event
@@ -440,7 +452,8 @@ const CLIP_TIMING = {
   zergling_runby: { lead: 8, atStart: true },
   elevator: { lead: 4, atStart: true },
   hold_lurkers: { lead: 5 },
-  muta_flock: { lead: 6 },
+  muta_arrival: { least: 5, endAfter: 2, endBy: 'action' },
+  muta_flock: { lead: 6, least: 5, endAfter: 3, endBy: 'action' },
   undetected_cloak: { lead: 15, endAfter: 4, endBy: 'action' },
   broodlings: { endAfter: 3, endBy: 'end' },
 };
@@ -473,7 +486,7 @@ export function clipWindow(event) {
   if (timing.atStart) from = Math.max(from, Math.min(start, moment + AFTER_SECONDS - LONGEST_SECONDS));
   if (timing.endAfter != null) {
     const end = timing.endBy === 'action'
-      ? Math.max(moment, Number(engine.action_end_second) || 0)
+      ? Math.max(moment + (timing.least || 0), Number(engine.action_end_second) || 0)
       : Math.max(moment, Number(engine.end_second) || 0, second + (Number(event.duration_seconds) || 0));
     const to = Math.min(from + LONGEST_SECONDS, end + timing.endAfter);
     return { from: frameAt(from), to: frameAt(to), keep: frameAt(to) };
@@ -526,9 +539,13 @@ const FRAMING = {
   eraser: { closest: 1400 },
 };
 
+// The box around an expansion's building, in pixels: its minerals and workers fit in with it.
+const SITE_BOX = 320;
+
 // clipFraming is how the camera frames an event beyond following its units, or null: hold is a box it keeps in
 // view until a frame while a drop's transports or a recall arrive, around the drop point (only that box: an
-// earlier fight elsewhere is not the drop) or the recall's landing (with the Arbiter flying in).
+// earlier fight elsewhere is not the drop) or the recall's landing (with the Arbiter flying in), or all along
+// around the site of an expansion.
 export function clipFraming(event) {
   const point = event?.engine?.point;
   const framing = { ...FRAMING[event?.type] };
@@ -539,6 +556,10 @@ export function clipFraming(event) {
       box: { x: point.x - half, y: point.y - half, w: UNLOAD_BOX, h: UNLOAD_BOX },
       only: DROP_TYPES.has(event.type),
     };
+  }
+  if (point && event.type === 'expansion') {
+    const half = SITE_BOX / 2;
+    framing.hold = { until: Infinity, box: { x: point.x - half, y: point.y - half, w: SITE_BOX, h: SITE_BOX }, only: true };
   }
   return Object.keys(framing).length ? framing : null;
 }
@@ -552,8 +573,10 @@ const union = (a, b) => {
 };
 
 // framedActions is what the camera frames on each frame of a clip that starts at frame from: its actions
-// spread and held as framing says.
-export function framedActions(actions, from, framing) {
+// spread and held as framing says. fall ({ from, to, box }, clip frames) is a town hall going down (clipShorten's
+// fallOf): the camera is on it then, wherever the units it follows are.
+export function framedActions(actions, from, framing, fall = null) {
+  if (fall) return framedActions(actions, from, framing).map((a, i) => (i >= fall.from && i <= fall.to ? fall.box : a));
   if (!framing) return actions;
   let out = actions;
   const reach = Math.round(((framing.spread || 0) * 1000) / FRAME_MS);

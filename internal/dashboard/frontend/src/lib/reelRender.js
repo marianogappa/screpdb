@@ -9,10 +9,11 @@ import { calloutsAt, calloutsIn } from './unitCallouts';
 import { calloutIcon } from './calloutText';
 import { openerSpot } from './openerCard';
 import { getResourceIcon, getUnitIcon } from './gameAssets';
-import { heldView, shortPlace, shortPlan, shortSecond } from './clipShorten';
+import { fallOf, fitPlan, heldView, shortPlace, shortPlan, shortSecond } from './clipShorten';
+import { CLIP_SECONDS, LEAST_GROWTH } from './reelBudget';
 import { FRAME_MS, cameraTrack, captureView, clipSubject, clipWindow, fetchClip, fightFocus, framedActions, lerpView, clipFraming } from './hdClip';
 import { MUSIC_DUCKED, MUSIC_LEVEL, SFX_LEVEL, loadSound, soundMix } from './hdSound';
-import { ASPECTS, CLOSEST, FPS, bitrate, clipPlace, layersAt, shapedView, titleAlpha } from './reel';
+import { ASPECTS, CLOSEST, FPS, bitrate, clipPlace, layersAt, shapedView, titleAlpha, titleSpan } from './reel';
 import { CLIP_CAPTURE, eventRegion, terrainCrop } from '../components/EngineSnapshotMap';
 
 const SAMPLE_RATE = 48000;
@@ -66,7 +67,7 @@ export function loadClipData(src) {
       const second = event.engine?.snapshot_second ?? event.second;
       const snapshot = await snapshotWithRetries(replayId, second);
       const framing = clipFraming(event);
-      const actions = framedActions(clip.actions, clip.from, framing);
+      const actions = framedActions(clip.actions, clip.from, framing, fallOf(event, clip));
       const cameras = {};
       const narrowest = {};
       for (const shape of Object.keys(ASPECTS)) {
@@ -76,15 +77,18 @@ export function loadClipData(src) {
         cameras[shape] = { plain, titled: cameraTrack(actions, shown, capture, TITLE_ROOM, closest) };
         narrowest[shape] = Math.min(...plain.map((v) => v.w));
       }
+      const plan = shortPlan(event, clip);
+      const seconds = (clip.frames.length * FRAME_MS) / 1000;
       return {
         clip,
         frames: clip.frames.length,
-        seconds: (clip.frames.length * FRAME_MS) / 1000,
+        seconds,
         crop: terrainCrop(replayId, capture, mapW, mapH),
         creep: snapshot?.creep || null,
         cameras,
         narrowest,
-        plan: shortPlan(event, clip),
+        plan,
+        cut: (plan?.seconds ?? seconds) > CLIP_SECONDS ? fitPlan(event, clip, plan, CLIP_SECONDS) : plan,
         capture,
         tollImage: await loadTollImage(overlaySpec(event)),
         calloutImages: await loadCalloutImages(clip),
@@ -196,26 +200,54 @@ export function createStage(width, height, { export: exporting = false } = {}) {
   };
 }
 
+// cutTo is an item's cut to about seconds, null when its whole clip fits.
+export function cutTo(item, seconds) {
+  const { plan, clip, cut } = item.data;
+  if (Math.abs((cut?.seconds ?? item.data.seconds) - seconds) < 0.1) return cut;
+  return fitPlan(item.event, clip, plan, seconds);
+}
+
+// cutOf is the cut an item plays: the reel's own for it, else its usual one, or null when it plays in full.
+const cutOf = (item) => {
+  if (item.longer) return null;
+  return item.cut === undefined ? item.data.cut : item.cut;
+};
+
+const cutSeconds = (data, cut) => cut?.seconds ?? data.seconds;
+
 // itemSeconds is how long an item's clip lasts in its cut, before its trims.
-export const itemSeconds = (item) => (item.short && item.data.plan ? item.data.plan.seconds : item.data.seconds);
+export const itemSeconds = (item) => cutSeconds(item.data, cutOf(item));
+
+// otherSeconds is how long an item would last switched between its cut and its whole clip, or 0 when it has
+// nothing more to show.
+export function otherSeconds(item) {
+  if (!item.data) return 0;
+  const cut = cutSeconds(item.data, cutOf({ ...item, longer: false }));
+  if (item.data.seconds - cut < LEAST_GROWTH) return 0;
+  return item.longer ? cut : item.data.seconds;
+}
 
 // itemPlace is where second local of an item's trimmed clip falls: the frame, how far along, and the black of
 // a short cut's join.
 export function itemPlace(item, local) {
-  if (item.short && item.data.plan) return shortPlace(item.data.plan, item.trimIn + local);
+  const cut = cutOf(item);
+  if (cut) return shortPlace(cut, item.trimIn + local);
   return { ...clipPlace(local, item.trimIn, item.data.frames, FRAME_MS), black: 0 };
 }
 
 // itemSecond is when a clip frame plays in an item's cut, before its trims, or null when the cut skips it.
-const itemSecond = (item, frame) => (item.short && item.data.plan ? shortSecond(item.data.plan, frame) : (frame * FRAME_MS) / 1000);
+const itemSecond = (item, frame) => {
+  const cut = cutOf(item);
+  return cut ? shortSecond(cut, frame) : (frame * FRAME_MS) / 1000;
+};
 
 const shapeOf = (stage) => (stage.height > stage.width ? 'portrait' : 'landscape');
 
 const cameraOf = (item, frame, along, titled, shape) => {
   const tracks = item.data.cameras[shape];
-  const track = titled && item.title ? tracks.titled : tracks.plain;
+  const track = titled && item.title?.trim() ? tracks.titled : tracks.plain;
   const view = lerpView(track[frame], along > 0 ? track[frame + 1] : null, along);
-  return item.short ? heldView(item.data.plan, frame, view, item.data.capture) : view;
+  return heldView(cutOf(item), frame, view, item.data.capture);
 };
 
 function wrapLines(ctx, text, maxWidth) {
@@ -251,7 +283,7 @@ const unitOf = (stage) => Math.min(stage.width, stage.height) / 1080;
 
 // drawTitle draws the title as the Replay Viewer tags its events: capitals on a dark plate with a green edge.
 function drawTitle(stage, text, alpha) {
-  if (!text || alpha <= 0) return;
+  if (!text?.trim() || alpha <= 0) return;
   const { ctx, width } = stage;
   const u = unitOf(stage);
   const size = Math.round(30 * u);
@@ -591,7 +623,7 @@ export function drawReel(stage, items, line, t, opts) {
       ctx.fillStyle = `rgba(0, 0, 0, ${Math.min(1, black * layer.alpha)})`;
       ctx.fillRect(x, 0, width, height);
     }
-    if (opts.titles) drawTitle(stage, item.title, layer.alpha * titleAlpha(layer.local, line.durations[layer.index]) * (1 - layer.black));
+    if (opts.titles) drawTitle(stage, item.title, layer.alpha * titleAlpha(layer.local, titleSpan(line, layer.index)) * (1 - layer.black));
     if (layer.black > 0) {
       ctx.fillStyle = `rgba(0, 0, 0, ${Math.min(1, layer.black)})`;
       ctx.fillRect(0, 0, width, height);

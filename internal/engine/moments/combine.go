@@ -123,6 +123,7 @@ func fold(lead, part Event) Event {
 		o.TownHallType = q.TownHallType
 	}
 	o.TownHall = o.TownHall || q.TownHall
+	o.TownHallSecond = max(o.TownHallSecond, q.TownHallSecond)
 	lead.Insight = lead.Insight || part.Insight
 	for _, u := range part.Members {
 		if !slices.Contains(lead.Members, u) {
@@ -206,6 +207,7 @@ func push(lead, part Event) Event {
 		o.TownHallType = q.TownHallType
 	}
 	o.TownHall = o.TownHall || q.TownHall
+	o.TownHallSecond = max(o.TownHallSecond, q.TownHallSecond)
 	for _, t := range part.Units {
 		if !slices.Contains(lead.Units, t) {
 			lead.Units = append(lead.Units, t)

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { baseView, clampView, focusView, freeDetailsWindow, freeWindow, isSeek, panView, roomForTitle, wheelIntent, zoomView } from './freeView.js';
+import { baseView, clampView, focusView, freeDetailsWindow, freeWindow, isSeek, panView, roomForTitle, stretchFrom, stretchTo, stretchesAround, wheelIntent, zoomView } from './freeView.js';
 
 const W = 4096;
 const H = 4096;
@@ -69,4 +69,18 @@ test('roomForTitle keeps the whole region in view, down to the bottom edge of th
   const middle = roomForTitle({ x: 1000, y: 1000, w: 1600, h: 1200 }, 4096, 4096);
   assert.ok(middle.y < 1000 - 120 && middle.y + middle.h >= 2200);
   assert.equal(roomForTitle({ x: 0, y: 0, w: 1600, h: 1200 }, 4096, 4096).y, 0);
+});
+
+test('a streamed game always loads the same stretches', () => {
+  assert.equal(stretchFrom(750, 700), 700);
+  assert.equal(stretchTo(700, 700), 1400);
+  assert.equal(stretchTo(900, 700), 1400);
+  assert.equal(stretchTo(1390, 700), 2100);
+  assert.deepEqual(stretchesAround(2, 5, 40), [3, 4, 2, 1, 0]);
+  assert.deepEqual(stretchesAround(0, 100, 3), [1, 2, 3]);
+});
+
+test('the details follow a jump back before where the view opened', () => {
+  assert.deepEqual(freeDetailsWindow(300, 100, 700), { from: 90, to: 150 });
+  assert.deepEqual(freeDetailsWindow(20, 5, 700), { from: 0, to: 60 });
 });

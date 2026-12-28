@@ -26,16 +26,15 @@ const ownReplaysDirName = "replays"
 // step with disk, and the JSON files that hold the little state which is not
 // derivable from the replays themselves.
 type libraryRuntime struct {
-	root       string
-	lib        *library.Library
-	settings   *dashboarddb.FileSettings
-	bnet       *persist.BnetCache
-	games      *persist.BnetGameArchive
-	store      *dashboarddb.LibStore
-	manager    *load.Manager
-	hub        *libraryHub
-	stars      *starStore
-	highlights *highlightStore
+	root     string
+	lib      *library.Library
+	settings *dashboarddb.FileSettings
+	bnet     *persist.BnetCache
+	games    *persist.BnetGameArchive
+	store    *dashboarddb.LibStore
+	manager  *load.Manager
+	hub      *libraryHub
+	stars    *starStore
 }
 
 type libraryRuntimeOptions struct {
@@ -88,15 +87,14 @@ func newLibraryRuntime(ctx context.Context, opts libraryRuntimeOptions) (*librar
 	store.SetGameArchive(games)
 
 	runtime := &libraryRuntime{
-		root:       root,
-		lib:        lib,
-		settings:   settings,
-		bnet:       bnet,
-		games:      games,
-		store:      store,
-		hub:        opts.Hub,
-		stars:      newStarStore(root),
-		highlights: newHighlightStore(root),
+		root:     root,
+		lib:      lib,
+		settings: settings,
+		bnet:     bnet,
+		games:    games,
+		store:    store,
+		hub:      opts.Hub,
+		stars:    newStarStore(root),
 	}
 
 	folder, err := runtime.resolveFolder(ctx, opts.ReplayDir)
@@ -349,5 +347,5 @@ func parseLegacyTime(value string) (time.Time, error) { return time.Parse(time.R
 func unixTime(seconds int64) time.Time { return time.Unix(seconds, 0).UTC() }
 
 func (rt *libraryRuntime) keepPastCap(path string) bool {
-	return rt.stars.hasPath(path) || rt.highlights.hasPath(path)
+	return rt.stars.hasPath(path)
 }
