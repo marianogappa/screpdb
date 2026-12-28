@@ -10,10 +10,15 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 
 	"github.com/marianogappa/screpdb/internal/engine"
+	"github.com/marianogappa/screpdb/internal/engine/moments"
 	"github.com/marianogappa/screpdb/internal/hdart"
+	"github.com/marianogappa/screpdb/internal/library"
+	"github.com/marianogappa/screpdb/internal/library/librarytest"
+	"github.com/marianogappa/screpdb/internal/models"
 )
 
 func TestEncodeClip(t *testing.T) {
@@ -256,5 +261,28 @@ func TestAppendUpgrades(t *testing.T) {
 	want := []byte{1, 0, 65, 0, 2, 13, 5, 2, 0, 34, 1, 2, 2, 0, 0, 0, 0x2c, 1, 1, 0, 13, 2, 0x2d, 1, 1, 1, 2, 1}
 	if !bytes.Equal(got, want) {
 		t.Fatalf("got % x\nwant % x", got, want)
+	}
+}
+
+func TestPlayerColorsAreTheOnesTheNamesShow(t *testing.T) {
+	rec := librarytest.Replay(librarytest.WithPlayer("Bisu"), librarytest.WithPlayer("Flash"))
+	rec.Players[0].Slot, rec.Players[0].Color = 1, library.Strings.Intern("Olive")
+	rec.Players[1].Slot, rec.Players[1].Color = 2, library.Strings.Intern("no such colour")
+	got := playerColors(rec, [12]int32{4, 5, 6})
+	if slotRGB(got[1]) != 0x787800 || got[0] != 4 || got[2] != 6 {
+		t.Fatalf("colours %v", got)
+	}
+}
+
+func TestWithMainsPairsEachNaturalWithItsOwnMain(t *testing.T) {
+	layout := &models.MapContextLayout{Bases: []models.MapContextBase{
+		{Name: "1", Kind: "start", NaturalExpansion: "1 natural"}, {Name: "12", Kind: "start"}, {Name: "1 natural", Kind: "natural"},
+	}}
+	bases := withMains([]moments.Base{{Kind: moments.BaseStart}, {Kind: moments.BaseStart}, {Kind: moments.BaseNatural}}, layout)
+	if len(bases[0].Mains) != 0 || !slices.Equal(bases[2].Mains, []int{0}) {
+		t.Fatalf("mains %+v", bases)
+	}
+	if got := withMains([]moments.Base{{Kind: moments.BaseNatural}}, layout); got[0].Mains != nil {
+		t.Fatalf("a layout of another map: %+v", got)
 	}
 }
