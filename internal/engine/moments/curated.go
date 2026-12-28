@@ -84,6 +84,9 @@ type Base struct {
 	Chokes  []Choke
 	// Resources are the mineral fields and geysers near the base, when the caller knows them.
 	Resources [][2]int32
+	// Mains are the start bases this natural belongs to, from the map analysis. Empty falls back to the
+	// nearest start base, which is wrong on maps like Big Game Hunters.
+	Mains []int
 }
 
 // Choke is a narrow passage out of a base's terrain, and the base it leads to, or NoBase.
@@ -376,13 +379,45 @@ func (g *game) enemyUntakenNatural(actor int8, x, y int32, sec int) (int, int8) 
 	if b == NoBase || g.bases[b].Kind != BaseNatural || g.holder(b, sec) != NoPlayer {
 		return NoBase, NoPlayer
 	}
-	main := g.naturalOf(b)
-	for slot, m := range g.mains {
-		if m == main && g.enemies(actor, slot) {
-			return b, slot
-		}
+	if owner := g.baseOwner(b, sec); g.enemies(actor, owner) {
+		return b, owner
 	}
 	return NoBase, NoPlayer
+}
+
+// baseOwner is whose base b is: its holder, or while a main or natural is empty the player it belongs to.
+func (g *game) baseOwner(b, sec int) int8 {
+	if owner := g.holder(b, sec); owner != NoPlayer || g.bases[b].Kind == BaseExpansion {
+		return owner
+	}
+	mains := []int{b}
+	if g.bases[b].Kind == BaseNatural {
+		mains = g.mainsOf(b)
+	}
+	for _, p := range g.humans() {
+		if main, ok := g.mains[p.Slot]; ok && slices.Contains(mains, main) {
+			return p.Slot
+		}
+	}
+	return NoPlayer
+}
+
+// friendlyGround tells whether a building near an enemy base really stands at home: in a base of the actor's
+// side, or in nobody's base and closer to one of those than to the enemy base.
+func (g *game) friendlyGround(actor int8, x, y int32, sec, enemyBase int) bool {
+	friendly := func(owner int8) bool { return owner != NoPlayer && g.teamOf(owner) == g.teamOf(actor) }
+	if here := g.baseOf(x, y); here != NoBase {
+		if owner := g.baseOwner(here, sec); owner != NoPlayer {
+			return friendly(owner)
+		}
+	}
+	toEnemy := dist2(g.bases[enemyBase].X, g.bases[enemyBase].Y, x, y)
+	for i, b := range g.bases {
+		if dist2(b.X, b.Y, x, y) < toEnemy && friendly(g.baseOwner(i, sec)) {
+			return true
+		}
+	}
+	return false
 }
 
 func (g *game) regionOfBase(b int, x, y int32) Region {
@@ -550,7 +585,8 @@ func (g *game) whileIn(actor int8, kind uint16, base, at, from, to int) int {
 }
 
 // buildingRushes fires for a Photon Cannon by 4:00 or a Bunker by 5:00 really started in or next to an
-// enemy main or natural; a Bunker only counts with Marines of the rusher beside it.
+// enemy main or natural, and not at a base of the builder's own side; a Bunker only counts with Marines of
+// the rusher beside it.
 func (g *game) buildingRushes() []Event {
 	var out []Event
 	done := map[[2]int64]bool{}
@@ -576,7 +612,7 @@ func (g *game) buildingRushes() []Event {
 		if b == NoBase {
 			b, target = g.enemyUntakenNatural(pr.Owner, pr.X, pr.Y, sec)
 		}
-		if b == NoBase {
+		if b == NoBase || g.friendlyGround(pr.Owner, pr.X, pr.Y, sec, b) {
 			continue
 		}
 		units := []uint16{pr.Type}
@@ -713,7 +749,7 @@ func (g *game) proxies() []Event {
 			continue
 		}
 		b := g.baseOf(pr.X, pr.Y)
-		if b == own || b != NoBase && g.bases[b].Kind == BaseNatural && g.naturalOf(b) == own {
+		if b == own || b != NoBase && g.bases[b].Kind == BaseNatural && slices.Contains(g.mainsOf(b), own) {
 			continue
 		}
 		half := math.Sqrt(float64(dist2(g.bases[own].X, g.bases[own].Y, g.bases[theirs].X, g.bases[theirs].Y))) / 2
@@ -730,8 +766,11 @@ func (g *game) proxies() []Event {
 	return out
 }
 
-// naturalOf is the start base whose centre is nearest to a natural.
-func (g *game) naturalOf(natural int) int {
+// mainsOf is the start bases a natural belongs to, or the nearest one when the map analysis does not say.
+func (g *game) mainsOf(natural int) []int {
+	if mains := g.bases[natural].Mains; len(mains) > 0 {
+		return mains
+	}
 	best, bestDist := NoBase, int64(math.MaxInt64)
 	for i, b := range g.bases {
 		if b.Kind != BaseStart {
@@ -741,7 +780,7 @@ func (g *game) naturalOf(natural int) int {
 			best, bestDist = i, d
 		}
 	}
-	return best
+	return []int{best}
 }
 
 // blocksMining tells whether a Pylon at x, y stands across the mining paths of the owner's first town

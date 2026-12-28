@@ -384,7 +384,7 @@ func (g *game) homeBase(slot int8, b int) bool {
 	if b == NoBase {
 		return false
 	}
-	if main, ok := g.mains[slot]; ok && (b == main || g.naturalOf(b) == main) {
+	if main, ok := g.mains[slot]; ok && (b == main || slices.Contains(g.mainsOf(b), main)) {
 		return true
 	}
 	return g.holder(b, 0) == slot

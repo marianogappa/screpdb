@@ -63,7 +63,7 @@ func (d *Dashboard) applyEngineEvents(detail *workflowGameDetail, layout *models
 		return nil
 	}
 	metas := overlayBaseMetasFromLayout(layout)
-	bases := withResources(withChokes(momentBases(metas), layout), layout)
+	bases := withResources(withMains(withChokes(momentBases(metas), layout), layout), layout)
 	base := func(i int) *workflowGameEventBase {
 		if i == moments.NoBase || i >= len(metas) {
 			return nil
@@ -387,6 +387,25 @@ func withChokes(bases []moments.Base, layout *models.MapContextLayout) []moments
 				to = moments.NoBase
 			}
 			bases[i].Chokes = append(bases[i].Chokes, moments.Choke{X: int32(c.X), Y: int32(c.Y), To: to})
+		}
+	}
+	return bases
+}
+
+// withMains gives each natural the start bases the map analysis pairs it with.
+func withMains(bases []moments.Base, layout *models.MapContextLayout) []moments.Base {
+	if layout == nil || len(layout.Bases) != len(bases) {
+		return bases
+	}
+	mains := map[string][]int{}
+	for i, b := range layout.Bases {
+		if natural := strings.TrimSpace(b.NaturalExpansion); natural != "" && bases[i].Kind == moments.BaseStart {
+			mains[natural] = append(mains[natural], i)
+		}
+	}
+	for i, b := range layout.Bases {
+		if bases[i].Kind == moments.BaseNatural {
+			bases[i].Mains = mains[strings.TrimSpace(b.Name)]
 		}
 	}
 	return bases
