@@ -219,7 +219,6 @@ const ARROW_PAN = { ArrowUp: [0, -1], ArrowDown: [0, 1] };
 const DOCKED_PX = 4;
 const FAILED_DWELL_MS = 4000;
 const CROSSFADE_MS = 450;
-const CREEP_SECONDS = 20;
 
 // The Ghost painting a nuke stands within its sight range of the target: 11 tiles with Ocular Implants.
 const NUKE_GHOST_REACH = 14 * TILE;
@@ -273,9 +272,6 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
   const free = Number.isFinite(freeSecond);
   const second = free ? freeSecond : (engine?.snapshot_second ?? event?.second ?? 0);
   const [snapshot, setSnapshot] = useState(null);
-  // The quick snapshot comes from the digest, which has no creep: a clip waits for the exact one, or for it
-  // to fail, so it never starts on bare ground and has creep pop in under it.
-  const [groundSecond, setGroundSecond] = useState(null);
   const [unavailable, setUnavailable] = useState(false);
   const [loadingExact, setLoadingExact] = useState(false);
   const [clip, setClip] = useState(null);
@@ -310,13 +306,10 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
         if (cancelled) return;
         exactArrived = true;
         setSnapshot(data);
-        setGroundSecond(second);
         setLoadingExact(false);
       })
       .catch(() => {
-        if (cancelled) return;
-        setGroundSecond(second);
-        setLoadingExact(false);
+        if (!cancelled) setLoadingExact(false);
       });
     return () => { cancelled = true; };
   }, [replayId, second, askedSeconds]);
@@ -370,24 +363,6 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
   useEffect(() => () => clearTimeout(failedDwell.current), [spanKey]);
   const clipCameras = useRef(null);
   const clipClock = useRef({ from: 0, second: -1 });
-  // While the game plays on, the creep on the ground keeps up with it: the creep of every CREEP_SECONDS
-  // played, never one from after the moment the stream started, so jumping back never shows creep to come.
-  const [liveCreep, setLiveCreep] = useState(null);
-  const [creepSecond, setCreepSecond] = useState(null);
-  const creepSecondRef = useRef(null);
-  useEffect(() => {
-    creepSecondRef.current = null;
-    setCreepSecond(null);
-    setLiveCreep(null);
-  }, [replayId, free, freeSecond]);
-  useEffect(() => {
-    if (!free || creepSecond == null) return undefined;
-    let cancelled = false;
-    api.getEngineSnapshot(replayId, creepSecond, { exact: true })
-      .then((data) => { if (!cancelled && data?.creep) setLiveCreep({ second: creepSecond, creep: data.creep }); })
-      .catch(() => {});
-    return () => { cancelled = true; };
-  }, [replayId, free, creepSecond]);
   const freeRef = useRef({ free, freeSecond });
   freeRef.current = { free, freeSecond };
   const clipCallbacks = useMemo(() => ({
@@ -414,12 +389,6 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
         clipClock.current.second = second;
         setPlayedSecond(second);
         onClipSecondRef.current?.(second);
-        const { free: streaming, freeSecond: from } = freeRef.current;
-        const step = Math.floor(second / CREEP_SECONDS) * CREEP_SECONDS;
-        if (streaming && step > from && step !== creepSecondRef.current) {
-          creepSecondRef.current = step;
-          setCreepSecond(step);
-        }
       }
     },
     onCameras: (cameras) => {
@@ -688,9 +657,7 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
   freeViewRef.current = freeView;
   startViewRef.current = () => clampView(clipCameras.current?.get(clipClock.current.second) || eventView || { x: 0, y: 0, w: width, h: width * 0.75 }, width, height);
   gesture.current = { free, view, second: clipClock.current.second >= 0 ? clipClock.current.second : second, width, height };
-  // A clip waits for the creep of its moment, so it never starts on bare ground and grows creep a moment later.
-  const groundKnown = groundSecond === second || unavailable || lastPlayer.current?.key === spanKey;
-  const player = clip && clipSpan && Boolean(view) && capture && groundKnown ? {
+  const player = clip && clipSpan && Boolean(view) && capture ? {
     replayId,
     window: clipSpan,
     capture,
@@ -704,7 +671,6 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
     autoCam: free ? autoCam : null,
     zoom: autoZoom,
     loop: !free && loop,
-    creep: (free && liveCreep && liveCreep.second >= freeSecond ? liveCreep.creep : snapshot?.creep) || null,
     streamUntil: free ? frameAt(Number(durationSeconds) || freeSpan.to) : 0,
     terrain: captureCrop,
     mapWidth: width,

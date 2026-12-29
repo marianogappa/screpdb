@@ -96,3 +96,11 @@ test('a last look holds the camera on the last kills', () => {
   assert.deepEqual(heldView(plan, plan.segments[1][0] + 5, cam, { x: 0, y: 0, w: 1000, h: 800 }), { x: 600, y: 500, w: 400, h: 300 });
   assert.deepEqual(heldView(plan, plan.segments[1][0] + 5, cam, { x: 0, y: 0, w: 200, h: 800 }), { x: 0, y: 625, w: 200, h: 150 });
 });
+
+test('the fight that broke a ZvZ plays from the armies meeting to its last death, whoever died, less its lulls', () => {
+  const attack = { type: 'attack', second: 1005, actor: { player_id: 7 }, why_breaks: 'actor', engine: { focus: { x: 0, y: 0, w: 10, h: 10 } } };
+  const lost = (s) => ({ ...kill(s), owner: 2, killer: 1, x: 5000, y: 5000 });
+  const plan = shortPlan(attack, clipOf(50, [lost(5), kill(9), lost(13), lost(17), lost(40), lost(43)]));
+  assert.deepEqual(plan.segments, [[0, at(17) + at(1.5)], [at(40) - at(2.5), at(43) + at(1.5)]]);
+  assert.equal(shortPlan(attack, clipOf(10, [lost(5), lost(9)])), null, 'a fight without a lull plays in full');
+});

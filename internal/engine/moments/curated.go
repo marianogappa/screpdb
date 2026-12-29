@@ -153,6 +153,11 @@ type Event struct {
 	Muta *MutaArrival `json:",omitempty"`
 	// Hydra is how a hydra_bust was built and what it met.
 	Hydra *HydraTimings `json:",omitempty"`
+	// Breaks is the side the event left unable to go on, BreaksTarget or BreaksActor, on the fight that decided a ZvZ.
+	Breaks string `json:",omitempty"`
+	// BreakFrom and BreakTo are the seconds of that fight's first death from the event on, and its last death.
+	BreakFrom int `json:",omitempty"`
+	BreakTo   int `json:",omitempty"`
 }
 
 const (

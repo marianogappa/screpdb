@@ -87,6 +87,9 @@ func TestAppendUnitTracks(t *testing.T) {
 	want = append(want, 1, 0, 7, 0, 3, 0, 0, 0, 0xf4, 0x01, 0, 0, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff)
 	want = append(want, 0, 0, 0, 0)
 	want = append(want, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+	want = append(want, 0, 0, byte(len("badlands")))
+	want = append(want, "badlands"...)
+	want = append(want, 0, 0, 0, 0)
 	if !bytes.Equal(b, want) {
 		t.Fatalf("got % x\nwant % x", b, want)
 	}
@@ -256,5 +259,40 @@ func TestAppendUpgrades(t *testing.T) {
 	want := []byte{1, 0, 65, 0, 2, 13, 5, 2, 0, 34, 1, 2, 2, 0, 0, 0, 0x2c, 1, 1, 0, 13, 2, 0x2d, 1, 1, 1, 2, 1}
 	if !bytes.Equal(got, want) {
 		t.Fatalf("got % x\nwant % x", got, want)
+	}
+}
+
+func TestAppendCreepSendsLooksThatChanged(t *testing.T) {
+	c := &engine.Clip{TilesW: 5, TilesH: 5, Creep: []engine.CreepStep{{Frame: 0, Tiles: []uint16{12}}, {Frame: 16, Tiles: []uint16{13}}, {Frame: 32, Tiles: []uint16{12, 13}}}}
+	b := appendCreep(nil, c)
+	le := binary.LittleEndian
+	o := 3 + int(b[2])
+	if w := le.Uint16(b); w != 5 || le.Uint32(b[o:]) != 3 {
+		t.Fatalf("width %d, %d steps", w, le.Uint32(b[o:]))
+	}
+	o += 4
+	looks := map[uint16]uint8{}
+	sent := []int{}
+	for range 3 {
+		n := int(le.Uint32(b[o+2:]))
+		o += 6
+		sent = append(sent, n)
+		for range n {
+			looks[le.Uint16(b[o:])] = b[o+2]
+			o += 3
+		}
+		if len(sent) == 2 {
+			if looks[12] != creepWhole || looks[13] != creepWhole || looks[11] == 0 || looks[14] == 0 || looks[14] == creepWhole {
+				t.Fatalf("two tiles of creep with edges on both sides: %v", looks)
+			}
+		}
+	}
+	for i, look := range looks {
+		if look != 0 {
+			t.Fatalf("tile %d still drawn as %d once the creep is gone", i, look)
+		}
+	}
+	if o != len(b) || sent[1] >= len(looks) {
+		t.Fatalf("read %d of %d bytes, steps of %v tiles", o, len(b), sent)
 	}
 }

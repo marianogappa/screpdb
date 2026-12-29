@@ -293,18 +293,18 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 
 <!-- IO-AUDIT:START -->
 ```
-2026-12-28  OK. The Replay Viewer's camera falls back to a player's base when that player gives no commands in the stretch shown, instead of crashing the page; Auto-cam counts melee deaths as fighting and shows each Spire and first Mutalisk in ZvZ. Frontend only, from clip data already fetched: no new I/O paths.
+2026-12-29  OK. A 1v1 ZvZ's turning point is the fight its loser never recovered from, found from the armies, Drones and deaths already in the engine digest. No new I/O paths.
 ```
 
 <details>
 <summary>Older I/O safety audit entries (click to expand, five most recent)</summary>
 
 ```
+2026-12-28  OK. The Replay Viewer's camera falls back to a player's base when that player gives no commands in the stretch shown, instead of crashing the page; Auto-cam counts melee deaths as fighting and follows squads, Spires and first Mutalisks in ZvZ, with a Spire countdown and a count of the first Mutalisk eggs. Creep grows tile by tile, sent inside the same clip response the fog travels in. No new I/O paths.
 2026-12-27  OK. The dashboard page no longer loads the D3 script from d3js.org: nothing used it, so the script tag and the npm package are gone, and a frontend test fails if the page or its sources load a script, style, image or request from another site. Checked with outbound network blocked: reports and the Replay Viewer work offline. New engine version: ground units walk over beacons, so New Normal games run. Removes one outbound request; no new I/O paths.
 2026-12-26  OK. The Replay Viewer selects several units with a box or Ctrl/Cmd and a click, says how many flyers a group has, keeps review notes for every view, leaves the scroll to the page first, names the view it changes to, counts army buildings as they start, says when research is lost or cancelled, draws Protoss warp ins from the game's own warp texture, skips with the arrow keys and plays shorter expansion and start clips: the notes file is renamed viewer-notes.jsonl, still appended to in the app-data directory through iofacade, and a local endpoint now reads it back. Nothing outside the already permitted directories.
 2026-12-26  OK. Hydra busts stop at the first Hydralisk drop and count every wave, and manner pylons must stand between the town hall and its minerals or geysers: both read the engine digest in memory and the replay already parsed. No new I/O paths.
 2026-12-25  OK. The Replay Viewer plays a game while its engine pass still runs, engine passes go newest file first, and the exact snapshots file is now capped at 50 MB: the same app-data cache files through iofacade, thread priority calls for an opened game, and one engine ready message on the page's existing local socket. The embedded example replays are gone; when no StarCraft replay folder is found, downloaded replays go to a replays folder inside the app-data directory. Nothing outside the already permitted directories.
-2026-12-25  OK. Exported videos show each player's minerals, gas and supply in a broadcast style panel, read from the existing per-second moment endpoint the Replay Viewer already uses; clock removed; export clip cards redesigned. No new endpoints or file paths.
 ```
 
 </details>

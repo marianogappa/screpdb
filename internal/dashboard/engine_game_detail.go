@@ -336,26 +336,36 @@ type engineSnapshotCreep struct {
 	Edges   []int  `json:"edges"`
 }
 
+// creepEdge is the edge frame the game draws on a tile without creep, or 0 for none.
+func creepEdge(hasCreep func(tx, ty int) bool, tx, ty int) int {
+	var mask scmapanalyzer.CreepNeighbors
+	for bit, d := range creepNeighbors {
+		if hasCreep(tx+d[0], ty+d[1]) {
+			mask |= 1 << bit
+		}
+	}
+	if mask == 0 {
+		return 0
+	}
+	return max(0, int(scmapanalyzer.CreepEdgeFrame(mask)))
+}
+
+// creepNeighbors are the tiles around one, in the order of scmapanalyzer.CreepNeighbors' bits.
+var creepNeighbors = [8][2]int{{1, 1}, {0, 1}, {-1, 1}, {1, 0}, {-1, 0}, {1, -1}, {0, -1}, {-1, -1}}
+
 // creepEdges finds every tile without creep that borders creep and the edge frame the game draws on it.
 func creepEdges(snap engine.Snapshot) []int {
 	if snap.CreepW == 0 {
 		return nil
 	}
 	h := len(snap.Creep) * 8 / snap.CreepW
-	neighbors := [8][2]int{{1, 1}, {0, 1}, {-1, 1}, {1, 0}, {-1, 0}, {1, -1}, {0, -1}, {-1, -1}}
 	var out []int
 	for ty := range h {
 		for tx := range snap.CreepW {
 			if snap.HasCreep(tx, ty) {
 				continue
 			}
-			var mask scmapanalyzer.CreepNeighbors
-			for bit, d := range neighbors {
-				if snap.HasCreep(tx+d[0], ty+d[1]) {
-					mask |= 1 << bit
-				}
-			}
-			if frame := scmapanalyzer.CreepEdgeFrame(mask); mask != 0 && frame > 0 {
+			if frame := creepEdge(snap.HasCreep, tx, ty); frame > 0 {
 				out = append(out, tx, ty, frame)
 			}
 		}

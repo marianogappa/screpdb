@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { fetchAnim, uploadAnim } from '../lib/hdArt';
-import { CURSOR_MARKER, createFogTexture, createRenderer, drawFrame, loadTerrain, pickUnit, unitBoxes, uploadFog } from '../lib/hdRender';
+import { CURSOR_MARKER, createFogTexture, createRenderer, drawFrame, loadCreepArt, loadTerrain, pickUnit, unitBoxes, uploadFog } from '../lib/hdRender';
 import { FRAME_MS, cameraTrack, camerasBySecond, cssOf, fetchClip, framedActions, lerpView, secondAt, selectedAt, statOf, trackAt } from '../lib/hdClip';
 import { FREE_SECONDS } from '../lib/freeView';
 import { LOOK, OBSERVER, autoViews } from '../lib/autoCam';
@@ -27,8 +27,7 @@ import { loadSound, playSound, soundsBetween } from '../lib/hdSound';
 // covers view in a whole-map box (GameMap children); style places it elsewhere.
 // With streamUntil (a frame) it plays on past window.to, FREE_SECONDS at a time, loading each stretch while the
 // one before plays, until that frame; onReady then says where each stretch starts.
-// paused holds the frame on screen; unmuted, it plays the game's sounds as they happen. creep (a snapshot's)
-// is painted on the terrain.
+// paused holds the frame on screen; unmuted, it plays the game's sounds as they happen.
 // stage, a ref, is told what plays (clip, frame, camera) and how to pick the units under a point or a box, for a minimap
 // and a unit panel beside it; the newest player that plays tells it, and shows how many air units a group has as
 // it comes by. selected (units, index + 1) are ringed.
@@ -48,10 +47,12 @@ const OPENER_MARGIN = 10;
 const CALLOUT_CLASS = { kills: 'kills', group: 'group', building: 'group', lost: 'tech hd-callout--stopped', cancelled: 'tech hd-callout--stopped' };
 const COUNTED = new Set(['group', 'building']);
 const STOPPED = new Set(['lost', 'cancelled']);
+// What these say changes while they are up.
+const UPDATED = new Set(['spire', 'hatching']);
 // A skip asked for from more than this many seconds off is about another moment than the one playing.
 const SKIP_AGREES = 1.5;
 
-export default function HdClipPlayer({ replayId, window: span, view, capture, focus, subject = '', framing = null, titleRoom = 0, terrain, creep = null, follow = true, autoCam = null, fogPlayers = null, zoom = 1, loop = true, paused = false, muted = true, startFrame = 0, streamUntil = 0, mapWidth, mapHeight, style, stage = null, selected = NO_UNITS, buildingCounts = null, cancelledResearch = null, overlay = null, short = null, fade = false, look = null, opener = null, onReady, onFrame, onCameras, onEnd, onFail }) {
+export default function HdClipPlayer({ replayId, window: span, view, capture, focus, subject = '', framing = null, titleRoom = 0, terrain, follow = true, autoCam = null, fogPlayers = null, zoom = 1, loop = true, paused = false, muted = true, startFrame = 0, streamUntil = 0, mapWidth, mapHeight, style, stage = null, selected = NO_UNITS, buildingCounts = null, cancelledResearch = null, overlay = null, short = null, fade = false, look = null, opener = null, onReady, onFrame, onCameras, onEnd, onFail }) {
   const canvasRef = useRef(null);
   const overlayRef = useRef(null);
   const t = useT();
@@ -82,13 +83,10 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
   callbacks.current = { onReady, onFrame, onCameras, onEnd, onFail };
   const terrainRef = useRef(terrain);
   terrainRef.current = terrain;
-  const creepRef = useRef(creep);
-  creepRef.current = creep;
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
   const mutedRef = useRef(muted);
   mutedRef.current = muted;
-  const reground = useRef(null);
   const startFrameRef = useRef(startFrame);
   const viewRef = useRef(view);
   const autoCamRef = useRef(autoCam);
@@ -156,23 +154,13 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
     };
     const loadClip = async (fromFrame, toFrame, keepFrame) => {
       const got = await fetchClip(replayId, { from: fromFrame, to: toFrame, keep: keepFrame, view: recorded, focus: fightIn, subject });
-      await Promise.all(got.images.map(loadArt));
+      await Promise.all([...got.images.map(loadArt), loadCreepArt(renderer, got.creep)]);
       return got;
     };
     (async () => {
-      const groundCreep = creepRef.current;
-      const groundLoading = loadTerrain(renderer.gl, terrainRef.current, groundCreep);
+      const groundLoading = loadTerrain(renderer.gl, terrainRef.current);
       let clip = await loadClip(from, to, keep);
-      let ground = await groundLoading;
-      reground.current = async () => {
-        const next = await loadTerrain(renderer.gl, terrainRef.current, creepRef.current);
-        if (cancelled || !next) return;
-        ground = next;
-        draw?.();
-      };
-      // The creep of the moment played may arrive while the clip still loads, after the ground was laid
-      // with the creep of the moment before (a later one, when the reader jumps back).
-      if (creepRef.current !== groundCreep) reground.current();
+      const ground = await groundLoading;
       if (cancelled || !clip.frames.length) { if (!clip.frames.length) fail(); return; }
       const chunk = Math.round((FREE_SECONDS * 1000) / FRAME_MS);
       let upcoming = null;
@@ -428,6 +416,9 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
         for (const first of (shownCamera && autoCamRef.current?.firstsAt?.(clip.from + frame, clip, shownCamera)) || []) {
           now.push({ ...first, kind: 'first', seen: first.saw, age: 0, frame: 0 });
         }
+        for (const label of (shownCamera && autoCamRef.current?.labelsAt?.(clip.from + frame, clip, shownCamera)) || []) {
+          now.push({ ...label, seen: label.saw, age: 0 });
+        }
         for (const group of airGroups && shownCamera ? airGroups.at(clip, frame, shownCamera, fogShown?.mask || 0, wholeMap) : []) {
           now.push({ ...group, kind: 'group', seen: ~0 });
         }
@@ -442,14 +433,14 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
         const live = new Set();
         for (const c of now) {
           if (fogShown && !(c.seen & fogShown.mask)) continue;
-          const key = COUNTED.has(c.kind) || STOPPED.has(c.kind) ? `${c.kind}:${c.key}:${c.count}` : `${c.kind}:${c.unit}:${c.frame}`;
+          const key = UPDATED.has(c.kind) ? `${c.kind}:${c.key}` : COUNTED.has(c.kind) || STOPPED.has(c.kind) ? `${c.kind}:${c.key}:${c.count}` : `${c.kind}:${c.unit}:${c.frame}`;
           live.add(key);
           let el = callouts.get(key);
           if (!el) {
             el = document.createElement('span');
-            el.className = `hd-callout hd-callout--${CALLOUT_CLASS[c.kind] || 'tech'}${c.label ? ' hd-callout--plain' : ''}`;
+            el.className = `hd-callout hd-callout--${CALLOUT_CLASS[c.kind] || 'tech'}${c.label || UPDATED.has(c.kind) ? ' hd-callout--plain' : ''}`;
             if (COUNTED.has(c.kind)) el.style.setProperty('--owner', cssOf(clip.colors[c.slot]));
-            const icon = c.label || COUNTED.has(c.kind) ? null : calloutIcon(c);
+            const icon = c.label || COUNTED.has(c.kind) || UPDATED.has(c.kind) ? null : calloutIcon(c);
             if (icon) {
               const img = document.createElement('img');
               img.src = icon;
@@ -459,6 +450,8 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
             el.appendChild(document.createTextNode(c.label || calloutLabel(tRef.current, c)));
             layer.appendChild(el);
             callouts.set(key, el);
+          } else if (UPDATED.has(c.kind)) {
+            el.lastChild.data = calloutLabel(tRef.current, c);
           }
           el.style.left = `${((c.x - shownCamera.x) / shownCamera.w) * 100}%`;
           el.style.top = `${((c.y - shownCamera.y) / shownCamera.h) * 100}%`;
@@ -667,8 +660,6 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
   }, [replayId, key, subject, terrainUrl, follow, loop, streamUntil]);
   const autoKey = autoCam ? `${autoCam.pov}` : '';
   useLayoutEffect(() => { redraw.current?.(); }, [viewKey, autoKey, zoom]);
-  const creepKey = creep?.bits || '';
-  useEffect(() => { reground.current?.(); }, [creepKey]);
 
   const box = style || {
     left: `${(view.x / mapWidth) * 100}%`,

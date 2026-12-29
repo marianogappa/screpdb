@@ -64,6 +64,11 @@ type Clip struct {
 	Sounds []Sound
 	// Fog is the fog of war, frame by frame, as the game keeps it.
 	Fog []FogStep
+	// Creep is the creep on the map, frame by frame, as it spreads and recedes; TilesW and TilesH are the map's size
+	// in tiles.
+	Creep          []CreepStep
+	TilesW, TilesH int
+	Tileset        int
 	// Selections are the players' selections, each time one changes.
 	Selections []SelectionStep
 	// Upgrades are the players' upgrade levels and techs, each time one changes.
@@ -260,6 +265,8 @@ func RenderSubjectClip(ctx context.Context, replay []byte, data *Data, starts []
 	var shots [][]image.Point
 	units := map[*bwgame.Sprite]*bwgame.Unit{}
 	var fog []FogTile
+	var creep []bool
+	clip.TilesW, clip.TilesH, clip.Tileset = int(st.Game.MapTileWidth), int(st.Game.MapTileHeight), int(st.Game.TilesetIndex)
 	var selected [selectionOwners][]uint16
 	var upgraded playerUpgrades
 	drawn := view.Inset(-clipMargin)
@@ -300,6 +307,10 @@ func RenderSubjectClip(ctx context.Context, replay []byte, data *Data, starts []
 		var changed []FogTile
 		if changed, fog = fogChanges(st, fog); len(changed) > 0 || at == 0 {
 			clip.Fog = append(clip.Fog, FogStep{Frame: at, Tiles: changed})
+		}
+		var spread []uint16
+		if spread, creep = creepChanges(st, creep); len(spread) > 0 {
+			clip.Creep = append(clip.Creep, CreepStep{Frame: at, Tiles: spread})
 		}
 		selected = selectionChanges(e, at, selected, &clip.Selections)
 		upgraded = upgradeChanges(st, at, upgraded, &clip.Upgrades)
@@ -584,6 +595,7 @@ func (c *Clip) TrimQuietTail(keep, pad int32) {
 		c.Upgrades = slices.DeleteFunc(c.Upgrades, func(x UpgradeStep) bool { return x.Frame >= int32(len(c.Frames)) })
 		c.Tracks = slices.DeleteFunc(c.Tracks, func(tr Track) bool { return tr.Frame >= int32(len(c.Frames)) })
 		c.Fog = slices.DeleteFunc(c.Fog, func(f FogStep) bool { return f.Frame >= int32(len(c.Frames)) })
+		c.Creep = slices.DeleteFunc(c.Creep, func(s CreepStep) bool { return s.Frame >= int32(len(c.Frames)) })
 		c.shots = c.shots[:min(len(c.shots), len(c.Frames))]
 		c.subjects = c.subjects[:min(len(c.subjects), len(c.Frames))]
 	}

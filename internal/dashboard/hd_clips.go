@@ -496,7 +496,59 @@ func appendUnitTracks(b []byte, c *engine.Clip) []byte {
 			}
 		}
 	}
-	return appendUpgrades(appendSelections(appendWork(b, c), c), c)
+	return appendCreep(appendUpgrades(appendSelections(appendWork(b, c), c), c), c)
+}
+
+// creepWhole is a tile covered in creep, among the edge frames of the tiles around it.
+const creepWhole = 255
+
+// appendCreep adds the creep as it is drawn: u16 map width in tiles, u8 length and name of the tileset, u32 step
+// count, and per frame it changed on: u16 frame, u32 tile count, per tile: u16 index, u8 look, which is 0 for bare
+// ground, creepWhole, or the edge frame (see engineSnapshotCreep). The first step lists every tile that is not bare.
+func appendCreep(b []byte, c *engine.Clip) []byte {
+	le := binary.LittleEndian
+	tileset := tilesetFolder(c.Tileset)
+	b = le.AppendUint16(b, uint16(c.TilesW))
+	b = append(b, uint8(len(tileset)))
+	b = append(b, tileset...)
+	b = le.AppendUint32(b, uint32(len(c.Creep)))
+	creep := make([]bool, c.TilesW*c.TilesH)
+	looks := make([]uint8, len(creep))
+	hasCreep := func(tx, ty int) bool {
+		return tx >= 0 && tx < c.TilesW && ty >= 0 && ty < c.TilesH && creep[ty*c.TilesW+tx]
+	}
+	for _, step := range c.Creep {
+		var near []int
+		for _, i := range step.Tiles {
+			if int(i) >= len(creep) {
+				continue
+			}
+			creep[i] = !creep[i]
+			tx, ty := int(i)%c.TilesW, int(i)/c.TilesW
+			for y := max(0, ty-1); y <= min(c.TilesH-1, ty+1); y++ {
+				for x := max(0, tx-1); x <= min(c.TilesW-1, tx+1); x++ {
+					near = append(near, y*c.TilesW+x)
+				}
+			}
+		}
+		slices.Sort(near)
+		near = slices.DeleteFunc(slices.Compact(near), func(i int) bool {
+			look := uint8(creepWhole)
+			if !creep[i] {
+				look = uint8(creepEdge(hasCreep, i%c.TilesW, i/c.TilesW))
+			}
+			same := looks[i] == look
+			looks[i] = look
+			return same
+		})
+		b = le.AppendUint16(b, uint16(step.Frame))
+		b = le.AppendUint32(b, uint32(len(near)))
+		for _, i := range near {
+			b = le.AppendUint16(b, uint16(i))
+			b = append(b, looks[i])
+		}
+	}
+	return b
 }
 
 func appendUpgrades(b []byte, c *engine.Clip) []byte {

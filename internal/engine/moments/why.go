@@ -229,10 +229,15 @@ func (g *game) won(slot int8) bool {
 	return slices.ContainsFunc(g.d.Outcomes, func(o engine.Outcome) bool { return o.Owner == slot && o.Kind == engine.OutcomeWon })
 }
 
-// bestWhy is the event in a team's last four minutes that cost it the most: an attack on it it could not
+// bestWhy is the fight that broke a team, when one is marked, else the event in its last four minutes that cost it the most: an attack on it it could not
 // hold, or one of its own attacks that threw its army away.
 func bestWhy(events []Event, team []int8, end int) (Why, int32, bool) {
 	best, bestScore, loser := -1, int32(0), NoPlayer
+	for i, e := range events {
+		if slot, ok := e.broke(); ok && slices.Contains(team, slot) {
+			return Why{Loser: slot, Event: i}, max(e.Outcome.Killed, e.Outcome.Lost), true
+		}
+	}
 	for i, e := range events {
 		if e.Second+e.Seconds < end-whyLookBack || e.Second > end {
 			continue
@@ -255,6 +260,17 @@ func bestWhy(events []Event, team []int8, end int) (Why, int32, bool) {
 		}
 	}
 	return Why{Loser: loser, Event: best}, bestScore, best >= 0
+}
+
+// broke is the player an event left unable to go on, if it did.
+func (e Event) broke() (int8, bool) {
+	switch e.Breaks {
+	case BreaksTarget:
+		return e.Target, true
+	case BreaksActor:
+		return e.Actor, true
+	}
+	return NoPlayer, false
 }
 
 var winningAttacks = map[string]bool{"attack": true, "drop": true, "reaver_drop": true, "dt_drop": true, "ht_drop": true, "lurker_drop": true, "cliff_drop": true, "nydus_attack": true, "recall": true,

@@ -6,7 +6,7 @@
 import { FRAME_MS, STAT_BYTES, cargoOf, forEachDot, selectedAt, statOf, trackAt, worksIn } from './hdClip.js';
 import { createFog } from './hdFog.js';
 import { ACTION_RANK, TOP_SCENE, createPvzWatch, isPvz } from './pvzScenes.js';
-import { createZvzWatch, isZvz } from './zvzScenes.js';
+import { createZvzWatch, isZvz, zvzLabels } from './zvzScenes.js';
 
 export const LOOK = { SELECT: 1, TARGET: 2, BUILD: 3, RECALL: 4, ORDER: 5 };
 export const OBSERVER = 'observer';
@@ -552,6 +552,8 @@ export function createAutoCam({ pov, playerIds, mapWidth = 0, mapHeight = 0, sig
   let fightIds = 1;
   let pvz = createPvzWatch(OBSERVER_CLOSEST_W);
   let zvz = createZvzWatch(OBSERVER_CLOSEST_W);
+  let zvzSlots = null;
+  const spireEnds = new Map();
   const picks = [];
   const sights = new Map();
   const firsts = new Map();
@@ -736,8 +738,14 @@ export function createAutoCam({ pov, playerIds, mapWidth = 0, mapHeight = 0, sig
     findFirsts(clip, count, latest);
     const starting = unitsAt(clip, 0);
     const watch = isPvz(starting, slots) ? pvz : null;
-    const scenes = watch || (isZvz(starting, slots) ? zvz : null);
-    const marchAt = orElse(marchesIn(clip, slots, count), scenes && ((frame) => scenes.sceneAt(unitsAt(clip, frame), clip.from + frame, latest, builtAt(clip, frame))), scoutsIn(clip, slots));
+    zvzSlots = isZvz(starting, slots) ? slots : null;
+    const scouts = scoutsIn(clip, slots);
+    const marchAt = orElse(
+      marchesIn(clip, slots, count),
+      zvzSlots ? (frame) => zvz.sceneAt(movingAt(clip, frame, count), clip.from + frame, latest, workOnAt(clip, frame))
+        : watch && ((frame) => watch.sceneAt(unitsAt(clip, frame), clip.from + frame, latest)),
+      zvzSlots ? (frame) => zvz.glanceAt(scouts(frame), clip.from + frame) : scouts,
+    );
     // While an army or a scout is followed, a building someone starts is still worth a look.
     const pending = watch && ((frame) => {
       for (const slot of slots) {
@@ -785,6 +793,14 @@ export function createAutoCam({ pov, playerIds, mapWidth = 0, mapHeight = 0, sig
     if (x.seen == null) x.seen = frame;
     return frame < x.seen + FIRST_LABELLED ? [{ ...x, x: d.x, y: d.y, saw: d.seen }] : [];
   });
+  // labelsAt is what to say over the units in view of a ZvZ at a game frame, see zvzLabels.
+  const labelsAt = (frame, clip, view) => {
+    if (!zvzSlots) return [];
+    const at = frame - clip.from;
+    const inView = (u) => u.x >= view.x && u.x <= view.x + view.w && u.y >= view.y && u.y <= view.y + view.h;
+    const latest = news().map((n) => ({ ...n, frame: Math.round(n.second * FPS), slot: clip.slots?.get(Number(n.player)) }));
+    return zvzLabels({ units: unitsAt(clip, at), slots: zvzSlots, now: frame, news: latest, workOn: workOnAt(clip, at), inView, ends: spireEnds });
+  };
   const newsAt = (frame, clip, view) => news().filter((n) => {
     const since = frame - Math.round(n.second * FPS);
     if (n.kind === 'unit' || since < 0 || since >= NEWS_WAITS + NEWS_LATE) return false;
@@ -797,7 +813,7 @@ export function createAutoCam({ pov, playerIds, mapWidth = 0, mapHeight = 0, sig
     }
     return frame < told.get(n.name) + NEWS_LATE;
   });
-  return { pov, centres, shotAt, sightingAt, newsAt, firstsAt, pickAt, recentShots: (frame, n = 6) => history.filter((s) => !s.follow && s.frame <= frame).slice(-n) };
+  return { pov, centres, shotAt, sightingAt, newsAt, firstsAt, labelsAt, pickAt, recentShots: (frame, n = 6) => history.filter((s) => !s.follow && s.frame <= frame).slice(-n) };
 }
 
 // marchesIn finds the armies the players send at the enemy in a clip: an order to a point far from the units
@@ -943,16 +959,29 @@ function eachUnit(clip, frame, fn) {
   }
 }
 
-// builtAt gives how much of a building stands at frame (0 to 1), or null when it is not going up.
-const builtAt = (clip, frame) => {
-  const works = worksIn(trackAt(clip.tracks, frame));
-  return (unit) => works.find((w) => w.unit === unit && w.kind === 'build')?.done ?? null;
+// workOnAt gives what a unit is busy with at frame, with the frames since that sample (age), or undefined.
+const workOnAt = (clip, frame) => {
+  const track = trackAt(clip.tracks, frame);
+  const works = new Map(worksIn(track).map((w) => [w.unit, { ...w, age: frame - track.frame }]));
+  return (unit) => works.get(unit);
+};
+
+// movingAt is unitsAt with how far each unit gets in a second (dx, dy), measured back from frame, or ahead as a
+// clip starts.
+const movingAt = (clip, frame, count) => {
+  const other = frame >= sec(1) ? frame - sec(1) : Math.min(count - 1, frame + sec(1));
+  const was = unitsDrawn(clip, other);
+  const way = other < frame ? 1 : -1;
+  return unitsAt(clip, frame).map((u) => {
+    const d = was.get(u.unit) || u;
+    return { ...u, dx: (u.x - d.x) * way, dy: (u.y - d.y) * way };
+  });
 };
 
 // unitsAt lists the players' units a clip draws at frame.
 function unitsAt(clip, frame) {
   const out = [];
-  eachUnit(clip, frame, (st, d) => { if (st.owner < 8) out.push({ ...st, x: d.x, y: d.y }); });
+  eachUnit(clip, frame, (st, d) => { if (st.owner < 8) out.push({ ...st, x: d.x, y: d.y, seen: d.seen }); });
   return out;
 }
 

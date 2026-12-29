@@ -76,6 +76,7 @@ export const forcePhrase = (t, event) => {
 const verbKey = (event) => {
   const type = String(event?.type || '');
   const o = event?.outcome || {};
+  if (event?.why_breaks === 'actor') return 'loses';
   if (type === 'overrun') return 'overrun';
   if (type === 'undefended_air_harass') return 'airHarass';
   if (o.town_hall) return 'destroysBase';

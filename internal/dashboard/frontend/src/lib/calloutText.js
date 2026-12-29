@@ -12,6 +12,8 @@ export function calloutLabel(t, c) {
   if (c.kind === 'kills') return t('viewer.killStreak', { count: c.count });
   if (c.kind === 'group') return t('viewer.unitCount', { count: c.count, unit: unitName(t, c.name) });
   if (c.kind === 'building') return t('viewer.nthBuilding', { nth: nth(c.count, t.locale), unit: unitName(t, c.name) });
+  if (c.kind === 'spire') return t('viewer.spireDoneIn', { seconds: c.seconds });
+  if (c.kind === 'hatching') return t.plural('viewer.mutalisksHatching', c.count);
   if (c.kind === 'lost' || c.kind === 'cancelled') return t(`viewer.research${c.kind === 'lost' ? 'Lost' : 'Cancelled'}`, { name: upgradeLabel(t, c) });
   return t('viewer.upgradeDone', { name: upgradeLabel(t, c) });
 }

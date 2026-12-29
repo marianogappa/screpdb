@@ -120,6 +120,29 @@ type FogTile struct {
 	Explored uint8
 }
 
+// CreepStep is how the creep changed on one frame of a clip: the tiles that got it or lost it, by index. A clip's
+// first step lists every tile that has it.
+type CreepStep struct {
+	Frame int32
+	Tiles []uint16
+}
+
+// creepChanges lists the tiles whose creep differs from had, and brings had up to date.
+func creepChanges(st *bwgame.State, had []bool) ([]uint16, []bool) {
+	n := min(len(st.Tiles), 1<<16)
+	if len(had) != n {
+		had = make([]bool, n)
+	}
+	var changed []uint16
+	for i := range n {
+		if has := st.Tiles[i].Flags&bwgame.TileFlagHasCreep != 0; has != had[i] {
+			had[i] = has
+			changed = append(changed, uint16(i))
+		}
+	}
+	return changed, had
+}
+
 // fogChanges lists the tiles whose fog differs from seen, and brings seen up to date. The game keeps the
 // players who do NOT see a tile, hence the complements.
 func fogChanges(st *bwgame.State, seen []FogTile) ([]FogTile, []FogTile) {

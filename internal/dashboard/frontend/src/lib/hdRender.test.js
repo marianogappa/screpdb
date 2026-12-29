@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { flashAt } from './hdClip.js';
-import { healthBars, pickUnit, unitBoxes, warpFill } from './hdRender.js';
+import { creepQuads, healthBars, pickUnit, unitBoxes, warpFill } from './hdRender.js';
 
 const art = new Map([[1, { anim: { grpW: 64, grpH: 64, frames: [{ xOff: 16, yOff: 16, w: 32, h: 32 }] } }]]);
 
@@ -46,4 +46,13 @@ test('the warp in flash starts near white and fades to nothing', () => {
   const steps = Array.from({ length: 16 }, (_, i) => flashAt(48 + i));
   assert.ok(steps[0] > 0.9 && steps[15] < 0.02 && steps.every((v, i) => !i || v < steps[i - 1]));
   assert.equal(flashAt(64), 0);
+});
+
+test('creepQuads draws runs of creep from the repeating ground and edges from their own frame, in view only', () => {
+  const shown = { rows: [{ tx: 5, ty: 2, n: 6 }, { tx: 90, ty: 90, n: 3 }], edges: [{ tx: 4, ty: 2, look: 3 }] };
+  const quads = creepQuads(shown, { ground: { w: 128, h: 128 }, edges: { w: 1152, h: 32 } }, { x: 0, y: 0, w: 960, h: 720 });
+  assert.equal(quads.length, 2);
+  assert.deepEqual(quads[0], { edge: false, x0: 160, y0: 64, x1: 352, y1: 96, u0: 0.25, v0: 0.5, u1: 1.75, v1: 0.75 });
+  assert.deepEqual([quads[1].edge, quads[1].x0, quads[1].u0 * 1152, quads[1].u1 * 1152], [true, 128, 64.5, 95.5]);
+  assert.equal(creepQuads(shown, { ground: { w: 128, h: 128 }, edges: null }, { x: 0, y: 0, w: 960, h: 720 }).length, 1);
 });

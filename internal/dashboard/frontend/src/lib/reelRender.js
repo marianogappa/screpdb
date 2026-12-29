@@ -1,9 +1,8 @@
 // Draws, mixes and encodes highlight videos in the browser: the clips' frames with the game's HD art, their
 // sounds and an optional music track, into an MP4 file.
 import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
-import { api } from '../api';
 import { fetchAnim, uploadAnim } from './hdArt';
-import { createRenderer, drawFrame, loadTerrain } from './hdRender';
+import { createRenderer, drawFrame, loadCreepArt, loadTerrain } from './hdRender';
 import { overlaySpec, tollAt, tollIcon } from './clipOverlay';
 import { calloutsAt, calloutsIn } from './unitCallouts';
 import { calloutIcon } from './calloutText';
@@ -63,8 +62,6 @@ export function loadClipData(src) {
       const capture = captureView(square, mapW, mapH, CLIP_CAPTURE);
       const clip = await fetchClip(replayId, { ...span, view: capture, focus: fightFocus(event) || region, subject: clipSubject(event) });
       if (!clip.frames.length) throw new Error('no clip');
-      const second = event.engine?.snapshot_second ?? event.second;
-      const snapshot = await snapshotWithRetries(replayId, second);
       const framing = clipFraming(event);
       const actions = framedActions(clip.actions, clip.from, framing);
       const cameras = {};
@@ -81,7 +78,6 @@ export function loadClipData(src) {
         frames: clip.frames.length,
         seconds: (clip.frames.length * FRAME_MS) / 1000,
         crop: terrainCrop(replayId, capture, mapW, mapH),
-        creep: snapshot?.creep || null,
         cameras,
         narrowest,
         plan: shortPlan(event, clip),
@@ -143,19 +139,6 @@ async function loadCalloutImages(clip) {
   return images;
 }
 
-const SNAPSHOT_TRIES = 3;
-
-// snapshotWithRetries is the moment's snapshot, for its creep: a video must never be drawn on bare ground.
-async function snapshotWithRetries(replayId, second) {
-  for (let i = 1; ; i += 1) {
-    try {
-      return await api.getEngineSnapshot(replayId, second, { exact: true });
-    } catch (err) {
-      if (i >= SNAPSHOT_TRIES) throw err;
-    }
-  }
-}
-
 // createStage is a canvas the video is drawn on at one size, with the GPU textures its clips need.
 export function createStage(width, height, { export: exporting = false } = {}) {
   const glCanvas = document.createElement('canvas');
@@ -187,8 +170,8 @@ export function createStage(width, height, { export: exporting = false } = {}) {
     art,
     // bind readies a clip's art and ground on this stage; ground is then that ground, or null before.
     bind: async (data) => {
-      await Promise.all(data.clip.images.map(loadArt));
-      if (!grounds.has(data)) grounds.set(data, loadTerrain(renderer.gl, data.crop, data.creep));
+      await Promise.all([...data.clip.images.map(loadArt), loadCreepArt(renderer, data.clip.creep)]);
+      if (!grounds.has(data)) grounds.set(data, loadTerrain(renderer.gl, data.crop));
       ready.set(data, await grounds.get(data));
     },
     ground: (data) => ready.get(data),
