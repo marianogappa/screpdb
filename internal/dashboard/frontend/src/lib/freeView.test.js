@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { baseView, clampView, focusView, freeDetailsWindow, freeWindow, isSeek, panView, roomForTitle, stretchFrom, stretchTo, stretchesAround, wheelIntent, zoomView } from './freeView.js';
+import { baseView, clampView, focusView, freeDetailsWindow, freeWindow, isSeek, panDirection, panView, roomForTitle, stretchFrom, stretchTo, stretchesAround, wheelIntent, zoomView } from './freeView.js';
 
 const W = 4096;
 const H = 4096;
@@ -83,4 +83,10 @@ test('a streamed game always loads the same stretches', () => {
 test('the details follow a jump back before where the view opened', () => {
   assert.deepEqual(freeDetailsWindow(300, 100, 700), { from: 90, to: 150 });
   assert.deepEqual(freeDetailsWindow(20, 5, 700), { from: 0, to: 60 });
+});
+
+test('the arrows move the map, two together move it diagonally, and opposite keys cancel out', () => {
+  assert.deepEqual(panDirection(new Set(['ArrowUp'])), { dx: 0, dy: -1 });
+  assert.deepEqual(panDirection(new Set(['ArrowDown', 'ArrowRight'])), { dx: 1, dy: 1 });
+  assert.deepEqual(panDirection(new Set(['ArrowLeft', 'ArrowRight'])), { dx: 0, dy: 0 });
 });

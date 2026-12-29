@@ -10,7 +10,7 @@ import HdClipPlayer from './HdClipPlayer';
 import { useScreenBackdrop } from '../lib/screenBackdrop';
 import { captureView, clipKey, clipWindow, fetchClip, frameAt, isFightEvent, secondAt, clipFraming, fightFocus, clipSubject } from '../lib/hdClip';
 import { overlaySpec } from '../lib/clipOverlay';
-import { baseView, clampView, openingView, QUIET_W, freeWindow, isSeek, panView, roomForTitle, TITLE_ROOM_SHARE, wheelIntent, zoomView } from '../lib/freeView';
+import { baseView, clampView, freeWindow, isSeek, openingView, PAN_KEYS, panDirection, panView, QUIET_W, roomForTitle, TITLE_ROOM_SHARE, wheelIntent, zoomView } from '../lib/freeView';
 
 const TILE = 32;
 // scmapanalyzer's sprites are Remastered HD2 art: two sprite pixels per map pixel.
@@ -211,10 +211,8 @@ export const clampRegion = (region, width, height) => {
 };
 
 const DRAG_START_PX = 4;
-// In the reader's own camera the arrow keys move it this share of a screen.
-// Held arrow keys scroll every frame, as the game does, this many view widths a second.
-const ARROW_PAN_PER_SECOND = 1.1;
-const ARROW_PAN = { ArrowUp: [0, -1], ArrowDown: [0, 1] };
+// Held keys scroll every frame, as the game does, this many view widths a second.
+const KEY_PAN_PER_SECOND = 1.1;
 // The map counts as in place this near the window's top.
 const DOCKED_PX = 4;
 const FAILED_DWELL_MS = 4000;
@@ -652,12 +650,10 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
     const tick = (now) => {
       const dt = Math.min(50, now - last);
       last = now;
-      let dx = 0;
-      let dy = 0;
-      held.forEach((key) => { dx += ARROW_PAN[key][0]; dy += ARROW_PAN[key][1]; });
+      const { dx, dy } = panDirection(held);
       const v = freeViewRef.current;
       if (v && (dx || dy)) {
-        const step = (v.w * ARROW_PAN_PER_SECOND * dt) / 1000;
+        const step = (v.w * KEY_PAN_PER_SECOND * dt) / 1000;
         const next = panView(v, dx * step, dy * step, width, height);
         freeViewRef.current = next;
         setFreeView(next);
@@ -665,8 +661,12 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
       raf = held.size ? requestAnimationFrame(tick) : 0;
     };
     const onKey = (e) => {
-      const step = ARROW_PAN[e.key];
-      if (!step || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) {
+        // macOS may not report a key let go while Command is down, which would leave the map scrolling.
+        held.clear();
+        return;
+      }
+      if (!PAN_KEYS[e.key]) return;
       const tag = String(e.target?.tagName || '').toLowerCase();
       if (e.target?.isContentEditable || tag === 'input' || tag === 'textarea' || tag === 'select') return;
       if (!freeViewRef.current) return;

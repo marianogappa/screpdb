@@ -129,7 +129,10 @@ import {
   saveDismissedUpdate,
   saveBuildOrderReference,
   saveShowFeaturedPros,
+  countViewerTimeKeys,
+  knowsViewerTimeKeys,
 } from './lib/dashboardStorage';
+import { isLetterKey, timeStep } from './lib/viewerKeys';
 import { useStoredSetting } from './lib/useStoredSetting';
 import { useScreenBackdrop } from './lib/screenBackdrop';
 import { formatLoadingShortWith, isLibraryLoading, stillLoadingCopyWith } from './lib/libraryProgress';
@@ -5087,6 +5090,11 @@ function App() {
       setMainScrollHint((n) => n + 1);
     }
   }, []);
+  // Counts the times the reader looked for a key that moves time: StarCraft's own for the speed, or, once a visit to
+  // Manual, an arrow that moves time in the other views.
+  const [mainTimeHint, setMainTimeHint] = useState(0);
+  const mainTimeHinted = useRef(false);
+  useEffect(() => { mainTimeHinted.current = false; }, [mainViewMode]);
   const [mainCycleLit, setMainCycleLit] = useState(false);
   const mainCycleLitRelease = useRef(0);
   useEffect(() => () => clearTimeout(mainCycleLitRelease.current), []);
@@ -5242,27 +5250,40 @@ function App() {
     return () => clearTimeout(timer);
   }, [eventsTabOpen, mainAutoplay, mainPaused, mainEventHasClip, advanceMainEvent]);
   // Left/Right step through the events; the step buttons beside the progress bar light up with them, so the keys teach
-  // themselves. In Auto-cam and Manual they skip through the game instead. P pauses. Ignored while typing in a text field.
+  // themselves. In Auto-cam they skip through the game instead, and in Manual they do with Command or Ctrl. P pauses. U and D,
+  // which change the speed in StarCraft, show the keys that move time. Ignored while typing in a text field.
   useEffect(() => {
     if (!eventsTabOpen) return undefined;
     const handler = (e) => {
       const target = e.target;
       const tag = String(target?.tagName || '').toLowerCase();
       if (target?.isContentEditable || tag === 'input' || tag === 'textarea' || tag === 'select') return;
-      if ((e.key === 'p' || e.key === 'P') && mainMomentsOpen && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      if (isLetterKey(e, 'P') && mainMomentsOpen) {
         e.preventDefault();
         toggleMainPaused();
         return;
       }
-      if ((e.key === 'v' || e.key === 'V') && mainMomentsOpen && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      if (isLetterKey(e, 'V') && mainMomentsOpen) {
         e.preventDefault();
         cycleMainView(e.shiftKey ? -1 : 1);
         return;
       }
-      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-      if (mainManual && (e.metaKey || e.ctrlKey || e.altKey)) return;
+      if ((isLetterKey(e, 'U') || isLetterKey(e, 'D')) && mainMomentsOpen) {
+        e.preventDefault();
+        if (!e.repeat) setMainTimeHint((n) => n + 1);
+        return;
+      }
+      const ownCamera = mainViewMode === 'manual';
+      const dir = timeStep(e, ownCamera);
+      if (!dir) {
+        if (ownCamera && !mainTimeHinted.current && timeStep(e, false) && !knowsViewerTimeKeys()) {
+          mainTimeHinted.current = true;
+          setMainTimeHint((n) => n + 1);
+        }
+        return;
+      }
       e.preventDefault();
-      const dir = e.key === 'ArrowRight' ? 1 : -1;
+      if (ownCamera && !e.repeat) countViewerTimeKeys();
       if (mainManual) {
         skipMain(dir);
         return;
@@ -5274,7 +5295,7 @@ function App() {
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [eventsTabOpen, stepMainEvent, skipMain, mainManual, mainMomentsOpen, toggleMainPaused, cycleMainView]);
+  }, [eventsTabOpen, stepMainEvent, skipMain, mainManual, mainViewMode, mainMomentsOpen, toggleMainPaused, cycleMainView]);
   // The event's title sits on its map; an event with no place of its own (a game phase, the openers) has it
   // in the middle. Game time is the progress bar along the stage, not part of the title.
   const stageEventType = normalizeEventType(selectedMainGameEvent?.type);
@@ -6237,7 +6258,7 @@ function App() {
                             </div>
                           )}
                           </div>
-                          {mainMomentsOpen ? <ViewModeFlash gameKey={mainGame.replay_id} mode={mainViewMode} pov={mainAutoPov} povs={mainPovPlayers} hint={mainScrollHint} /> : null}
+                          {mainMomentsOpen ? <ViewModeFlash gameKey={mainGame.replay_id} mode={mainViewMode} pov={mainAutoPov} povs={mainPovPlayers} hint={mainScrollHint} timeHint={mainTimeHint} /> : null}
                           {mainSummaryReady && (stageClipEvent || summaryClipEvents.length) ? (
                             <div className="stage-clip-actions">
                               <ClipDownloadMenu onClip={stageClipEvent ? downloadStageClip : null} onSummary={summaryClipEvents.length ? downloadSummary : null} fresh={freshFor('download')} onSeen={() => seenFresh('download')} />

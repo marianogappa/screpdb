@@ -1,31 +1,39 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { COUNT_HOLD, COUNT_SHOWN, createAirGroups } from './airGroups.js';
+import { COUNT_HOLD, COUNT_SHOWN, ENGAGED, NEW_FIGHT, createAirGroups } from './airGroups.js';
 
 const MUTALISK = 43;
 const MARINE = 0;
 const CARRIER = 72;
-const FRAMES = 400;
+const HATCHERY = 131;
+const FRAMES = 700;
+const SAMPLE = 10;
 const view = { x: 0, y: 0, w: 640, h: 480 };
 const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
+const always = () => true;
+const never = () => false;
+
 const stats = (rows) => {
   const v = new DataView(new ArrayBuffer(rows.length * 16));
-  rows.forEach(([unit, type, owner], i) => {
+  rows.forEach(([unit, type, owner, hp], i) => {
     v.setUint16(i * 16, unit, true);
     v.setUint16(i * 16 + 2, type, true);
     v.setUint8(i * 16 + 4, owner);
+    v.setUint16(i * 16 + 6, hp, true);
   });
   return v;
 };
 
-// clipOf is a clip whose units ([unit, type, owner, diesAt]) stand at at(frame).
-const clipOf = (units, selections, at = () => ({ x: 100, y: 100 }), seen = 0xff) => ({
+// clipOf is a clip whose units ([unit, type, owner, diesAt]) stand at at(frame), beside an enemy Hatchery that loses
+// hit points on the samples where hits(frame).
+const HATCH = 900;
+const clipOf = (units, selections, { at = () => ({ x: 100, y: 100 }), seen = 0xff, hits = always, hatch = { x: 200, y: 100 } } = {}) => ({
   from: 1000,
   selections: selections.map(([frame, owner, picked]) => ({ frame, owner, units: picked })),
   unitTypes: new Map([[MUTALISK, { name: 'Mutalisk' }], [CARRIER, { name: 'Carrier' }]]),
-  tracks: range(0, FRAMES / 10).map((i) => ({ frame: i * 10, stats: stats(units.filter((u) => !(u[3] <= i * 10))) })),
-  frames: range(0, FRAMES).map((f) => units.filter((u) => !(u[3] <= f)).map(([unit]) => ({ unit, ...at(f), seen }))),
+  tracks: range(0, FRAMES / SAMPLE).map((i) => ({ frame: i * SAMPLE, stats: stats([...units.filter((u) => !(u[3] <= i * SAMPLE)).map(([u, type, owner]) => [u, type, owner, 100]), [HATCH, HATCHERY, 1, 1250 - range(1, i).filter((k) => hits(k * SAMPLE)).length]]) })),
+  frames: range(0, FRAMES).map((f) => units.filter((u) => !(u[3] <= f)).map(([unit]) => ({ unit, ...at(f), seen })).concat({ unit: HATCH, ...hatch, seen: 0xff })),
 });
 
 // shownRuns plays the clip and lists each stretch a count was up: [count, first frame, frames].
@@ -64,18 +72,39 @@ test('two hotkeyed groups keep their own counts, and a few pulled out of one cha
 });
 
 test('it waits until the group comes into view', () => {
-  const clip = clipOf(mutas(6), [[0, 0, range(1, 6)]], (f) => ({ x: f < 200 ? 2000 : 100, y: 100 }));
+  const clip = clipOf(mutas(6), [[0, 0, range(1, 6)]], { at: (f) => ({ x: f < 200 ? 750 : 500, y: 100 }), hatch: { x: 620, y: 100 } });
   assert.deepEqual(shownRuns(clip), [[6, 200, COUNT_SHOWN]]);
 });
 
 test('too few units, units on the ground and units in the fog are not counted', () => {
   assert.deepEqual(shownRuns(clipOf(mutas(2), [[0, 0, [1, 2]]])), []);
   assert.deepEqual(shownRuns(clipOf(range(1, 9).map((u) => [u, MARINE, 0]), [[0, 0, range(1, 9)]])), []);
-  assert.deepEqual(shownRuns(clipOf(mutas(6), [[0, 0, range(1, 6)]], undefined, 1), 2), []);
+  assert.deepEqual(shownRuns(clipOf(mutas(6), [[0, 0, range(1, 6)]], { seen: 1 }), 2), []);
   assert.deepEqual(shownRuns(clipOf([[1, CARRIER, 0], [2, CARRIER, 0]], [[0, 0, [1, 2]]])).map((r) => r[0]), [2]);
 });
 
 test('a jump in the game starts over, from what is selected there', () => {
   const clip = clipOf(mutas(6), [[0, 0, range(1, 6)]]);
   assert.deepEqual(shownRuns(clip, 0, 300), [[6, 300 + COUNT_HOLD, COUNT_SHOWN]]);
+});
+
+test('a group flying about, or far from the fighting, is not counted', () => {
+  assert.deepEqual(shownRuns(clipOf(mutas(6), [[0, 0, range(1, 6)]], { hits: never })), []);
+  assert.deepEqual(shownRuns(clipOf(mutas(6), [[0, 0, range(1, 6)]], { hatch: { x: 600, y: 100 } })), []);
+});
+
+test('it is counted as it engages, and not again between hits of the same fight', () => {
+  const clip = clipOf(mutas(6), [[0, 0, range(1, 6)]], { hits: (f) => f === 200 || f === 200 + NEW_FIGHT - SAMPLE });
+  assert.deepEqual(shownRuns(clip), [[6, 200, COUNT_SHOWN]]);
+});
+
+test('its next fight counts it again', () => {
+  const next = Math.ceil((200 + NEW_FIGHT) / SAMPLE + 1) * SAMPLE;
+  const clip = clipOf(mutas(6), [[0, 0, range(1, 6)]], { hits: (f) => f === 200 || f === next });
+  assert.deepEqual(shownRuns(clip), [[6, 200, COUNT_SHOWN], [6, next, COUNT_SHOWN]]);
+});
+
+test('a loss once the fight is over waits for the next one', () => {
+  const units = mutas(8).map((u, i) => (i < 2 ? [...u, 200 + ENGAGED + 50] : u));
+  assert.deepEqual(shownRuns(clipOf(units, [[0, 0, range(1, 8)]], { hits: (f) => f === 200 })).map((r) => r[0]), [8]);
 });
