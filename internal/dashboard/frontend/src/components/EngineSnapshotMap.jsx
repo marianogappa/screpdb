@@ -263,7 +263,7 @@ export function eventRegion(event, width, height, hdClips) {
 // bar with a wrench while it is being built), every unit at its real size and place. It opens zoomed to the event.
 // eventSeconds are the snapshot seconds of every event of this game: the first exact request computes
 // them all in one engine pass, so moving between events afterwards is instant.
-export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUrl, mapWidth, mapHeight, colorByPlayerId, leaveMarker, mapAlt, title, centerTitle, progress, overlay, maxHeight = '100vh', screen = false, onClipSecond, onClipCameras, freeSecond = null, freeFocus = null, onFree, durationSeconds = 0, frameClassName = '', onSnapshot, hdClips = false, loop = true, paused = false, muted = true, onClipEnd, nextEvent = null, autoCam = null, fogPlayers = null, autoZoom = 1, onAutoZoom, onTakeOver, onScrollHeld, stage = null, selectedUnits = NO_UNITS, onSelectUnits, buildingCounts = null, cancelledResearch = null, maxedOut = null, shortClip = false, opener = null, closing = null }) {
+export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUrl, mapWidth, mapHeight, colorByPlayerId, leaveMarker, mapAlt, title, centerTitle, progress, overlay, maxHeight = '100vh', screen = false, onClipSecond, onClipCameras, freeSecond = null, freeFocus = null, onFree, durationSeconds = 0, frameClassName = '', onSnapshot, hdClips = false, loop = true, paused = false, muted = true, onClipEnd, nextEvent = null, autoCam = null, fogPlayers = null, autoZoom = 1, onAutoZoom, onTakeOver, onScrollHeld, stage = null, selectedUnits = NO_UNITS, onSelectUnits, buildingCounts = null, cancelledResearch = null, maxedOut = null, gamePlayers = undefined, shortClip = false, opener = null, closing = null }) {
   const t = useT();
   const rootRef = useRef(null);
   const screenRef = useRef(null);
@@ -947,8 +947,8 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
           </>
         )}
       >
-        {going ? <HdClipPlayer key={going.key} {...going.props} view={view} look={going.look} paused={paused} muted={muted} stage={stage} selected={selectedUnits} buildingCounts={buildingCounts} cancelledResearch={cancelledResearch} maxedOut={maxedOut} fogPlayers={fogPlayers} onFrame={going.onFrame} /> : null}
-        {player ? <HdClipPlayer key={spanKey} {...player} view={view} paused={paused} muted={muted} stage={stage} selected={selectedUnits} buildingCounts={buildingCounts} cancelledResearch={cancelledResearch} maxedOut={maxedOut} fogPlayers={fogPlayers} opener={free ? null : opener} startFrame={startFrame.current} fade={fadeIn.current && Boolean(going)} {...clipCallbacks} /> : null}
+        {going ? <HdClipPlayer key={going.key} {...going.props} view={view} look={going.look} paused={paused} muted={muted} stage={stage} selected={selectedUnits} buildingCounts={buildingCounts} cancelledResearch={cancelledResearch} maxedOut={maxedOut} gamePlayers={gamePlayers} fogPlayers={fogPlayers} onFrame={going.onFrame} /> : null}
+        {player ? <HdClipPlayer key={spanKey} {...player} view={view} paused={paused} muted={muted} stage={stage} selected={selectedUnits} buildingCounts={buildingCounts} cancelledResearch={cancelledResearch} maxedOut={maxedOut} gamePlayers={gamePlayers} fogPlayers={fogPlayers} opener={free ? null : opener} startFrame={startFrame.current} fade={fadeIn.current && Boolean(going)} {...clipCallbacks} /> : null}
         {leaveMarker && leavePoint && leaveDue && !free ? (
           <div className="workflow-event-map-leave-marker" style={{ left: `${(leavePoint.x / width) * 100}%`, top: `${(leavePoint.y / height) * 100}%` }}>
             <div

@@ -6212,6 +6212,7 @@ function App() {
                               buildingCounts={mainGame.building_counts}
                               cancelledResearch={mainGame.cancelled_research}
                               maxedOut={mainMaxedOut}
+                              gamePlayers={mainPovPlayers}
                             />
                           ) : mainPlaysEarly ? (
                             <div className="engine-snapshot-screen" />

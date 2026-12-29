@@ -16,8 +16,10 @@ export function soundsBetween(sounds, after, upTo) {
 }
 
 // soundMix is how loud (0 to 1) and how far left or right (-1 to 1) a sound at x, y is heard by a camera on
-// view, at volume (0 to 100): full on screen near its middle, fading to nothing a screen's width away.
-export function soundMix(x, y, view, volume = 100) {
+// view, at volume (0 to 100): full on screen near its middle, fading to nothing a screen's width away. One heard
+// everywhere is always at its full volume.
+export function soundMix(x, y, view, volume = 100, everywhere = false) {
+  if (everywhere) return { gain: Math.min(100, Math.max(0, volume)) / 100, pan: 0 };
   const cx = view.x + view.w / 2;
   const cy = view.y + view.h / 2;
   const far = Math.max(0, Math.hypot((x - cx) / (view.w / 2), (y - cy) / (view.h / 2)) - 0.6);
@@ -108,7 +110,7 @@ export function playSound(s, view) {
     if (!got || voices >= MOST_VOICES) return;
     const now = performance.now();
     if (now - (lastStart.get(s.id) || 0) < SAME_SOUND_MS) return;
-    const { gain, pan } = soundMix(s.x, s.y, view, got.volume);
+    const { gain, pan } = soundMix(s.x, s.y, view, got.volume, s.launch);
     if (gain < QUIETEST) return;
     lastStart.set(s.id, now);
     const src = a.createBufferSource();

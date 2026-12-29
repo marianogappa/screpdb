@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { fetchAnim, uploadAnim } from '../lib/hdArt';
 import { CURSOR_MARKER, createFogTexture, createRenderer, drawFrame, loadTerrain, pickUnit, unitBoxes, uploadFog } from '../lib/hdRender';
-import { FRAME_MS, cameraTrack, camerasBySecond, cssOf, fetchClip, frameAt, framedActions, lerpView, prefetchClip, secondAt, selectedAt, statOf, trackAt } from '../lib/hdClip';
+import { FRAME_MS, cameraTrack, camerasBySecond, cssOf, fetchClip, frameAt, framedActions, launchSound, lerpView, prefetchClip, secondAt, selectedAt, statOf, trackAt } from '../lib/hdClip';
 import { FREE_SECONDS, stretchFrom, stretchTo, stretchesAround } from '../lib/freeView';
 import { LOOK, OBSERVER, autoViews } from '../lib/autoCam';
 
@@ -13,6 +13,7 @@ import { LANDED_LATE, LANDED_SHOWN, calloutsAt, landedIn } from '../lib/unitCall
 import { openerSpot } from '../lib/openerCard';
 import { createAirGroups } from '../lib/airGroups';
 import { createBuildingCounts } from '../lib/buildingCounts';
+import { NOTICE_SHOWN, createDepletions, launchesIn, noticeText } from '../lib/viewerNotices';
 import { stoppedResearch } from '../lib/stoppedResearch';
 import { NO_UNITS, unitsInBox, unitsLike } from '../lib/unitSelect';
 import { calloutLabel, calloutIcon } from '../lib/calloutText';
@@ -45,6 +46,7 @@ const boxShaped = (place, box) => {
 };
 
 const OPENER_MARGIN = 10;
+const NO_PLAYERS = [];
 const CALLOUT_CLASS = { kills: 'kills', group: 'group', building: 'group', lost: 'tech hd-callout--stopped', cancelled: 'tech hd-callout--stopped' };
 const COUNTED = new Set(['group', 'building']);
 const STOPPED = new Set(['lost', 'cancelled']);
@@ -58,7 +60,7 @@ const AHEAD_RETRY_MS = 5000;
 
 const rest = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
-export default function HdClipPlayer({ replayId, window: span, view, capture, focus, groundReady = true, subject = '', framing = null, titleRoom = 0, terrain, creep = null, follow = true, autoCam = null, fogPlayers = null, zoom = 1, loop = true, paused = false, muted = true, startFrame = 0, streamUntil = 0, mapWidth, mapHeight, style, stage = null, selected = NO_UNITS, buildingCounts = null, cancelledResearch = null, maxedOut = null, overlay = null, short = null, fade = false, look = null, opener = null, onReady, onFrame, onCameras, onEnd, onFail }) {
+export default function HdClipPlayer({ replayId, window: span, view, capture, focus, groundReady = true, subject = '', framing = null, titleRoom = 0, terrain, creep = null, follow = true, autoCam = null, fogPlayers = null, zoom = 1, loop = true, paused = false, muted = true, startFrame = 0, streamUntil = 0, mapWidth, mapHeight, style, stage = null, selected = NO_UNITS, buildingCounts = null, cancelledResearch = null, maxedOut = null, gamePlayers = NO_PLAYERS, overlay = null, short = null, fade = false, look = null, opener = null, onReady, onFrame, onCameras, onEnd, onFail }) {
   const canvasRef = useRef(null);
   const overlayRef = useRef(null);
   const t = useT();
@@ -79,6 +81,8 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
   cancelledResearchRef.current = cancelledResearch;
   const maxedOutRef = useRef(maxedOut);
   maxedOutRef.current = maxedOut;
+  const gamePlayersRef = useRef(gamePlayers);
+  gamePlayersRef.current = gamePlayers;
   const stageRef = useRef(stage);
   stageRef.current = stage;
   const playerId = useRef(0);
@@ -556,6 +560,8 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
       // An upgrade that lands mid fight shows at the top of the screen, as its building is elsewhere. What is up is
       // kept on the stage: the next stretch of the game goes on showing it.
       const banners = new Map();
+      const ownStage = {};
+      let noticeList = null;
       const layLanded = () => {
         const layer = overlayRef.current;
         const s = stageRef.current?.current;
@@ -595,6 +601,51 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
           if (up.some((b) => b.key === key)) continue;
           el.remove();
           banners.delete(key);
+        }
+      };
+      // A nuclear launch, a dry geyser and a mined out base are told at the bottom of the screen, where the game says
+      // so, wherever the camera is. The game tells everyone of a launch, but only a player of their own minerals and gas.
+      const notices = new Map();
+      const layNotices = () => {
+        const layer = overlayRef.current;
+        if (!layer) return;
+        const at = clip.from + frame;
+        const s = stageRef.current?.current || ownStage;
+        if (wholeMap && s.depletionsOf !== replayId) {
+          s.depletionsOf = replayId;
+          s.depletions = createDepletions();
+        }
+        const live = (n) => at >= n.at && at < n.at + NOTICE_SHOWN;
+        const up = (s.notices || []).filter((n) => n.replayId === replayId && live(n));
+        for (const n of [...launchesIn(clip), ...(wholeMap ? s.depletions.in(clip) : [])]) {
+          if (live(n) && !up.some((x) => x.key === n.key)) up.push({ ...n, replayId });
+        }
+        s.notices = up;
+        const shown = up.filter((n) => n.owner == null || !fogShown || fogShown.mask & (1 << n.owner));
+        for (const n of shown) {
+          let el = notices.get(n.key);
+          if (!el) {
+            const player = gamePlayersRef.current.find((p) => clip.slots?.get(Number(p.id)) === n.owner);
+            if (n.owner != null && !player) continue;
+            el = document.createElement('div');
+            el.className = `hd-notice${n.kind === 'nuke' ? ' hd-notice--nuke' : ''}`;
+            if (n.owner != null) el.style.setProperty('--owner', cssOf(clip.colors[n.owner]));
+            el.textContent = noticeText(tRef.current, n, player?.name);
+            if (!noticeList) {
+              noticeList = document.createElement('div');
+              noticeList.className = 'hd-notices';
+              layer.appendChild(noticeList);
+            }
+            noticeList.appendChild(el);
+            notices.set(n.key, el);
+          }
+          const age = (at - n.at) / NOTICE_SHOWN;
+          el.style.opacity = String(age > 0.85 ? (1 - age) / 0.15 : 1);
+        }
+        for (const [key, el] of notices) {
+          if (shown.some((n) => n.key === key)) continue;
+          el.remove();
+          notices.delete(key);
         }
       };
       let openerCard = null;
@@ -643,6 +694,7 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
         layBadges();
         layCallouts();
         layLanded();
+        layNotices();
         layOpener();
         publish();
       };
@@ -716,7 +768,9 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
         const after = jumped >= 0 ? jumped - 1 : heardFrom === clip && frame >= was ? was : -1;
         heardFrom = clip;
         const shown = camera();
-        soundsBetween(clip.sounds, after, frame).forEach((x) => playSound(x, shown));
+        const slot = povSlot();
+        const listener = slot == null ? null : gamePlayersRef.current.find((p) => clip.slots?.get(Number(p.id)) === slot);
+        soundsBetween(clip.sounds, after, frame).forEach((x) => playSound(x.launch ? { ...x, id: launchSound(listener?.race) } : x, shown));
       };
       let lastLook = null;
       let toldOf = clip;

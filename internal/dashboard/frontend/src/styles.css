@@ -7297,6 +7297,35 @@ h2 .featured-badge { font-size: 0.42em; vertical-align: middle; margin-left: 10p
   border-radius: 5px;
 }
 
+.hd-notices {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 9%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.hd-notice {
+  max-width: 90%;
+  padding: 6px 16px;
+  border-radius: 10px;
+  background: rgba(8, 11, 18, 0.82);
+  box-shadow: inset 4px 0 0 var(--owner, transparent), 0 8px 24px rgba(0, 0, 0, 0.45);
+  color: #f8fafc;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
+  animation: hd-opener-in 0.4s ease-out backwards;
+}
+
+.hd-notice--nuke {
+  font-size: 18px;
+  color: #ff5a4d;
+}
+
 .hd-callout--kills {
   margin-top: -26px;
   font-size: 15px;
