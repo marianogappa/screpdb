@@ -236,8 +236,11 @@ func TestSupplyBlocks(t *testing.T) {
 
 	d = digest()
 	d.Economy = []engine.EconomySample{economy(100, 0, 400, 400, 500), economy(200, 0, 400, 400, 500)}
-	if got := Detect(d, testBases, zvp); len(got) != 1 || got[0].Type != "maxed_out" {
+	if got := Detect(d, testBases, zvp); len(got) != 0 {
 		t.Fatalf("maxed out is not supply blocked: %+v", got)
+	}
+	if got := MaxedOuts(d); len(got) != 1 || got[0].Owner != 0 || second(got[0].Frame) != 100 {
+		t.Fatalf("only the first moment at 200 supply counts: %+v", got)
 	}
 
 	d = block(160, 150)
@@ -480,7 +483,7 @@ func TestAttackOutcomeAndLateFightingMovesTheSecond(t *testing.T) {
 		t.Fatalf("one attack: %+v", got)
 	}
 	e := got[0]
-	want := Outcome{Killed: 4*50 + 300, Lost: 100, Workers: 4, Buildings: 1, TownHall: true, TownHallType: ut(bwgame.UnitTypesZergHatchery), First: true, KilledUnits: 5}
+	want := Outcome{Killed: 4*50 + 300, Lost: 100, Workers: 4, Buildings: 1, TownHall: true, TownHallType: ut(bwgame.UnitTypesZergHatchery), TownHallSecond: 555, First: true, KilledUnits: 5}
 	if e.Outcome != want {
 		t.Fatalf("outcome %+v, want %+v", e.Outcome, want)
 	}

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"image"
 	"maps"
+	"math"
 	"slices"
 
 	"github.com/icza/screp/rep/repcmd"
@@ -60,7 +61,8 @@ type Clip struct {
 	// Resumed is the frame the run started from: a checkpoint's, or 0.
 	Resumed int32
 	// Sounds are the sounds the game played in earshot of View, in order. A sound with no place is a player's
-	// own interface (an advisor's warning), not something heard on the map, and is left out.
+	// own interface (an advisor's warning), not something heard on the map, and is left out, except the warning
+	// every player gets: a nuclear launch (NukeWarning, at NoPlace).
 	Sounds []Sound
 	// Fog is the fog of war, frame by frame, as the game keeps it.
 	Fog []FogStep
@@ -106,6 +108,13 @@ type Sound struct {
 	ID    uint16
 	X, Y  int16
 }
+
+// NukeWarning is the sfxdata entry of the Zerg advisor's "Nuclear launch detected"; the Terran and Protoss ones
+// follow it.
+const NukeWarning = 127
+
+// NoPlace is the X and Y of a sound heard everywhere.
+const NoPlace = math.MinInt16
 
 // remapModifier is the draw function that recolours an image by its remapping (images.dat).
 const remapModifier = 9
@@ -273,6 +282,10 @@ func RenderSubjectClip(ctx context.Context, replay []byte, data *Data, starts []
 	hearing := view.Inset(-earshot)
 	at := int32(0)
 	heard = func(id int32, p bwgame.Xy) {
+		if id == NukeWarning && p == (bwgame.Xy{}) {
+			clip.Sounds = append(clip.Sounds, Sound{Frame: at, ID: NukeWarning, X: NoPlace, Y: NoPlace})
+			return
+		}
 		if id <= 0 || id > 0xffff || p == (bwgame.Xy{}) || !(image.Point{int(p.X), int(p.Y)}).In(hearing) {
 			return
 		}

@@ -10,7 +10,7 @@ import HdClipPlayer from './HdClipPlayer';
 import { useScreenBackdrop } from '../lib/screenBackdrop';
 import { captureView, clipKey, clipWindow, fetchClip, frameAt, isFightEvent, secondAt, clipFraming, fightFocus, clipSubject } from '../lib/hdClip';
 import { overlaySpec } from '../lib/clipOverlay';
-import { baseView, clampView, openingView, QUIET_W, freeWindow, isSeek, panView, roomForTitle, TITLE_ROOM_SHARE, wheelIntent, zoomView } from '../lib/freeView';
+import { baseView, clampView, freeWindow, isSeek, openingView, PAN_KEYS, panDirection, panView, QUIET_W, roomForTitle, TITLE_ROOM_SHARE, wheelIntent, zoomView } from '../lib/freeView';
 
 const TILE = 32;
 // scmapanalyzer's sprites are Remastered HD2 art: two sprite pixels per map pixel.
@@ -211,10 +211,8 @@ export const clampRegion = (region, width, height) => {
 };
 
 const DRAG_START_PX = 4;
-// In the reader's own camera the arrow keys move it this share of a screen.
-// Held arrow keys scroll every frame, as the game does, this many view widths a second.
-const ARROW_PAN_PER_SECOND = 1.1;
-const ARROW_PAN = { ArrowUp: [0, -1], ArrowDown: [0, 1] };
+// Held keys scroll every frame, as the game does, this many view widths a second.
+const KEY_PAN_PER_SECOND = 1.1;
 // The map counts as in place this near the window's top.
 const DOCKED_PX = 4;
 const FAILED_DWELL_MS = 4000;
@@ -262,7 +260,7 @@ export function eventRegion(event, width, height, hdClips) {
 // bar with a wrench while it is being built), every unit at its real size and place. It opens zoomed to the event.
 // eventSeconds are the snapshot seconds of every event of this game: the first exact request computes
 // them all in one engine pass, so moving between events afterwards is instant.
-export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUrl, mapWidth, mapHeight, colorByPlayerId, leaveMarker, mapAlt, title, centerTitle, progress, overlay, maxHeight = '100vh', screen = false, onClipSecond, onClipCameras, freeSecond = null, freeFocus = null, onFree, durationSeconds = 0, frameClassName = '', onSnapshot, hdClips = false, loop = true, paused = false, muted = true, onClipEnd, nextEvent = null, autoCam = null, fogPlayers = null, autoZoom = 1, onAutoZoom, onTakeOver, onScrollHeld, stage = null, selectedUnits = NO_UNITS, onSelectUnits, buildingCounts = null, cancelledResearch = null, shortClip = false, opener = null, closing = null }) {
+export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUrl, mapWidth, mapHeight, colorByPlayerId, leaveMarker, mapAlt, title, centerTitle, progress, overlay, maxHeight = '100vh', screen = false, onClipSecond, onClipCameras, freeSecond = null, freeFocus = null, onFree, durationSeconds = 0, frameClassName = '', onSnapshot, hdClips = false, loop = true, paused = false, muted = true, onClipEnd, nextEvent = null, autoCam = null, fogPlayers = null, autoZoom = 1, onAutoZoom, onTakeOver, onScrollHeld, stage = null, selectedUnits = NO_UNITS, onSelectUnits, buildingCounts = null, cancelledResearch = null, maxedOut = null, gamePlayers = undefined, shortClip = false, opener = null, closing = null }) {
   const t = useT();
   const rootRef = useRef(null);
   const screenRef = useRef(null);
@@ -272,7 +270,6 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
   const free = Number.isFinite(freeSecond);
   const second = free ? freeSecond : (engine?.snapshot_second ?? event?.second ?? 0);
   const [snapshot, setSnapshot] = useState(null);
-  const [unavailable, setUnavailable] = useState(false);
   const [loadingExact, setLoadingExact] = useState(false);
   const [clip, setClip] = useState(null);
   const freeSpan = free ? freeWindow(freeSecond, Number(durationSeconds) || 0) : null;
@@ -294,13 +291,12 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
     let cancelled = false;
     let exactArrived = false;
     setLoadingExact(true);
-    setUnavailable(false);
     api.getEngineSnapshot(replayId, second)
       .then((data) => {
         if (cancelled || exactArrived) return;
         setSnapshot(data);
       })
-      .catch(() => { if (!cancelled) setUnavailable(true); });
+      .catch(() => {});
     api.getEngineSnapshot(replayId, second, { exact: true, seconds: askedSeconds || [] })
       .then((data) => {
         if (cancelled) return;
@@ -616,12 +612,10 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
     const tick = (now) => {
       const dt = Math.min(50, now - last);
       last = now;
-      let dx = 0;
-      let dy = 0;
-      held.forEach((key) => { dx += ARROW_PAN[key][0]; dy += ARROW_PAN[key][1]; });
+      const { dx, dy } = panDirection(held);
       const v = freeViewRef.current;
       if (v && (dx || dy)) {
-        const step = (v.w * ARROW_PAN_PER_SECOND * dt) / 1000;
+        const step = (v.w * KEY_PAN_PER_SECOND * dt) / 1000;
         const next = panView(v, dx * step, dy * step, width, height);
         freeViewRef.current = next;
         setFreeView(next);
@@ -629,8 +623,12 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
       raf = held.size ? requestAnimationFrame(tick) : 0;
     };
     const onKey = (e) => {
-      const step = ARROW_PAN[e.key];
-      if (!step || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) {
+        // macOS may not report a key let go while Command is down, which would leave the map scrolling.
+        held.clear();
+        return;
+      }
+      if (!PAN_KEYS[e.key]) return;
       const tag = String(e.target?.tagName || '').toLowerCase();
       if (e.target?.isContentEditable || tag === 'input' || tag === 'textarea' || tag === 'select') return;
       if (!freeViewRef.current) return;
@@ -907,8 +905,8 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
           </>
         )}
       >
-        {going ? <HdClipPlayer key={going.key} {...going.props} view={view} look={going.look} paused={paused} muted={muted} stage={stage} selected={selectedUnits} buildingCounts={buildingCounts} cancelledResearch={cancelledResearch} fogPlayers={fogPlayers} onFrame={going.onFrame} /> : null}
-        {player ? <HdClipPlayer key={spanKey} {...player} view={view} paused={paused} muted={muted} stage={stage} selected={selectedUnits} buildingCounts={buildingCounts} cancelledResearch={cancelledResearch} fogPlayers={fogPlayers} opener={free ? null : opener} startFrame={startFrame.current} fade={fadeIn.current && Boolean(going)} {...clipCallbacks} /> : null}
+        {going ? <HdClipPlayer key={going.key} {...going.props} view={view} look={going.look} paused={paused} muted={muted} stage={stage} selected={selectedUnits} buildingCounts={buildingCounts} cancelledResearch={cancelledResearch} maxedOut={maxedOut} gamePlayers={gamePlayers} fogPlayers={fogPlayers} onFrame={going.onFrame} /> : null}
+        {player ? <HdClipPlayer key={spanKey} {...player} view={view} paused={paused} muted={muted} stage={stage} selected={selectedUnits} buildingCounts={buildingCounts} cancelledResearch={cancelledResearch} maxedOut={maxedOut} gamePlayers={gamePlayers} fogPlayers={fogPlayers} opener={free ? null : opener} startFrame={startFrame.current} fade={fadeIn.current && Boolean(going)} {...clipCallbacks} /> : null}
         {leaveMarker && leavePoint && leaveDue && !free ? (
           <div className="workflow-event-map-leave-marker" style={{ left: `${(leavePoint.x / width) * 100}%`, top: `${(leavePoint.y / height) * 100}%` }}>
             <div

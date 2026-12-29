@@ -18,6 +18,7 @@ const AIR_BIO = new Set([42, 43, 44, 45, 47, 62]);
 // - key: the seconds kept before and after the event's own moment (an unload, a recall, a cast).
 // - budget: the seconds of killing shown, from its first kill on, before the cut moves on to a town hall falling
 //   or ends; without one, the killing plays until most of the damage is done.
+//   With battle, it grows with what died: a big fight takes longer to follow.
 //   The killing stops early, a couple of seconds after its last kill, when it is over before the budget is.
 // - climax: a town hall falling after the budget is shown, from a little before it goes down.
 // - toll: the killing that runs on after the budget ends on a short last look, its final kills with the
@@ -34,10 +35,10 @@ const KINDS = {
   undetected_cloak: { open: 2, key: [1, 1] },
   hold_lurkers: { open: 2.5, key: [1, 1], budget: 5 },
   irradiates: { open: 0, key: [1, 1], budget: 6 },
-  attack: { open: 2, key: [1, 1], budget: 6, climax: true },
+  attack: { open: 2, key: [1, 1], budget: 6, battle: true, climax: true },
   worker_kills: { open: 2, key: [1, 1], budget: 5, toll: true },
-  overrun: { open: 2, key: [1, 1], budget: 5, climax: true },
-  hydra_bust: { open: 2, key: [1, 1], budget: 5, climax: true },
+  overrun: { open: 2, key: [1, 1], budget: 5, battle: true, climax: true },
+  hydra_bust: { open: 2, key: [1, 1], budget: 5, battle: true, climax: true },
   vulture_runby: { open: 2, key: [1, 1], budget: 4.5, toll: true },
   zergling_runby: { open: 3, key: [1, 1], budget: 4.5, climax: true, toll: true },
   muta_arrival: { open: 2, key: [1, 1], budget: 5, toll: true },
@@ -66,6 +67,11 @@ const LEAST_SAVED = 1.5;
 // The black at a join: it covers the cut, then fades into the next moment.
 export const DIP_OUT = 0.12;
 export const DIP_IN = 0.3;
+
+// A battle's budget grows a second for every BATTLE_SECOND resources traded, up to BATTLE_MOST more.
+const BATTLE_SECOND = 300;
+const BATTLE_MOST = 14;
+const budgetOf = (kind, event) => kind.budget + (kind.battle ? Math.min(BATTLE_MOST, ((Number(event.outcome?.killed) || 0) + (Number(event.outcome?.lost) || 0)) / BATTLE_SECOND) : 0);
 
 const TOWN_HALLS = new Set([106, 131, 132, 133, 154]);
 // Only kills around the event's focus are its own: a fight elsewhere in the clip is not.
@@ -131,11 +137,28 @@ function arrival(event, clip, slot, types) {
   return -1;
 }
 
+const inFocus = (f, d) => !f || (d.x >= f.x - FOCUS_MARGIN && d.x <= f.x + f.w + FOCUS_MARGIN && d.y >= f.y - FOCUS_MARGIN && d.y <= f.y + f.h + FOCUS_MARGIN);
+
 // playKills are the deaths slot caused around the event's focus, in order.
 export function playKills(event, clip, slot) {
   const f = event.engine?.focus;
-  const near = (d) => !f || (d.x >= f.x - FOCUS_MARGIN && d.x <= f.x + f.w + FOCUS_MARGIN && d.y >= f.y - FOCUS_MARGIN && d.y <= f.y + f.h + FOCUS_MARGIN);
-  return (clip.deaths || []).filter((d) => d.killer === slot && d.owner !== slot && d.frame < clip.frames.length && near(d));
+  return (clip.deaths || []).filter((d) => d.killer === slot && d.owner !== slot && d.frame < clip.frames.length && inFocus(f, d));
+}
+
+const FALL_BOX = 320;
+// The camera leaves for a town hall this long before the short cut's climax starts, to be there by then.
+const FALL_LEAD = 1;
+
+// fallOf is when and where the town hall an event tells of goes down in its clip, for the camera to be there:
+// { from, to, box }, or null.
+export function fallOf(event, clip) {
+  if (!event?.outcome?.town_hall) return null;
+  const slot = clip.slots?.get(Number(event.actor?.player_id)) ?? event.engine?.subject?.slot;
+  const halls = playKills(event, clip, slot).filter((d) => TOWN_HALLS.has(d.type));
+  const last = halls[halls.length - 1];
+  if (!last) return null;
+  const half = FALL_BOX / 2;
+  return { from: last.frame - at(CLIMAX_BEFORE + FALL_LEAD), to: last.frame + at(SETTLE), box: { x: last.x - half, y: last.y - half, w: FALL_BOX, h: FALL_BOX } };
 }
 
 // keyMoments are the frames of the event's own moment and, for a chained recall, the next recall its player
@@ -193,10 +216,11 @@ export function shortPlan(event, clip) {
   let end;
   let held = null;
   if (kind.budget) {
+    const budget = budgetOf(kind, event);
     const last = keys[keys.length - 1];
     const first = (kills.find((d) => d.frame >= last - at(KILL_AFTER)) || kills[0]).frame;
-    const within = kills.filter((d) => d.frame >= first && d.frame <= first + at(kind.budget));
-    const until = Math.min(first + at(kind.budget), within[within.length - 1].frame + at(AFTER_LAST_KILL));
+    const within = kills.filter((d) => d.frame >= first && d.frame <= first + at(budget));
+    const until = Math.min(first + at(budget), within[within.length - 1].frame + at(AFTER_LAST_KILL));
     windows.push([first - at(KILL_BEFORE), until + 1]);
     end = until + 1;
     const halls = kind.climax ? kills.filter((d) => TOWN_HALLS.has(d.type)) : [];
@@ -229,6 +253,86 @@ export function shortPlan(event, clip) {
   }
 
   return planOf(windows.map((w) => ({ a: w[0], b: w[1], jump: w.jump })), end, held, count);
+}
+
+// A cut that must lose more never leaves a part shorter than this.
+const LEAST_PART = 1.5;
+const FIT_STEP = 0.5;
+// How far past a part's end tells whether the clip is worth playing on there.
+const FIT_LOOK = 3;
+// A clip with no short cut of its own opens on this much of its start, when its killing comes well after it.
+const FIT_OPEN = 2.5;
+const FIT_OPEN_GAP = 4;
+const FIT_BEFORE_MOMENT = 2;
+
+// fitPlan is a cut of a clip lasting about seconds: plan (its short cut, or null when it has none) grown into
+// the rest of the fight or cut down, whichever it takes, always giving up the part with the least dying in
+// it. It is null when the whole clip fits.
+export function fitPlan(event, clip, plan, seconds) {
+  const count = clip?.frames?.length || 0;
+  const want = Math.max(1, at(seconds));
+  if (!count || want > count - at(LEAST_SAVED)) return null;
+  const sums = new Float64Array(count + 1);
+  const f = event?.why_breaks ? null : event?.engine?.focus;
+  for (const d of clip.deaths || []) if (d.frame >= 0 && d.frame < count && inFocus(f, d)) sums[d.frame + 1] += Math.max(1, d.value || 0);
+  for (let i = 0; i < count; i += 1) sums[i + 1] += sums[i];
+  const dying = (a, b) => sums[Math.max(0, Math.min(count, b))] - sums[Math.max(0, Math.min(count, a))];
+  const parts = plan ? plan.segments.map(([a, b]) => ({ a, b, held: plan.held?.from === a })) : fightParts(event, clip, want, dying);
+  const length = () => parts.reduce((n, p) => n + p.b - p.a, 0);
+  const step = at(FIT_STEP);
+  while (length() > want) {
+    const longest = parts.reduce((m, p) => (p.b - p.a > m.b - m.a ? p : m));
+    const by = Math.min(step, length() - want, longest.b - longest.a - at(LEAST_PART));
+    if (by <= 0) break;
+    if (dying(longest.a, longest.a + by) < dying(longest.b - by, longest.b)) longest.a += by;
+    else longest.b -= by;
+  }
+  while (length() < want) {
+    let best = null;
+    parts.forEach((p, i) => {
+      const before = p.a - (i > 0 ? parts[i - 1].b : 0);
+      const after = (i < parts.length - 1 ? parts[i + 1].a : count) - p.b;
+      if (after > 0) best = better(best, { p, i, room: after, side: 1, worth: dying(p.b, p.b + at(FIT_LOOK)) });
+      if (before > 0) best = better(best, { p, i, room: before, side: -1, worth: dying(p.a - at(FIT_LOOK), p.a) });
+    });
+    if (!best) break;
+    const left = want - length();
+    const by = best.room <= Math.min(left, at(LONGEST_KEPT_GAP)) ? best.room : Math.min(step, left, best.room);
+    if (best.side > 0) best.p.b += by; else best.p.a -= by;
+    const j = best.side > 0 ? best.i : best.i - 1;
+    if (by === best.room && j >= 0 && j < parts.length - 1) parts.splice(j, 2, { a: parts[j].a, b: parts[j + 1].b, held: false });
+  }
+  const last = parts.find((p) => p.held);
+  return {
+    segments: parts.map((p) => [p.a, p.b]),
+    seconds: (length() * FRAME_MS) / 1000,
+    held: last ? { ...plan.held, from: last.a } : null,
+  };
+}
+
+// better is the later of two equal places to play on: a fight's result is worth more than its approach.
+const better = (best, next) => (!best || next.worth > best.worth || (next.worth === best.worth && next.side >= best.side) ? next : best);
+
+// fightParts is the most deadly want frames of a clip, after a glimpse of how it starts, or with nothing dying
+// those from a little before its moment.
+function fightParts(event, clip, want, dying) {
+  const count = clip.frames.length;
+  const densest = (size) => {
+    let from = 0;
+    for (let a = 0; a + size <= count; a += 1) if (dying(a, a + size) > dying(from, from + size)) from = a;
+    return from;
+  };
+  if (!dying(0, count)) {
+    const moment = at(Number(event?.second) || 0) - clip.from - at(FIT_BEFORE_MOMENT);
+    const a = Math.max(0, Math.min(count - want, moment));
+    return [{ a, b: a + want, held: false }];
+  }
+  const open = at(FIT_OPEN);
+  const size = want - open;
+  const a = size > open ? densest(size) : 0;
+  if (a > open + at(FIT_OPEN_GAP)) return [{ a: 0, b: open, held: false }, { a, b: a + size, held: false }];
+  const from = densest(want);
+  return [{ a: from, b: from + want, held: false }];
 }
 
 // heldView is camera kept on the play's last kills while a short cut's last look plays: the event's camera
@@ -287,4 +391,3 @@ export function shortJump(plan, frame) {
   return -1;
 }
 
-const SHORT_REVIEW_EACH = 3;

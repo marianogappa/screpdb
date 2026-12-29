@@ -215,6 +215,7 @@ func (d *Dashboard) handlerGameClip(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, err.Error(), http.StatusServiceUnavailable)
 			return
 		}
+		clip.Colors = playerColors(rec, clip.Colors)
 		clip.FollowFightIn(k.focus)
 		clip.TrimQuietTail(k.keep, quietPadFrames)
 		clip.FollowSubject(k.focus)
@@ -684,6 +685,19 @@ func appendWork(b []byte, c *engine.Clip) []byte {
 		}
 	}
 	return b
+}
+
+// playerColors is the slots' colour IDs with each player's own colour in place of the engine's. The engine reads
+// the header's pre-Remastered colours, which are not the ones the players saw.
+func playerColors(rec *library.Replay, ids [12]int32) [12]int32 {
+	for _, p := range rec.Players {
+		name := library.Strings.Name(p.Color)
+		i := slices.IndexFunc(repcore.Colors, func(c *repcore.Color) bool { return c.Name == name })
+		if i >= 0 && int(p.Slot) < len(ids) {
+			ids[p.Slot] = int32(repcore.Colors[i].ID)
+		}
+	}
+	return ids
 }
 
 // slotRGB is the colour the game gives a slot's colour ID; an ID screp does not know is grey.

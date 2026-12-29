@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { creepAt, MODE, cameraTrack, cargoOf, workName, workOf, forEachDot, parseUnitTracks, selectedAt, statOf, trackAt, captureView, clipKey, clipSubject, clipWindow, drawMode, frameAt, isFightEvent, parseClip, clipFraming, framedActions, fightFocus, frameLinks, lerpView, upgradesOf } from './hdClip.js';
+import { creepAt, launchSound, MODE, cameraTrack, cargoOf, workName, workOf, forEachDot, parseUnitTracks, selectedAt, statOf, trackAt, captureView, clipKey, clipSubject, clipWindow, drawMode, frameAt, isFightEvent, parseClip, clipFraming, framedActions, fightFocus, frameLinks, lerpView, upgradesOf } from './hdClip.js';
 import { decodeDXT, parseAnim } from './hdArt.js';
 
 function clipBytes() {
@@ -43,6 +43,17 @@ test('parseClip reads frames, draws and slot colours', () => {
   assert.deepEqual(clip.sounds, [{ frame: 3, id: 300, x: -2, y: 9 }]);
 });
 
+test('a nuclear launch is heard everywhere, from the advisor of whoever listens', () => {
+  const b = clipBytes();
+  const v = new DataView(b);
+  const o = b.byteLength - 8;
+  v.setUint16(o + 2, 127, true);
+  v.setInt16(o + 4, -32768, true);
+  v.setInt16(o + 6, -32768, true);
+  assert.deepEqual(parseClip(b).sounds, [{ frame: 3, id: 128, x: -32768, y: -32768, launch: true }]);
+  assert.deepEqual(['Zerg', 'Terran', 'Protoss', undefined].map(launchSound), [127, 128, 129, 128]);
+});
+
 test('drawMode leaves out the interface and shades shadows', () => {
   assert.equal(drawMode(10), MODE.SHADOW);
   assert.equal(drawMode(13), MODE.SKIP);
@@ -82,8 +93,8 @@ test('decodeDXT reads DXT5 alpha indices', () => {
 const region = { x: 0, y: 0, w: 640, h: 480 };
 
 test('clipWindow plays fights for as long as they last and other moments a few seconds around', () => {
-  assert.deepEqual(clipWindow({ type: 'maxed_out', second: 600, engine: { snapshot_second: 600, region } }), { from: frameAt(596), to: frameAt(604), keep: frameAt(604) });
-  assert.deepEqual(clipWindow({ type: 'expansion', second: 1, engine: { snapshot_second: 13, region } }), { from: 0, to: frameAt(3), keep: frameAt(3) });
+  assert.deepEqual(clipWindow({ type: 'scout', second: 600, engine: { snapshot_second: 600, region } }), { from: frameAt(596), to: frameAt(604), keep: frameAt(604) });
+  assert.deepEqual(clipWindow({ type: 'expansion', second: 1, engine: { snapshot_second: 13, region } }), { from: 0, to: frameAt(4), keep: frameAt(4) });
   assert.deepEqual(clipWindow({ type: 'bo_openers', second: 0, engine: { clip_seconds: [0, 7], region } }), { from: 0, to: frameAt(7), keep: frameAt(7) });
   assert.equal(clipWindow({ type: 'attack', second: 600, engine: { snapshot_second: 600 } }), null);
   const attack = clipWindow({ type: 'attack', second: 590, engine: { snapshot_second: 600, end_second: 590, region } });
@@ -328,4 +339,10 @@ test('creepAt grows and recedes frame by frame, and goes back when the reader do
   assert.deepEqual(creepAt(creep, 16), { rows: [{ tx: 1, ty: 1, n: 3 }], edges: [] });
   assert.deepEqual(creepAt(creep, 2), first);
   assert.equal(creepAt(null, 2), null);
+});
+
+test('an expansion holds the camera on its site all along', () => {
+  const framing = clipFraming({ type: 'expansion', second: 93, engine: { point: { x: 1000, y: 800 } } });
+  assert.deepEqual(framedActions([null, { x: 0, y: 0, w: 10, h: 10 }], 5000, framing), [framing.hold.box, framing.hold.box]);
+  assert.equal(framing.hold.box.x + framing.hold.box.w / 2, 1000);
 });

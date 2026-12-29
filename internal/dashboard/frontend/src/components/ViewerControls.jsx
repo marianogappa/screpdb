@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useT } from '../lib/i18nContext';
 import { OBSERVER } from '../lib/autoCam';
 import { getWorkerIconForRace } from '../lib/gameAssets';
+import KeyRow, { MAP_KEYS, TIME_KEYS } from './KeyRow';
 
 const Icon = ({ children }) => (
   <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
@@ -10,17 +11,9 @@ const Icon = ({ children }) => (
 );
 
 const ARROW_PATHS = {
-  left: 'M9.5 4L5.5 8l4 4',
-  right: 'M6.5 4l4 4-4 4',
   up: 'M4 9.5l4-4 4 4',
   down: 'M4 6.5l4 4 4-4',
 };
-
-const Key = ({ k }) => (
-  <span className="viewer-key">
-    {ARROW_PATHS[k] ? <Icon><path d={ARROW_PATHS[k]} /></Icon> : k}
-  </span>
-);
 
 const Eye = () => (
   <Icon>
@@ -32,23 +25,17 @@ const Eye = () => (
 export const VIEW_MODES = ['events', 'auto', 'manual'];
 
 const MODE_KEYS = {
-  events: [{ keys: ['left', 'right'], label: 'viewer.keyStep' }, { keys: ['V'], label: 'viewer.keyView' }, { keys: ['P'], label: 'viewer.keyPause' }],
-  auto: [{ keys: ['left', 'right'], label: 'viewer.keySkip' }, { keys: ['V'], label: 'viewer.keyView' }, { keys: ['P'], label: 'viewer.keyPause' }],
-  manual: [{ keys: ['left', 'right'], label: 'viewer.keySkip' }, { keys: ['up', 'down'], label: 'viewer.keyScroll' }, { keys: ['V'], label: 'viewer.keyView' }, { keys: ['P'], label: 'viewer.keyPause' }],
+  events: [TIME_KEYS.events, { keys: ['V'], label: 'viewer.keyView' }, { keys: ['P'], label: 'viewer.keyPause' }],
+  auto: [TIME_KEYS.auto, { keys: ['V'], label: 'viewer.keyView' }, { keys: ['P'], label: 'viewer.keyPause' }],
+  manual: [MAP_KEYS, { keys: ['rightButton'], label: 'viewer.keyDrag' }, TIME_KEYS.manual, { keys: ['V'], label: 'viewer.keyView' }, { keys: ['P'], label: 'viewer.keyPause' }],
 };
 
 // KeyTip is a control's hover card: what it does in a line, then each key it answers to, drawn as a key.
 function KeyTip({ text, rows = [] }) {
-  const t = useT();
   return (
     <span className="viewer-tip" role="tooltip">
       {text ? <span className="viewer-tip-text">{text}</span> : null}
-      {rows.map((row) => (
-        <span key={row.label} className="viewer-tip-row">
-          <span className="viewer-tip-keys">{row.keys.map((k) => <Key key={k} k={k} />)}</span>
-          <span>{t(row.label)}</span>
-        </span>
-      ))}
+      {rows.map((row) => <KeyRow key={row.label} {...row} />)}
     </span>
   );
 }

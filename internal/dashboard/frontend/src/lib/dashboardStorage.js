@@ -81,3 +81,25 @@ export const saveDismissedUpdate = (version) => {
     console.error('Failed to save the dismissed update to localStorage:', e);
   }
 };
+
+// The viewer points out how arrows move through time in Manual until the reader has done it a few times.
+const VIEWER_TIME_KEYS_KEY = 'dashboard_viewer_time_keys_used';
+const TIME_KEYS_LEARNED = 3;
+const timeKeysUsed = () => {
+  try {
+    return Number(localStorage.getItem(VIEWER_TIME_KEYS_KEY)) || 0;
+  } catch (e) {
+    return 0;
+  }
+};
+
+export const knowsViewerTimeKeys = () => timeKeysUsed() >= TIME_KEYS_LEARNED;
+
+export const countViewerTimeKeys = () => {
+  if (knowsViewerTimeKeys()) return;
+  try {
+    localStorage.setItem(VIEWER_TIME_KEYS_KEY, String(timeKeysUsed() + 1));
+  } catch (e) {
+    console.error('Failed to save viewer key use to localStorage:', e);
+  }
+};

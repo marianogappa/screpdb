@@ -605,7 +605,6 @@
   "events.sentence.htDrops": "{actor} HT drops on {place}",
   "events.sentence.lurkerDrops": "{actor} Lurker drops on {place}",
   "insight.hydra_bust": "Hydra bust",
-  "events.maxedOut": "Maxed out",
   "events.sentence.maxedOut": "{actor} maxes out at 200 supply",
   "insight.vulture_runby": "Vulture run-by",
   "insight.zergling_runby": "Zergling run-by",
@@ -714,6 +713,5 @@
   "games.star.remove": "Unstar this game",
   "games.star.notePlaceholder": "Add a short note",
   "events.previous": "Previous event",
-  "events.next": "Next event",
-  "player.tabs.plays": "Highlight video"
+  "events.next": "Next event"
 }

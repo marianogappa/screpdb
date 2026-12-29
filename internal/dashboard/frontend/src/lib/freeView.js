@@ -38,6 +38,15 @@ export function panView(view, dx, dy, width, height) {
   return clampView({ ...view, x: view.x + dx, y: view.y + dy }, width, height);
 }
 
+export const PAN_KEYS = { ArrowUp: [0, -1], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowRight: [1, 0] };
+
+export function panDirection(held) {
+  let dx = 0;
+  let dy = 0;
+  held.forEach((key) => { dx += PAN_KEYS[key][0]; dy += PAN_KEYS[key][1]; });
+  return { dx, dy };
+}
+
 // wheelIntent reads a wheel event as a zoom (a pinch, which browsers send with ctrlKey, or a mouse wheel) or a
 // pan (a trackpad scroll), with the zoom factor it asks for.
 export function wheelIntent({ ctrlKey, deltaMode, deltaX, deltaY }) {
@@ -54,6 +63,24 @@ const CARRY_ON_SECONDS = 1.5;
 export function freeWindow(second, duration) {
   const to = duration > 0 ? Math.min(duration, second + FREE_SECONDS) : second + FREE_SECONDS;
   return { from: second, to: Math.max(second + 1, to) };
+}
+
+// stretchFrom and stretchTo are the frames a streamed game is loaded between, size at a time: always the same
+// stretches of the game wherever it is opened, so one loaded once is found again. A stretch that starts between
+// two of them (end) runs to the next, or the one after when that is too near to load in time.
+export const stretchFrom = (frame, size) => Math.floor(frame / size) * size;
+export function stretchTo(end, size) {
+  const next = stretchFrom(end, size) + size;
+  return next - end < size / 3 ? next + size : next;
+}
+
+// stretchesAround are the stretches to load ahead of need around the one playing (at, by number): those to come
+// first, then those before, no more than most of them.
+export function stretchesAround(at, count, most) {
+  const out = [];
+  for (let i = at + 1; i < count && out.length < most; i += 1) out.push(i);
+  for (let i = Math.min(at, count - 1); i >= 0 && out.length < most; i -= 1) out.push(i);
+  return out;
 }
 
 // isSeek is whether a free view opening at second goes elsewhere in the game, rather than playing on from where
@@ -87,8 +114,8 @@ export function baseView({ x, y }, width, height, viewW = BASE_W, aspect = 4 / 3
 // freeDetailsWindow is what the details read while free play streams on from start: the stretch now playing
 // and the one after, so moving into it never waits.
 export function freeDetailsWindow(start, now, duration) {
-  const into = Number.isFinite(now) && now > start ? Math.floor((now - start) / FREE_SECONDS) * FREE_SECONDS : 0;
-  const from = start + into;
+  const into = Number.isFinite(now) ? Math.floor((now - start) / FREE_SECONDS) * FREE_SECONDS : 0;
+  const from = Math.max(0, start + into);
   const to = duration > 0 ? Math.min(duration, from + FREE_SECONDS * 2) : from + FREE_SECONDS * 2;
   return { from, to: Math.max(from + 1, to) };
 }

@@ -35,10 +35,7 @@ import ViewModeFlash from './components/ViewModeFlash';
 import { NO_UNITS } from './lib/unitSelect';
 import VideoExportModal from './components/VideoExportModal';
 import ClipDownloadMenu from './components/ClipDownloadMenu';
-import HighlightVideo from './components/HighlightVideo';
-import PlaysReview from './components/PlaysReview';
-import { clipSource, useHighlights } from './lib/highlights';
-import { eventHighlightKey, musicFor, reelTrack } from './lib/reel';
+import { clipKey, clipSource, musicFor, reelTrack } from './lib/reel';
 import { clipWindow, secondAt } from './lib/hdClip';
 import { canDrawClips } from './lib/hdRender';
 import { unlockAudio } from './lib/hdSound';
@@ -132,7 +129,10 @@ import {
   saveDismissedUpdate,
   saveBuildOrderReference,
   saveShowFeaturedPros,
+  countViewerTimeKeys,
+  knowsViewerTimeKeys,
 } from './lib/dashboardStorage';
+import { isLetterKey, timeStep } from './lib/viewerKeys';
 import { useStoredSetting } from './lib/useStoredSetting';
 import { useScreenBackdrop } from './lib/screenBackdrop';
 import { formatLoadingShortWith, isLibraryLoading, stillLoadingCopyWith } from './lib/libraryProgress';
@@ -451,6 +451,8 @@ const playerGameSummarySignalParts = (player, gameEvents) => {
 
 // EVENT_TIMELINE_PX is the height the Game Events timeline takes under the map (styles.css --event-timeline-h).
 const EVENT_TIMELINE_PX = 46;
+const SAME_FIGHT_SECONDS = 30;
+const MAXED_ICON = { terran: 'Supply Depot', protoss: 'Pylon', zerg: 'Overlord' };
 const EVENTS_GLIDE_DELAY_MS = 500;
 const SUMMARY_MAP_MIN_PX = 180;
 const SUMMARY_SIDE_MIN_PX = 320;
@@ -460,23 +462,50 @@ const SUMMARY_CLIP_ASPECT = 4 / 3;
 
 // GameProgress is how far into the game an event is, drawn as StarCraft draws progress. A playing clip's
 // stretch of the game (loop, in seconds) shows on it at scale, its playhead moved by the clip (--clip-at on its fill).
-const GameProgress = ({ progress, duration, loop, onSeek }) => {
+// A game playing on (playing) has no stretch of its own: the bar is where it is. Pressing on it goes there, and
+// holding drags it, going there on release.
+const GameProgress = ({ progress, duration, loop, playing = false, onSeek }) => {
+  const [held, setHeld] = useState(null);
+  const dragged = useRef(false);
   const at = (second) => Math.min(1, Math.max(0, second / duration)) * 100;
-  const looping = loop && duration > 0;
-  const seek = onSeek && duration > 0 ? (e) => {
+  const looping = loop && duration > 0 && !playing && held == null;
+  const seek = onSeek && duration > 0;
+  const shareAt = (e) => {
     const box = e.currentTarget.getBoundingClientRect();
-    onSeek(Math.min(1, Math.max(0, (e.clientX - box.left) / box.width)) * duration);
-  } : undefined;
+    return Math.min(1, Math.max(0, (e.clientX - box.left) / box.width));
+  };
+  const press = (e) => {
+    if (e.button) return;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    setHeld(shareAt(e));
+    onSeek(shareAt(e) * duration);
+  };
+  const release = (e) => {
+    if (held == null) return;
+    const share = shareAt(e);
+    setHeld(null);
+    if (share !== held || e.type !== 'pointerup' || dragged.current) onSeek(share * duration);
+    dragged.current = false;
+  };
+  const drag = (e) => {
+    if (held == null || shareAt(e) === held) return;
+    dragged.current = true;
+    setHeld(shareAt(e));
+  };
+  const shown = held ?? progress;
   return (
     <div
-      className={`workflow-event-progress${seek ? ' workflow-event-progress--seek' : ''}`}
+      className={`workflow-event-progress${seek ? ' workflow-event-progress--seek' : ''}${playing || held != null ? ' workflow-event-progress--playing' : ''}`}
       role="progressbar"
       aria-valuemin={0}
       aria-valuemax={100}
-      aria-valuenow={Math.round(progress * 100)}
-      onClick={seek}
+      aria-valuenow={Math.round(shown * 100)}
+      onPointerDown={seek ? press : undefined}
+      onPointerMove={seek ? drag : undefined}
+      onPointerUp={seek ? release : undefined}
+      onPointerCancel={seek ? () => { setHeld(null); dragged.current = false; } : undefined}
     >
-      <div className="workflow-event-progress-fill" style={{ width: `${looping ? at(loop.from) : progress * 100}%` }} />
+      <div className="workflow-event-progress-fill" style={{ width: `${looping ? at(loop.from) : shown * 100}%` }} />
       {looping ? (
         <div className="workflow-event-progress-loop" style={{ left: `${at(loop.from)}%`, width: `${Math.max(0.4, at(loop.to) - at(loop.from))}%` }}>
           <div className="workflow-event-progress-loop-fill" />
@@ -1116,7 +1145,6 @@ const gameEventLeadDescription = (event, registry) => {
     if (!actor || !target) return t('events.mutaArrival');
     return mutaArrivalSentence(t).map(([key, params]) => t(key, { actor, target, ...params })).join('');
   }
-  if (eventType === 'maxed_out') return actor ? t('events.sentence.maxedOut', { actor }) : t('events.maxedOut');
   if (eventType === 'carrier_counter') return actor && target ? t(carrierCounterKey(event), { actor, target, duration: carrierCounterAfter(event) }) : t('events.carrierCounter');
   if (eventType === 'forge_snipe') return actor && target ? t('events.sentence.forgeSnipe', { actor, target, level: Number(event?.unit_count || 1) }) : t('events.forgeSnipe');
   return fallbackEventName(event);
@@ -1806,7 +1834,6 @@ const renderGameEventLeadDescription = (event, registry, playerRaceByID) => {
     if (!actorName || !targetName) return t('events.mutaArrival');
     return mutaArrivalSentence(t).map(([key, params]) => <React.Fragment key={key}>{fill(key, { actor: actorSpan, target: targetSpan, ...params })}</React.Fragment>);
   }
-  if (eventType === 'maxed_out') return actorName ? fill('events.sentence.maxedOut', { actor: actorSpan }) : t('events.maxedOut');
   if (eventType === 'carrier_counter') return actorName && targetName ? fill(carrierCounterKey(event), { actor: actorSpan, target: targetSpan, duration: carrierCounterAfter(event) }) : t('events.carrierCounter');
   if (eventType === 'forge_snipe') return actorName && targetName ? fill('events.sentence.forgeSnipe', { actor: actorSpan, target: targetSpan, level: Number(event?.unit_count || 1) }) : t('events.forgeSnipe');
   return fallbackEventName(event);
@@ -4485,7 +4512,9 @@ function App() {
       // pre-collapsed on the backend (worldstate clusters by source base with
       // a 20s sliding gap). At this layer recalls dedup like every other
       // event — identical adjacent descriptions are redundant.
-      if (prev && gameEventDescription(prev, markerRegistry) === gameEventDescription(event, markerRegistry)) {
+      // Two fights the engine saw apart are two events, though they read the same.
+      const anotherFight = prev?.outcome && event.outcome && event.second - prev.second > SAME_FIGHT_SECONDS;
+      if (prev && !anotherFight && gameEventDescription(prev, markerRegistry) === gameEventDescription(event, markerRegistry)) {
         continue;
       }
       deduped.push(event);
@@ -5019,6 +5048,13 @@ function App() {
       .map((e) => ({ second: Number(e.second) || 0, player: e.actor.player_id, types: CARRIER_SWITCH_TYPES, label: t('events.carrierSpotted') })),
     [mainGame?.game_events, t],
   );
+  const mainMaxedOut = useMemo(
+    () => (mainGame?.maxed_out || []).map((m) => {
+      const p = mainGamePlayers.find((x) => x.player_id === m.player_id);
+      return { player: m.player_id, frame: m.frame, icon: getUnitIcon(MAXED_ICON[String(p?.race || '').toLowerCase()] || 'Supply Depot'), label: t('events.sentence.maxedOut', { actor: p?.name || '' }) };
+    }),
+    [mainGame?.maxed_out, mainGamePlayers, t],
+  );
   const mainNewsRef = useRef([]);
   mainNewsRef.current = useMemo(() => autoCamNews(mainGame).map((n) => (n.kind === 'unit' ? { ...n, label: t('viewer.firstUnit', { unit: unitName(t, n.name), time: formatDuration(n.second) }) } : n)), [mainGame, t]);
   const mainAutoCam = useMemo(
@@ -5054,6 +5090,11 @@ function App() {
       setMainScrollHint((n) => n + 1);
     }
   }, []);
+  // Counts the times the reader looked for a key that moves time: StarCraft's own for the speed, or, once a visit to
+  // Manual, an arrow that moves time in the other views.
+  const [mainTimeHint, setMainTimeHint] = useState(0);
+  const mainTimeHinted = useRef(false);
+  useEffect(() => { mainTimeHinted.current = false; }, [mainViewMode]);
   const [mainCycleLit, setMainCycleLit] = useState(false);
   const mainCycleLitRelease = useRef(0);
   useEffect(() => () => clearTimeout(mainCycleLitRelease.current), []);
@@ -5084,6 +5125,17 @@ function App() {
     mainSkip.current = { to: null, timer: 0 };
   }, []);
   useEffect(() => dropMainSkip, [mainGame?.replay_id, mainFreeSecond, mainAutoPov, dropMainSkip]);
+  // seekMain takes the viewer to a second of the game: the player that plays on goes there itself, else one opens there.
+  const seekMain = useCallback((second) => {
+    const at = Math.max(0, Math.round(second));
+    dropMainSkip();
+    if (mainManual && mainStage.current.player && mainStage.current.seek?.(at)) {
+      setMainClipSecond(at);
+      return;
+    }
+    // Asked for the second it last opened at, the viewer would stay where the game has played on to.
+    enterMainFree(at > 0 && at === mainFreeSecond ? at - 1 : at);
+  }, [mainManual, mainFreeSecond, enterMainFree, dropMainSkip]);
   const skipMain = useCallback((dir) => {
     const pending = mainSkip.current.to;
     const at = pending ?? (Number.isFinite(mainClipSecond) ? mainClipSecond : mainFreeSecond);
@@ -5093,10 +5145,9 @@ function App() {
     setMainClipSecond(to);
     mainSkip.current = { to, timer: setTimeout(() => {
       dropMainSkip();
-      // Asked for the second it last opened at, the viewer would stay where the game has played on to.
-      enterMainFree(to > 0 && to === mainFreeSecond ? to - 1 : to);
+      seekMain(to);
     }, SKIP_SETTLES_MS) };
-  }, [mainClipSecond, mainFreeSecond, mainGame?.duration_seconds, enterMainFree, dropMainSkip]);
+  }, [mainClipSecond, mainFreeSecond, mainGame?.duration_seconds, seekMain, dropMainSkip]);
   const [mainMusic, setMainMusic] = useState(false);
   const toggleMainMusic = useCallback(() => {
     unlockAudio();
@@ -5145,7 +5196,6 @@ function App() {
     enterMainFree(at > 0 && at === mainFreeSecond ? at - 1 : at, note.camera ? { view: note.camera } : null);
     setMainSelectedUnits(note.units?.length ? note.units.map((u) => u.unit) : NO_UNITS);
   }, [enterMainFree, mainFreeSecond]);
-  const [playsReview, setPlaysReview] = useState(null);
   // A click on the minimap takes the camera there, leaving Auto-cam for the reader's own camera.
   const lookMainMinimap = useCallback((pt) => {
     if (mainAutoPov != null) setMainAutoPov(null);
@@ -5162,10 +5212,8 @@ function App() {
     if (!viewerMusic.current) viewerMusic.current = createViewerMusic();
     viewerMusic.current.play(mainMusicRace, Number(mainGame?.replay_id) || 1);
   }, [mainMusicOn, mainMusicRace, mainGame?.replay_id]);
-  // In Summary each event plays once and the next follows; the last one stays. A play under review plays to its
-  // end and over again, so overlapping events cannot cut it short.
-  const reviewingPlay = Boolean(playsReview?.queue?.length);
-  const mainAutoplay = mainMomentsOpen && !mainManual && !reviewingPlay;
+  // In Summary each event plays once and the next follows; the last one stays.
+  const mainAutoplay = mainMomentsOpen && !mainManual;
   const advanceMainEvent = useCallback(() => {
     if (!mainAutoplay) return;
     const cur = mainEventStops.findIndex((stop) => stop.key === selectedMainGameEventKeyResolved);
@@ -5202,27 +5250,40 @@ function App() {
     return () => clearTimeout(timer);
   }, [eventsTabOpen, mainAutoplay, mainPaused, mainEventHasClip, advanceMainEvent]);
   // Left/Right step through the events; the step buttons beside the progress bar light up with them, so the keys teach
-  // themselves. In Auto-cam and Manual they skip through the game instead. P pauses. Ignored while typing in a text field.
+  // themselves. In Auto-cam they skip through the game instead, and in Manual they do with Command or Ctrl. P pauses. U and D,
+  // which change the speed in StarCraft, show the keys that move time. Ignored while typing in a text field.
   useEffect(() => {
     if (!eventsTabOpen) return undefined;
     const handler = (e) => {
       const target = e.target;
       const tag = String(target?.tagName || '').toLowerCase();
       if (target?.isContentEditable || tag === 'input' || tag === 'textarea' || tag === 'select') return;
-      if ((e.key === 'p' || e.key === 'P') && mainMomentsOpen && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      if (isLetterKey(e, 'P') && mainMomentsOpen) {
         e.preventDefault();
         toggleMainPaused();
         return;
       }
-      if ((e.key === 'v' || e.key === 'V') && mainMomentsOpen && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      if (isLetterKey(e, 'V') && mainMomentsOpen) {
         e.preventDefault();
         cycleMainView(e.shiftKey ? -1 : 1);
         return;
       }
-      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-      if (mainManual && (e.metaKey || e.ctrlKey || e.altKey)) return;
+      if ((isLetterKey(e, 'U') || isLetterKey(e, 'D')) && mainMomentsOpen) {
+        e.preventDefault();
+        if (!e.repeat) setMainTimeHint((n) => n + 1);
+        return;
+      }
+      const ownCamera = mainViewMode === 'manual';
+      const dir = timeStep(e, ownCamera);
+      if (!dir) {
+        if (ownCamera && !mainTimeHinted.current && timeStep(e, false) && !knowsViewerTimeKeys()) {
+          mainTimeHinted.current = true;
+          setMainTimeHint((n) => n + 1);
+        }
+        return;
+      }
       e.preventDefault();
-      const dir = e.key === 'ArrowRight' ? 1 : -1;
+      if (ownCamera && !e.repeat) countViewerTimeKeys();
       if (mainManual) {
         skipMain(dir);
         return;
@@ -5234,7 +5295,7 @@ function App() {
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [eventsTabOpen, stepMainEvent, skipMain, mainManual, mainMomentsOpen, toggleMainPaused, cycleMainView]);
+  }, [eventsTabOpen, stepMainEvent, skipMain, mainManual, mainViewMode, mainMomentsOpen, toggleMainPaused, cycleMainView]);
   // The event's title sits on its map; an event with no place of its own (a game phase, the openers) has it
   // in the middle. Game time is the progress bar along the stage, not part of the title.
   const stageEventType = normalizeEventType(selectedMainGameEvent?.type);
@@ -5247,10 +5308,8 @@ function App() {
     : allOpeners ? openersTitle
       : String(gameEventDescription(selectedMainGameEvent, markerRegistry) || '');
   const stageTitleCentered = allOpeners || !selectedMainGameEvent?.engine?.region;
-  const highlights = useHighlights(clipsPlay);
   const [videoModal, setVideoModal] = useState(null);
   const clipTitleOf = (event) => String(gameEventDescription(event, markerRegistry) || '');
-  const mainPlayerShowsPlays = clipsPlay && String(mainPlayer?.player_name || '').endsWith(YOU_MARKER);
   const stageClipEvent = clipsPlay && mainViewMode === 'events' && selectedMainGameEvent && clipWindow(selectedMainGameEvent) && mainGame?.map_width_pixels ? selectedMainGameEvent : null;
   const summaryClipEvents = clipsPlay && mainViewMode === 'events' && mainGame?.map_width_pixels
     ? mainEventStops.map((stop) => stop.event).filter((e) => clipWindow(e))
@@ -5265,53 +5324,17 @@ function App() {
   };
   const downloadStageClip = () => {
     const source = clipSource({ key: 'clip', replayId: mainGame.replay_id, event: stageClipEvent, game: mainGame, title: stageTitleText, opener: openerCardOf(stageClipEvent) });
-    openVideo({ reel: false, sources: [source], track: musicFor(source.race) });
+    openVideo({ sources: [source], track: musicFor(source.race) });
   };
   const downloadSummary = () => {
-    const sources = summaryClipEvents.map((event) => clipSource({ key: eventHighlightKey(mainGame.replay_id, event), replayId: mainGame.replay_id, event, game: mainGame, title: clipTitleOf(event), opener: openerCardOf(event) }));
-    openVideo({ summary: true, sources, track: reelTrack(sources) });
-  };
-  const removeFromReel = (item) => {
-    setVideoModal((m) => (m ? { ...m, sources: m.sources.filter((x) => x.key !== item.key) } : m));
-    highlights.star(item.replayId, item.event, false).catch(() => {});
-  };
-  const startPlaysReview = (order) => {
-    setPlaysReview({ order, loading: true, queue: [], index: 0 });
-    api.getPlaysReview({ order })
-      .then((queue) => {
-        const after = queue.findLastIndex((q) => q.verdict) + 1;
-        const index = after < queue.length ? after : Math.max(0, queue.findIndex((q) => !q.verdict));
-        setPlaysReview({ order, queue, index });
-      })
-      .catch(() => setPlaysReview({ order, queue: [], index: 0 }));
-  };
-  useEffect(() => {
-    const order = new URLSearchParams(window.location.search).get('review');
-    if (['top', 'random', 'kinds'].includes(order)) startPlaysReview(order);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const reviewItem = playsReview?.queue[playsReview.index];
-  useEffect(() => {
-    if (reviewItem) openMainGame(reviewItem.game.replay_id, { initialEvent: reviewItem.event });
-  }, [reviewItem?.key]); // eslint-disable-line react-hooks/exhaustive-deps
-  const judgePlay = (item, judged) => {
-    api.savePlayReview({
-      key: item.key,
-      ...judged,
-      order: playsReview?.order,
-      rank: item.rank,
-      score: item.score,
-      replay_id: item.game.replay_id,
-      map: item.game.map_name,
-      type: item.event.type,
-      second: item.event.second,
-      actor_player_id: item.event.actor?.player_id,
-      outcome: item.event.outcome || null,
-      camera_mode: mainViewMode,
-    }).catch(() => {});
-    setPlaysReview((r) => (r ? { ...r, queue: r.queue.map((q) => (q.key === item.key ? { ...q, verdict: judged.verdict } : q)) } : r));
+    const sources = summaryClipEvents.map((event) => clipSource({ key: clipKey(mainGame.replay_id, event), replayId: mainGame.replay_id, event, game: mainGame, title: clipTitleOf(event), opener: openerCardOf(event) }));
+    openVideo({ summary: true, gameSeconds: Number(mainGame.duration_seconds) || 0, sources, track: reelTrack(sources) });
   };
   const stageProgress = selectedMainGameEvent && Number(mainGame?.duration_seconds) > 0
     ? Math.min(1, Math.max(0, Number(selectedMainGameEvent.second || 0) / Number(mainGame.duration_seconds)))
+    : null;
+  const mainPlayingProgress = mainManual && Number(mainGame?.duration_seconds) > 0
+    ? Math.min(1, Math.max(0, (Number.isFinite(mainClipSecond) ? mainClipSecond : mainFreeSecond) / Number(mainGame.duration_seconds)))
     : null;
   const hasTeamInfo = useMemo(() => {
     const uniqueTeams = new Set(mainGamePlayers.map((player) => player.team));
@@ -5420,34 +5443,17 @@ function App() {
 
   return (
     <CountryFlagOverrideContext.Provider value={countryCodeOverrides}>
-    <div className={`app${playsReview?.queue.length ? ' app--reviewing' : ''}`}>
-      {playsReview?.loading || (playsReview && !playsReview.queue.length) ? (
-        <div className="plays-review plays-review--note">
-          <span>{t(playsReview.loading ? 'review.loading' : 'review.empty')}</span>
-          <button type="button" className="plays-review-close" onClick={() => setPlaysReview(null)} aria-label={t('review.close')}>×</button>
-        </div>
-      ) : null}
-      {playsReview?.queue.length ? (
-        <PlaysReview
-          queue={playsReview.queue}
-          index={playsReview.index}
-          onIndex={(index) => setPlaysReview((r) => (r ? { ...r, index } : r))}
-          onVerdict={judgePlay}
-          onClose={() => setPlaysReview(null)}
-        />
-      ) : null}
+    <div className="app">
       {videoModal ? (
         <VideoExportModal
-          key={videoModal.summary ? 'summary' : videoModal.reel ? 'reel' : 'clip'}
+          key={videoModal.summary ? 'summary' : 'clip'}
           sources={videoModal.sources}
-          reel={Boolean(videoModal.reel)}
           summary={Boolean(videoModal.summary)}
+          gameSeconds={videoModal.gameSeconds}
           version={currentVersion}
           defaultTrack={videoModal.track}
           raceName={(race) => t(`race.${race}`)}
           onClose={closeVideo}
-          onRemove={videoModal.reel ? removeFromReel : undefined}
-          onSave={videoModal.reel ? (items) => { highlights.save(items).catch(() => {}); } : undefined}
         />
       ) : null}
       <div className={`dashboard-container${activeView === 'games' ? ' dashboard-container--full' : ''}`}>
@@ -6197,7 +6203,7 @@ function App() {
                               title={stageTitle}
                               titleText={stageTitleText}
                               centerTitle={stageTitleCentered}
-                              progress={stageProgress != null ? <GameProgress progress={stageProgress} duration={Number(mainGame?.duration_seconds) || 0} onSeek={clipsPlay ? enterMainFree : undefined} /> : null}
+                              progress={stageProgress != null ? <GameProgress progress={mainPlayingProgress ?? stageProgress} playing={mainPlayingProgress != null} duration={Number(mainGame?.duration_seconds) || 0} onSeek={clipsPlay ? seekMain : undefined} /> : null}
                               hdClips={clipsPlay}
                               screen
                               onClipSecond={setMainClipSecond}
@@ -6207,7 +6213,7 @@ function App() {
                               onFree={clipsPlay ? enterMainFree : undefined}
                               durationSeconds={Number(mainGame?.duration_seconds) || 0}
                               maxHeight="100cqh"
-                              loop={!mainMomentsOpen || reviewingPlay}
+                              loop={!mainMomentsOpen}
                               paused={mainPaused}
                               muted={mainMuted}
                               shortClip={mainViewMode === 'events'}
@@ -6226,6 +6232,8 @@ function App() {
                               onSelectUnits={pickMainUnits}
                               buildingCounts={mainGame.building_counts}
                               cancelledResearch={mainGame.cancelled_research}
+                              maxedOut={mainMaxedOut}
+                              gamePlayers={mainPovPlayers}
                             />
                           ) : mainPlaysEarly ? (
                             <div className="engine-snapshot-screen" />
@@ -6241,7 +6249,7 @@ function App() {
                                 maxHeight="100cqh"
                                 alt={t('events.mapAlt', { map: mainGame.map_name })}
                               />
-                              {stageProgress != null ? <GameProgress progress={stageProgress} duration={Number(mainGame?.duration_seconds) || 0} onSeek={clipsPlay && mainViewerOpen ? enterMainFree : undefined} /> : null}
+                              {stageProgress != null ? <GameProgress progress={stageProgress} duration={Number(mainGame?.duration_seconds) || 0} onSeek={clipsPlay && mainViewerOpen ? seekMain : undefined} /> : null}
                             </div>
                           ) : (
                             <div className="workflow-map-summary-fallback">
@@ -6250,7 +6258,7 @@ function App() {
                             </div>
                           )}
                           </div>
-                          {mainMomentsOpen ? <ViewModeFlash gameKey={mainGame.replay_id} mode={mainViewMode} pov={mainAutoPov} povs={mainPovPlayers} hint={mainScrollHint} /> : null}
+                          {mainMomentsOpen ? <ViewModeFlash gameKey={mainGame.replay_id} mode={mainViewMode} pov={mainAutoPov} povs={mainPovPlayers} hint={mainScrollHint} timeHint={mainTimeHint} /> : null}
                           {mainSummaryReady && (stageClipEvent || summaryClipEvents.length) ? (
                             <div className="stage-clip-actions">
                               <ClipDownloadMenu onClip={stageClipEvent ? downloadStageClip : null} onSummary={summaryClipEvents.length ? downloadSummary : null} fresh={freshFor('download')} onSeen={() => seenFresh('download')} />
@@ -6642,13 +6650,6 @@ function App() {
                         {t('player.tabs.chatSummary')}
                       </button>
                     ) : null}
-                    {mainPlayerShowsPlays ? (
-                      <button type="button" role="tab" aria-selected={mainPlayerTab === 'plays'}
-                        className={`workflow-production-tab ${mainPlayerTab === 'plays' ? 'workflow-production-tab-active' : ''}`}
-                        onClick={() => { setMainPlayerTab('plays'); setMainPlayerSubtab(''); }}>
-                        {t('player.tabs.plays')}
-                      </button>
-                    ) : null}
                   </div>
 
                 </div>
@@ -7005,16 +7006,6 @@ function App() {
                     </div>
                   )}
 
-                  {mainPlayerTab === 'plays' && mainPlayerShowsPlays ? (
-                    <HighlightVideo
-                      playerKey={mainPlayer?.player_key || selectedPlayerKey}
-                      highlights={highlights}
-                      titleOf={clipTitleOf}
-                      onWatch={(p) => window.open(`${window.location.pathname}?${new URLSearchParams({ view: 'game', replay: String(p.game.replay_id), gameTab: 'events', event: `${p.event.type}@${p.event.second}` })}`, '_blank', 'noopener')}
-                      onReview={startPlaysReview}
-                      onMakeVideo={(sources) => setVideoModal({ reel: true, sources, track: reelTrack(sources) })}
-                    />
-                  ) : null}
                   {mainPlayerTab === 'chat-summary' && (
                     <div className="workflow-card workflow-card-chat-summary">
                       <div className="workflow-card-title"><span>{t('chat.title')}</span></div>

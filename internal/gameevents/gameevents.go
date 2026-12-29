@@ -65,7 +65,7 @@ var baseWeight = map[string]float64{
 	"long_supply_block": 0.2,
 	"eraser":            0.9, "elevator": 0.85, "undetected_cloak": 0.8, "nydus_denied": 0.75,
 	"undefended_air_harass": 0.7, "defilers_irradiated": 0.7, "overlord_hunt": 0.55, "lurker_contain": 0.7, "overrun": 0.8,
-	"hydra_bust": 0.8, "vulture_runby": 0.75, "zergling_runby": 0.75, "carrier_switch": 0.6, "carrier_spotted": 0.55, "carrier_counter": 0.55, "muta_arrival": 0.55, "forge_snipe": 0.6, "maxed_out": 0.35, "maelstrom": 0.7, "hold_lurkers": 0.8,
+	"hydra_bust": 0.8, "vulture_runby": 0.75, "zergling_runby": 0.75, "carrier_switch": 0.6, "carrier_spotted": 0.55, "carrier_counter": 0.55, "muta_arrival": 0.55, "forge_snipe": 0.6, "maelstrom": 0.7, "hold_lurkers": 0.8,
 	"worker_stolen": 0.75, "muta_flock": 0.75, "scourged_corsairs": 0.8, "scourged_vessels": 0.85, "irradiates": 0.8,
 	"broodlings": 0.8, "mine_blast": 0.8, "muta_faceoff": 0.75,
 	"scout":             0.1,

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TITLE_MAX, clampTrim, clipPlace, clipSeconds, fileName, layersAt, moveItem, musicFor, shapedView, shortTitle, timeline, titleAlpha, videoSize, bitrate } from './reel.js';
+import { TITLE_MAX, clampTrim, clipPlace, clipSeconds, fileName, layersAt, musicFor, shapedView, shortTitle, timeline, titleAlpha, titleSpan, titledSecond, clipAt, videoSize, bitrate } from './reel.js';
 
 test('videoSize never exceeds the source and stays even', () => {
   assert.deepEqual(videoSize('high', 'landscape', 2000), { width: 1920, height: 1080 });
@@ -74,23 +74,39 @@ test('framing helpers', () => {
   assert.equal(shortTitle('short'), 'short');
   const long = shortTitle('Zerg player attacks the natural of the Terran player with many units and wins');
   assert.ok(long.length <= TITLE_MAX && long.endsWith('…') && !long.includes(' …'));
-  assert.equal(titleAlpha(0, 5), 0);
-  assert.equal(titleAlpha(2, 5), 1);
+  assert.equal(titleAlpha(0, [0, 5]), 0);
+  assert.equal(titleAlpha(2, [0, 5]), 1);
+});
+
+test('a title shows only while its clip has the screen to itself', () => {
+  const line = timeline([4, 4, 4], 'crossfade');
+  assert.deepEqual(titleSpan(line, 0), [0, 3.2]);
+  assert.deepEqual(titleSpan(line, 1), [0.8, 3.2]);
+  assert.equal(titleAlpha(0.8, titleSpan(line, 1)), 0);
+  assert.equal(titleAlpha(3.2, titleSpan(line, 0)), 0);
+  for (const t of [0, 3, 5, 100]) {
+    const shown = titledSecond(line, 1, t) - line.starts[1];
+    assert.ok(titleAlpha(shown, titleSpan(line, 1)) > 0.999, `${t}`);
+  }
+  assert.equal(clipAt(line, 3.4), 0);
+  assert.equal(clipAt(line, 3.7), 1);
+  assert.equal(clipAt(line, 100), 2);
 });
 
 test('reel helpers', () => {
-  assert.deepEqual(moveItem(['a', 'b', 'c'], 0, 2), ['b', 'c', 'a']);
-  assert.deepEqual(moveItem(['a'], 0, 3), ['a']);
   assert.equal(musicFor('Zerg'), 'zerg1');
   assert.equal(musicFor(''), 'terran1');
   assert.equal(fileName('Big Eraser: 12 kills!'), 'Big_Eraser_12_kills.mp4');
   assert.equal(fileName(''), 'highlight.mp4');
 });
 
-test('highlight keys match the server and the reel picks its race', async () => {
-  const { eventHighlightKey, highlightKey, reelTrack } = await import('./reel.js');
-  assert.equal(eventHighlightKey(5, { type: 'attack', second: 30, actor: { player_id: 81 } }), highlightKey(5, 'attack', 30, 81));
-  assert.equal(eventHighlightKey(5, { type: 'attack', second: 30 }), '5:attack:30:0');
+test('clips are told apart by event, start whole, and the reel picks its race', async () => {
+  const { clipKey, clipSource, reelTrack } = await import('./reel.js');
+  const event = { type: 'attack', second: 30, actor: { player_id: 81 } };
+  assert.equal(clipKey(5, event), '5:attack:30:81');
+  assert.equal(clipKey(5, { type: 'attack', second: 30 }), '5:attack:30:0');
+  const clip = clipSource({ key: 'k', replayId: 5, event, game: { map_width_pixels: 4096, players: [{ player_id: 81, name: 'A', race: 'Zerg' }] }, title: 'A attacks' });
+  assert.deepEqual([clip.race, clip.mapW, clip.mapH, clip.trimIn, clip.trimOut, clip.skip, clip.longer], ['Zerg', 4096, 0, 0, 0, false, false]);
   assert.equal(reelTrack([{ race: 'Zerg' }, { race: 'Zerg' }, { race: 'Protoss' }]), 'zerg1');
   assert.equal(reelTrack([]), 'terran1');
 });

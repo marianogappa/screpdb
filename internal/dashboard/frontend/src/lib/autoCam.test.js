@@ -352,3 +352,33 @@ test('fightSeconds sees a fight where Zerglings bite and nothing shoots', () => 
   assert.deepEqual(fightSeconds([], [bite(1, 1000), bite(1, 3000)], 72).flat(), [], 'nor are two far apart');
   assert.deepEqual(fightSeconds([], [bite(1, 1000, { killer: 0 }), bite(1, 1000, { killer: 0 })], 72).flat(), [], 'nor units killed by their own');
 });
+
+test('the Observer stays on a nuke from the laser dot to its aftermath, whatever fights elsewhere', () => {
+  const at = (from) => {
+    const frames = Array.from({ length: 480 }, (_, f) => {
+      const now = from + f;
+      const draws = [{ unit: 1, image: 1, owner: 0, x: 1000, y: 1300, seen: 3 }, { unit: 2, image: 2, owner: 1, x: 3000, y: 3000, seen: 3 }];
+      if (now >= 120 && now < 460) draws.push({ unit: 0, image: 233, owner: 0, x: 1000, y: 1000, seen: 3 });
+      if (now >= 460 && now < 530) draws.push({ unit: 3, image: 316, owner: 0, x: 1000, y: 680 + (now - 460) * 4, seen: 3 });
+      if (now >= 530 && now < 580) draws.push({ unit: 0, image: 318, owner: 0, x: 1000, y: 958, seen: 3 });
+      return draws;
+    });
+    return {
+      from, frames, images: [1, 2, 233, 316, 318],
+      tracks: [{ frame: 0, dots: new Uint8Array(), stats: statRows([[1, 1, 0], [2, 65, 1]]) }],
+      heat: Array.from({ length: 480 }, (_, frame) => ({ frame, x: 3000, y: 3000, shots: 60 })),
+      selections: [], looks: [look(0, LOOK.SELECT, 1000, 1000)], deaths: [], slots: new Map([[10, 0], [11, 1]]),
+    };
+  };
+  const cam = createAutoCam({ pov: OBSERVER, playerIds: [10, 11] });
+  const first = cam.centres(at(0));
+  const next = cam.centres(at(479));
+  assert.equal(cam.shotAt(60).kind, 'fight');
+  for (const f of [150, 300, 470, 525, 575, 620]) assert.equal(cam.shotAt(f).kind, 'nuke', `at ${f}`);
+  assert.equal(cam.shotAt(700).kind, 'fight');
+  assert.equal(cam.pickAt(300), 1, 'the Ghost is clicked');
+  for (const c of [first[300], next[60]]) {
+    assert.equal(Math.round(c.x), 1000);
+    assert.equal(Math.round(c.y), 1090);
+  }
+});

@@ -415,7 +415,9 @@ type workflowGameDetail struct {
 	// BuildingCounts are the army buildings the Replay Viewer counts as they start, on a game the engine has read.
 	BuildingCounts []workflowBuildingCount `json:"building_counts,omitempty"`
 	// CancelledResearch is the upgrades and techs that never finished, for the Replay Viewer to say so.
-	CancelledResearch                []workflowCancelledResearch        `json:"cancelled_research,omitempty"`
+	CancelledResearch []workflowCancelledResearch `json:"cancelled_research,omitempty"`
+	// MaxedOut is when each player first reached 200 supply, for the Replay Viewer to say so.
+	MaxedOut                         []workflowMaxedOut                 `json:"maxed_out,omitempty"`
 	UnitsBySlice                     []workflowUnitSlice                `json:"units_by_slice"`
 	UnitsEarlyEvents                 []workflowUnitEarlyEventPlayer     `json:"units_early_events"`
 	ProductionTimeline               []workflowProductionTimelinePlayer `json:"production_timeline"`
@@ -894,6 +896,11 @@ type workflowCancelledResearch struct {
 	Y         int32  `json:"y"`
 	Frame     int32  `json:"frame"`
 	Destroyed bool   `json:"destroyed"`
+}
+
+type workflowMaxedOut struct {
+	PlayerID int64 `json:"player_id"`
+	Frame    int32 `json:"frame"`
 }
 
 type workflowReplayTimings struct {

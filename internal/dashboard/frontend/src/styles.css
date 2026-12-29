@@ -4016,40 +4016,51 @@ html.events-snap .workflow-nav-app {
   to { opacity: 1; }
 }
 
-/* Game time: a slim rail along the stage's foot, what has played in soft mint and the clip on screen brighter. */
+/* Game time as StarCraft draws progress: a green bar of short segments, lit along its top edge. The empty part is
+   the same bar, unlit, so an event at the very start still reads as a bar. */
 .workflow-event-progress {
+  --bar-h: 14px;
+  --bar-gap: #081208;
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
   z-index: 3;
-  height: 6px;
+  height: var(--bar-h);
   overflow: hidden;
-  background: rgba(6, 9, 14, 0.82);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  background: linear-gradient(to bottom, #1f4422 0 2px, #163318 2px) bottom / 100% var(--bar-h) no-repeat;
   border-radius: 0 0 8px 8px;
   pointer-events: none;
+}
+
+.workflow-event-progress::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--bar-h);
+  background: repeating-linear-gradient(to right, transparent 0 5px, var(--bar-gap) 5px 7px);
 }
 
 .workflow-event-progress-fill {
   position: relative;
   height: 100%;
-  background: rgba(134, 239, 172, 0.34);
+  background: linear-gradient(to bottom, #9cf59a 0 2px, #38d13c 2px);
   transition: width 0.3s ease;
 }
 
 .workflow-event-progress-loop {
   position: absolute;
-  top: 0;
   bottom: 0;
-  background: rgba(134, 239, 172, 0.28);
+  height: var(--bar-h);
+  background: #1f4d21;
 }
 
 .workflow-event-progress-loop-fill {
   height: 100%;
   width: calc(var(--clip-at, 0) * 100%);
-  background: #86efac;
-  box-shadow: 0 0 8px rgba(134, 239, 172, 0.55);
+  background: linear-gradient(to bottom, #f4ffc8 0 2px, #c8f560 2px);
 }
 
 .workflow-event-map-panel {
@@ -7201,6 +7212,33 @@ h2 .featured-badge { font-size: 0.42em; vertical-align: middle; margin-left: 10p
   animation: view-mode-flash var(--flash-ms) ease-out both;
 }
 
+.view-mode-flash--keys {
+  display: flex;
+  width: max-content;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 22px;
+  border-radius: 14px;
+}
+
+.view-mode-flash .viewer-tip-row {
+  color: #fff;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.view-mode-flash .viewer-key {
+  min-width: 26px;
+  height: 26px;
+  font-size: 14px;
+}
+
+.view-mode-flash .viewer-key svg {
+  width: 15px;
+  height: 15px;
+}
+
 @keyframes view-mode-flash {
   0% { opacity: 0; transform: translate(-50%, -50%) scale(0.92); }
   12% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
@@ -7295,6 +7333,35 @@ h2 .featured-badge { font-size: 0.42em; vertical-align: middle; margin-left: 10p
   height: 28px;
   margin-left: 4px;
   border-radius: 5px;
+}
+
+.hd-notices {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 9%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.hd-notice {
+  max-width: 90%;
+  padding: 6px 16px;
+  border-radius: 10px;
+  background: rgba(8, 11, 18, 0.82);
+  box-shadow: inset 4px 0 0 var(--owner, transparent), 0 8px 24px rgba(0, 0, 0, 0.45);
+  color: #f8fafc;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
+  animation: hd-opener-in 0.4s ease-out backwards;
+}
+
+.hd-notice--nuke {
+  font-size: 18px;
+  color: #ff5a4d;
 }
 
 .hd-callout--kills {
@@ -9265,9 +9332,18 @@ button.skill-compare-marker:hover { color: #fff; }
   cursor: grabbing;
 }
 
+/* The map just above the bar answers too, so a press that lands a little high still counts. */
 .workflow-event-progress--seek {
+  height: calc(var(--bar-h) + 8px);
+  padding-top: 8px;
   cursor: pointer;
   pointer-events: auto;
+  touch-action: none;
+}
+
+/* A game playing on moves right where the pointer put it. */
+.workflow-event-progress--playing .workflow-event-progress-fill {
+  transition: none;
 }
 
 /* Star, download and reel buttons on the event stage */
@@ -9324,20 +9400,17 @@ button.skill-compare-marker:hover { color: #fff; }
 .video-strip-card.is-selected .video-strip-index { color: #93c5fd; }
 .video-strip-foot { display: flex; align-items: center; gap: 8px; height: 18px; }
 .video-strip-len { font-size: 11px; color: rgba(255,255,255,0.5); font-variant-numeric: tabular-nums; }
-.video-strip-move, .video-strip-skip { display: flex; align-items: center; justify-content: center; padding: 0; border: none; background: transparent; color: rgba(255,255,255,0.55); cursor: pointer; }
-.video-strip-move { width: 22px; flex: none; }
-.video-strip-move:first-child { border-radius: 7px 0 0 7px; }
-.video-strip-move:last-child { border-radius: 0 7px 7px 0; }
+.video-strip-skip { display: flex; align-items: center; justify-content: center; padding: 0; border: none; background: transparent; color: rgba(255,255,255,0.55); cursor: pointer; }
 .video-strip-skip { width: 24px; height: 24px; margin: -3px -6px -3px 0; border-radius: 6px; opacity: 0; transition: opacity 0.15s ease, background 0.15s ease, color 0.15s ease; }
 .video-strip-card:hover .video-strip-skip, .video-strip-card.is-selected .video-strip-skip, .video-strip-card.is-skipped .video-strip-skip, .video-strip-skip:focus-visible { opacity: 1; }
-.video-strip-move:hover:not(:disabled), .video-strip-skip:hover:not(:disabled) { color: #fff; background: rgba(255,255,255,0.1); }
+.video-strip-skip:hover:not(:disabled) { color: #fff; background: rgba(255,255,255,0.1); }
 .video-strip-skip:hover:not(:disabled) { color: #fca5a5; }
-.video-strip-card.is-skipped .video-strip-remove { color: rgba(255,255,255,0.7); }
 .video-strip-card.is-skipped:hover { opacity: 0.7; }
 .video-strip-foot .video-strip-len { margin-right: auto; }
 .video-strip-card.is-skipped .video-strip-skip { color: #93c5fd; }
-.video-strip-move:disabled { opacity: 0.2; cursor: default; }
-.video-strip-card.is-skipped .video-strip-move { visibility: hidden; }
+.video-length { flex: none; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin: -3px 0; padding: 0; border: none; border-radius: 6px; background: transparent; color: rgba(255,255,255,0.55); cursor: pointer; transition: background 0.15s ease, color 0.15s ease; }
+.video-length:hover:not(:disabled) { color: #fff; background: rgba(255,255,255,0.1); }
+.video-length.is-on { color: #93c5fd; }
 .video-cut { display: flex; padding: 0 6px; }
 .video-trim { display: flex; flex-direction: column; gap: 8px; padding: 6px 16px 0; }
 .video-trim-head { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; color: rgba(255,255,255,0.5); }
@@ -9378,37 +9451,7 @@ button.skill-compare-marker:hover { color: #fff; }
 @media (max-width: 900px) { .video-modal-body { grid-template-columns: 1fr; } }
 
 /* Pimpest Plays */
-.plays-card { display: flex; flex-direction: column; gap: 12px; }
-.plays-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-.plays-note { margin: 0; color: rgba(255,255,255,0.7); font-size: 13.5px; }
-.plays-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; counter-reset: plays; }
-.plays-row { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 9px 12px; border-radius: 8px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.07); }
-.plays-row.is-on { border-color: rgba(251,191,36,0.45); background: rgba(251,191,36,0.06); }
-.plays-tick input { width: 17px; height: 17px; accent-color: #fbbf24; cursor: pointer; }
-.plays-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.plays-title { color: #fff; font-size: 14px; }
-.plays-meta { color: rgba(255,255,255,0.55); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* Highlight ranking review */
-.plays-review-start { display: flex; gap: 6px; margin-left: auto; margin-right: 8px; }
-.plays-review { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 900; width: min(1100px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 10px; background: rgba(14, 17, 25, 0.96); border: 1px solid rgba(255,255,255,0.14); box-shadow: 0 10px 32px rgba(0,0,0,0.5); color: #fff; font-size: 13px; }
-.plays-review--note { flex-direction: row; align-items: center; justify-content: space-between; width: auto; }
-.plays-review-head, .plays-review-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.plays-review-pos { font-variant-numeric: tabular-nums; font-weight: 600; }
-.plays-review-step, .plays-review-close { width: 26px; height: 26px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.18); background: transparent; color: #fff; cursor: pointer; padding: 0; font-size: 15px; line-height: 1; }
-.plays-review-step:disabled { opacity: 0.3; cursor: default; }
-.plays-review-facts { display: flex; flex-wrap: wrap; gap: 4px 12px; min-width: 0; color: rgba(255,255,255,0.7); }
-.plays-review-facts b { color: #fff; }
-.plays-review-was { color: #fbbf24; }
-.plays-review-done { margin-left: auto; color: rgba(255,255,255,0.55); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.plays-review-verdict { display: flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.04); color: #fff; cursor: pointer; font-size: 13px; white-space: nowrap; }
-.plays-review-verdict:hover { background: rgba(255,255,255,0.1); }
-.plays-review-verdict kbd { font: inherit; font-size: 11px; font-weight: 700; min-width: 16px; padding: 0 4px; border-radius: 4px; background: rgba(255,255,255,0.14); text-align: center; }
-.plays-review-verdict--great { border-color: rgba(74,222,128,0.5); }
-.plays-review-verdict--not_a_highlight { border-color: rgba(248,113,113,0.45); }
-.plays-review-camera.is-on { background: rgba(251,191,36,0.2); border-color: rgba(251,191,36,0.7); }
-.plays-review-note { flex: 1; min-width: 120px; padding: 6px 9px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.18); background: rgba(0,0,0,0.3); color: #fff; font-size: 13px; }
-.app--reviewing { padding-bottom: 120px; }
 
 /* The bottom of the Replay Viewer's right column, level with the bottom of the event strip: the minimap, and
    beside it the picked unit over the playback controls. */
@@ -9734,4 +9777,3 @@ button.skill-compare-marker:hover { color: #fff; }
   height: 22px;
   object-fit: contain;
 }
-.plays-review-row .plays-review-note { flex: none; min-width: 0; }

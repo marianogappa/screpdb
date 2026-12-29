@@ -293,6 +293,18 @@ const SIGHT_HOLD = sec(5);
 const SIGHT_LOOKED = sec(2);
 const SIGHT_REACH = 700;
 const SIGHT_LEAN = 0.3;
+// A nuke is watched from the Ghost's laser dot to this long after the last of it is seen, whatever else goes on: its
+// blast's aftermath, or the dot gone out with the Ghost.
+const NUKE_DOT = 233;
+const NUKE_MISSILE = 316;
+const NUKE_BLAST = 318;
+const NUKE_IMAGES = [NUKE_DOT, NUKE_MISSILE, NUKE_BLAST];
+const NUKE_HOLD = sec(2.5);
+// The missile falls on its target from straight above it, from this far.
+const NUKE_FALL = 340;
+const NUKE_ASIDE = 64;
+const GHOST = 1;
+const GHOST_REACH = 14 * 32;
 const DROP_AFTER = sec(4);
 const DROP_LEAD = 0.15;
 
@@ -410,7 +422,8 @@ const spills = (f, shot) => {
 // early, staying at least MIN_DWELL on any shot and switching fights only for a much bigger one; with no fight,
 // an army on its way to the enemy (marchAt(frame)), followed as it goes, for that is how fights start; with
 // neither, each player in turn: what spots(slot, frame) picks, or where that player is looking. povs maps each
-// player's slot to their centre per frame. What sightAt(frame) gives comes before all of it. Returns the shots and the state to go on from.
+// player's slot to their centre per frame. What sightAt(frame) gives comes before all of it, unless the fight on
+// screen shows it already; when it holds, even then. Returns the shots and the state to go on from.
 export function observerShots({ count, fights, povs, players, state = null, spots = null, widen = null, marchAt = null, sightAt = null, pending = null }) {
   const seconds = Math.ceil(count / FPS);
   const { list } = fights;
@@ -459,13 +472,13 @@ export function observerShots({ count, fights, povs, players, state = null, spot
     const dwell = cur ? frame - cur.since : Infinity;
     const best = bestFight(s);
     const sight = sightAt?.(frame);
-    if (sight && cur?.kind === 'sighting' && cur.id === sight.id) {
+    if (sight && cur?.id === sight.id) {
       cur = { ...cur, x: sight.x, y: sight.y };
-      shots.push({ frame, kind: 'sighting', id: sight.id, slot: sight.slot, x: sight.x, y: sight.y, w: cur.w, follow: true });
+      shots.push({ frame, kind: cur.kind, id: sight.id, slot: sight.slot, x: sight.x, y: sight.y, w: cur.w, follow: true });
       continue;
     }
-    if (sight && !(cur?.kind === 'fight' && inScreen(sight.at, cur, { w: cur.w, h: cur.w * 0.75 }, SPILL))) {
-      begin(frame, { kind: 'sighting', id: sight.id, slot: sight.slot, x: sight.x, y: sight.y, w: OBSERVER_CLOSEST_W, pick: sight.unit });
+    if (sight && (sight.holds || !(cur?.kind === 'fight' && inScreen(sight.at, cur, { w: cur.w, h: cur.w * 0.75 }, SPILL)))) {
+      begin(frame, { kind: sight.kind || 'sighting', id: sight.id, slot: sight.slot, x: sight.x, y: sight.y, w: OBSERVER_CLOSEST_W, pick: sight.unit });
       continue;
     }
     if (cur?.kind === 'fight') {
@@ -556,6 +569,7 @@ export function createAutoCam({ pov, playerIds, mapWidth = 0, mapHeight = 0, sig
   const spireEnds = new Map();
   const picks = [];
   const sights = new Map();
+  let nukes = [];
   const firsts = new Map();
   const told = new Map();
   const visited = new Map();
@@ -568,6 +582,7 @@ export function createAutoCam({ pov, playerIds, mapWidth = 0, mapHeight = 0, sig
     history.length = 0;
     picks.length = 0;
     sights.clear();
+    nukes = [];
     visited.clear();
     pvz = createPvzWatch(OBSERVER_CLOSEST_W);
     zvz = createZvzWatch(OBSERVER_CLOSEST_W);
@@ -683,6 +698,37 @@ export function createAutoCam({ pov, playerIds, mapWidth = 0, mapHeight = 0, sig
       return { id: s.id, unit: s.unit, slot: s.slot, at: { x: d.x, y: d.y }, x: by ? d.x + (by.x - d.x) * SIGHT_LEAN : d.x, y: by ? d.y + (by.y - d.y) * SIGHT_LEAN : d.y };
     };
   };
+  // nukesIn follows the nukes a clip plays, by what the game draws of them: nukeAt(frame) is the first still going,
+  // framed on its target with some of the way to the Ghost, or null.
+  const nukesIn = (clip) => {
+    if (NUKE_IMAGES.some((id) => clip.images?.includes(id))) {
+      clip.frames.forEach((draws, f) => {
+        const now = clip.from + f;
+        for (const d of draws) {
+          if (!NUKE_IMAGES.includes(d.image)) continue;
+          const nuke = nukes.find((n) => now <= n.last + NUKE_HOLD && (d.image === NUKE_DOT
+            ? d.owner === n.slot && d.x === n.x && d.y === n.y
+            : Math.abs(d.x - n.x) <= NUKE_ASIDE && d.y >= n.y - NUKE_FALL && d.y <= n.y + NUKE_ASIDE));
+          if (nuke) {
+            nuke.last = Math.max(nuke.last, now);
+            continue;
+          }
+          if (d.image !== NUKE_DOT) continue;
+          let ghost = null;
+          for (const u of unitsAt(clip, f)) {
+            const dist = Math.hypot(u.x - d.x, u.y - d.y);
+            if (u.owner === d.owner && u.type === GHOST && dist <= (ghost?.dist ?? GHOST_REACH)) ghost = { ...u, dist };
+          }
+          nukes.push({ slot: d.owner, x: d.x, y: d.y, from: now, last: now, unit: ghost?.unit || 0, view: ghost ? { x: d.x + (ghost.x - d.x) * SIGHT_LEAN, y: d.y + (ghost.y - d.y) * SIGHT_LEAN } : { x: d.x, y: d.y } });
+        }
+      });
+    }
+    return (frame) => {
+      const now = clip.from + frame;
+      const n = nukes.find((x) => now >= x.from && now < x.last + NUKE_HOLD);
+      return n ? { id: `nuke:${n.from}:${n.x}:${n.y}`, kind: 'nuke', holds: true, unit: n.unit, slot: n.slot, at: { x: n.x, y: n.y }, ...n.view } : null;
+    };
+  };
   const povTrack = (clip, slot, fightsPerSecond) => {
     const st = povStates.get(slot) || null;
     const count = clip.frames.length;
@@ -754,7 +800,7 @@ export function createAutoCam({ pov, playerIds, mapWidth = 0, mapHeight = 0, sig
       }
       return null;
     });
-    const { shots, end } = observerShots({ count, fights, povs, players: slots, state: observerState, spots: spotsIn(clip, povs, watch), widen: widenIn(clip, count), marchAt, pending, sightAt: sightsIn(clip, count) });
+    const { shots, end } = observerShots({ count, fights, povs, players: slots, state: observerState, spots: spotsIn(clip, povs, watch), widen: widenIn(clip, count), marchAt, pending, sightAt: orFirst(nukesIn(clip), sightsIn(clip, count)) });
     notePicks(clip, shots, count, observerState?.cur);
     observerState = end;
     const idOf = new Map([...(clip.slots || new Map())].map(([id, slot]) => [slot, id]));
@@ -883,6 +929,8 @@ export function marchesIn(clip, slots, count) {
     return best;
   };
 }
+
+const orFirst = (a, b) => (frame) => a(frame) || b(frame);
 
 // orElse is what to follow at a frame: a drop, then a scene, then an army on its way, then a scout.
 const orElse = (marchAt, sceneAt, scoutAt) => (frame) => {

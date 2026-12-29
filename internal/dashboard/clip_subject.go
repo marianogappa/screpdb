@@ -49,10 +49,12 @@ var subjectExtras = map[string][]uint16{
 
 // subjectTypes overrides which of the actor's unit types the camera follows: a recall's Arbiter, not the army
 // walking nearby that has the recalled units' types, and an Eraser's irradiated Vessels alone (its members),
-// not the casters that fly off.
+// not the casters that fly off. An expansion's building is not there yet when its clip opens, and the player's
+// other town halls are not it: its camera stays on the site.
 var subjectTypes = map[string][]uint16{
 	"recall":     {uint16(bwgame.UnitTypesProtossArbiter)},
 	"eraser":     {},
+	"expansion":  {},
 	"elevator":   {subjectShuttleType, uint16(bwgame.UnitTypesTerranDropship)},
 	"irradiates": {uint16(bwgame.UnitTypesTerranScienceVessel)},
 }
