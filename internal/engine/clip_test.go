@@ -79,6 +79,38 @@ func TestRenderClipOfARealGame(t *testing.T) {
 	}
 }
 
+// nuke_tvp_polestar.rep has a Ghost launch at a Nexus just before 12:00.
+func TestRenderClipHearsANuclearLaunchEverywhere(t *testing.T) {
+	if os.Getenv("OPENBW_DATA") == "" {
+		t.Skip("OPENBW_DATA is not set")
+	}
+	data, err := testData()
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join("..", "patterns", "worldstate", "testdata", "replays", "nuke_tvp_polestar.rep"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	farFromTheTarget := image.Rect(3000, 200, 3640, 680)
+	clip, err := RenderClip(context.Background(), b, data, nil, FrameAt(712), FrameAt(724), farFromTheTarget)
+	if err != nil {
+		t.Fatal(err)
+	}
+	launches := 0
+	for _, s := range clip.Sounds {
+		if s.ID == NukeWarning {
+			launches++
+			if s.X != NoPlace || s.Y != NoPlace {
+				t.Errorf("launch warning placed at %d,%d", s.X, s.Y)
+			}
+		}
+	}
+	if launches != 1 {
+		t.Fatalf("launch warnings %d, want 1", launches)
+	}
+}
+
 func TestDrawListFollowsTheGamesDrawOrder(t *testing.T) {
 	st := &bwgame.State{}
 	st.SpritesOnTileLine = make([]bwgame.SpriteList, 4)

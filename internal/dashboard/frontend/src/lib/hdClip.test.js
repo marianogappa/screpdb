@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MODE, cameraTrack, cargoOf, workName, workOf, forEachDot, parseUnitTracks, selectedAt, statOf, trackAt, captureView, clipKey, clipSubject, clipWindow, drawMode, frameAt, isFightEvent, parseClip, clipFraming, framedActions, fightFocus, frameLinks, lerpView, upgradesOf } from './hdClip.js';
+import { launchSound, MODE, cameraTrack, cargoOf, workName, workOf, forEachDot, parseUnitTracks, selectedAt, statOf, trackAt, captureView, clipKey, clipSubject, clipWindow, drawMode, frameAt, isFightEvent, parseClip, clipFraming, framedActions, fightFocus, frameLinks, lerpView, upgradesOf } from './hdClip.js';
 import { decodeDXT, parseAnim } from './hdArt.js';
 
 function clipBytes() {
@@ -41,6 +41,17 @@ test('parseClip reads frames, draws and slot colours', () => {
   assert.deepEqual(clip.actions, [{ x: 10, y: 20, w: 20, h: 30 }]);
   assert.deepEqual(clip.frames[0][0], { image: 239, frame: 13, x: -5, y: 700, flipped: true, modifier: 10, modData: 0, owner: 0, unit: 42, seen: 3 });
   assert.deepEqual(clip.sounds, [{ frame: 3, id: 300, x: -2, y: 9 }]);
+});
+
+test('a nuclear launch is heard everywhere, from the advisor of whoever listens', () => {
+  const b = clipBytes();
+  const v = new DataView(b);
+  const o = b.byteLength - 8;
+  v.setUint16(o + 2, 127, true);
+  v.setInt16(o + 4, -32768, true);
+  v.setInt16(o + 6, -32768, true);
+  assert.deepEqual(parseClip(b).sounds, [{ frame: 3, id: 128, x: -32768, y: -32768, launch: true }]);
+  assert.deepEqual(['Zerg', 'Terran', 'Protoss', undefined].map(launchSound), [127, 128, 129, 128]);
 });
 
 test('drawMode leaves out the interface and shades shadows', () => {

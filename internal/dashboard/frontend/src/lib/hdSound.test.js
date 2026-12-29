@@ -17,4 +17,5 @@ test('soundMix is loud in the middle of the screen and fades off it', () => {
   assert.ok(right.gain > 0.5 && right.gain < 1);
   assert.equal(right.pan, 0.7);
   assert.equal(soundMix(3000, 240, view, 100).gain, 0);
+  assert.deepEqual(soundMix(-32768, -32768, view, 100, true), { gain: 1, pan: 0 }, 'an advisor is heard everywhere');
 });

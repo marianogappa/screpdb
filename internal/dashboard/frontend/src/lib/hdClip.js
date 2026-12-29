@@ -3,7 +3,13 @@
 export const FRAME_MS = 42;
 const DRAW_BYTES = 15;
 // CLIP_VERSION tells the browser's cache a clip of the same frames is now recorded differently.
-const CLIP_VERSION = '19';
+const CLIP_VERSION = '20';
+
+// The X of a sound heard everywhere, and the advisors' "Nuclear launch detected" by race: the game's advisor is the
+// listener's own, and a Terran one speaks to whoever watches no player in particular.
+const NO_PLACE = -32768;
+const LAUNCH_SOUNDS = { zerg: 127, terran: 128, protoss: 129 };
+export const launchSound = (race) => LAUNCH_SOUNDS[String(race || '').toLowerCase()] ?? LAUNCH_SOUNDS.terran;
 
 export const frameAt = (second) => Math.ceil((Math.max(0, second) * 1000) / FRAME_MS);
 export const secondAt = (frame) => (frame * FRAME_MS) / 1000;
@@ -76,7 +82,8 @@ export function parseClip(buf) {
   const soundCount = o + 4 <= buf.byteLength ? v.getUint32(o, true) : 0;
   o += 4;
   for (let i = 0; i < soundCount && o + 8 <= buf.byteLength; i += 1, o += 8) {
-    sounds.push({ frame: v.getUint16(o, true), id: v.getUint16(o + 2, true), x: v.getInt16(o + 4, true), y: v.getInt16(o + 6, true) });
+    const sound = { frame: v.getUint16(o, true), id: v.getUint16(o + 2, true), x: v.getInt16(o + 4, true), y: v.getInt16(o + 6, true) };
+    sounds.push(sound.x === NO_PLACE ? { ...sound, id: launchSound(), launch: true } : sound);
   }
   const cues = parseCameraCues(v, o);
   const { end, ...camera } = cues;
