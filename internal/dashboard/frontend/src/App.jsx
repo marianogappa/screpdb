@@ -43,7 +43,7 @@ import { createViewerMusic } from './lib/viewerMusic';
 import { ViewerMinimap, ViewerUnit } from './components/ViewerSide';
 import { freeDetailsWindow } from './lib/freeView';
 import { OBSERVER, createAutoCam } from './lib/autoCam';
-import { pvzNews } from './lib/pvzNews';
+import { autoCamNews } from './lib/autoCamNews';
 import { unitName } from './lib/boStory';
 import { splitOpeners } from './lib/openerStops';
 import LanguageSwitcher from './components/LanguageSwitcher';
@@ -5056,7 +5056,7 @@ function App() {
     [mainGame?.maxed_out, mainGamePlayers, t],
   );
   const mainNewsRef = useRef([]);
-  mainNewsRef.current = useMemo(() => pvzNews(mainGame).map((n) => (n.kind === 'unit' ? { ...n, label: t('viewer.firstUnit', { unit: unitName(t, n.name), time: formatDuration(n.second) }) } : n)), [mainGame, t]);
+  mainNewsRef.current = useMemo(() => autoCamNews(mainGame).map((n) => (n.kind === 'unit' ? { ...n, label: t('viewer.firstUnit', { unit: unitName(t, n.name), time: formatDuration(n.second) }) } : n)), [mainGame, t]);
   const mainAutoCam = useMemo(
     () => (mainAutoPov == null ? null : createAutoCam({ pov: mainAutoPov, playerIds: mainPlayerIdsKey ? mainPlayerIdsKey.split(',').map(Number) : [], mapWidth: mainGame?.map_width_pixels, mapHeight: mainGame?.map_height_pixels, sightings: () => mainSightingsRef.current, news: () => mainNewsRef.current })),
     [mainAutoPov, mainPlayerIdsKey, mainGame?.replay_id, mainGame?.map_width_pixels, mainGame?.map_height_pixels],

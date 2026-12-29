@@ -3,7 +3,7 @@
 export const FRAME_MS = 42;
 const DRAW_BYTES = 15;
 // CLIP_VERSION tells the browser's cache a clip of the same frames is now recorded differently.
-const CLIP_VERSION = '20';
+const CLIP_VERSION = '21';
 
 // The X of a sound heard everywhere, and the advisors' "Nuclear launch detected" by race: the game's advisor is the
 // listener's own, and a Terran one speaks to whoever watches no player in particular.
@@ -109,7 +109,7 @@ const WORK_NAME_KINDS = ['unit', 'tech', 'upgrade'];
 export const SELECTION_CIRCLE = 561;
 
 export function parseUnitTracks(v, at) {
-  const out = { unitTypes: new Map(), tracks: [], workNames: new Map(), fog: [], selections: [], typeUpgrades: new Map(), upgrades: [] };
+  const out = { unitTypes: new Map(), tracks: [], workNames: new Map(), fog: [], selections: [], typeUpgrades: new Map(), upgrades: [], creep: null };
   let o = at;
   const has = (n) => o + n <= v.byteLength;
   if (!has(2)) return out;
@@ -232,6 +232,66 @@ function parseUpgrades(v, at, out) {
   for (let i = 0; i < changes && has(6); i += 1, o += 6) {
     out.upgrades.push({ frame: v.getUint16(o, true), owner: v.getUint8(o + 2), kind: kindAt(o + 3), id: v.getUint8(o + 4), level: v.getUint8(o + 5) });
   }
+  parseCreep(v, o, out);
+}
+
+const CREEP_BYTES = 3;
+const CREEP_WHOLE = 255;
+
+// parseCreep reads the creep as it is drawn (internal/dashboard appendCreep): creep, { tilesW, tileset, steps }, each
+// step { frame, tiles } what changed on a frame.
+function parseCreep(v, at, out) {
+  let o = at;
+  const has = (n) => o + n <= v.byteLength;
+  if (!has(3)) return;
+  const tilesW = v.getUint16(o, true);
+  const len = v.getUint8(o + 2);
+  o += 3;
+  if (!has(len + 4)) return;
+  const tileset = new TextDecoder().decode(new Uint8Array(v.buffer, v.byteOffset + o, len));
+  const count = v.getUint32(o + len, true);
+  o += len + 4;
+  const steps = [];
+  for (let i = 0; i < count && has(6); i += 1) {
+    const n = v.getUint32(o + 2, true);
+    const frame = v.getUint16(o, true);
+    o += 6;
+    if (!has(n * CREEP_BYTES)) return;
+    steps.push({ frame, tiles: new Uint8Array(v.buffer, v.byteOffset + o, n * CREEP_BYTES) });
+    o += n * CREEP_BYTES;
+  }
+  out.creep = { tilesW, tileset, steps };
+}
+
+// creepAt is the creep on a clip's map at frame: rows, the runs of whole tiles { tx, ty, n }, and edges, the tiles
+// around them { tx, ty, look }, look being the edge frame counted from 1.
+export function creepAt(creep, frame) {
+  if (!creep?.steps.length) return null;
+  const on = creep.on && creep.on.frame <= frame ? creep.on : { looks: new Map(), step: 0, shown: null };
+  creep.on = on;
+  on.frame = frame;
+  const from = on.step;
+  for (; on.step < creep.steps.length && creep.steps[on.step].frame <= frame; on.step += 1) {
+    const { tiles } = creep.steps[on.step];
+    for (let i = 0; i < tiles.length; i += CREEP_BYTES) {
+      const tile = tiles[i] | (tiles[i + 1] << 8);
+      if (tiles[i + 2]) on.looks.set(tile, tiles[i + 2]);
+      else on.looks.delete(tile);
+    }
+  }
+  if (on.shown && on.step === from) return on.shown;
+  const rows = [];
+  const edges = [];
+  for (const [tile, look] of [...on.looks].sort((a, b) => a[0] - b[0])) {
+    const tx = tile % creep.tilesW;
+    const ty = Math.floor(tile / creep.tilesW);
+    const last = rows[rows.length - 1];
+    if (look !== CREEP_WHOLE) edges.push({ tx, ty, look });
+    else if (last && last.ty === ty && last.tx + last.n === tx) last.n += 1;
+    else rows.push({ tx, ty, n: 1 });
+  }
+  on.shown = { rows, edges };
+  return on.shown;
 }
 
 // upgradesOf is what the player in slot has at frame for a unit of type, as its panel shows it: levels
@@ -281,7 +341,7 @@ export function workOf(track, unit) {
   return null;
 }
 
-// worksIn lists what each unit in a sample is busy with: { unit, kind, done } (done 0 to 1, or the amount left
+// worksIn lists what each unit in a sample is busy with: { unit, kind, what, done } (done 0 to 1, or the amount left
 // to gather for resources).
 export function worksIn(track) {
   const v = track?.work;
@@ -290,7 +350,7 @@ export function worksIn(track) {
     const kind = WORK_KINDS[v.getUint8(o + 2)] || '';
     if (!kind) continue;
     const done = v.getUint16(o + 6, true);
-    out.push({ unit: v.getUint16(o, true), kind, done: kind === 'resources' ? done : done / 1000 });
+    out.push({ unit: v.getUint16(o, true), kind, what: v.getUint16(o + 4, true), done: kind === 'resources' ? done : done / 1000 });
   }
   return out;
 }

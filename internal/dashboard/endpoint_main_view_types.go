@@ -704,6 +704,9 @@ type workflowGameEvent struct {
 	// WhyAllies is how many of the viewer's allies were still playing at their turning point.
 	WhyAllies int64             `json:"why_allies,omitempty"`
 	WhyForce  *workflowWhyForce `json:"why_force,omitempty"`
+	// WhyBreaks is set when the turning point is the fight that broke a ZvZ: "target", or "actor" for the loser's
+	// own attack, thrown away.
+	WhyBreaks string `json:"why_breaks,omitempty"`
 	// WhyTargetBases is how many bases the turning point's target had when it began.
 	WhyTargetBases int64 `json:"why_target_bases,omitempty"`
 	// Path draws an insight on the map, in map pixels: an elevator's unloads, an Eraser's kills.

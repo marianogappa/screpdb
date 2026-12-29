@@ -165,7 +165,7 @@ export default function VideoExportModal({ sources, summary = false, gameSeconds
   useEffect(() => {
     if (fitted || loading) return;
     const used = items.filter((i) => i.data && !i.skip);
-    const plan = budgetReel(used.map((i) => ({ event: i.event, seconds: itemSeconds(i), full: i.data.seconds })), reelLimit(gameSeconds), TRANSITION_SECONDS[transition] || 0);
+    const plan = budgetReel(used.map((i) => ({ event: i.event, seconds: itemSeconds(i), full: i.data.seconds, needs: i.data.plan?.seconds ?? i.data.seconds })), reelLimit(gameSeconds), TRANSITION_SECONDS[transition] || 0);
     const cuts = new Map(used.map((i, at) => [i.key, { skip: plan[at].skip, ...(plan[at].skip || i.longer ? {} : { cut: cutTo(i, plan[at].seconds) }) }]));
     setItems((current) => current.map((i) => ({ ...i, ...cuts.get(i.key) })));
     setFitted(true);

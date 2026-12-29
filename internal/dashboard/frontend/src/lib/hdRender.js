@@ -1,4 +1,4 @@
-import { MODE, STAT_BYTES, WARP_TEXTURE, drawMode, flashAt, frameLinks, trackAt } from './hdClip.js';
+import { MODE, STAT_BYTES, WARP_TEXTURE, creepAt, drawMode, flashAt, frameLinks, trackAt } from './hdClip.js';
 
 const VERTEX = `#version 300 es
 in vec2 a_pos;
@@ -106,6 +106,8 @@ export function createRenderer(canvas, keep = false) {
   return {
     gl,
     solid: { diffuse: solid },
+    creepArt: new Map(),
+    creepLoading: new Map(),
     uView: gl.getUniformLocation(prog, 'u_view'),
     uHasTeam: gl.getUniformLocation(prog, 'u_hasTeam'),
     verts: new Float32Array(FLOATS_PER_VERTEX * 6 * 1024),
@@ -204,7 +206,7 @@ export function uploadFog(r, tex, fog) {
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, fog.tilesW, fog.tilesH, 0, gl.RED, gl.UNSIGNED_BYTE, fog.shade);
 }
 
-// drawFrame paints the terrain, then each image where the game puts it: the frame's offset from the centre
+// drawFrame paints the terrain, the creep on it, then each image where the game puts it: the frame's offset from the centre
 // of its grp box, at HD scale (4 per map pixel), sampled from the HD2 texture (half of HD). The game runs at
 // 24 frames a second and screens at 60 or more, so between two frames each sprite glides part of the way
 // to where it is next, by along, rather than standing for two or three screens and jumping.
@@ -232,6 +234,13 @@ export function drawFrame(r, clip, frameIndex, along, view, art, terrain, select
   if (terrain) {
     use(terrain.tex);
     pushQuad(r, n, terrain.x, terrain.y, terrain.x + terrain.w, terrain.y + terrain.h, 0, 0, 1, 1, NO_TINT, MODE.NORMAL);
+    n += 1;
+  }
+  const creepArt = r.creepArt.get(clip.creep?.tileset);
+  const creep = creepArt && creepAt(clip.creep, frameIndex);
+  for (const q of creep ? creepQuads(creep, creepArt, view) : []) {
+    use(q.edge ? creepArt.edges.tex : creepArt.ground.tex);
+    pushQuad(r, n, q.x0, q.y0, q.x1, q.y1, q.u0, q.v0, q.u1, q.v1, NO_TINT, MODE.NORMAL);
     n += 1;
   }
   const draws = clip.frames[frameIndex] || [];
@@ -369,7 +378,6 @@ export function pickUnit(boxes, x, y) {
 }
 
 const TILE = 32;
-const CREEP_TEXTURE = 128;
 
 const loadImage = (url) => new Promise((resolve) => {
   const img = new Image();
@@ -378,61 +386,66 @@ const loadImage = (url) => new Promise((resolve) => {
   img.src = url;
 });
 
-const creepBits = (creep) => {
-  try {
-    return Uint8Array.from(atob(creep.bits), (c) => c.charCodeAt(0));
-  } catch {
-    return null;
-  }
-};
+const CREEP_TRIES = 3;
 
-// withCreep paints creep over the terrain crop the way the snapshot map does: the tileset's creep tiles on
-// every tile with creep and the game's edge frames around them.
-async function withCreep(img, crop, creep) {
-  const bits = creep?.bits && creep.w && creep.tileset ? creepBits(creep) : null;
-  if (!bits) return img;
-  const base = `/api/custom/game-assets/creep?tileset=${encodeURIComponent(creep.tileset)}`;
-  const [texture, edges] = await Promise.all([loadImage(`${base}&kind=texture`), loadImage(`${base}&kind=edges`)]);
-  if (!texture) return img;
-  const canvas = document.createElement('canvas');
-  canvas.width = img.width;
-  canvas.height = img.height;
-  const g = canvas.getContext('2d');
-  g.drawImage(img, 0, 0);
-  const scale = img.width / crop.w;
-  const fromX = Math.floor(crop.x / TILE);
-  const fromY = Math.floor(crop.y / TILE);
-  const toX = Math.min(creep.w, Math.ceil((crop.x + crop.w) / TILE));
-  const toY = Math.ceil((crop.y + crop.h) / TILE);
-  const at = (tx, ty) => [(tx * TILE - crop.x) * scale, (ty * TILE - crop.y) * scale, TILE * scale];
-  for (let ty = fromY; ty < toY; ty += 1) {
-    for (let tx = fromX; tx < toX; tx += 1) {
-      const i = ty * creep.w + tx;
-      if (!((bits[i >> 3] >> (i & 7)) & 1)) continue;
-      const [x, y, size] = at(tx, ty);
-      g.drawImage(texture, (tx * TILE) % CREEP_TEXTURE, (ty * TILE) % CREEP_TEXTURE, TILE, TILE, x, y, size, size);
-    }
+// loadCreepArt readies the art of a clip's creep on the GPU, once per tileset: the ground texture, repeating, and
+// the strip of edge frames.
+export function loadCreepArt(r, creep) {
+  if (!creep?.steps.length || !creep.tileset) return Promise.resolve();
+  if (!r.creepLoading.has(creep.tileset)) {
+    r.creepLoading.set(creep.tileset, (async () => {
+      const load = async (kind, wrap) => {
+        let img = null;
+        for (let i = 0; i < CREEP_TRIES && !img; i += 1) img = await loadImage(`/api/custom/game-assets/creep?tileset=${encodeURIComponent(creep.tileset)}&kind=${kind}`);
+        if (!img) return null;
+        const { gl } = r;
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+        const repeats = wrap === gl.REPEAT;
+        if (repeats) gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, repeats ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
+        return { tex: { diffuse: tex }, w: img.width, h: img.height };
+      };
+      const [ground, edges] = await Promise.all([load('texture', r.gl.REPEAT), load('edges', r.gl.CLAMP_TO_EDGE)]);
+      if (ground) r.creepArt.set(creep.tileset, { ground, edges });
+    })());
   }
-  const list = edges ? creep.edges || [] : [];
-  for (let i = 0; i + 2 < list.length; i += 3) {
-    const [tx, ty, frame] = [list[i], list[i + 1], list[i + 2]];
-    if (tx < fromX || tx >= toX || ty < fromY || ty >= toY) continue;
-    const [x, y, size] = at(tx, ty);
-    g.drawImage(edges, (frame - 1) * TILE, 0, TILE, TILE, x, y, size, size);
-  }
-  return canvas;
+  return r.creepLoading.get(creep.tileset);
 }
 
-export function loadTerrain(gl, crop, creep) {
+// creepQuads lays out the creep in view at a frame, { edge, x0, y0, x1, y1, u0, v0, u1, v1 }: the tileset's creep
+// over every tile that has it, and the game's edge frames around them, read half a texel in so no frame shows a
+// line of the next.
+export function creepQuads(shown, art, view) {
+  const inView = (tx, ty, n) => (tx + n) * TILE > view.x && tx * TILE < view.x + view.w && (ty + 1) * TILE > view.y && ty * TILE < view.y + view.h;
+  const quads = [];
+  const { ground, edges } = art;
+  const cells = ground.w / TILE;
+  for (const { tx, ty, n } of shown.rows) {
+    if (!inView(tx, ty, n)) continue;
+    const [u, v] = [(tx % cells) / cells, (ty % cells) / cells];
+    quads.push({ edge: false, x0: tx * TILE, y0: ty * TILE, x1: (tx + n) * TILE, y1: (ty + 1) * TILE, u0: u, v0: v, u1: u + n / cells, v1: v + 1 / cells });
+  }
+  for (const { tx, ty, look } of edges ? shown.edges : []) {
+    if (!inView(tx, ty, 1)) continue;
+    const x = (look - 1) * TILE;
+    quads.push({ edge: true, x0: tx * TILE, y0: ty * TILE, x1: (tx + 1) * TILE, y1: (ty + 1) * TILE, u0: (x + 0.5) / edges.w, v0: 0.5 / edges.h, u1: (x + TILE - 0.5) / edges.w, v1: (TILE - 0.5) / edges.h });
+  }
+  return quads;
+}
+
+export function loadTerrain(gl, crop) {
   return new Promise((resolve) => {
     if (!crop) { resolve(null); return; }
     const img = new Image();
     img.crossOrigin = 'anonymous';
-    img.onload = async () => {
-      const ground = await withCreep(img, crop, creep).catch(() => img);
+    img.onload = () => {
       const tex = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, tex);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, ground);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
       // Zoomed out, the camera samples the ground far apart; without smaller copies that is slow and shimmers.
       gl.generateMipmap(gl.TEXTURE_2D);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);

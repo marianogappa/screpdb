@@ -250,3 +250,27 @@ func TestSeenByHidesUndetectedCloakedUnitsFromEnemies(t *testing.T) {
 		t.Fatalf("never to who does not see its tiles: %04b", got)
 	}
 }
+
+func TestCreepChanges(t *testing.T) {
+	st := creepState(3, 2, 1, 4)
+	changed, had := creepChanges(st, nil)
+	if want := []uint16{1, 4}; !slices.Equal(changed, want) {
+		t.Fatalf("the first step lists every tile with creep: %v, want %v", changed, want)
+	}
+	if changed, had = creepChanges(st, had); len(changed) != 0 {
+		t.Fatalf("nothing changed, got %v", changed)
+	}
+	st.Tiles[4].Flags &^= bwgame.TileFlagHasCreep
+	st.Tiles[5].Flags |= bwgame.TileFlagHasCreep
+	if changed, _ = creepChanges(st, had); !slices.Equal(changed, []uint16{4, 5}) {
+		t.Fatalf("later steps list only what changed: %v", changed)
+	}
+}
+
+func TestTrimQuietTailDropsLaterCreep(t *testing.T) {
+	c := &Clip{Frames: make([][]Draw, 50), Creep: []CreepStep{{Frame: 0}, {Frame: 49}}}
+	c.TrimQuietTail(10, 0)
+	if len(c.Frames) >= 50 || len(c.Creep) != 1 {
+		t.Fatalf("%d frames with %d creep steps", len(c.Frames), len(c.Creep))
+	}
+}

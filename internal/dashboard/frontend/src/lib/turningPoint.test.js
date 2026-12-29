@@ -59,3 +59,8 @@ test('a run-by or a Hydra bust that turns the game is told as what it was', () =
   assert.equal(told({ type: 'hydra_bust', result: 'held', actor: enemy, target: you, outcome: {}, why_you: you }), 'fdfdfdfd loses a Hydra bust against you');
   assert.equal(told({ type: 'hold_lurkers', result: 'succeeded', actor: enemy, target: you, outcome: { killed: 1200 }, why_you: you }), 'fdfdfdfd catches your army with hold Lurkers');
 });
+
+test('an attack that broke its own side is told as lost, however little it cost', () => {
+  const event = { type: 'attack', actor: you, target: enemy, outcome: { killed: 100, lost: 300 }, why_you: you, why_breaks: 'actor', why_force: lings };
+  assert.equal(told(event), 'You lose Zerglings attacking fdfdfdfd');
+});

@@ -27,6 +27,8 @@ const (
 	rushLeadSeconds   = 2
 	rushAfterSeconds  = 3
 	longestClipSecond = 59
+	breakLeadSeconds  = 5
+	breakAfterSeconds = 3
 	// A cloak attack's clip follows the Lurkers or Dark Templar that did the killing, not one standing still
 	// elsewhere, and opens on them walking in: their last army snapshot 10 tiles out, at most 40 s before.
 	cloakKillerReach   = 12 * 32
@@ -214,8 +216,13 @@ func arrival(dg *engine.Digest, m moments.Event, ids []uint32, reach int64, with
 
 // clipSeconds is an event's clip span when it is set outright, else nil: a building rush from its placing to
 // the last kill of its buildings, opening later when that is over a minute after, so the clip ends on what
-// the rush did rather than on a Cannon warping in.
+// the rush did rather than on a Cannon warping in; the fight that broke a ZvZ from its armies meeting to its end,
+// so one side is seen overpowering the other.
 func clipSeconds(dg *engine.Digest, m moments.Event) []int64 {
+	if m.Breaks != "" {
+		to := m.BreakTo + breakAfterSeconds
+		return []int64{int64(max(0, m.BreakFrom-breakLeadSeconds, to-longestClipSecond)), int64(to)}
+	}
 	if dg == nil || (m.Type != "cannon_rush" && m.Type != "bunker_rush") || len(m.Units) == 0 {
 		return nil
 	}

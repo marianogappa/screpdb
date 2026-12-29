@@ -8,6 +8,7 @@ const GROWN_SECONDS = 30;
 // Room still left after that goes to the fights, up to this long.
 const FIGHT_GROWN_SECONDS = 45;
 const SQUEEZED_SECONDS = 6;
+const BREAK_SHARE = 0.5;
 // Not worth growing a clip by less.
 export const LEAST_GROWTH = 1.5;
 
@@ -76,15 +77,18 @@ export function clipWeights(events) {
 
 // budgetReel chooses which clips a reel of at most limit seconds plays, and how long each is. A clip is its
 // event, the seconds of its usual cut and of its whole length (full); overlap is what each transition saves.
+// The fight that broke a ZvZ says how long it takes to see one side overpower the other (needs), and gets that
+// before the rest: less telling clips give way, and it never takes more than its share of the reel.
 export function budgetReel(clips, limit, overlap = 0) {
   const weights = clipWeights(clips.map((c) => c.event));
-  const seconds = clips.map((c) => Math.min(c.seconds, CLIP_SECONDS));
+  const needed = clips.map((c) => (c.event.why_breaks && c.needs ? Math.min(c.needs, FIGHT_GROWN_SECONDS, limit * BREAK_SHARE) : 0));
+  const seconds = clips.map((c, i) => Math.max(needed[i], Math.min(c.seconds, CLIP_SECONDS)));
   const kept = clips.map(() => true);
   const total = () => {
     const on = seconds.filter((_, i) => kept[i]);
     return on.reduce((a, b) => a + b, 0) - overlap * Math.max(0, on.length - 1);
   };
-  const spare = (i) => Math.max(0, seconds[i] - SQUEEZED_SECONDS);
+  const spare = (i) => Math.max(0, seconds[i] - Math.max(needed[i], SQUEEZED_SECONDS));
   const squeezable = () => seconds.reduce((sum, _, i) => sum + (kept[i] ? spare(i) : 0), 0);
   const least = (below) => {
     let at = -1;

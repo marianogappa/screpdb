@@ -202,6 +202,7 @@ func (d *Dashboard) applyEngineEvents(detail *workflowGameDetail, layout *models
 		}
 	}
 	events, _ := moments.Combine(append(moments.ChainPushes(moments.Detect(dg, bases, players)), moments.DetectInsights(dg, bases, players).Events...), -1)
+	events = moments.MarkBreakingFight(dg, bases, players, events)
 	you := d.youSlot(rec)
 	tp := moments.TurningPoints(dg, bases, players, events, you)
 	roles := turningPointRoles(tp, you, detail.OwnCopyFileName != "")
@@ -222,6 +223,7 @@ func (d *Dashboard) applyEngineEvents(detail *workflowGameDetail, layout *models
 		}
 		if len(roles[i]) > 0 {
 			e.WhyYou, e.WhyAllies = player(you), int64(tp.LiveAllies)
+			e.WhyBreaks = m.Breaks
 			w := tp.Final
 			if tp.You != nil && tp.You.Event == i {
 				w = tp.You

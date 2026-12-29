@@ -49,3 +49,15 @@ test('clips run 15 seconds at most in a full reel, and shorten before a base fal
   assert.ok(tight.every((p) => !p.skip));
   assert.ok(Math.abs(length(clips, tight) - 28) < 1e-9);
 });
+
+test('the fight that broke a ZvZ gets the length it needs, others give way, and the reel keeps its limit', () => {
+  const broke = (needs) => ({ event: { type: 'attack', why: true, why_breaks: 'target', outcome: { killed: 900 } }, seconds: 15, full: needs + 3, needs });
+  const clips = [start, start, expansion(1), fight(1000), fight(800, {}, 'drop'), fight(700, {}, 'nuke'), broke(27), end];
+  const plan = budgetReel(clips, 60, 0);
+  assert.ok(plan[6].seconds >= 27);
+  assert.ok(length(clips, plan) <= 60 + 1e-9);
+  assert.ok(plan.some((p) => p.skip) && !plan[0].skip && !plan[7].skip);
+  const short = budgetReel([start, start, broke(40), end], 45, 0);
+  assert.equal(short[2].seconds >= 22.5 && length([1, 2, 3, 4], short) <= 45 + 1e-9, true);
+  assert.ok(budgetReel([start, start, broke(59), fight(1000), end], 100, 0)[2].seconds <= 45);
+});

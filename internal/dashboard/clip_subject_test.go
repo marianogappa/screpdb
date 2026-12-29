@@ -157,3 +157,15 @@ func TestIrradiatesClipsFollowTheVessels(t *testing.T) {
 		t.Fatalf("subject %+v", s)
 	}
 }
+
+func TestClipSecondsCoverTheFightThatBrokeAZvZ(t *testing.T) {
+	dg := &engine.Digest{}
+	fight := moments.Event{Type: "attack", Second: 300, Breaks: moments.BreaksTarget, BreakFrom: 304, BreakTo: 330}
+	if got := clipSeconds(dg, fight); !slices.Equal(got, []int64{299, 333}) {
+		t.Fatalf("from before its first death to after its last: %v", got)
+	}
+	fight.BreakTo = 400
+	if got := clipSeconds(dg, fight); got[1] != 403 || got[1]-got[0] != longestClipSecond {
+		t.Fatalf("a long one keeps its end: %v", got)
+	}
+}

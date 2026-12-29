@@ -169,6 +169,31 @@ function keyMoments(event, clip, slot, moment) {
   return next ? [moment, next.frame + at(RECALL_DELAY)] : [moment];
 }
 
+// The fight that broke a ZvZ plays from its armies meeting to its last death, whoever died: only its lulls are cut.
+const BREAK_BEFORE = 2.5;
+const BREAK_AFTER = 1.5;
+
+function breakPlan(clip) {
+  const fighters = new Set(clip.slots?.values() || []);
+  const deaths = (clip.deaths || []).filter((d) => d.frame < clip.frames.length && d.killer !== d.owner && fighters.has(d.killer) && fighters.has(d.owner));
+  if (!deaths.length) return null;
+  const windows = [[0, deaths[0].frame], ...deaths.map((d) => [d.frame - at(BREAK_BEFORE), d.frame + at(BREAK_AFTER)])];
+  return planOf(windows.map(([a, b]) => ({ a, b })), clip.frames.length, null);
+}
+
+// planOf joins the windows of a clip worth playing, or is null when cutting to them would save too little.
+function planOf(windows, end, held, count = end) {
+  const segments = [];
+  for (const { a, b, jump } of windows.map((w) => ({ ...w, a: Math.max(0, w.a), b: Math.min(end, w.b) })).filter((w) => w.b > w.a).sort((x, y) => x.a - y.a)) {
+    const last = segments[segments.length - 1];
+    if (last && a - last[1] <= (jump ? at(LEAST_JUMP) : at(LONGEST_KEPT_GAP))) last[1] = Math.max(last[1], b);
+    else segments.push([a, b]);
+  }
+  const frames = segments.reduce((n, [a, b]) => n + b - a, 0);
+  if (!frames || count - frames < at(LEAST_SAVED)) return null;
+  return { segments, seconds: (frames * FRAME_MS) / 1000, held };
+}
+
 // shortPlan is the parts of a clip (clip frames, [from, to)) a short version plays, in order, and how long it
 // lasts; null when the event's kind plays in full, nothing it killed tells where the play is, or cutting
 // would save too little.
@@ -176,6 +201,7 @@ export function shortPlan(event, clip) {
   const kind = kindOf(event?.type);
   const count = clip?.frames?.length || 0;
   if (!kind || !count) return null;
+  if (event.why_breaks) return breakPlan(clip);
   const slot = clip.slots?.get(Number(event.actor?.player_id)) ?? event.engine?.subject?.slot;
   if (slot == null) return null;
   const moment = at(Number(event.second) || 0) - clip.from;
@@ -226,15 +252,7 @@ export function shortPlan(event, clip) {
     windows.push([enough - at(KILL_BEFORE), end]);
   }
 
-  const segments = [];
-  for (const { a, b, jump } of windows.map((w) => ({ a: Math.max(0, w[0]), b: Math.min(end, w[1]), jump: w.jump })).filter((w) => w.b > w.a).sort((x, y) => x.a - y.a)) {
-    const last = segments[segments.length - 1];
-    if (last && a - last[1] <= (jump ? at(LEAST_JUMP) : at(LONGEST_KEPT_GAP))) last[1] = Math.max(last[1], b);
-    else segments.push([a, b]);
-  }
-  const frames = segments.reduce((n, [a, b]) => n + b - a, 0);
-  if (!frames || count - frames < at(LEAST_SAVED)) return null;
-  return { segments, seconds: (frames * FRAME_MS) / 1000, held };
+  return planOf(windows.map((w) => ({ a: w[0], b: w[1], jump: w.jump })), end, held, count);
 }
 
 // A cut that must lose more never leaves a part shorter than this.
@@ -255,7 +273,7 @@ export function fitPlan(event, clip, plan, seconds) {
   const want = Math.max(1, at(seconds));
   if (!count || want > count - at(LEAST_SAVED)) return null;
   const sums = new Float64Array(count + 1);
-  const f = event?.engine?.focus;
+  const f = event?.why_breaks ? null : event?.engine?.focus;
   for (const d of clip.deaths || []) if (d.frame >= 0 && d.frame < count && inFocus(f, d)) sums[d.frame + 1] += Math.max(1, d.value || 0);
   for (let i = 0; i < count; i += 1) sums[i + 1] += sums[i];
   const dying = (a, b) => sums[Math.max(0, Math.min(count, b))] - sums[Math.max(0, Math.min(count, a))];

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { launchSound, MODE, cameraTrack, cargoOf, workName, workOf, forEachDot, parseUnitTracks, selectedAt, statOf, trackAt, captureView, clipKey, clipSubject, clipWindow, drawMode, frameAt, isFightEvent, parseClip, clipFraming, framedActions, fightFocus, frameLinks, lerpView, upgradesOf } from './hdClip.js';
+import { creepAt, launchSound, MODE, cameraTrack, cargoOf, workName, workOf, forEachDot, parseUnitTracks, selectedAt, statOf, trackAt, captureView, clipKey, clipSubject, clipWindow, drawMode, frameAt, isFightEvent, parseClip, clipFraming, framedActions, fightFocus, frameLinks, lerpView, upgradesOf } from './hdClip.js';
 import { decodeDXT, parseAnim } from './hdArt.js';
 
 function clipBytes() {
@@ -320,6 +320,25 @@ test('clipKey tells apart events that share their frames', () => {
   assert.equal(clipKey(start(0, 0)), clipKey(start(0, 0)));
   assert.notEqual(clipKey(start(0, 0)), clipKey(start(3000, 0)));
   assert.equal(clipKey({ type: 'player_start', second: 0 }), '');
+});
+
+test('creepAt grows and recedes frame by frame, and goes back when the reader does', () => {
+  const name = [...'jungle'].map((c) => c.charCodeAt(0));
+  const bytes = new Uint8Array([
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    4, 0, 6, ...name, 2, 0, 0, 0,
+    0, 0, 4, 0, 0, 0, 4, 0, 7, 5, 0, 255, 6, 0, 255, 7, 0, 9,
+    16, 0, 2, 0, 0, 0, 7, 0, 255, 4, 0, 0,
+  ]);
+  const { creep } = parseUnitTracks(new DataView(bytes.buffer), 0);
+  assert.equal(creep.tileset, 'jungle');
+  const first = { rows: [{ tx: 1, ty: 1, n: 2 }], edges: [{ tx: 0, ty: 1, look: 7 }, { tx: 3, ty: 1, look: 9 }] };
+  assert.deepEqual(creepAt(creep, 0), first);
+  const kept = creepAt(creep, 3);
+  assert.equal(creepAt(creep, 15), kept, 'the same until it changes');
+  assert.deepEqual(creepAt(creep, 16), { rows: [{ tx: 1, ty: 1, n: 3 }], edges: [] });
+  assert.deepEqual(creepAt(creep, 2), first);
+  assert.equal(creepAt(null, 2), null);
 });
 
 test('an expansion holds the camera on its site all along', () => {

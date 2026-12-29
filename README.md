@@ -293,18 +293,18 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 
 <!-- IO-AUDIT:START -->
 ```
-2026-12-29  OK. In the Replay Viewer's Manual view the arrow keys move the map and Command or Ctrl with them moves time, hints on the map teach the keys, the progress bar is the green StarCraft one again, and flyers are counted only while they fight. The browser remembers in its local storage how often the time keys were used, to stop the hints. No new file, network or process access.
+2026-12-29  OK. A 1v1 ZvZ's turning point is the fight its loser never recovered from, found from the armies, Drones and deaths already in the engine digest. No new I/O paths.
 ```
 
 <details>
 <summary>Older I/O safety audit entries (click to expand, five most recent)</summary>
 
 ```
+2026-12-29  OK. In the Replay Viewer's Manual view the arrow keys move the map and Command or Ctrl with them moves time, hints on the map teach the keys, the progress bar is the green StarCraft one again, and flyers are counted only while they fight. The browser remembers in its local storage how often the time keys were used, to stop the hints. No new file, network or process access.
+2026-12-28  OK. The Replay Viewer's camera falls back to a player's base when that player gives no commands in the stretch shown, instead of crashing the page; Auto-cam counts melee deaths as fighting and follows squads, Spires and first Mutalisks in ZvZ, with a Spire countdown and a count of the first Mutalisk eggs. Creep grows tile by tile, sent inside the same clip response the fog travels in. No new I/O paths.
 2026-12-28  OK. The Replay Viewer announces a nuclear launch, keeps Auto-cam on the target until it lands, and says when a geyser or a base runs out: all read from the clip already rendered. No new I/O paths.
 2026-12-28  OK. Removed the player's Highlight video tab with its plays ranking, review queue and saved reel: their endpoints are gone, and highlights.json and plays-review.jsonl in the app-data directory are no longer read or written. Exported videos start with music off. The Replay Viewer asks for the clips around what plays ahead of time, from the local server only. No new I/O paths.
 2026-12-28  OK. Cannon and Bunker rushes use the map analysis to tell whose natural a base is, and Replay Viewer clips use the player colours of the replay. Only values already in memory are read: no new file, network or process access.
-2026-12-27  OK. The dashboard page no longer loads the D3 script from d3js.org: nothing used it, so the script tag and the npm package are gone, and a frontend test fails if the page or its sources load a script, style, image or request from another site. Checked with outbound network blocked: reports and the Replay Viewer work offline. New engine version: ground units walk over beacons, so New Normal games run. Removes one outbound request; no new I/O paths.
-2026-12-26  OK. The Replay Viewer selects several units with a box or Ctrl/Cmd and a click, says how many flyers a group has, keeps review notes for every view, leaves the scroll to the page first, names the view it changes to, counts army buildings as they start, says when research is lost or cancelled, draws Protoss warp ins from the game's own warp texture, skips with the arrow keys and plays shorter expansion and start clips: the notes file is renamed viewer-notes.jsonl, still appended to in the app-data directory through iofacade, and a local endpoint now reads it back. Nothing outside the already permitted directories.
 ```
 
 </details>
