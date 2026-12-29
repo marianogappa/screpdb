@@ -38,6 +38,15 @@ export function panView(view, dx, dy, width, height) {
   return clampView({ ...view, x: view.x + dx, y: view.y + dy }, width, height);
 }
 
+export const PAN_KEYS = { ArrowUp: [0, -1], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowRight: [1, 0] };
+
+export function panDirection(held) {
+  let dx = 0;
+  let dy = 0;
+  held.forEach((key) => { dx += PAN_KEYS[key][0]; dy += PAN_KEYS[key][1]; });
+  return { dx, dy };
+}
+
 // wheelIntent reads a wheel event as a zoom (a pinch, which browsers send with ctrlKey, or a mouse wheel) or a
 // pan (a trackpad scroll), with the zoom factor it asks for.
 export function wheelIntent({ ctrlKey, deltaMode, deltaX, deltaY }) {
