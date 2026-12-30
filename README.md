@@ -305,7 +305,6 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 2026-12-29  OK. A 1v1 ZvZ's turning point is the fight its loser never recovered from, found from the armies, Drones and deaths already in the engine digest. No new I/O paths.
 2026-12-29  OK. In the Replay Viewer's Manual view the arrow keys move the map and Command or Ctrl with them moves time, hints on the map teach the keys, the progress bar is the green StarCraft one again, and flyers are counted only while they fight. The browser remembers in its local storage how often the time keys were used, to stop the hints. No new file, network or process access.
 2026-12-28  OK. The Replay Viewer's camera falls back to a player's base when that player gives no commands in the stretch shown, instead of crashing the page; Auto-cam counts melee deaths as fighting and follows squads, Spires and first Mutalisks in ZvZ, with a Spire countdown and a count of the first Mutalisk eggs. Creep grows tile by tile, sent inside the same clip response the fog travels in. No new I/O paths.
-2026-12-28  OK. The Replay Viewer announces a nuclear launch, keeps Auto-cam on the target until it lands, and says when a geyser or a base runs out: all read from the clip already rendered. No new I/O paths.
 ```
 
 </details>
