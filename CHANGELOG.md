@@ -1,5 +1,37 @@
 # Changelog
 
+## [2.10.0](https://github.com/marianogappa/screpdb/compare/v2.9.0...v2.10.0) (2026-12-30)
+
+
+### New
+
+* 1v1 workers and live APM in the Replay Viewer, StarCraft's own sound rules, and better attack framing ([#670](https://github.com/marianogappa/screpdb/issues/670)) ([9d79d85](https://github.com/marianogappa/screpdb/commit/9d79d857475264db9ec65607b0244f550dce436a))
+* arrow keys move the map in the Replay Viewer's Manual view, with hints that teach the keys ([#661](https://github.com/marianogappa/screpdb/issues/661)) ([4340e7a](https://github.com/marianogappa/screpdb/commit/4340e7afaa84c36d004e11c33233649de03b6f69))
+* Auto-cam follows early harass in every 1v1, skips long Shuttle trips and idle scouts, and prefers real battles ([#669](https://github.com/marianogappa/screpdb/issues/669)) ([05791dd](https://github.com/marianogappa/screpdb/commit/05791dda73309f4765048f5566567a0f5b421e09))
+* download a pro's ShieldBattery games from their profile ([#644](https://github.com/marianogappa/screpdb/issues/644)) ([7e1890a](https://github.com/marianogappa/screpdb/commit/7e1890a4029d7d0e30795adc21a1688c1f622a31))
+* Replay Viewer announces nuclear launches, keeps Auto-cam on the target, and says when a geyser or a base runs out ([#659](https://github.com/marianogappa/screpdb/issues/659)) ([b74872a](https://github.com/marianogappa/screpdb/commit/b74872aad8ceb3c59a30692b385283a0e98ad5e0))
+* Replay Viewer callouts, opener build orders, broadcast style video panel and a smarter Observer ([#649](https://github.com/marianogappa/screpdb/issues/649)) ([9270b94](https://github.com/marianogappa/screpdb/commit/9270b9421d15333ffa7ed39f168da4ad899848e7))
+* Replay Viewer fog of war follows the engine exactly, first person camera guesses scrolling and shows selections and clicks, calmer Observer ([#647](https://github.com/marianogappa/screpdb/issues/647)) ([9cf7f6c](https://github.com/marianogappa/screpdb/commit/9cf7f6cb443fc7e664daf9725e720c736b1ec158))
+* Replay Viewer jumps straight to where you click, tells fights it used to miss, and summary videos keep to a length ([#657](https://github.com/marianogappa/screpdb/issues/657)) ([efb7759](https://github.com/marianogappa/screpdb/commit/efb77593aa2ea8045987c7af6786aa1ee0f8bfdc))
+* Replay Viewer modes, highlight reels and a reviewed set of highlight plays ([#641](https://github.com/marianogappa/screpdb/issues/641)) ([dc22338](https://github.com/marianogappa/screpdb/commit/dc223380d2c55724e9e9290edc56daba84c41ac9))
+* Replay Viewer selects groups, labels buildings and research, skips with the arrow keys and draws Protoss warp ins like the game ([#653](https://github.com/marianogappa/screpdb/issues/653)) ([026f602](https://github.com/marianogappa/screpdb/commit/026f6024d5ba9498000b3beae980e8c9e98299fc))
+* Replay Viewer starts instantly, Auto-cam follows PvZ like a human observer, and simpler replay settings ([#651](https://github.com/marianogappa/screpdb/issues/651)) ([fd02589](https://github.com/marianogappa/screpdb/commit/fd02589a8de4de997005793b83ed08a827e34778))
+* short cuts of highlight clips, one total per play, health bars and cargo in the Replay Viewer, and no more win chance ([#643](https://github.com/marianogappa/screpdb/issues/643)) ([9ef50c2](https://github.com/marianogappa/screpdb/commit/9ef50c25b4fe5109d6a700612c64501dd61213c9))
+* the Replay Viewer plays game events as HD clips with sound, drawn from engine checkpoints ([#639](https://github.com/marianogappa/screpdb/issues/639)) ([bfa30a8](https://github.com/marianogappa/screpdb/commit/bfa30a8c5cc7abffc4bf5e7b354c4404951c858b))
+* ZvZ turning points show the fight that decided the game, and Auto-cam follows Zerglings, Mutalisks and Spires ([#663](https://github.com/marianogappa/screpdb/issues/663)) ([efc1141](https://github.com/marianogappa/screpdb/commit/efc1141b5022cfed8188a5ef98a7249fc019cfd7))
+
+
+### Fixed
+
+* **bo:** don't repeat the Hatchery count after an N Hatch before Pool opener ([#630](https://github.com/marianogappa/screpdb/issues/630)) ([89bc3bf](https://github.com/marianogappa/screpdb/commit/89bc3bfac05466d6c2d394a1714932b12e666514))
+* defensive Cannons and Bunkers are no longer called rushes, and Replay Viewer units use the players' real colours ([#655](https://github.com/marianogappa/screpdb/issues/655)) ([1dcb319](https://github.com/marianogappa/screpdb/commit/1dcb319fbec827fbedb738d9ef39a7835bcb82a5))
+* failed attacks play to their end, videos start sooner and use far less memory, and many Replay Viewer fixes ([#665](https://github.com/marianogappa/screpdb/issues/665)) ([fe87453](https://github.com/marianogappa/screpdb/commit/fe874531c3fa84158a0f75c1b1d516503daa24e1))
+* faster late jumps, less memory and disk use, and many Replay Viewer fixes ([#667](https://github.com/marianogappa/screpdb/issues/667)) ([76399da](https://github.com/marianogappa/screpdb/commit/76399da071237633a9adb08a73467d7752c760cb))
+* manner pylons must block mining, and Hydra busts end at a Hydralisk drop and count every wave ([#652](https://github.com/marianogappa/screpdb/issues/652)) ([8c65a29](https://github.com/marianogappa/screpdb/commit/8c65a29358d31fe5251644d51be5bc87090ae74a))
+* map images no longer show garbled tiles on some maps ([#635](https://github.com/marianogappa/screpdb/issues/635)) ([87e638b](https://github.com/marianogappa/screpdb/commit/87e638b4507dec6eaa58981ce3538e0d14b09d34))
+* New Normal games open in the Replay Viewer, and screpdb works fully offline ([#654](https://github.com/marianogappa/screpdb/issues/654)) ([79e070c](https://github.com/marianogappa/screpdb/commit/79e070cadfd4eff4074780c941667aaaff578947))
+* progamer timing ranges on the Build Orders tab are no longer minutes wide ([#637](https://github.com/marianogappa/screpdb/issues/637)) ([f07569f](https://github.com/marianogappa/screpdb/commit/f07569f57453051e563c7f9015b65cd1444c5563))
+
 ## [2.9.0](https://github.com/marianogappa/screpdb/compare/v2.8.0...v2.9.0) (2026-12-19)
 
 
