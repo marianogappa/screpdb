@@ -42,6 +42,7 @@ type Dashboard struct {
 	digests           digestMemo
 	hdArt             hdArtHolder
 	clips             clipMemo
+	actions           actionsMemo
 	traitSeries       traitSeriesCache
 	headless          bool
 	anonymise         bool

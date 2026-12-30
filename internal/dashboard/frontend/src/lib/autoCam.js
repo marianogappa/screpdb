@@ -226,7 +226,7 @@ const NEWS_WAITS = sec(4);
 const NEWS_LATE = sec(2);
 // A player's first unit of a kind is looked for this long after it is due, and labelled this long.
 const FIRST_LOOKED = sec(3);
-const FIRST_LABELLED = sec(5);
+const FIRST_LABELLED = sec(2.5);
 const FIRST_WAITS = sec(8);
 // When nothing fights it tours the players' bases as a broadcast observer does, who holds a spot about 1.5s
 // (2.5s at the 75th percentile) and clicks a building about 12 times a minute: each spot this long, then the
@@ -423,19 +423,37 @@ export function engagements(perSecond, nextId = 1) {
   return { list: all, nextId };
 }
 
+// widenIn(clip, count) grows a fight's box to the units of every side within FIGHT_SIDES of it.
+export const widenIn = (clip, count) => (f, second) => {
+  const track = trackAt(clip.tracks, Math.min(count - 1, Math.round(second * FPS)));
+  if (!track) return f;
+  const box = { ...f };
+  forEachDot(track, (tx, ty, tw, th, owner) => {
+    if (owner >= 8) return;
+    const x = (tx + tw / 2) * 32;
+    const y = (ty + th / 2) * 32;
+    if (x < f.x0 - FIGHT_SIDES || x > f.x1 + FIGHT_SIDES || y < f.y0 - FIGHT_SIDES || y > f.y1 + FIGHT_SIDES) return;
+    box.x0 = Math.min(box.x0, x);
+    box.y0 = Math.min(box.y0, y);
+    box.x1 = Math.max(box.x1, x);
+    box.y1 = Math.max(box.y1, y);
+  });
+  return box;
+};
+
 const fightAt = (e, s) => e.seconds.find((f) => f.second === s) || null;
 const scoreAt = (e, s) => fightAt(e, s)?.score || 0;
 const fightWidth = (f) => Math.min(FIGHT_W_MAX, Math.max(FIGHT_W_MIN, Math.max(f.x1 - f.x0, (f.y1 - f.y0) * (4 / 3)) + 2 * FIGHT_PAD));
 
 // framing is the shot of an engagement from second s: the box around where it fights over FRAME_AHEAD seconds,
 // widened (widen(box, second)) to the armies on both sides.
-function framing(e, s, widen = null) {
+export function framing(e, s, widen = null) {
   const ahead = e.seconds.filter((f) => f.second >= s && f.second <= s + FRAME_AHEAD);
   const first = ahead[0] || e.seconds.find((f) => f.second > s) || e.seconds[e.seconds.length - 1];
   const box = (ahead.length ? ahead : [first]).map((f) => (widen ? widen(f, f.second) : f)).reduce((b, f) => ({
     x0: Math.min(b.x0, f.x0), y0: Math.min(b.y0, f.y0), x1: Math.max(b.x1, f.x1), y1: Math.max(b.y1, f.y1),
   }), { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity });
-  return { x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2, w: fightWidth(box), score: first.score, value: first.value };
+  return { x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2, w: fightWidth(box), score: first.score, value: first.value, box };
 }
 
 // spills is a fight second whose box is no longer inside the shot.
@@ -559,7 +577,7 @@ export function observerShots({ count, fights, povs, players, state = null, spot
         }
         continue;
       }
-      if (dwell < MIN_DWELL) continue;
+      if (dwell < (best ? URGENT_DWELL : MIN_DWELL)) continue;
       if (best) {
         const f = framing(best.e, s, widen);
         begin(frame, { kind: 'fight', id: best.e.id, x: f.x, y: f.y, w: f.w, score: Math.round(best.score), value: f.value });
@@ -736,23 +754,6 @@ export function createAutoCam({ pov, playerIds, mapWidth = 0, mapHeight = 0, sig
     clickedBuilds.add(u.unit);
     shownKinds.add(`${u.owner}:${u.type}`);
     return u.unit;
-  };
-  // widen grows a fight's box to the units of every side within FIGHT_SIDES of it.
-  const widenIn = (clip, count) => (f, second) => {
-    const track = trackAt(clip.tracks, Math.min(count - 1, Math.round(second * FPS)));
-    if (!track) return f;
-    const box = { ...f };
-    forEachDot(track, (tx, ty, tw, th, owner) => {
-      if (owner >= 8) return;
-      const x = (tx + tw / 2) * 32;
-      const y = (ty + th / 2) * 32;
-      if (x < f.x0 - FIGHT_SIDES || x > f.x1 + FIGHT_SIDES || y < f.y0 - FIGHT_SIDES || y > f.y1 + FIGHT_SIDES) return;
-      box.x0 = Math.min(box.x0, x);
-      box.y0 = Math.min(box.y0, y);
-      box.x1 = Math.max(box.x1, x);
-      box.y1 = Math.max(box.y1, y);
-    });
-    return box;
   };
   // uncontestedIn is whether only one player has anything that could fight, or a worker to lose, around a fight.
   const uncontestedIn = (clip, count) => (f) => {

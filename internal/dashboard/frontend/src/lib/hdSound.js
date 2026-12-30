@@ -3,6 +3,8 @@
 const MOST_VOICES = 12;
 const SAME_SOUND_MS = 90;
 const QUIETEST = 0.04;
+// Browsers keep sounds for a day: another number has them ask again when what comes with a sound changes.
+const SOUND_VERSION = 2;
 const MOST_PAN = 0.7;
 
 // soundsBetween are the sounds of frames after `after`, up to and including `upTo`, of sounds in frame order.
@@ -39,6 +41,7 @@ let ctx = null;
 let bus = null;
 const loaded = new Map();
 const lastStart = new Map();
+const playing = new Set();
 let voices = 0;
 let loudness = 0;
 
@@ -89,11 +92,11 @@ export function unlockAudio() {
 export function loadSound(id) {
   if (!loaded.has(id)) {
     const a = audio();
-    loaded.set(id, !a ? Promise.resolve(null) : fetch(`/api/custom/hd/sound/${id}`)
+    loaded.set(id, !a ? Promise.resolve(null) : fetch(`/api/custom/hd/sound/${id}?v=${SOUND_VERSION}`)
       .then(async (r) => {
         if (!r.ok) return null;
         const volume = Number(r.headers.get('X-Sound-Volume')) || 100;
-        return { buffer: await a.decodeAudioData(await r.arrayBuffer()), volume };
+        return { buffer: await a.decodeAudioData(await r.arrayBuffer()), volume, alone: r.headers.has('X-Sound-Alone') };
       })
       .catch(() => null));
   }
@@ -101,13 +104,13 @@ export function loadSound(id) {
 }
 
 // playSound plays a sound heard from view, if it has loaded; one still loading is skipped, as by the time it
-// arrives what made it is over.
+// arrives what made it is over. The game plays some, such as Drones mining, only one at a time.
 export function playSound(s, view) {
   const a = audio();
   if (!a || a.state !== 'running') return;
   const pending = loadSound(s.id);
   pending.then((got) => {
-    if (!got || voices >= MOST_VOICES) return;
+    if (!got || voices >= MOST_VOICES || (got.alone && playing.has(s.id))) return;
     const now = performance.now();
     if (now - (lastStart.get(s.id) || 0) < SAME_SOUND_MS) return;
     const { gain, pan } = soundMix(s.x, s.y, view, got.volume, s.launch);
@@ -125,9 +128,11 @@ export function playSound(s, view) {
     }
     out.connect(output().sfx);
     voices += 1;
+    if (got.alone) playing.add(s.id);
     setLoudness(loudness + gain);
     src.onended = () => {
       voices -= 1;
+      if (got.alone) playing.delete(s.id);
       setLoudness(voices ? loudness - gain : 0);
     };
     src.start();

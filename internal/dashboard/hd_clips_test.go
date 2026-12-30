@@ -213,6 +213,7 @@ func TestHandlerHDSound(t *testing.T) {
 	dat := make([]byte, 1144*9)
 	dat[0] = 1
 	dat[1144*8] = 70
+	dat[1144*5] = 0x10
 	src := fakeArt{"arr/images.dat": make([]byte, 999*10), "arr/images.tbl": {0, 0}, "arr/sfxdata.dat": dat, "arr/sfxdata.tbl": tbl, "sound/a": []byte("RIFF")}
 	d.hdArt = hdArtHolder{open: func() (*hdart.Library, error) { return hdart.New(src, "b") }}
 	if code := get("/api/custom/hd/sound/x").Code; code != http.StatusBadRequest {
@@ -222,7 +223,7 @@ func TestHandlerHDSound(t *testing.T) {
 		t.Fatalf("no such sound: %d", code)
 	}
 	rec := get("/api/custom/hd/sound/0")
-	if rec.Code != http.StatusOK || rec.Body.String() != "RIFF" || rec.Header().Get("X-Sound-Volume") != "70" {
+	if rec.Code != http.StatusOK || rec.Body.String() != "RIFF" || rec.Header().Get("X-Sound-Volume") != "70" || rec.Header().Get("X-Sound-Alone") != "1" {
 		t.Fatalf("sound: %d %q %q", rec.Code, rec.Body.String(), rec.Header().Get("X-Sound-Volume"))
 	}
 	delete(src, "arr/sfxdata.dat")

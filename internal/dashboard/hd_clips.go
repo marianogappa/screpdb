@@ -93,7 +93,8 @@ func (d *Dashboard) handlerHDAnim(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(b)
 }
 
-// handlerHDSound serves one of the game's sounds, by its sfxdata id, from the install, with its volume.
+// handlerHDSound serves one of the game's sounds, by its sfxdata id, from the install, with its volume and whether
+// only one of it plays at a time.
 func (d *Dashboard) handlerHDSound(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.Atoi(mux.Vars(r)["soundID"])
 	if err != nil {
@@ -105,7 +106,7 @@ func (d *Dashboard) handlerHDSound(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "no StarCraft: Remastered install", http.StatusNotFound)
 		return
 	}
-	b, volume, err := lib.Sound(id)
+	sound, err := lib.Sound(id)
 	if errors.Is(err, hdart.ErrNoSound) {
 		http.Error(w, err.Error(), http.StatusNotFound)
 		return
@@ -115,9 +116,12 @@ func (d *Dashboard) handlerHDSound(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "audio/wav")
-	w.Header().Set("X-Sound-Volume", strconv.Itoa(volume))
+	w.Header().Set("X-Sound-Volume", strconv.Itoa(sound.Volume))
+	if sound.Alone {
+		w.Header().Set("X-Sound-Alone", "1")
+	}
 	w.Header().Set("Cache-Control", "private, max-age=86400")
-	_, _ = w.Write(b)
+	_, _ = w.Write(sound.Wav)
 }
 
 type clipKey struct {

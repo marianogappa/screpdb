@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { fetchAnim, uploadAnim } from '../lib/hdArt';
 import { CURSOR_MARKER, createFogTexture, createRenderer, drawFrame, loadCreepArt, loadTerrain, pickUnit, unitBoxes, uploadFog } from '../lib/hdRender';
-import { FRAME_MS, cameraTrack, camerasBySecond, cssOf, fetchClip, frameAt, framedActions, launchSound, lerpView, prefetchClip, secondAt, selectedAt, statOf, trackAt } from '../lib/hdClip';
+import { FRAME_MS, cameraTrack, camerasBySecond, cssOf, fetchClip, frameAt, launchSound, lerpView, prefetchClip, secondAt, selectedAt, statOf, trackAt } from '../lib/hdClip';
 import { FREE_SECONDS, stretchFrom, stretchTo, stretchesAround } from '../lib/freeView';
 import { LOOK, OBSERVER, autoViews } from '../lib/autoCam';
 
@@ -9,7 +9,8 @@ const MARKER_LIFE = Math.round(500 / FRAME_MS);
 import { tollAt, tollIcon } from '../lib/clipOverlay';
 import { fallOf, DIP_IN, heldView, shortJump, shortPlan } from '../lib/clipShorten';
 import { createFog } from '../lib/hdFog';
-import { LANDED_LATE, LANDED_SHOWN, calloutsAt, landedIn } from '../lib/unitCallouts';
+import { LANDED_LATE, LANDED_SHOWN, calloutsAt, landedIn, unitPlace } from '../lib/unitCallouts';
+import { eventActions } from '../lib/eventCamera';
 import { openerSpot } from '../lib/openerCard';
 import { createAirGroups } from '../lib/airGroups';
 import { createBuildingCounts } from '../lib/buildingCounts';
@@ -47,6 +48,9 @@ const boxShaped = (place, box) => {
 
 const OPENER_MARGIN = 10;
 const NO_PLAYERS = [];
+// What names a unit sits over its art, this many map pixels up from its middle.
+const OVER = new Set(['first', 'sighting']);
+const OVER_UNIT = 34;
 const CALLOUT_CLASS = { kills: 'kills', group: 'group', building: 'group', lost: 'tech hd-callout--stopped', cancelled: 'tech hd-callout--stopped' };
 const COUNTED = new Set(['group', 'building']);
 const STOPPED = new Set(['lost', 'cancelled']);
@@ -216,7 +220,7 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
         const shown = viewRef.current;
         if (!follow) return null;
         if (camerasFor !== shown) {
-          cameras = cameraTrack(framedActions(clip.actions, clip.from, framed, streamUntil ? null : fallOf(shortRef.current, clip)), shown, recorded, titleRoomRef.current, framed?.closest);
+          cameras = cameraTrack(eventActions(clip, framed, fightIn, streamUntil ? null : fallOf(shortRef.current, clip)), shown, recorded, titleRoomRef.current, framed?.closest);
           camerasFor = shown;
           callbacks.current.onCameras?.(camerasBySecond(cameras, clip.from));
         }
@@ -500,13 +504,14 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
         const layer = overlayRef.current;
         if (!layer) return;
         const stopped = shownCamera ? stoppedResearch(cancelledResearchRef.current, clip, frame, shownCamera) : [];
-        const now = shownCamera ? calloutsAt(clip, frame).filter((c) => !stopped.some((r) => r.name === c.name && r.slot === c.owner)) : [];
+        const now = shownCamera ? calloutsAt(clip, frame, along).filter((c) => !stopped.some((r) => r.name === c.name && r.slot === c.owner)) : [];
         now.push(...stopped);
         const sighting = shownCamera && autoCamRef.current?.sightingAt?.(clip.from + frame);
-        const spotted = sighting && (clip.frames.at(frame) || []).find((d) => d.unit === sighting.unit);
-        if (spotted) now.push({ ...sighting, kind: 'sighting', x: spotted.x, y: spotted.y, seen: spotted.seen, age: 0, frame: 0 });
+        const spotted = sighting && unitPlace(clip, frame, sighting.unit, along);
+        if (spotted) now.push({ ...sighting, kind: 'sighting', ...spotted, y: spotted.y - OVER_UNIT, age: 0, frame: 0 });
         for (const first of (shownCamera && autoCamRef.current?.firstsAt?.(clip.from + frame, clip, shownCamera)) || []) {
-          now.push({ ...first, kind: 'first', seen: first.saw, age: 0, frame: 0 });
+          const at = unitPlace(clip, frame, first.unit, along);
+          now.push({ ...first, kind: 'first', ...at, y: at.y - OVER_UNIT, age: 0, frame: 0 });
         }
         for (const label of (shownCamera && autoCamRef.current?.labelsAt?.(clip.from + frame, clip, shownCamera)) || []) {
           now.push({ ...label, seen: label.saw, age: 0 });
@@ -523,6 +528,7 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
           for (const b of s.buildings.at(buildingCountsRef.current, clip, frame, shownCamera)) now.push({ ...b, kind: 'building' });
         }
         const live = new Set();
+        const [acrossPx, downPx] = now.length ? [layer.clientWidth, layer.clientHeight] : [0, 0];
         for (const c of now) {
           if (fogShown && !(c.seen & fogShown.mask)) continue;
           const key = UPDATED.has(c.kind) ? `${c.kind}:${c.key}` : COUNTED.has(c.kind) || STOPPED.has(c.kind) ? `${c.kind}:${c.key}:${c.count}` : `${c.kind}:${c.unit}:${c.frame}`;
@@ -530,7 +536,7 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
           let el = callouts.get(key);
           if (!el) {
             el = document.createElement('span');
-            el.className = `hd-callout hd-callout--${CALLOUT_CLASS[c.kind] || 'tech'}${c.label || UPDATED.has(c.kind) ? ' hd-callout--plain' : ''}`;
+            el.className = `hd-callout hd-callout--${CALLOUT_CLASS[c.kind] || 'tech'}${c.label || UPDATED.has(c.kind) ? ' hd-callout--plain' : ''}${OVER.has(c.kind) ? ' hd-callout--over' : ''}`;
             if (COUNTED.has(c.kind)) el.style.setProperty('--owner', cssOf(clip.colors[c.slot]));
             const icon = c.label || COUNTED.has(c.kind) || UPDATED.has(c.kind) ? null : calloutIcon(c);
             if (icon) {
@@ -545,8 +551,7 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
           } else if (UPDATED.has(c.kind)) {
             el.lastChild.data = calloutLabel(tRef.current, c);
           }
-          el.style.left = `${((c.x - shownCamera.x) / shownCamera.w) * 100}%`;
-          el.style.top = `${((c.y - shownCamera.y) / shownCamera.h) * 100}%`;
+          el.style.translate = `${((c.x - shownCamera.x) / shownCamera.w) * acrossPx}px ${((c.y - shownCamera.y) / shownCamera.h) * downPx}px`;
           el.style.opacity = String(c.age > 0.8 ? (1 - c.age) / 0.2 : 1);
         }
         for (const [key, el] of callouts) {

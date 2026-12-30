@@ -38,6 +38,8 @@ type momentPlayer struct {
 	Minerals   int32 `json:"minerals"`
 	Gas        int32 `json:"gas"`
 	Workers    int32 `json:"workers"`
+	// APM is missing when the replay file can not be read.
+	APM *int `json:"apm,omitempty"`
 	// MineralsOver and GasOver are banks bigger than they should be at this point of the game.
 	MineralsOver bool         `json:"minerals_over,omitempty"`
 	GasOver      bool         `json:"gas_over,omitempty"`
@@ -75,8 +77,8 @@ type momentWindow struct {
 	hasArea  bool
 }
 
-// handlerEngineMoment answers what each player had at every second from from to to: supply, bank, army and, in
-// a 1v1, the chance to win. With x, y, w, h (map pixels) it also lists what died there meanwhile, so a clip's
+// handlerEngineMoment answers what each player had at every second from from to to: supply, bank, army, APM
+// and, in a 1v1, the chance to win. With x, y, w, h (map pixels) it also lists what died there meanwhile, so a clip's
 // details can play along with it.
 func (d *Dashboard) handlerEngineMoment(w http.ResponseWriter, r *http.Request) {
 	replayID, err := strconv.ParseInt(mux.Vars(r)["replayID"], 10, 64)
@@ -118,10 +120,10 @@ func (d *Dashboard) handlerEngineMoment(w http.ResponseWriter, r *http.Request) 
 		slots = append(slots, int8(p.Slot))
 	}
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(momentsOf(dg, slots, playerBySlot, win))
+	_ = json.NewEncoder(w).Encode(momentsOf(dg, d.actions.get(rec), slots, playerBySlot, win))
 }
 
-func momentsOf(dg *engine.Digest, slots []int8, playerBySlot map[int8]int64, win momentWindow) engineMoments {
+func momentsOf(dg *engine.Digest, actions engine.Actions, slots []int8, playerBySlot map[int8]int64, win momentWindow) engineMoments {
 	econ := map[int8][]engine.EconomySample{}
 	for _, s := range dg.Economy {
 		econ[s.Owner] = append(econ[s.Owner], s)
@@ -146,6 +148,10 @@ func momentsOf(dg *engine.Digest, slots []int8, playerBySlot map[int8]int64, win
 				Workers:    s.Workers,
 				ArmyValue:  macro.ArmyValueAt(dg, slot, frame),
 				Army:       armyOf(units),
+			}
+			if actions != nil {
+				apm := actions.APMAt(slot, sec)
+				p.APM = &apm
 			}
 			if sec >= overbankFromSecond && sec < overbankUntilSecond {
 				if before, ok := sampleAt(econ[slot], frame-engine.FrameAt(incomeSeconds)); ok {

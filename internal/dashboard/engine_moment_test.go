@@ -4,6 +4,8 @@ import (
 	"image"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"reflect"
 	"testing"
 
@@ -11,6 +13,7 @@ import (
 	"github.com/marianogappa/openbw-go"
 	"github.com/marianogappa/openbw-go/bwgame"
 	"github.com/marianogappa/screpdb/internal/engine"
+	"github.com/marianogappa/screpdb/internal/library"
 )
 
 func TestMomentsOfFollowsEachSecondAndWhatDiedInTheArea(t *testing.T) {
@@ -35,7 +38,7 @@ func TestMomentsOfFollowsEachSecondAndWhatDiedInTheArea(t *testing.T) {
 		},
 	}
 	players := map[int8]int64{0: 100, 1: 101}
-	got := momentsOf(dg, []int8{0, 1}, players, momentWindow{from: 9, to: 11, hasArea: true, area: image.Rect(0, 0, 100, 100)})
+	got := momentsOf(dg, nil, []int8{0, 1}, players, momentWindow{from: 9, to: 11, hasArea: true, area: image.Rect(0, 0, 100, 100)})
 	want := engineMoments{
 		Seconds: []momentSecond{
 			{Second: 9},
@@ -68,7 +71,7 @@ func TestMomentsOfFlagsABankBiggerThanAMinuteOfIncomeOnlyMidGame(t *testing.T) {
 		sample(840, 0, 1000, 0), sample(900, 900, 2000, 350),
 	}}
 	over := func(sec int) (bool, bool) {
-		p := momentsOf(dg, []int8{0}, map[int8]int64{0: 1}, momentWindow{from: sec, to: sec}).Seconds[0].Players[0]
+		p := momentsOf(dg, nil, []int8{0}, map[int8]int64{0: 1}, momentWindow{from: sec, to: sec}).Seconds[0].Players[0]
 		return p.MineralsOver, p.GasOver
 	}
 	if m, g := over(140); m || g {
@@ -100,5 +103,49 @@ func TestHandlerEngineMomentRefusesBadRequests(t *testing.T) {
 		if rec.Code != code {
 			t.Errorf("%s: %d, want %d", url, rec.Code, code)
 		}
+	}
+}
+
+func TestMomentsOfCarriesTheAPMOfEachSecond(t *testing.T) {
+	dg := &engine.Digest{Economy: []engine.EconomySample{{Owner: 0}, {Owner: 1}}}
+	actions := engine.Actions{0: {engine.FrameAt(58), engine.FrameAt(59), engine.FrameAt(60)}}
+	got := momentsOf(dg, actions, []int8{0, 1}, map[int8]int64{0: 100, 1: 101}, momentWindow{from: 59, to: 60})
+	for i, want := range []int{4, 6} {
+		players := got.Seconds[i].Players
+		if *players[0].APM != want || *players[1].APM != 0 {
+			t.Errorf("second %d: APM %d and %d, want %d and 0", got.Seconds[i].Second, *players[0].APM, *players[1].APM, want)
+		}
+	}
+}
+
+func TestActionsMemoReadsAGameOnceAndForgets(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("..", "testdata", "replays", "SomaJyJ.rep"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "game.rep")
+	if err := os.WriteFile(path, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rec := &library.Replay{Checksum: [32]byte{1}, Paths: []library.FileRef{{Path: path}}}
+	m := &actionsMemo{}
+	if len(m.get(rec)) != 2 {
+		t.Fatal("the commands of both players were not read")
+	}
+	if err := os.WriteFile(path, []byte("broken"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if m.get(rec) == nil {
+		t.Error("the game was read again")
+	}
+	m.clear()
+	if m.get(rec) != nil {
+		t.Error("a broken file has commands")
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if m.get(rec) != nil {
+		t.Error("a missing file has commands")
 	}
 }
