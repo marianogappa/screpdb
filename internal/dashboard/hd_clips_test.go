@@ -115,17 +115,27 @@ func TestGzipped(t *testing.T) {
 	}
 }
 
-func TestClipMemoKeepsTheRecentOnes(t *testing.T) {
+func TestClipMemoStaysUnderItsSize(t *testing.T) {
 	var m clipMemo
-	for i := range recentClips + 1 {
-		m.put(clipKey{from: int32(i)}, []byte{byte(i)})
+	third := make([]byte, clipMemoBytes/3)
+	for i := range 3 {
+		m.put(clipKey{from: int32(i)}, third)
 	}
-	if _, ok := m.get(clipKey{from: 0}); ok {
-		t.Fatal("the oldest clip should be gone")
+	m.get(clipKey{from: 0})
+	m.put(clipKey{from: 3}, third)
+	for from, want := range []bool{true, false, true, true} {
+		if _, ok := m.get(clipKey{from: int32(from)}); ok != want {
+			t.Errorf("clip %d kept: %v, want %v", from, ok, want)
+		}
 	}
-	m.put(clipKey{from: recentClips}, []byte{9})
-	if b, ok := m.get(clipKey{from: recentClips}); !ok || b[0] != 9 {
-		t.Fatal("a clip put again is replaced")
+	m.put(clipKey{from: 3}, third)
+	m.put(clipKey{from: 9}, make([]byte, clipMemoBytes+1))
+	if _, ok := m.get(clipKey{from: 9}); ok || m.bytes != 3*len(third) {
+		t.Fatalf("a clip over the whole size was kept, or one put twice counted twice: %d bytes", m.bytes)
+	}
+	m.clear()
+	if _, ok := m.get(clipKey{from: 3}); ok || m.bytes != 0 {
+		t.Fatal("clips left after clearing")
 	}
 }
 

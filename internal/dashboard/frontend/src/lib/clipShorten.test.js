@@ -118,6 +118,24 @@ test('an attack that went wrong ends on its last losses, however short its cut',
   assert.ok(!plays(shortPlan(attack({ killed: 700, lost: 200 }), clip), 40), 'one that went well does not');
 });
 
+test('a failed attack that razed a base shows the base falling and how it ended, in no more time', () => {
+  const lost = (s) => ({ ...kill(s), owner: 2, killer: 1 });
+  const hall = (s) => ({ ...kill(s), type: 131 });
+  const failed = { type: 'attack', second: 1005, actor: { player_id: 7 }, outcome: { killed: 200, lost: 2000, town_hall: true } };
+  for (const falls of [8, 15, 24, 27, 31]) {
+    const clip = clipOf(70, [kill(5), kill(9), hall(falls), ...[20, 24, 28, 32, 36, 38, 40].map(lost)]);
+    const plan = shortPlan(failed, clip);
+    for (const seconds of [6, 8, 10, 15]) {
+      const fit = fitPlan(failed, clip, plan, seconds);
+      if (!fit) continue;
+      assert.ok(plays(fit, falls) && plays(fit, falls + 1), `falls at ${falls}, ${seconds} s`);
+      assert.ok(plays(fit, 40), `ends, falls at ${falls}, ${seconds} s`);
+      assert.ok(fit.seconds <= seconds + 1, `${fit.seconds} s for ${seconds}`);
+      fit.segments.forEach(([a], i) => assert.ok(i === 0 || a - fit.segments[i - 1][1] >= at(1), 'a dip that skips nothing'));
+    }
+  }
+});
+
 const lasts = (plan) => Math.round(plan.seconds);
 const plays = (plan, s) => shortSecond(plan, at(s)) != null;
 

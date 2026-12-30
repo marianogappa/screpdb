@@ -26,9 +26,10 @@ function clipUrl(replayId, { from, to, keep, view, focus, subject }) {
   return `/api/custom/games/${encodeURIComponent(replayId)}/clip?${params}`;
 }
 
-// prefetchClip leaves a clip in the browser's cache for fetchClip to find, and says whether it stays there.
+// prefetchClip leaves a clip in the browser's cache for fetchClip to find, and says whether it stays there. The server
+// makes it behind the clips someone waits for, and not at all until it can make it for good.
 export async function prefetchClip(replayId, what, signal) {
-  const r = await fetch(clipUrl(replayId, what), { signal });
+  const r = await fetch(clipUrl(replayId, what), { signal, headers: { 'X-Clip-Ahead': '1' } });
   if (!r.ok) return false;
   await r.arrayBuffer();
   return !String(r.headers.get('Cache-Control') || '').includes('no-store');

@@ -9,7 +9,6 @@ import (
 	"io"
 	"maps"
 	"math"
-	"runtime"
 	"runtime/debug"
 	"slices"
 	"sync"
@@ -103,7 +102,7 @@ func SnapshotsFrom(ctx context.Context, replay []byte, data *Data, seconds []int
 		res = SnapshotsResult{Snapshots: map[int]Snapshot{}}
 	)
 	eg, ctx := errgroup.WithContext(ctx)
-	eg.SetLimit(max(1, runtime.NumCPU()/2))
+	eg.SetLimit(stretchLimit())
 	for from, secs := range groups {
 		eg.Go(func() (err error) {
 			defer func() {
@@ -187,7 +186,7 @@ func snapshotRun(ctx context.Context, replay []byte, data *Data, start []byte, s
 	}
 	var set *CheckpointSet
 	if collector != nil {
-		set = collector.pick(time.Since(began))
+		set = collector.set(time.Since(began))
 	}
 	return out, refused, set, nil
 }
@@ -353,14 +352,45 @@ func DecodeSnapshots(b []byte) (map[int]Snapshot, error) {
 	return out, nil
 }
 
-// DenseCheckpoints plays the whole game from the start and from each of starts at once, each stretch up to
-// the next start, and hands emit a checkpoint about every `every` of wall time, so a seek anywhere later
-// replays at most that long. emit may be called from several goroutines at once.
-func DenseCheckpoints(ctx context.Context, replay []byte, data *Data, starts []Checkpoint, every time.Duration, emit func(Checkpoint)) error {
+// DenseFill is how DenseCheckpoints fills a game.
+type DenseFill struct {
+	// Every is about the engine time between checkpoints, so a jump anywhere later replays at most that long.
+	Every time.Duration
+	// Near is a frame of the stretch to fill first; those after it follow, then those before.
+	Near int32
+	// Wait, when set, blocks while someone waits for the engine, or until ctx ends.
+	Wait func(ctx context.Context)
+	// Emit may be called from several goroutines at once.
+	Emit func(Checkpoint)
+}
+
+type stretch struct {
+	start Checkpoint
+	until int32
+}
+
+// stretchesFrom are the parts of a game between starts, the one holding frame near first.
+func stretchesFrom(starts []Checkpoint, near int32) []stretch {
 	cps := slices.Clone(starts)
 	slices.SortFunc(cps, func(a, b Checkpoint) int { return cmp.Compare(a.Frame, b.Frame) })
+	out := []stretch{{until: math.MaxInt32}}
+	first := 0
+	for _, c := range cps {
+		out[len(out)-1].until = c.Frame
+		if c.Frame <= near {
+			first = len(out)
+		}
+		out = append(out, stretch{start: c, until: math.MaxInt32})
+	}
+	return append(slices.Clone(out[first:]), out[:first]...)
+}
+
+// DenseCheckpoints plays the whole game, from the start and from each of starts, a few stretches at once, and
+// emits a checkpoint about every fill.Every of engine time.
+func DenseCheckpoints(ctx context.Context, replay []byte, data *Data, starts []Checkpoint, fill DenseFill) error {
 	eg, ctx := errgroup.WithContext(ctx)
-	for i := -1; i < len(cps); i++ {
+	eg.SetLimit(stretchLimit())
+	for _, s := range stretchesFrom(starts, fill.Near) {
 		eg.Go(func() (err error) {
 			defer func() {
 				if p := recover(); p != nil {
@@ -368,51 +398,50 @@ func DenseCheckpoints(ctx context.Context, replay []byte, data *Data, starts []C
 					err = fmt.Errorf("engine checkpoints: panic: %v", p)
 				}
 			}()
-			var start []byte
-			if i >= 0 {
-				start = cps[i].Data
-			}
-			until := int32(math.MaxInt32)
-			if i+1 < len(cps) {
-				until = cps[i+1].Frame
-			}
-			return denseStretch(ctx, replay, data, start, until, every, emit)
+			return denseStretch(ctx, replay, data, s, fill)
 		})
 	}
 	return eg.Wait()
 }
 
-func denseStretch(ctx context.Context, replay []byte, data *Data, start []byte, until int32, every time.Duration, emit func(Checkpoint)) error {
+func denseStretch(ctx context.Context, replay []byte, data *Data, s stretch, fill DenseFill) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	var e *openbw.Game
 	var err error
-	if start != nil {
-		e, err = openbw.Resume(replay, snapshotOptions(data), start)
+	if s.start.Data != nil {
+		e, err = openbw.Resume(replay, snapshotOptions(data), s.start.Data)
 	} else {
 		e, err = openbw.Open(replay, snapshotOptions(data))
 	}
 	if err != nil {
 		return fmt.Errorf("engine checkpoints: %w", err)
 	}
-	began := time.Now()
-	next := every
-	for !e.Done() && e.Frame() < until {
+	var elapsed time.Duration
+	next := fill.Every
+	for !e.Done() && e.Frame() < s.until {
+		if fill.Wait != nil {
+			fill.Wait(ctx)
+		}
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if err := e.AdvanceTo(min(until, e.Frame()+snapshotStep)); err != nil {
+		began := time.Now()
+		if err := e.AdvanceTo(min(s.until, e.Frame()+snapshotStep)); err != nil {
 			return fmt.Errorf("engine checkpoints: %w", err)
 		}
-		elapsed := time.Since(began)
-		if elapsed < next || e.Done() || e.Frame() >= until {
+		elapsed += time.Since(began)
+		if elapsed < next || e.Done() || e.Frame() >= s.until {
 			continue
 		}
+		began = time.Now()
 		blob, err := e.Checkpoint()
 		if err != nil {
 			return nil
 		}
-		cost := time.Since(began) - elapsed
-		emit(Checkpoint{Frame: e.Frame(), Elapsed: elapsed, Data: blob})
-		next = elapsed + max(every, denseCostSpacing*cost)
+		fill.Emit(Checkpoint{Frame: e.Frame(), Elapsed: s.start.Elapsed + elapsed, Data: blob})
+		next = elapsed + max(fill.Every, denseCostSpacing*time.Since(began))
 	}
 	return nil
 }

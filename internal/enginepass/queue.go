@@ -18,6 +18,8 @@ type job struct {
 	upgrade bool
 	// opened marks the pass for the game someone has open: stopping a bulk update leaves it running.
 	opened bool
+	// onOpen marks a redo nothing but opening the game asked for.
+	onOpen bool
 	// dense takes the pass's checkpoints as it runs, for the game's viewer; nil when nobody needs them.
 	dense *denseGame
 	// hurry asks the running pass for normal priority: someone opened its game. background says the pass still
@@ -53,18 +55,37 @@ func (q *queue) remove(checksum [32]byte) {
 	}
 }
 
+// setFocus puts a replay first. The one that was, still waiting, goes back to its place, or leaves when only
+// opening it asked for its pass.
 func (q *queue) setFocus(checksum [32]byte) {
+	if old, ok := q.byChecksum[q.focus]; ok && q.hasFocus && q.focus != checksum {
+		if old.onOpen {
+			q.remove(old.checksum)
+		}
+		old.opened = false
+	}
 	q.focus, q.hasFocus = checksum, true
 }
 
+// popFocus takes the replay the user has open, when it is still waiting.
+func (q *queue) popFocus() *job {
+	if !q.hasFocus {
+		return nil
+	}
+	q.hasFocus = false
+	j, ok := q.byChecksum[q.focus]
+	if !ok {
+		return nil
+	}
+	q.remove(j.checksum)
+	j.opened = true
+	j.hurry.Store(true)
+	return j
+}
+
 func (q *queue) pop() *job {
-	if q.hasFocus {
-		q.hasFocus = false
-		if j, ok := q.byChecksum[q.focus]; ok {
-			q.remove(j.checksum)
-			j.opened = true
-			return j
-		}
+	if j := q.popFocus(); j != nil {
+		return j
 	}
 	if len(q.byArrival) == 0 {
 		return nil

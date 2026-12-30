@@ -77,3 +77,13 @@ test('Open asks the server first and never opens a replay the library cannot sho
   await store.open('d', 6, { sbGameDownloadStatus: async () => ({ status: 200, body: { state: 'idle' } }) }, (id) => opened.push(id));
   assert.deepEqual(store.view('d', { replay_id: 6 }), { state: 'idle' });
 });
+
+test('a download the library never takes in gives its button back', async () => {
+  const store = createSBDownloadStore({ now: () => 0 });
+  let waited = 0;
+  let polls = 0;
+  const client = { downloadSBGame: async () => ({ status: 200, body: { state: 'ingesting' } }), sbGameDownloadStatus: async () => { polls += 1; return { status: 200, body: { state: 'idle' } }; } };
+  await store.start('a', client, async (ms) => { waited += ms; });
+  assert.deepEqual(store.view('a'), { state: 'idle' });
+  assert.ok(waited > 5 * 60000 && polls < 100, `${waited} ms in ${polls} polls`);
+});

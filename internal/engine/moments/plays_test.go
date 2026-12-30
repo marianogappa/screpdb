@@ -195,6 +195,36 @@ func TestAMutaFaceoffWonWithoutALossCounts(t *testing.T) {
 	}
 }
 
+func TestAnAllysStrayKillLeavesAMutaFaceoffItsSides(t *testing.T) {
+	fight := func(ds ...[3]int8) []engine.Death {
+		var out []engine.Death
+		for _, d := range ds {
+			for range d[2] {
+				out = append(out, killed(900+len(out), uint32(500+len(out)), bwgame.UnitTypesZergMutalisk, d[0], 2000, 2000, bwgame.UnitTypesZergMutalisk, d[1]))
+			}
+		}
+		return out
+	}
+	team := func(slot int8, n int) Player { return Player{Slot: slot, Human: true, Team: n} }
+	g := &game{players: map[int8]Player{0: team(0, 1), 1: team(1, 2), 2: team(2, 1), 3: team(3, 2)}}
+	for _, c := range []struct {
+		name          string
+		fight         []engine.Death
+		winner, loser int8
+		ok            bool
+	}{
+		{"an ally took one of the kills", fight([3]int8{1, 0, 8}, [3]int8{1, 2, 1}), 0, 1, true},
+		{"an ally took one and the winner lost two", fight([3]int8{1, 0, 8}, [3]int8{1, 2, 1}, [3]int8{0, 1, 2}), 0, 1, true},
+		{"two allies lost to one enemy", fight([3]int8{1, 0, 5}, [3]int8{3, 0, 5}), 0, 0, false},
+		{"three players lost some", fight([3]int8{1, 0, 5}, [3]int8{0, 1, 1}, [3]int8{2, 1, 1}), 0, 0, false},
+	} {
+		winner, loser, _, ok := g.faceoffSides(c.fight)
+		if winner != c.winner || loser != c.loser || ok != c.ok {
+			t.Errorf("%s: %d beat %d, %v", c.name, winner, loser, ok)
+		}
+	}
+}
+
 func TestMaelstromIsStormedWhenStormsFollowOntoTheMutalisks(t *testing.T) {
 	d := tvzDigest()
 	var caught []engine.SpellTarget

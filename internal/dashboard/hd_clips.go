@@ -19,6 +19,7 @@ import (
 	"github.com/icza/screp/rep/repcore"
 
 	"github.com/marianogappa/screpdb/internal/engine"
+	"github.com/marianogappa/screpdb/internal/enginepass"
 	"github.com/marianogappa/screpdb/internal/gamedata"
 	"github.com/marianogappa/screpdb/internal/hdart"
 	"github.com/marianogappa/screpdb/internal/library"
@@ -27,7 +28,8 @@ import (
 const clipMagic = "CLP3"
 
 type hdArtHolder struct {
-	once sync.Once
+	mu   sync.Mutex
+	done bool
 	lib  *hdart.Library
 	err  error
 	// open is gamedata.FindInstall plus hdart.Open outside tests.
@@ -35,14 +37,27 @@ type hdArtHolder struct {
 }
 
 func (h *hdArtHolder) get() (*hdart.Library, error) {
-	h.once.Do(func() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if !h.done {
 		open := h.open
 		if open == nil {
 			open = openInstalledArt
 		}
 		h.lib, h.err = open()
-	})
+		h.done = true
+	}
 	return h.lib, h.err
+}
+
+// clear frees the art kept in memory, if any was read.
+func (h *hdArtHolder) clear() {
+	h.mu.Lock()
+	lib := h.lib
+	h.mu.Unlock()
+	if lib != nil {
+		lib.Clear()
+	}
 }
 
 func openInstalledArt() (*hdart.Library, error) {
@@ -115,36 +130,55 @@ type clipKey struct {
 // quietPadFrames is how long a clip runs on once the fighting in view stops: two seconds.
 const quietPadFrames = 48
 
-const recentClips = 6
+// clipMemoBytes bounds the clips kept for a page that asks for one again. The browser keeps its own copies, so a few
+// are enough.
+const clipMemoBytes = 16 << 20
 
 type clipMemo struct {
 	mu    sync.Mutex
 	order []clipKey
 	byKey map[clipKey][]byte
+	bytes int
 }
 
 func (m *clipMemo) get(k clipKey) ([]byte, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	b, ok := m.byKey[k]
+	if ok {
+		m.order = append(slices.DeleteFunc(m.order, func(o clipKey) bool { return o == k }), k)
+	}
 	return b, ok
 }
 
 func (m *clipMemo) put(k clipKey, b []byte) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if _, ok := m.byKey[k]; ok || len(b) > clipMemoBytes {
+		return
+	}
 	if m.byKey == nil {
 		m.byKey = map[clipKey][]byte{}
 	}
-	if _, ok := m.byKey[k]; !ok {
-		if len(m.order) >= recentClips {
-			delete(m.byKey, m.order[0])
-			m.order = m.order[1:]
-		}
-		m.order = append(m.order, k)
-	}
 	m.byKey[k] = b
+	m.order = append(m.order, k)
+	m.bytes += len(b)
+	for m.bytes > clipMemoBytes {
+		m.bytes -= len(m.byKey[m.order[0]])
+		delete(m.byKey, m.order[0])
+		m.order = m.order[1:]
+	}
 }
+
+func (m *clipMemo) clear() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.byKey, m.order, m.bytes = nil, nil, 0
+}
+
+// clipAheadHeader marks a request for a clip the page loads before it needs it. It is a header rather than part of
+// the address so that the browser finds the clip again when the page does need it.
+const clipAheadHeader = "X-Clip-Ahead"
 
 // handlerGameClip answers from, to (frames) and x, y, w, h (map pixels) with the gzipped clip (encodeClip).
 // With keep (a frame), the clip stops once the fighting does, but not before keep.
@@ -210,7 +244,13 @@ func (d *Dashboard) handlerGameClip(w http.ResponseWriter, r *http.Request) {
 	cacheControl := "private, max-age=3600"
 	body, ok := d.clips.get(k)
 	if !ok {
-		clip, err := runner.Clip(r.Context(), k.checksum, rec.Path(), k.from, k.to, k.view, subject)
+		ahead := r.Header.Get(clipAheadHeader) != ""
+		// Until the pass ends the clip would have to be made again for its deaths: only one someone watches is worth it.
+		if ahead && runner.Pending(replayID) {
+			w.WriteHeader(http.StatusConflict)
+			return
+		}
+		clip, err := runner.Clip(r.Context(), enginepass.ClipRequest{Checksum: k.checksum, Path: rec.Path(), From: k.from, To: k.to, View: k.view, Subject: subject, Ahead: ahead})
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusServiceUnavailable)
 			return
@@ -225,7 +265,7 @@ func (d *Dashboard) handlerGameClip(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		// A clip played before the engine pass ends has no deaths yet, so it is not kept: the next one will.
-		if dg == nil {
+		if dg == nil && runner.Pending(replayID) {
 			cacheControl = "no-store"
 		} else {
 			d.clips.put(k, body)

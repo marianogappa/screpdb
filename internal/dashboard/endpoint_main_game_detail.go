@@ -7,18 +7,37 @@ import (
 	"log"
 	"math"
 	"path/filepath"
+	"runtime/debug"
 	"sort"
 	"strings"
 
 	"github.com/marianogappa/scfingerprint"
 	"github.com/marianogappa/screpdb/internal/cmdenrich"
+	"github.com/marianogappa/screpdb/internal/crashreport"
 	db "github.com/marianogappa/screpdb/internal/dashboard/db"
 	"github.com/marianogappa/screpdb/internal/library"
 	"github.com/marianogappa/screpdb/internal/models"
 	"github.com/marianogappa/screpdb/internal/patterns/markers"
 )
 
-func (d *Dashboard) buildWorkflowGameDetail(replayID int64) (workflowGameDetail, error) {
+// buildWorkflowGameDetail is a game's page. One whose engine data panics a detector is told without it, from its
+// commands alone, rather than not at all.
+func (d *Dashboard) buildWorkflowGameDetail(replayID int64) (detail workflowGameDetail, err error) {
+	defer func() {
+		dg, rec := d.engineDigest(replayID)
+		if dg == nil {
+			return
+		}
+		if p := recover(); p != nil {
+			crashreport.ReportPanicQuietly(p, debug.Stack())
+			d.enginePass.get().SetAside(rec.Checksum)
+			detail, err = d.assembleGameDetail(replayID)
+		}
+	}()
+	return d.assembleGameDetail(replayID)
+}
+
+func (d *Dashboard) assembleGameDetail(replayID int64) (workflowGameDetail, error) {
 	detail := workflowGameDetail{SummaryVersion: workflowSummaryVersion}
 	summary, err := d.dbStore.GetReplaySummary(d.ctx, replayID)
 	if err != nil {

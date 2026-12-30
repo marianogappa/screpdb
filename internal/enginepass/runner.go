@@ -62,6 +62,10 @@ type Options struct {
 	// Ready, when set, is called once the runner has queued the library it found: from then on Pending and Focus
 	// answer for its games.
 	Ready func()
+	// Idle, when set, is called once nobody has watched a game for a while, to free what watching keeps in memory.
+	Idle func()
+	// Keep, when set, says which games keep their digest after they leave the library.
+	Keep func(checksum [32]byte) bool
 }
 
 type State uint8
@@ -108,8 +112,14 @@ type Runner struct {
 	// a jump anywhere in them replays a second or two instead of a whole stretch.
 	dense      map[[32]byte]*denseGame
 	denseOrder [][32]byte
-	limit      int
-	active     int
+	view       viewing
+	// broken are the games whose digest a detector panicked on. They show the fast pass's data for this run; the
+	// next launch tries again, as a newer version may read them.
+	broken map[[32]byte]bool
+	// focused is how many passes Focus has running.
+	focused int
+	limit   int
+	active  int
 	// settled turns true once every replay loaded at startup has its cached digest applied or is queued.
 	settled bool
 
@@ -150,7 +160,7 @@ func New(opts Options) *Runner {
 		opts.CheckpointTarget = DefaultCheckpointTarget
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	return &Runner{opts: opts, lib: opts.Library, queue: newQueue(), wake: make(chan struct{}, 1), stop: make(chan struct{}), ctx: ctx, cancel: cancel}
+	return &Runner{opts: opts, lib: opts.Library, queue: newQueue(), view: newViewing(), wake: make(chan struct{}, 1), stop: make(chan struct{}), ctx: ctx, cancel: cancel}
 }
 
 // Start prepares the game data and the cache, then upgrades the library until Close. Without a
@@ -194,7 +204,7 @@ func (r *Runner) Digest(checksum [32]byte) (*engine.Digest, bool) {
 	r.mu.Lock()
 	cache := r.cache
 	r.mu.Unlock()
-	if cache == nil {
+	if cache == nil || r.IsSetAside(checksum) {
 		return nil, false
 	}
 	entry, _, ok, err := r.cached(cache, checksum)
@@ -244,6 +254,7 @@ func (r *Runner) Snapshots(ctx context.Context, checksum [32]byte, path string, 
 		}
 	}
 	if len(missing) > 0 {
+		defer r.beginView(checksum)()
 		b, err := iofacade.ReadFile(path)
 		if err != nil {
 			return nil, err
@@ -251,8 +262,8 @@ func (r *Runner) Snapshots(ctx context.Context, checksum [32]byte, path string, 
 		if sha256.Sum256(b) != checksum {
 			return nil, fmt.Errorf("enginepass: %s changed since it was loaded", path)
 		}
-		stored := r.storedCheckpoints(checksum)
-		res, err := engine.SnapshotsFrom(ctx, b, data, missing, append(r.denseCheckpoints(checksum), stored...), r.checkpointPolicyFor(checksum))
+		stored := r.Checkpoints(checksum)
+		res, err := engine.SnapshotsFrom(ctx, b, data, missing, startsOf(r.denseCheckpoints(checksum), stored), r.checkpointPolicyFor(checksum))
 		if err != nil {
 			return nil, err
 		}
@@ -264,9 +275,9 @@ func (r *Runner) Snapshots(ctx context.Context, checksum [32]byte, path string, 
 		}
 		r.storeCheckpoints(checksum, res.Checkpoints)
 		if res.Checkpoints != nil {
-			stored = res.Checkpoints.Checkpoints
+			stored = res.Checkpoints
 		}
-		r.fillDense(checksum, b, data, stored)
+		r.fillDense(checksum, b, data, stored, engine.FrameAt(missing[0]))
 		for s, snap := range fresh {
 			have[s] = snap
 		}
@@ -289,28 +300,52 @@ func (r *Runner) Snapshots(ctx context.Context, checksum [32]byte, path string, 
 	return out, nil
 }
 
-// Clip records what the game draws in view from frame from to frame to (see engine.RenderClip), resuming
-// from the game's nearest checkpoint, and starts filling its dense ones for the next clip.
-func (r *Runner) Clip(ctx context.Context, checksum [32]byte, path string, from, to int32, view image.Rectangle, subject *engine.Subject) (*engine.Clip, error) {
+func startsOf(dense []engine.Checkpoint, stored *engine.CheckpointSet) []engine.Checkpoint {
+	if stored == nil {
+		return dense
+	}
+	return append(dense, stored.Checkpoints...)
+}
+
+// ClipRequest is a part of a game to record: what it draws in View from frame From to frame To (see
+// engine.RenderClip).
+type ClipRequest struct {
+	Checksum [32]byte
+	Path     string
+	From, To int32
+	View     image.Rectangle
+	Subject  *engine.Subject
+	// Ahead is a clip nobody waits for yet.
+	Ahead bool
+}
+
+// Clip records req, resuming from the game's nearest checkpoint, and starts filling the ones it lacks for the next
+// clip.
+func (r *Runner) Clip(ctx context.Context, req ClipRequest) (*engine.Clip, error) {
 	r.mu.Lock()
 	data := r.data
 	r.mu.Unlock()
 	if data == nil {
 		return nil, ErrNotReady
 	}
-	b, err := iofacade.ReadFile(path)
+	release, err := r.takeSlot(ctx, req.Checksum, req.Ahead)
 	if err != nil {
 		return nil, err
 	}
-	if sha256.Sum256(b) != checksum {
-		return nil, fmt.Errorf("enginepass: %s changed since it was loaded", path)
-	}
-	stored := r.storedCheckpoints(checksum)
-	clip, err := engine.RenderSubjectClip(ctx, b, data, append(r.denseCheckpoints(checksum), stored...), from, to, view, subject)
+	defer release()
+	b, err := iofacade.ReadFile(req.Path)
 	if err != nil {
 		return nil, err
 	}
-	r.fillDense(checksum, b, data, stored)
+	if sha256.Sum256(b) != req.Checksum {
+		return nil, fmt.Errorf("enginepass: %s changed since it was loaded", req.Path)
+	}
+	stored := r.Checkpoints(req.Checksum)
+	clip, err := engine.RenderSubjectClip(ctx, b, data, startsOf(r.denseCheckpoints(req.Checksum), stored), req.From, req.To, req.View, req.Subject)
+	if err != nil {
+		return nil, err
+	}
+	r.fillDense(req.Checksum, b, data, stored, req.From)
 	return clip, nil
 }
 
@@ -320,122 +355,6 @@ const snapMemGames = 4
 // gaming session, or what was just downloaded. They cost no pass of their own, and being few they can neither
 // fill the cache nor push out the games people do open.
 const recentGames = 12
-
-const (
-	// denseGames is how many viewed games keep dense checkpoints: about 20 MB each for a 100-minute game.
-	denseGames = 2
-	// denseEvery is the engine time between dense checkpoints, so the longest jump replays about that long.
-	denseEvery = 1500 * time.Millisecond
-)
-
-// denseGame's checkpoints come from a fill of its own, or from the game's engine pass when that runs while the
-// game is open.
-type denseGame struct {
-	checkpoints []engine.Checkpoint
-	cancel      context.CancelFunc
-}
-
-func (r *Runner) denseCheckpoints(checksum [32]byte) []engine.Checkpoint {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if g := r.dense[checksum]; g != nil {
-		return slices.Clone(g.checkpoints)
-	}
-	return nil
-}
-
-// fillDense starts filling a game's dense checkpoints in the background, once per viewing, from the
-// stored ones at once. Games viewed before the last denseGames stop filling and free theirs.
-func (r *Runner) fillDense(checksum [32]byte, replay []byte, data *engine.Data, stored []engine.Checkpoint) {
-	r.mu.Lock()
-	if _, ok := r.dense[checksum]; ok {
-		r.mu.Unlock()
-		return
-	}
-	ctx, cancel := context.WithCancel(r.ctx)
-	r.addDenseLocked(checksum, cancel)
-	r.mu.Unlock()
-	r.wg.Go(func() {
-		defer crashreport.GuardNonFatal(cancel)
-		err := engine.DenseCheckpoints(ctx, replay, data, stored, denseEvery, func(c engine.Checkpoint) {
-			r.mu.Lock()
-			defer r.mu.Unlock()
-			if g := r.dense[checksum]; g != nil && ctx.Err() == nil {
-				g.checkpoints = append(g.checkpoints, c)
-			}
-		})
-		if err != nil && ctx.Err() == nil {
-			r.opts.Logf("Engine checkpoints: %v", err)
-		}
-	})
-}
-
-func (r *Runner) addDenseLocked(checksum [32]byte, cancel context.CancelFunc) *denseGame {
-	if r.dense == nil {
-		r.dense = map[[32]byte]*denseGame{}
-	}
-	g := &denseGame{cancel: cancel}
-	r.dense[checksum] = g
-	r.denseOrder = append(r.denseOrder, checksum)
-	for len(r.denseOrder) > denseGames {
-		r.forgetDenseLocked(r.denseOrder[0])
-	}
-	return g
-}
-
-// densePassLocked has the pass about to run for an opened game fill its dense checkpoints, instead of a second
-// run of the same game beside it. It gives nil when the game is already being filled.
-func (r *Runner) densePassLocked(checksum [32]byte) *denseGame {
-	if r.dense[checksum] != nil {
-		return nil
-	}
-	return r.addDenseLocked(checksum, func() {})
-}
-
-// liveCheckpoints feeds g from a pass for as long as g is one of the games being viewed.
-func (r *Runner) liveCheckpoints(checksum [32]byte, g *denseGame) *engine.LiveCheckpoints {
-	if g == nil {
-		return nil
-	}
-	return &engine.LiveCheckpoints{
-		Every: denseEvery,
-		Wanted: func() bool {
-			r.mu.Lock()
-			defer r.mu.Unlock()
-			return r.dense[checksum] == g
-		},
-		Emit: func(c engine.Checkpoint) {
-			r.mu.Lock()
-			defer r.mu.Unlock()
-			if r.dense[checksum] == g {
-				g.checkpoints = append(g.checkpoints, c)
-			}
-		},
-	}
-}
-
-// dropDense frees g, whose pass did not finish, so the next view of the game fills it on its own.
-func (r *Runner) dropDense(checksum [32]byte, g *denseGame) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if g != nil && r.dense[checksum] == g {
-		r.forgetDenseLocked(checksum)
-	}
-}
-
-func (r *Runner) forgetDense(checksum [32]byte) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.forgetDenseLocked(checksum)
-}
-
-func (r *Runner) forgetDenseLocked(checksum [32]byte) {
-	if g := r.dense[checksum]; g != nil {
-		g.cancel()
-		delete(r.dense, checksum)
-	}
-	r.denseOrder = slices.DeleteFunc(r.denseOrder, func(c [32]byte) bool { return c == checksum })
-}
 
 func (r *Runner) rememberedSnapshots(checksum [32]byte) map[int]engine.Snapshot {
 	r.mu.Lock()
@@ -478,7 +397,8 @@ func (r *Runner) rememberSnapshots(checksum [32]byte, snaps map[int]engine.Snaps
 
 // Focus runs the replay the user has open now, on a worker of its own, instead of after the passes already
 // running: a long team game on every worker would otherwise keep the open game waiting for minutes. It
-// ignores the worker limit, which is for the background queue, not for the game someone just opened.
+// ignores the worker limit, which is for the background queue, not for the game someone just opened. With
+// focusedPasses of them running, the newest one opened goes next.
 //
 // A game whose digest is from an older engine version the background pass leaves alone is redone now, while
 // its page keeps showing that digest until the new one lands.
@@ -494,7 +414,7 @@ func (r *Runner) Focus(replayID int64) {
 	} else if !queued {
 		switch {
 		case rec.EngineData != nil && rec.EngineData.EngineVersion < engine.EngineVersion:
-			j, queued = &job{checksum: rec.Checksum, id: rec.ID, arrived: rec.ModTime(), date: rec.Date, path: rec.Path(), upgrade: true, opened: true}, true
+			j, queued = &job{checksum: rec.Checksum, id: rec.ID, arrived: rec.ModTime(), date: rec.Date, path: rec.Path(), upgrade: true, opened: true, onOpen: true}, true
 		case rec.EngineData == nil && rec.Flags.Has(library.FlagSuperseded):
 			// A hidden own copy is opened only when its complete copy could not be run: run it now.
 			j, queued = &job{checksum: rec.Checksum, id: rec.ID, arrived: rec.ModTime(), date: rec.Date, path: rec.Path()}, true
@@ -503,15 +423,41 @@ func (r *Runner) Focus(replayID int64) {
 	if queued && r.status.State == StateRunning {
 		j.opened = true
 		r.queue.remove(rec.Checksum)
-		r.markRunningLocked(j)
-		j.dense = r.densePassLocked(j.checksum)
-		r.mu.Unlock()
-		r.wg.Go(func() { r.passJob(j) })
-		return
+		if r.focused < focusedPasses {
+			r.focused++
+			r.startOpenedLocked(j)
+			r.mu.Unlock()
+			r.wg.Go(func() { r.passFocused(j) })
+			return
+		}
+		r.queue.push(j)
 	}
 	r.queue.setFocus(rec.Checksum)
 	r.mu.Unlock()
 	r.signal()
+}
+
+// focusedPasses is how many opened games run their pass at once beside the background ones.
+const focusedPasses = 2
+
+func (r *Runner) startOpenedLocked(j *job) {
+	r.markRunningLocked(j)
+	j.dense = r.densePassLocked(j.checksum)
+}
+
+// passFocused runs an opened game's pass, then that of the last game opened meanwhile, if a worker has not taken it.
+func (r *Runner) passFocused(j *job) {
+	for j != nil {
+		r.passJob(j)
+		r.mu.Lock()
+		if j = r.queue.popFocus(); j != nil && r.running[j.checksum] == nil && r.ctx.Err() == nil {
+			r.startOpenedLocked(j)
+		} else {
+			j = nil
+			r.focused--
+		}
+		r.mu.Unlock()
+	}
 }
 
 // Pending reports whether the replay is waiting for, or in, its first engine pass. A game redone on a newer
@@ -546,6 +492,9 @@ func (r *Runner) Unavailable(replayID int64) bool {
 	rec, ok := r.lib.Snapshot().ByID(replayID)
 	if !ok {
 		return false
+	}
+	if r.IsSetAside(rec.Checksum) {
+		return true
 	}
 	if rec.EngineData != nil {
 		return rec.EngineData.LowConfidence
@@ -646,6 +595,7 @@ func (r *Runner) run() {
 	if r.opts.Ready != nil {
 		r.opts.Ready()
 	}
+	r.pruneDigests(r.lib.Snapshot().Replays)
 	for range AllWorkers() {
 		r.wg.Go(r.work)
 	}
@@ -657,6 +607,7 @@ func (r *Runner) run() {
 			return
 		case <-recheck.C:
 			r.updateLimit()
+			r.freeIdle(time.Now())
 		case ev, ok := <-events:
 			if !ok {
 				return
@@ -666,7 +617,34 @@ func (r *Runner) run() {
 	}
 }
 
+// pruneDigests drops the digests of games no longer in the library, unless opts.Keep wants them. A library mostly
+// without digests is another folder, perhaps opened for a moment: the digests stay until it has its own, as making
+// them again takes hours.
+func (r *Runner) pruneDigests(records []*library.Replay) {
+	defer crashreport.GuardQuietly()
+	inLibrary := make(map[[32]byte]bool, len(records))
+	withDigest := 0
+	for _, rec := range records {
+		inLibrary[rec.Checksum] = true
+		if r.hasDigest(rec.Checksum) {
+			withDigest++
+		}
+	}
+	if withDigest == 0 || withDigest*2 < len(records) {
+		return
+	}
+	pruned, err := r.cache.Prune(func(checksum [32]byte) bool {
+		return inLibrary[checksum] || r.opts.Keep != nil && r.opts.Keep(checksum)
+	})
+	if err != nil {
+		r.opts.Logf("Engine pass: cleaning old digests: %v", err)
+	} else if pruned > 0 {
+		r.opts.Logf("Engine pass: dropped the digests of %d games no longer in the library", pruned)
+	}
+}
+
 func (r *Runner) onEvent(ev library.Event) {
+	defer crashreport.GuardQuietly()
 	if ev.Kind != library.EventCorpus {
 		return
 	}
@@ -740,7 +718,7 @@ func (r *Runner) completeUnusable(own *library.Replay) bool {
 		return complete.EngineData.LowConfidence
 	}
 	entry, _, ok, err := r.cached(r.cache, complete.Checksum)
-	return err == nil && ok && entry.Failed != ""
+	return r.IsSetAside(complete.Checksum) || err == nil && ok && entry.Failed != ""
 }
 
 // enqueueOwnCopy queues the user's own copy of a complete copy whose pass just settled unusable.
@@ -775,6 +753,16 @@ func (r *Runner) cached(cache *digestcache.Cache, checksum [32]byte) (digestcach
 	return digestcache.Entry{}, 0, false, nil
 }
 
+func (r *Runner) hasDigest(checksum [32]byte) bool {
+	k := r.key(checksum)
+	for ; k.EngineVersion >= engine.OldestReadableEngineVersion; k.EngineVersion-- {
+		if r.cache.Has(k) {
+			return true
+		}
+	}
+	return false
+}
+
 // applyCached reports whether the cache settled this replay, a digest to apply or a failed pass not to retry,
 // and the engine version that settled it.
 func (r *Runner) applyCached(checksum [32]byte) (bool, int32) {
@@ -789,7 +777,9 @@ func (r *Runner) applyCached(checksum [32]byte) (bool, int32) {
 	if err != nil {
 		return false, 0
 	}
-	r.lib.SetEngineData(checksum, r.summarize(checksum, d))
+	if data := r.trySummarize(checksum, d); data != nil {
+		r.lib.SetEngineData(checksum, data)
+	}
 	return true, version
 }
 
@@ -822,12 +812,17 @@ func (r *Runner) work() {
 		if j == nil {
 			return
 		}
-		j.background = r.opts.LowPriority
-		r.process(j)
-		if r.opts.LowPriority && !j.background {
-			power.LowerThreadPriority()
-		}
-		r.done()
+		r.workOn(j)
+	}
+}
+
+func (r *Runner) workOn(j *job) {
+	defer r.done()
+	defer crashreport.GuardQuietly()
+	j.background = r.opts.LowPriority
+	r.process(j)
+	if r.opts.LowPriority && !j.background {
+		power.LowerThreadPriority()
 	}
 }
 
@@ -871,9 +866,10 @@ func (r *Runner) process(j *job) {
 		r.mu.Unlock()
 		return
 	}
-	r.markRunningLocked(j)
 	if j.opened {
-		j.dense = r.densePassLocked(j.checksum)
+		r.startOpenedLocked(j)
+	} else {
+		r.markRunningLocked(j)
 	}
 	r.mu.Unlock()
 	r.passJob(j)
@@ -897,8 +893,9 @@ func (j *job) hurryUp() {
 	}
 }
 
-// passJob runs a claimed pass.
+// passJob runs a claimed pass. A replay that panics it loses its engine data for this run and nothing else.
 func (r *Runner) passJob(j *job) {
+	defer crashreport.GuardNonFatal(func() { r.SetAside(j.checksum) })
 	passed := false
 	defer func() {
 		if !passed {
@@ -955,11 +952,44 @@ func (r *Runner) passJob(j *job) {
 	if err := r.cache.Put(r.key(j.checksum), digestcache.Entry{Digest: encoded}); err != nil {
 		r.opts.Logf("Engine pass: %v", err)
 	}
-	data := r.summarize(j.checksum, d)
-	r.lib.SetEngineData(j.checksum, data)
-	if data.LowConfidence {
+	if r.covered(r.Checkpoints(j.checksum)) {
+		r.dropDense(j.checksum, j.dense)
+	}
+	data := r.trySummarize(j.checksum, d)
+	if data != nil {
+		r.lib.SetEngineData(j.checksum, data)
+	}
+	if data == nil || data.LowConfidence {
 		r.enqueueOwnCopy(j.checksum)
 	}
+}
+
+// SetAside leaves a replay whose digest panicked a detector without engine data for the rest of this run.
+func (r *Runner) SetAside(checksum [32]byte) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.broken == nil {
+		r.broken = map[[32]byte]bool{}
+	}
+	r.broken[checksum] = true
+}
+
+func (r *Runner) IsSetAside(checksum [32]byte) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.broken[checksum]
+}
+
+// trySummarize is summarize, or nil when a detector panics on the digest.
+func (r *Runner) trySummarize(checksum [32]byte, d *engine.Digest) (data *library.EngineData) {
+	defer func() {
+		if p := recover(); p != nil {
+			crashreport.ReportPanicQuietly(p, debug.Stack())
+			r.SetAside(checksum)
+			data = nil
+		}
+	}()
+	return r.summarize(checksum, d)
 }
 
 func (r *Runner) summarize(checksum [32]byte, d *engine.Digest) *library.EngineData {
@@ -1003,17 +1033,10 @@ func (r *Runner) recent(j *job) bool {
 }
 
 func (r *Runner) checkpointPolicyFor(checksum [32]byte) *engine.CheckpointPolicy {
-	if r.ckptCache == nil || r.ckptCache.Has(r.checkpointKey(checksum)) {
+	if r.ckptCache == nil || r.covered(r.Checkpoints(checksum)) {
 		return nil
 	}
-	return &engine.CheckpointPolicy{Target: r.opts.CheckpointTarget, Cores: runtime.NumCPU() / 2}
-}
-
-func (r *Runner) storedCheckpoints(checksum [32]byte) []engine.Checkpoint {
-	if set := r.Checkpoints(checksum); set != nil {
-		return set.Checkpoints
-	}
-	return nil
+	return &engine.CheckpointPolicy{Target: r.opts.CheckpointTarget}
 }
 
 func (r *Runner) dropCheckpoints(checksum [32]byte) {

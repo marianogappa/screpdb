@@ -49,6 +49,12 @@ func (d *Dashboard) startEnginePass() {
 		Ready:          d.libraryHub.publishEngineReady,
 		LowPriority:    true,
 		Features:       d.engineFeatures,
+		Keep:           d.library.stars.keeps,
+		Idle: func() {
+			d.clips.clear()
+			d.digests.clear()
+			d.hdArt.clear()
+		},
 	})
 	d.enginePass.runner = runner
 	d.libraryHub.setEngineState(func() string { return enginePassState(runner) })

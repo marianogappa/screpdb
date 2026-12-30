@@ -40,8 +40,9 @@ type Library struct {
 	soundTable soundTable
 }
 
-// cacheLimit holds a few dozen typical anims; a clip rarely shows more distinct images than that.
-const cacheLimit = 96 << 20
+// cacheLimit holds the anims several pages may ask for at about the same time. The browser keeps each one it has read
+// for a day, so more would only sit in memory.
+const cacheLimit = 24 << 20
 
 func Open(installDir string) (*Library, error) {
 	s, err := casc.Open(installDir)
@@ -189,6 +190,13 @@ func (l *Library) store(id int, b []byte) {
 		l.bytes -= len(l.cache[old])
 		delete(l.cache, old)
 	}
+}
+
+// Clear frees the anims kept in memory; the next one asked for is read from the install again.
+func (l *Library) Clear() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.cache, l.order, l.bytes = map[int][]byte{}, nil, 0
 }
 
 // Close releases the install's archive files.

@@ -27,6 +27,8 @@ type starStore struct {
 	mu    sync.RWMutex
 	stars map[string]persist.Star
 	paths map[string]struct{}
+	// unread is set when the stars file could not be read, so nothing is taken for unstarred.
+	unread bool
 }
 
 func newStarStore(root string) *starStore {
@@ -34,7 +36,7 @@ func newStarStore(root string) *starStore {
 	if err != nil {
 		stars = map[string]persist.Star{}
 	}
-	s := &starStore{root: root, stars: stars}
+	s := &starStore{root: root, stars: stars, unread: err != nil}
 	s.reindexPathsLocked()
 	return s
 }
@@ -67,6 +69,15 @@ func (s *starStore) get(sum [32]byte) (persist.Star, bool) {
 	defer s.mu.RUnlock()
 	star, ok := s.stars[hex.EncodeToString(sum[:])]
 	return star, ok
+}
+
+// keeps reports whether a game's engine data stays although the game left the library.
+func (s *starStore) keeps(sum [32]byte) bool {
+	if s == nil {
+		return false
+	}
+	_, starred := s.get(sum)
+	return starred || s.unread
 }
 
 func (s *starStore) count() int {

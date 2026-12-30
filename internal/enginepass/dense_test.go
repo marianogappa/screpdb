@@ -41,7 +41,7 @@ func TestAnOpenedGamesPassFeedsItsViewer(t *testing.T) {
 	if got := r.denseCheckpoints(game); len(got) != 1 || got[0].Frame != 100 {
 		t.Fatalf("the viewer got %+v", got)
 	}
-	r.fillDense(game, nil, nil, nil)
+	r.fillDense(game, nil, nil, nil, 0)
 	if r.dense[game] != g {
 		t.Fatal("viewing the game started a second run beside its pass")
 	}

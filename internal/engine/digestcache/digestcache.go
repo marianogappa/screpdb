@@ -7,7 +7,7 @@
 package digestcache
 
 import (
-	"bytes"
+	"bufio"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -33,6 +33,8 @@ const (
 	// Compaction rewrites the file once stale records (another EngineVersion or game data) are this share
 	// of it, so an EngineVersion bump frees the space within a launch or two without rewriting on every one.
 	compactStaleShare = 0.5
+	// A prune rewrites the file sooner, as the file does not remember what was pruned, yet not for a game or two.
+	pruneStaleShare = 0.1
 )
 
 type Key struct {
@@ -67,39 +69,56 @@ type Cache struct {
 // tail, from a crash during an append, is dropped by rewriting the file without it.
 func Open(path string, current func(Key) bool) (*Cache, error) {
 	c := &Cache{path: path, index: map[Key]location{}, current: current}
-	b, err := iofacade.ReadFile(path)
+	f, err := iofacade.Open(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return c, nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("digest cache: %w", err)
 	}
-	valid := c.scan(b)
-	if valid < int64(len(b)) || c.needsCompaction() {
-		if err := c.rewrite(b); err != nil {
+	torn, err := c.scan(f)
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return nil, fmt.Errorf("digest cache: %w", err)
+	}
+	if torn || c.needsCompaction() {
+		if err := c.rewrite(); err != nil {
 			return nil, err
 		}
 	}
 	return c, nil
 }
 
-func (c *Cache) scan(b []byte) (valid int64) {
-	for off := int64(0); off < int64(len(b)); {
-		payload, ok := recordAt(b, off)
+// scan indexes the records of f one at a time, so a large cache costs no more memory than its largest record. It
+// reports whether the file ends in something other than a whole record.
+func (c *Cache) scan(f io.Reader) (torn bool, err error) {
+	in := bufio.NewReaderSize(f, 1<<16)
+	var payload []byte
+	for off := int64(0); ; {
+		var ok bool
+		payload, ok, err = nextRecord(in, payload)
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return false, err
+		}
 		if !ok {
-			return off
+			torn = true
+			break
 		}
 		var k Key
 		copy(k.Checksum[:], payload)
 		k.EngineVersion = int32(binary.LittleEndian.Uint32(payload[32:]))
 		copy(k.DataHash[:], payload[36:])
-		recLen := int64(headerLen + len(payload))
 		if old, dup := c.index[k]; dup {
 			c.stale += int64(headerLen + old.length)
 		}
 		c.index[k] = location{offset: off + headerLen, length: len(payload)}
-		c.size = off + recLen
-		off += recLen
+		off += int64(headerLen + len(payload))
+		c.size = off
 	}
 	for k := range c.index {
 		c.dropOlder(k)
@@ -109,7 +128,7 @@ func (c *Cache) scan(b []byte) (valid int64) {
 			c.stale += int64(headerLen + loc.length)
 		}
 	}
-	return int64(len(b))
+	return torn, nil
 }
 
 // dropOlder forgets the same replay's records from earlier engine versions: a newer digest supersedes
@@ -125,49 +144,80 @@ func (c *Cache) dropOlder(k Key) {
 	}
 }
 
-func recordAt(b []byte, off int64) ([]byte, bool) {
-	if off+headerLen > int64(len(b)) || string(b[off:off+4]) != recordMagic {
-		return nil, false
+// nextRecord reads a record's payload into buf, grown when it must be. It gives io.EOF at the end of the file, and ok
+// false for a torn or corrupt record.
+func nextRecord(in io.Reader, buf []byte) (payload []byte, ok bool, err error) {
+	var header [headerLen]byte
+	if _, err := io.ReadFull(in, header[:]); errors.Is(err, io.ErrUnexpectedEOF) {
+		return buf, false, nil
+	} else if err != nil {
+		return buf, false, err
 	}
-	n := int64(binary.LittleEndian.Uint32(b[off+4:]))
-	if n < keyLen+statusLen || n > maxPayloadLen || off+headerLen+n > int64(len(b)) {
-		return nil, false
+	n := int64(binary.LittleEndian.Uint32(header[4:]))
+	if string(header[:4]) != recordMagic || n < keyLen+statusLen || n > maxPayloadLen {
+		return buf, false, nil
 	}
-	payload := b[off+headerLen : off+headerLen+n]
-	if crc32.ChecksumIEEE(payload) != binary.LittleEndian.Uint32(b[off+8:]) {
-		return nil, false
+	if int64(cap(buf)) < n {
+		buf = make([]byte, n)
 	}
-	return payload, true
+	buf = buf[:n]
+	if _, err := io.ReadFull(in, buf); errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+		return buf, false, nil
+	} else if err != nil {
+		return buf, false, err
+	}
+	return buf, crc32.ChecksumIEEE(buf) == binary.LittleEndian.Uint32(header[8:]), nil
 }
 
 func (c *Cache) needsCompaction() bool {
 	return c.size > 0 && float64(c.stale) >= compactStaleShare*float64(c.size)
 }
 
-// rewrite writes only the current, latest record of each key to a temporary file and renames it over
-// the cache. The read handle is closed first: Windows cannot rename over an open file.
-func (c *Cache) rewrite(old []byte) error {
+// rewrite copies only the current, latest record of each key, one at a time, to a temporary file and renames it
+// over the cache. Both files are closed first: Windows cannot rename over an open file.
+func (c *Cache) rewrite() error {
 	c.closeFile()
-	var out bytes.Buffer
-	index := map[Key]location{}
+	tmp := c.path + ".tmp"
+	index, size, err := c.copyLive(tmp)
+	if err == nil {
+		err = iofacade.Rename(tmp, c.path)
+	}
+	if err != nil {
+		return fmt.Errorf("digest cache: compact: %w", err)
+	}
+	c.index, c.size, c.stale = index, size, 0
+	return nil
+}
+
+func (c *Cache) copyLive(to string) (index map[Key]location, size int64, err error) {
+	from, err := iofacade.Open(c.path)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer from.Close()
+	out, err := iofacade.Create(to)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer func() {
+		if closeErr := out.Close(); err == nil {
+			err = closeErr
+		}
+	}()
+	index = map[Key]location{}
 	for _, k := range c.keysByAge() {
-		loc := c.index[k]
 		if !c.current(k) {
 			continue
 		}
-		payload := old[loc.offset : loc.offset+int64(loc.length)]
-		index[k] = location{offset: int64(out.Len()) + headerLen, length: len(payload)}
-		out.Write(frame(payload))
+		loc := c.index[k]
+		length := int64(headerLen + loc.length)
+		if _, err := io.Copy(out, io.NewSectionReader(from, loc.offset-headerLen, length)); err != nil {
+			return nil, 0, err
+		}
+		index[k] = location{offset: size + headerLen, length: loc.length}
+		size += length
 	}
-	tmp := c.path + ".tmp"
-	if err := iofacade.WriteFile(tmp, out.Bytes(), 0o644); err != nil {
-		return fmt.Errorf("digest cache: compact: %w", err)
-	}
-	if err := iofacade.Rename(tmp, c.path); err != nil {
-		return fmt.Errorf("digest cache: compact: %w", err)
-	}
-	c.index, c.size, c.stale = index, int64(out.Len()), 0
-	return nil
+	return index, size, nil
 }
 
 // keysByAge lists the keys oldest record first. Compaction keeps that order, so file order is write order.
@@ -225,15 +275,29 @@ func (c *Cache) Evict(maxBytes int64) (evicted int, err error) {
 	return evicted, c.compactIfNeeded()
 }
 
+// Prune forgets the records keep turns down, and compacts once they are worth a rewrite of the file.
+func (c *Cache) Prune(keep func(checksum [32]byte) bool) (pruned int, err error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for k, loc := range c.index {
+		if keep(k.Checksum) {
+			continue
+		}
+		c.stale += int64(headerLen + loc.length)
+		delete(c.index, k)
+		pruned++
+	}
+	if pruned == 0 || float64(c.stale) < pruneStaleShare*float64(c.size) {
+		return pruned, nil
+	}
+	return pruned, c.rewrite()
+}
+
 func (c *Cache) compactIfNeeded() error {
 	if !c.needsCompaction() {
 		return nil
 	}
-	old, err := iofacade.ReadFile(c.path)
-	if err != nil {
-		return fmt.Errorf("digest cache: compact: %w", err)
-	}
-	return c.rewrite(old)
+	return c.rewrite()
 }
 
 func frame(payload []byte) []byte {

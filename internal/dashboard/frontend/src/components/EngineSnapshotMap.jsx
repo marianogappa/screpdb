@@ -9,7 +9,7 @@ import { NO_UNITS } from '../lib/unitSelect';
 import { createScrollGuard } from '../lib/scrollGuard';
 import HdClipPlayer from './HdClipPlayer';
 import { useScreenBackdrop } from '../lib/screenBackdrop';
-import { captureView, clipKey, clipWindow, fetchClip, frameAt, isFightEvent, secondAt, clipFraming, fightFocus, clipSubject } from '../lib/hdClip';
+import { captureView, clipKey, clipWindow, frameAt, isFightEvent, prefetchClip, secondAt, clipFraming, fightFocus, clipSubject } from '../lib/hdClip';
 import { overlaySpec } from '../lib/clipOverlay';
 import { baseView, clampView, freeWindow, isSeek, openingView, PAN_KEYS, panDirection, panView, QUIET_W, roomForTitle, TITLE_ROOM_SHARE, wheelIntent, zoomView } from '../lib/freeView';
 
@@ -283,7 +283,11 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
     const [from, to, keep] = spanKey.split(',').map(Number);
     return { from, to, keep };
   }, [spanKey]);
-  useEffect(() => { setClip(spanKey ? { loading: true } : null); }, [replayId, spanKey]);
+  const [stalled, setStalled] = useState(false);
+  useEffect(() => {
+    setClip(spanKey ? { loading: true } : null);
+    setStalled(false);
+  }, [replayId, spanKey]);
   useEffect(() => { if (snapshot) onSnapshot?.(snapshot); }, [snapshot, onSnapshot]);
 
   // Free play shows no event, so the events arriving while the game plays on reload nothing.
@@ -334,11 +338,13 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
   // Once this clip plays, the next event's is asked for, so moving on finds it ready.
   const nextKey = nextEvent ? `${nextEvent.type}:${nextEvent.second}:${nextEvent.actor?.player_id ?? ''}` : '';
   useEffect(() => {
-    if (!hdClips || free || !clip?.ready || !nextEvent || !width || !height) return;
+    if (!hdClips || free || !clip?.ready || !nextEvent || !width || !height) return undefined;
     const span = clipWindow(nextEvent);
     const nextRegion = eventRegion(nextEvent, width, height, hdClips);
-    if (!span || !nextRegion) return;
-    fetchClip(replayId, { ...span, view: captureView(nextRegion, width, height, CLIP_CAPTURE), focus: fightFocus(nextEvent) || nextRegion, subject: clipSubject(nextEvent) }).catch(() => {});
+    if (!span || !nextRegion) return undefined;
+    const leaving = new AbortController();
+    prefetchClip(replayId, { ...span, view: captureView(nextRegion, width, height, CLIP_CAPTURE), focus: fightFocus(nextEvent) || nextRegion, subject: clipSubject(nextEvent) }, leaving.signal).catch(() => {});
+    return () => leaving.abort();
   }, [replayId, nextKey, Boolean(clip?.ready), free, hdClips, width, height]); // eslint-disable-line react-hooks/exhaustive-deps
   const onClipSecondRef = useRef(onClipSecond);
   onClipSecondRef.current = onClipSecond;
@@ -395,6 +401,7 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
       onClipCamerasRef.current?.(cameras);
     },
     onEnd: () => onClipEndRef.current?.(),
+    onStall: setStalled,
     // A clip that cannot play still stands for its moment as long as a short one would, then moves on.
     onFail: () => {
       outgoing.current = null;
@@ -500,6 +507,7 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
     };
   }, [mounted, stage]);
   // Panning and zooming the map leaves the event views for the reader's own camera, which then plays on.
+  const movable = Boolean(onFree);
   useEffect(() => {
     const el = rootRef.current;
     if (!el || !onFreeRef.current) return undefined;
@@ -606,7 +614,7 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
       el.removeEventListener('pointerup', up);
       el.removeEventListener('pointercancel', up);
     };
-  }, [mounted]);
+  }, [mounted, movable]);
   useEffect(() => {
     if (!free || autoCam || !onFreeRef.current) return undefined;
     const held = new Set();
@@ -725,8 +733,9 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
   const still = !spanKey || Boolean(clip?.failed);
   // The mark goes up as the player leaves, not over the seconds of the clip before it.
   const leaveDue = still || (Boolean(clip?.ready) && playedSecond >= (Number(event?.second) || 0));
-  // Under a clip the still map's own units may keep loading, which nobody sees: only a wait with nothing to watch shows.
-  const waiting = still ? loadingExact : Boolean(clip?.loading) && !going;
+  // Under a clip the still map's own units may keep loading, which nobody sees: only a wait for a clip shows, also
+  // while the one before it plays on underneath, so a jump that takes a while is seen to be on its way.
+  const waiting = still ? loadingExact : stalled || Boolean(clip?.loading);
   // Bars and icons keep a readable size on screen whether the view is a base or the whole map.
   const uiScale = showZoomed ? Math.max(1, view.w / 1100) : Math.max(2.5, width / 1100);
   const segmentsId = `${ids}-seg`;

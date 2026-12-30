@@ -4638,6 +4638,8 @@ function App() {
   // reader sees where they went.
   const showInGameEvents = (event) => {
     setMainGameTab('events');
+    setMainFreeSecond(null);
+    setMainEndedKey('');
     const idx = topicFilteredGameEvents.indexOf(event);
     if (idx >= 0) setMainSelectedGameEventKey(gameEventTopicKey(idx));
     clearTimeout(eventsGlideTimer.current);
@@ -5012,7 +5014,17 @@ function App() {
     setMainClipSecond(null);
     setMainClipCameras(null);
     setMainFreeSecond(null);
+    setMainPaused(false);
+    Object.assign(mainStage.current, { player: 0, clip: null, frame: 0, camera: null, fog: null });
   }, [mainGame?.replay_id]);
+  // The game goes on from where it was when the reader comes back to the viewer from another tab.
+  const mainPlace = useRef(null);
+  mainPlace.current = mainClipSecond;
+  useEffect(() => {
+    if (eventsTabOpen) return;
+    setMainEndedKey('');
+    setMainFreeSecond((at) => (Number.isFinite(at) && Number.isFinite(mainPlace.current) ? mainPlace.current : at));
+  }, [eventsTabOpen]);
   useEffect(() => () => clearTimeout(mainEventArrowRelease.current), []);
   const stepMainEvent = useCallback((dir) => {
     setMainFreeSecond(null);
@@ -5201,9 +5213,10 @@ function App() {
     if (mainAutoPov != null) setMainAutoPov(null);
     mainStage.current.lookAt?.(pt);
   }, [mainAutoPov]);
-  // The music is the race of the player Auto-cam follows, else the first player's, as the game plays it.
+  // The music is the race of the player Auto-cam follows, else the first player's. As in the game, it plays on through
+  // a pause and past the end, until the reader leaves the viewer.
   const mainMusicRace = (mainGamePlayers.find((p) => p.player_id === mainAutoPov) || mainGamePlayers[0])?.race || '';
-  const mainMusicOn = mainMusic && mainMomentsOpen && mainGameTab === 'events' && !mainPaused;
+  const mainMusicOn = mainMusic && mainMomentsOpen && eventsTabOpen;
   useEffect(() => {
     if (!mainMusicOn) {
       viewerMusic.current?.pause();
@@ -5243,6 +5256,12 @@ function App() {
     const cur = mainEventStops.findIndex((stop) => stop.key === selectedMainGameEventKeyResolved);
     return cur >= 0 ? mainEventStops[cur + 1]?.event || null : null;
   }, [mainEventStops, selectedMainGameEventKeyResolved]);
+  // While the game plays on by itself, the bar marks the last event it has come to, not the one last picked.
+  const mainEventAtKey = useMemo(() => {
+    if (!mainManual) return selectedMainGameEventKeyResolved;
+    const at = Number.isFinite(mainClipSecond) ? mainClipSecond : mainFreeSecond;
+    return mainEventStops.filter((stop) => stop.second <= at).pop()?.key || '';
+  }, [mainManual, selectedMainGameEventKeyResolved, mainClipSecond, mainFreeSecond, mainEventStops]);
   const mainEventHasClip = Boolean(clipWindow(selectedMainGameEvent));
   useEffect(() => {
     if (!eventsTabOpen || !mainAutoplay || mainPaused || mainEventHasClip) return undefined;
@@ -6281,7 +6300,7 @@ function App() {
                             <EventTimeline
                               stops={mainPlaysEarly ? NO_STOPS : mainEventStops}
                               duration={Number(mainGame?.duration_seconds) || 0}
-                              selectedKey={selectedMainGameEventKeyResolved}
+                              selectedKey={mainEventAtKey}
                               onSelect={selectMainEvent}
                             />
                           </div>
