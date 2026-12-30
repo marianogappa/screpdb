@@ -133,7 +133,7 @@ test('clipWindow keeps playing while the killing an event started goes on', () =
 
 test('a drop clip watches only the drop point while the transports unload, not an earlier fight elsewhere', () => {
   const drop = { type: 'drop', second: 100, engine: { point: { x: 1000, y: 2000 } } };
-  assert.equal(clipFraming({ ...drop, type: 'attack' }), null);
+  assert.deepEqual(clipFraming({ ...drop, type: 'attack' }), { battle: true });
   const { hold } = clipFraming(drop);
   const from = hold.until - 2;
   const fight = { x: 0, y: 0, w: 100, h: 100 };

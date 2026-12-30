@@ -19,6 +19,7 @@ func soundFiles(names ...string) fakeSource {
 	dat := make([]byte, soundCount*9)
 	for i := range names {
 		binary.LittleEndian.PutUint32(dat[i*4:], uint32(i+1))
+		dat[soundCount*5+i] = byte(0x10 * (i % 2))
 		dat[soundCount*8+i] = byte(50 + i)
 	}
 	return fakeSource{"arr/sfxdata.dat": dat, "arr/sfxdata.tbl": tbl}
@@ -34,24 +35,25 @@ func TestSoundPrefersTheRemasteredRecording(t *testing.T) {
 		id     int
 		want   string
 		volume int
+		alone  bool
 		err    error
 	}{
-		{0, "new", 50, nil},
-		{1, "sd", 51, nil},
-		{2, "", 0, ErrNoSound},
-		{3, "", 0, ErrNoSound},
-		{-1, "", 0, ErrNoSound},
-		{soundCount, "", 0, ErrNoSound},
+		{0, "new", 50, false, nil},
+		{1, "sd", 51, true, nil},
+		{2, "", 0, false, ErrNoSound},
+		{3, "", 0, false, ErrNoSound},
+		{-1, "", 0, false, ErrNoSound},
+		{soundCount, "", 0, false, ErrNoSound},
 	} {
-		b, volume, err := l.Sound(c.id)
-		if string(b) != c.want || volume != c.volume || !errors.Is(err, c.err) {
-			t.Errorf("sound %d: %q %d %v, want %q %d %v", c.id, b, volume, err, c.want, c.volume, c.err)
+		got, err := l.Sound(c.id)
+		if string(got.Wav) != c.want || got.Volume != c.volume || got.Alone != c.alone || !errors.Is(err, c.err) {
+			t.Errorf("sound %d: %+v %v, want %+v", c.id, got, err, c)
 		}
 	}
 }
 
 func TestSoundWithoutTables(t *testing.T) {
-	if _, _, err := (&Library{src: fakeSource{}}).Sound(1); err == nil {
+	if _, err := (&Library{src: fakeSource{}}).Sound(1); err == nil {
 		t.Fatal("want an error with no sfxdata")
 	}
 }

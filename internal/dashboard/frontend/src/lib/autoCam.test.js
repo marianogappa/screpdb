@@ -58,7 +58,6 @@ test('the Observer goes to a fight, stays at least MIN_DWELL, and shows players 
   const count = 24 * 20;
   const heat = [];
   for (let s = 4; s < 8; s += 1) heat.push(heatAt(s, 2000, 2000, 600));
-  heat.push(heatAt(9, 300, 300, 300));
   const fights = engagements(fightSeconds(heat, [], count));
   const povs = new Map([[1, still(100, 100, count)], [2, still(3800, 3800, count)]]);
   const { shots } = observerShots({ count, fights, povs, players: [1, 2] });
@@ -72,6 +71,16 @@ test('the Observer goes to a fight, stays at least MIN_DWELL, and shows players 
   const quiet = cuts.filter((x) => x.kind === 'player');
   assert.ok(quiet.length >= 2 && new Set(quiet.map((x) => x.slot)).size === 2);
   assert.ok(quiet.every((x, i) => i === 0 || x.frame - quiet[i - 1].frame >= Math.min(PLAYER_DWELL, MIN_DWELL)));
+});
+
+test('the Observer leaves a fight that is over for one that is on, sooner than MIN_DWELL', () => {
+  const count = 24 * 14;
+  const heat = [heatAt(4, 2000, 2000, 300), ...[7, 8, 9, 10].map((s) => heatAt(s, 2500, 1200, 300))];
+  const { shots } = observerShots({ count, fights: engagements(fightSeconds(heat, [], count)), povs: new Map([[1, still(100, 100, count)]]), players: [1] });
+  const [first, next] = shots.filter((x) => !x.follow && x.kind === 'fight');
+  assert.equal(first.x, 2000);
+  assert.equal(next.x, 2500);
+  assert.ok(next.frame <= 7.5 * 24 && next.frame - first.frame < MIN_DWELL);
 });
 
 test('createAutoCam follows a player across stretches and restarts after a jump', () => {
@@ -345,8 +354,8 @@ test('a first unit is labelled from when it is in view, and an upgrade waits for
   const onZealot = { x: 2800, y: 2800, w: 500, h: 500 };
   assert.deepEqual(cam.firstsAt(250, clip, away), []);
   assert.equal(cam.firstsAt(300, clip, onCorsair)[0].label, '1st Corsair 0:10');
-  assert.equal(cam.firstsAt(410, clip, onCorsair).length, 1);
-  assert.equal(cam.firstsAt(425, clip, onCorsair).length, 0);
+  assert.equal(cam.firstsAt(355, clip, onCorsair).length, 1);
+  assert.equal(cam.firstsAt(365, clip, onCorsair).length, 0);
   assert.deepEqual(cam.newsAt(250, clip, away), []);
   assert.equal(cam.newsAt(260, clip, onZealot)[0].name, 'Zealot Speed');
   assert.deepEqual(cam.newsAt(320, clip, onZealot), []);

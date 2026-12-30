@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { KILLS_SHOWN, LANDED_LATE, calloutsAt, calloutsIn, landedIn } from './unitCallouts.js';
+import { KILLS_SHOWN, LANDED_LATE, calloutsAt, calloutsIn, landedIn, unitPlace } from './unitCallouts.js';
 
 const stats = (rows) => {
   const v = new DataView(new ArrayBuffer(rows.length * 16));
@@ -77,4 +77,14 @@ test('landedIn announces an upgrade only over a fight its units are in', () => {
   assert.deepEqual(landedIn(clip, 100 + LANDED_LATE, view), [], 'nor long after');
   assert.deepEqual(landedIn(clip, 110, { ...view, x: 3000 }), [], 'nor away from the fight');
   assert.deepEqual(landedIn({ ...clip, heat: [] }, 110, view), [], 'nor with no fight');
+});
+
+test('unitPlace is on the unit, not its shadow, and glides with it between frames', () => {
+  const SHADOW = 10;
+  const flyer = (x) => [{ unit: 1, image: 930, modifier: SHADOW, x, y: 142, seen: 1 }, { unit: 1, image: 929, modifier: 0, x, y: 100, seen: 1 }];
+  const clip = { frames: [flyer(200), flyer(208)] };
+  assert.deepEqual(unitPlace(clip, 0, 1), { x: 200, y: 100, seen: 1 });
+  assert.deepEqual(unitPlace(clip, 0, 1, 0.5), { x: 204, y: 100, seen: 1 });
+  assert.deepEqual(unitPlace(clip, 1, 1, 0.5), { x: 208, y: 100, seen: 1 });
+  assert.equal(unitPlace(clip, 0, 2), null);
 });

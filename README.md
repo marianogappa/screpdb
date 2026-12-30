@@ -293,7 +293,7 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 
 <!-- IO-AUDIT:START -->
 ```
-2026-12-30  OK. The Replay Viewer shows each player's workers and live APM in a 1v1, and its progress bar the time under the pointer. APM is counted from the commands of the game's own replay file, read through iofacade like the engine does. No new I/O paths.
+2026-12-30  OK. The Replay Viewer shows each player's workers and live APM in a 1v1, and its progress bar the time under the pointer. APM is counted from the commands of the game's own replay file, read through iofacade like the engine does. Sounds the game plays one at a time are known by a flag of the sound table already read from the install. No new I/O paths.
 ```
 
 <details>

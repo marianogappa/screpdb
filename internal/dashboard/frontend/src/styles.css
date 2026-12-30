@@ -7299,6 +7299,9 @@ h2 .featured-badge { font-size: 0.42em; vertical-align: middle; margin-left: 10p
 
 .hd-callout {
   position: absolute;
+  left: 0;
+  top: 0;
+  will-change: translate;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -7413,6 +7416,10 @@ h2 .featured-badge { font-size: 0.42em; vertical-align: middle; margin-left: 10p
 .hd-callout--plain {
   margin-top: -44px;
   padding-left: 9px;
+}
+
+.hd-callout--over {
+  margin-top: -8px;
 }
 
 .hd-callout--tech img {

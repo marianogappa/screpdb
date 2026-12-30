@@ -647,13 +647,19 @@ const FRAMING = {
 // The box around an expansion's building, in pixels: its minerals and workers fit in with it.
 const SITE_BOX = 320;
 
-// clipFraming is how the camera frames an event beyond following its units, or null: hold is a box it keeps in
+// Events that are two armies fighting: the camera frames both, as the Auto-cam does (eventCamera.js), where the rest
+// are about what one player's units do.
+const BATTLES = new Set(['attack']);
+
+// clipFraming is how the camera frames an event beyond following its units, or null: battle is both sides of a
+// fight; hold is a box it keeps in
 // view until a frame while a drop's transports or a recall arrive, around the drop point (only that box: an
 // earlier fight elsewhere is not the drop) or the recall's landing (with the Arbiter flying in), or all along
 // around the site of an expansion.
 export function clipFraming(event) {
   const point = event?.engine?.point;
   const framing = { ...FRAMING[event?.type] };
+  if (BATTLES.has(event?.type)) framing.battle = true;
   if (point && (DROP_TYPES.has(event.type) || event.type === 'recall')) {
     const half = UNLOAD_BOX / 2;
     framing.hold = {

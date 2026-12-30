@@ -10,7 +10,8 @@ import { openerSpot } from './openerCard';
 import { getResourceIcon, getUnitIcon } from './gameAssets';
 import { fallOf, fitPlan, heldView, shortPlace, shortPlan, shortSecond } from './clipShorten';
 import { CLIP_SECONDS, LEAST_GROWTH } from './reelBudget';
-import { FRAME_MS, cameraTrack, captureView, clipSubject, clipWindow, fetchClip, fightFocus, framedActions, lerpView, clipFraming } from './hdClip';
+import { FRAME_MS, cameraTrack, captureView, clipSubject, clipWindow, fetchClip, fightFocus, lerpView, clipFraming } from './hdClip';
+import { eventActions } from './eventCamera';
 import { MUSIC_DUCKED, MUSIC_LEVEL, SFX_LEVEL, loadSound, soundMix } from './hdSound';
 import { ASPECTS, CLOSEST, FPS, bitrate, clipPlace, layersAt, shapedView, titleAlpha, titleSpan } from './reel';
 import { CLIP_CAPTURE, eventRegion, terrainCrop } from '../components/EngineSnapshotMap';
@@ -57,7 +58,7 @@ export async function loadClipData(src, signal) {
   const clip = await fetchClip(replayId, { ...span, view: capture, focus: fightFocus(event) || region, subject: clipSubject(event) }, signal);
   if (!clip.frames.length) throw new Error('no clip');
   const framing = clipFraming(event);
-  const actions = framedActions(clip.actions, clip.from, framing, fallOf(event, clip));
+  const actions = eventActions(clip, framing, fightFocus(event) || region, fallOf(event, clip));
   const cameras = {};
   const narrowest = {};
   for (const shape of Object.keys(ASPECTS)) {
@@ -661,11 +662,12 @@ export async function mixAudio(items, line, { sound, music, track, titles, shape
     music ? loadMusic(track) : null,
   ]);
   const lastStart = new Map();
+  const aloneUntil = new Map();
   let ends = [];
   for (const { p, got } of sounds) {
     const layer = layersAt(line, p.at).find((l) => l.index === p.index);
     if (!layer || layer.gain <= 0) continue;
-    if (p.at - (lastStart.get(p.s.id) ?? -1) < SAME_SOUND_S) continue;
+    if (p.at - (lastStart.get(p.s.id) ?? -1) < SAME_SOUND_S || p.at < (aloneUntil.get(p.s.id) ?? 0)) continue;
     ends = ends.filter((e) => e > p.at);
     if (ends.length >= MOST_VOICES) continue;
     const view = cameraOf(p.item, Math.min(p.s.frame, p.item.data.frames - 1), 0, titles, shape);
@@ -673,6 +675,7 @@ export async function mixAudio(items, line, { sound, music, track, titles, shape
     const level = gain * layer.gain;
     if (level < QUIETEST) continue;
     lastStart.set(p.s.id, p.at);
+    if (got.alone) aloneUntil.set(p.s.id, p.at + got.buffer.duration);
     ends.push(p.at + got.buffer.duration);
     addInto(left, right, got.buffer, Math.floor(p.at * SAMPLE_RATE), level * SFX_LEVEL, pan);
     const from = Math.floor(p.at / DUCK_STEP);

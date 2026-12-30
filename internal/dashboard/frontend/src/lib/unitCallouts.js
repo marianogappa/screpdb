@@ -1,4 +1,4 @@
-import { FRAME_MS, statOf, trackAt, workName, workOf, worksIn } from './hdClip.js';
+import { FRAME_MS, MODE, drawMode, statOf, trackAt, workName, workOf, worksIn } from './hdClip.js';
 
 const sec = (s) => Math.round((s * 1000) / FRAME_MS);
 
@@ -44,15 +44,24 @@ export function calloutsIn(clip) {
   return out;
 }
 
+// unitPlace is where a unit's own art is on frame, along of the way to the next one as the renderer glides it: { x, y,
+// seen } in map pixels, or null. A flyer's shadow is drawn first, on the ground well below it.
+export function unitPlace(clip, frame, unit, along = 0) {
+  const own = (d) => d.unit === unit && drawMode(d.modifier) !== MODE.SHADOW;
+  const d = clip.frames?.at(frame)?.find(own);
+  if (!d) return null;
+  const to = along > 0 ? clip.frames.at(frame + 1)?.find((o) => own(o) && o.image === d.image) : null;
+  return { x: to ? d.x + (to.x - d.x) * along : d.x, y: to ? d.y + (to.y - d.y) * along : d.y, seen: d.seen };
+}
+
 // calloutsAt is what is called out on frame, each with where its unit stands then ({ x, y }, map pixels).
-export function calloutsAt(clip, frame) {
+export function calloutsAt(clip, frame, along = 0) {
   const live = calloutsIn(clip).filter((c) => frame >= c.frame && frame < c.until);
   if (!live.length) return [];
-  const draws = clip.frames?.at(frame) || [];
   const shown = [];
   for (const c of live) {
-    const d = draws.find((x) => x.unit === c.unit);
-    if (d) shown.push({ ...c, x: d.x, y: d.y, seen: d.seen, age: (frame - c.frame) / (c.until - c.frame) });
+    const at = unitPlace(clip, frame, c.unit, along);
+    if (at) shown.push({ ...c, ...at, age: (frame - c.frame) / (c.until - c.frame) });
   }
   return shown;
 }
