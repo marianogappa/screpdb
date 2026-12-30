@@ -61,3 +61,24 @@ test('the fight that broke a ZvZ gets the length it needs, others give way, and 
   assert.equal(short[2].seconds >= 22.5 && length([1, 2, 3, 4], short) <= 45 + 1e-9, true);
   assert.ok(budgetReel([start, start, broke(59), fight(1000), end], 100, 0)[2].seconds <= 45);
 });
+
+test('the failed attack that made a player leave stays, unless they left long after', () => {
+  const attack = (second, killed, lost) => ({ type: 'attack', second, actor: { player_id: 1 }, outcome: { killed, lost } });
+  const left = (second) => ({ type: 'leave_game', second, actor: { player_id: 1 } });
+  const weight = (event, leave) => clipWeights([attack(100, 9000, 100), event, leave])[1];
+  assert.equal(weight(attack(467, 100, 300), left(573)), weight(left(573), left(573)));
+  assert.ok(weight(attack(467, 300, 100), left(573)) < 1000);
+  assert.ok(weight(attack(467, 100, 300), left(900)) < 1000);
+});
+
+test('a long attack counts from its peak, not from its start', () => {
+  const bust = { type: 'hydra_bust', second: 384, actor: { player_id: 1 }, outcome: { killed: 100, lost: 300 }, engine: { snapshot_second: 476 } };
+  const weights = clipWeights([bust, { type: 'leave_game', second: 573, actor: { player_id: 1 } }]);
+  assert.equal(weights[0], weights[1]);
+});
+
+test('of the failed attacks before a player left, the costliest stays', () => {
+  const attack = (second, lost) => ({ type: 'attack', second, actor: { player_id: 1 }, outcome: { killed: 0, lost } });
+  const weights = clipWeights([attack(467, 3050), attack(555, 400), { type: 'leave_game', second: 573, actor: { player_id: 1 } }]);
+  assert.ok(weights[0] === weights[2] && weights[1] < weights[0]);
+});

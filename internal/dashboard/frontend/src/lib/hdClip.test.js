@@ -39,7 +39,7 @@ test('parseClip reads frames, draws and slot colours', () => {
   assert.deepEqual(clip.images, [239]);
   assert.deepEqual(clip.colors[0], [0xf4 / 255, 4 / 255, 4 / 255]);
   assert.deepEqual(clip.actions, [{ x: 10, y: 20, w: 20, h: 30 }]);
-  assert.deepEqual(clip.frames[0][0], { image: 239, frame: 13, x: -5, y: 700, flipped: true, modifier: 10, modData: 0, owner: 0, unit: 42, seen: 3 });
+  assert.deepEqual(clip.frames.at(0)[0], { image: 239, frame: 13, x: -5, y: 700, flipped: true, modifier: 10, modData: 0, owner: 0, unit: 42, seen: 3 });
   assert.deepEqual(clip.sounds, [{ frame: 3, id: 300, x: -2, y: 9 }]);
 });
 

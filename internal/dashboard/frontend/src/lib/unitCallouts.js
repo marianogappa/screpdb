@@ -48,7 +48,7 @@ export function calloutsIn(clip) {
 export function calloutsAt(clip, frame) {
   const live = calloutsIn(clip).filter((c) => frame >= c.frame && frame < c.until);
   if (!live.length) return [];
-  const draws = clip.frames?.[frame] || [];
+  const draws = clip.frames?.at(frame) || [];
   const shown = [];
   for (const c of live) {
     const d = draws.find((x) => x.unit === c.unit);
@@ -83,7 +83,7 @@ export function landedIn(clip, frame, view) {
   if (shots < FIGHT_SHOTS) return [];
   const track = trackAt(clip.tracks, frame);
   const here = new Set();
-  for (const d of clip.frames[frame] || []) {
+  for (const d of clip.frames.at(frame) || []) {
     if (!d.unit || !inside(d, view)) continue;
     const st = statOf(track, d.unit);
     if (st && st.type < FIRST_BUILDING && !NOT_FIGHTING.has(st.type)) here.add(`${st.owner}:${st.type}`);

@@ -21,6 +21,12 @@ const (
 	// A game's biggest untold fights are told, untoldMost of them and one more for every untoldPerMinutes past that many.
 	untoldMost       = 2
 	untoldPerMinutes = 8
+	// A game with fewer than a fight for every quietPerSeconds, up to quietMost, has too little to sum up: its
+	// biggest skirmishes are told too, until it has that many.
+	quietPerSeconds = 150
+	quietMost       = 4
+	quietMinTrade   = 300
+	quietMinDeaths  = 2
 	// A telling covers the kills just before it starts and just after its killing stops.
 	toldLeadIn  = 10
 	toldLeadOut = 5
@@ -30,6 +36,8 @@ const (
 type Told struct {
 	From, To int
 	Region   Region
+	// Again is set for another stretch of an event already in the list.
+	Again bool
 }
 
 func (t Told) covers(d engine.Death) bool {
@@ -59,7 +67,8 @@ func (f *untoldFight) center() (int32, int32) {
 }
 
 // UntoldFights are the fights worth knowing of that no event tells: a second and third wave folded into the
-// push that began them, or a battle in the open too small for a long game but not for this one.
+// push that began them, or a battle in the open too small for a long game but not for this one. A quiet game
+// tells its skirmishes too.
 func UntoldFights(d *engine.Digest, bases []Base, players []Player, told []Told) []Event {
 	g := newGame(d, bases, players)
 	var biggest int32
@@ -70,12 +79,21 @@ func UntoldFights(d *engine.Digest, bases []Base, players []Player, told []Told)
 	fights := g.fightsOf(told)
 	slices.SortStableFunc(fights, func(a, b *untoldFight) int { return int(b.weight() - a.weight()) })
 	most := max(untoldMost, second(d.LastFrame)/60/untoldPerMinutes)
+	enough := min(quietMost, second(d.LastFrame)/quietPerSeconds)
+	events := 0
+	for _, t := range told {
+		if !t.Again {
+			events++
+		}
+	}
 	var out []Event
 	for _, f := range fights {
-		if len(out) == most {
+		quiet := events+len(out) < enough
+		if len(out) >= most && !quiet {
 			break
 		}
-		if !f.hall && (f.traded < least || len(f.deaths) < untoldMinDeaths) {
+		worth := f.hall || f.traded >= least && len(f.deaths) >= untoldMinDeaths
+		if !worth && !(quiet && f.traded >= quietMinTrade && len(f.deaths) >= quietMinDeaths) {
 			continue
 		}
 		if e, ok := g.untoldEvent(f); ok && e.Second < g.trusted {
@@ -113,20 +131,24 @@ func (g *game) fightsOf(told []Told) []*untoldFight {
 	return fights
 }
 
-// untoldEvent tells a fight as an attack: on the player who holds the base it is in, else by whoever killed more.
+// untoldEvent tells a fight as an attack: on the player who holds the base it is in, even by one who only lost
+// units there, else by whoever killed more.
 func (g *game) untoldEvent(f *untoldFight) (Event, bool) {
 	start := second(f.deaths[0].Frame)
 	x, y := f.center()
 	base := g.baseOf(x, y)
 	holder := g.holder(base, max(0, start-1))
-	killed := map[int8]int32{}
+	killed, fallen := map[int8]int32{}, map[int8]int32{}
 	for _, d := range f.deaths {
 		killed[d.KillerOwner] += CostOf(d.Type).Value()
+		if combatUnit(d.Type) {
+			fallen[d.Owner] += CostOf(d.Type).Value()
+		}
 	}
-	most := func(allowed func(p int8) bool) int8 {
+	most := func(values map[int8]int32, allowed func(p int8) bool) int8 {
 		best := NoPlayer
-		for p, v := range killed {
-			if allowed(p) && (best == NoPlayer || v > killed[best] || v == killed[best] && p < best) {
+		for p, v := range values {
+			if allowed(p) && (best == NoPlayer || v > values[best] || v == values[best] && p < best) {
 				best = p
 			}
 		}
@@ -134,11 +156,14 @@ func (g *game) untoldEvent(f *untoldFight) (Event, bool) {
 	}
 	actor, target := NoPlayer, holder
 	if holder != NoPlayer {
-		actor = most(func(p int8) bool { return g.enemies(p, holder) })
+		foe := func(p int8) bool { return g.enemies(p, holder) }
+		if actor = most(killed, foe); actor == NoPlayer {
+			actor = most(fallen, foe)
+		}
 	}
 	if actor == NoPlayer {
 		base = NoBase
-		actor = most(func(int8) bool { return true })
+		actor = most(killed, func(int8) bool { return true })
 		lost := map[int8]int32{}
 		target = NoPlayer
 		for _, d := range f.deaths {
@@ -159,6 +184,13 @@ func (g *game) untoldEvent(f *untoldFight) (Event, bool) {
 	for _, d := range f.deaths {
 		if d.KillerOwner == actor && d.KillerType != uint16(openbw.UnitTypeNone) {
 			units = append(units, fighter(d.KillerType))
+		}
+	}
+	if len(units) == 0 {
+		for _, d := range f.deaths {
+			if d.Owner == actor && combatUnit(d.Type) {
+				units = append(units, d.Type)
+			}
 		}
 	}
 	e := g.event("attack", max(0, start-untoldLead), actor, target, base, x, y, byCount(units))

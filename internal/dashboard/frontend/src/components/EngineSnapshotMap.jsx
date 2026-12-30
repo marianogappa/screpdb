@@ -4,6 +4,7 @@ import { api } from '../api';
 import { GAME_ASSET_MAP_RENDER_VERSION, getUnitIcon, normalizeUnitName, spriteKeyOf } from '../lib/gameAssets';
 import { highlightedItems } from '../lib/eventHighlight';
 import GameMap from './GameMap';
+import { keysTaken } from '../lib/pageKeys';
 import { NO_UNITS } from '../lib/unitSelect';
 import { createScrollGuard } from '../lib/scrollGuard';
 import HdClipPlayer from './HdClipPlayer';
@@ -351,6 +352,8 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
   const [, setFaded] = useState(0);
   useEffect(() => () => clearTimeout(fadeDone.current), []);
   const lastPlayer = useRef(null);
+  // Counts the players opened: going back to an event opens it anew, as its last player may still be fading out.
+  const opened = useRef(0);
   const headFrame = useRef(-1);
   const startFrame = useRef(0);
   const onClipEndRef = useRef(onClipEnd);
@@ -471,7 +474,7 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
     const onMenu = (e) => e.preventDefault();
     const isControl = (target) => target?.isContentEditable || ['input', 'textarea', 'select', 'button'].includes(String(target?.tagName || '').toLowerCase());
     const onKey = (e) => {
-      if (e.code !== 'Space' || isControl(e.target)) return;
+      if (e.code !== 'Space' || isControl(e.target) || keysTaken(e.target)) return;
       e.preventDefault();
       spaceHeld.current = true;
     };
@@ -629,8 +632,7 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
         return;
       }
       if (!PAN_KEYS[e.key]) return;
-      const tag = String(e.target?.tagName || '').toLowerCase();
-      if (e.target?.isContentEditable || tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      if (keysTaken(e.target)) return;
       if (!freeViewRef.current) return;
       e.preventDefault();
       held.add(e.key);
@@ -674,9 +676,11 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
     mapWidth: width,
     mapHeight: height,
   } : null;
-  if (lastPlayer.current && lastPlayer.current.key !== spanKey) {
-    const was = lastPlayer.current;
+  if (lastPlayer.current && lastPlayer.current.span !== spanKey) {
+    // An event left before it could play never took over from the one before it, which goes on playing.
+    const was = !lastPlayer.current.ready && outgoing.current ? outgoing.current.player : lastPlayer.current;
     const from = clipClock.current.from;
+    clearTimeout(fadeDone.current);
     const sought = free && isSeek(freeSecond, headFrame.current >= 0 ? secondAt(headFrame.current) : NaN);
     // The same stretch seen from elsewhere, like the next player's start, plays from its beginning.
     const again = !free && clipSpan?.from === from;
@@ -688,6 +692,7 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
     fadeIn.current = !continuous && !free;
     outgoing.current = was.ready && was.replayId === replayId ? {
       key: was.key,
+      player: was,
       props: was.props,
       look: was.view,
       onFrame: (frame) => {
@@ -701,8 +706,11 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
     } : null;
     lastPlayer.current = null;
   }
-  if (player) lastPlayer.current = { key: spanKey, props: player, ready: Boolean(clip?.ready), replayId, view };
-  const going = outgoing.current && outgoing.current.key !== spanKey ? outgoing.current : null;
+  if (player) {
+    if (!lastPlayer.current) opened.current += 1;
+    lastPlayer.current = { key: opened.current, span: spanKey, props: player, ready: Boolean(clip?.ready), replayId, view };
+  }
+  const going = outgoing.current;
   const hdShown = Boolean(clip?.ready || going);
   if (!width || !height) return null;
   // A player who left or stopped playing is marked where the event says: the snapshot of that very second
@@ -906,7 +914,7 @@ export default function EngineSnapshotMap({ replayId, event, eventSeconds, mapUr
         )}
       >
         {going ? <HdClipPlayer key={going.key} {...going.props} view={view} look={going.look} paused={paused} muted={muted} stage={stage} selected={selectedUnits} buildingCounts={buildingCounts} cancelledResearch={cancelledResearch} maxedOut={maxedOut} gamePlayers={gamePlayers} fogPlayers={fogPlayers} onFrame={going.onFrame} /> : null}
-        {player ? <HdClipPlayer key={spanKey} {...player} view={view} paused={paused} muted={muted} stage={stage} selected={selectedUnits} buildingCounts={buildingCounts} cancelledResearch={cancelledResearch} maxedOut={maxedOut} gamePlayers={gamePlayers} fogPlayers={fogPlayers} opener={free ? null : opener} startFrame={startFrame.current} fade={fadeIn.current && Boolean(going)} {...clipCallbacks} /> : null}
+        {player ? <HdClipPlayer key={opened.current} {...player} view={view} paused={paused} muted={muted} stage={stage} selected={selectedUnits} buildingCounts={buildingCounts} cancelledResearch={cancelledResearch} maxedOut={maxedOut} gamePlayers={gamePlayers} fogPlayers={fogPlayers} opener={free ? null : opener} startFrame={startFrame.current} fade={fadeIn.current && Boolean(going)} {...clipCallbacks} /> : null}
         {leaveMarker && leavePoint && leaveDue && !free ? (
           <div className="workflow-event-map-leave-marker" style={{ left: `${(leavePoint.x / width) * 100}%`, top: `${(leavePoint.y / height) * 100}%` }}>
             <div

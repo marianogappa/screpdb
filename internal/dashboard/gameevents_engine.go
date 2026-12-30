@@ -135,13 +135,16 @@ func (d *Dashboard) applyEngineEvents(detail *workflowGameDetail, layout *models
 			e.Engine.ActionEndSecond = int64(end)
 		}
 		e.Engine.Subject, e.Engine.StartSecond, e.Engine.ClipSeconds = clipSubject(dg, m), clipStart(dg, m), clipSeconds(dg, m)
+		if e.Engine.ClipSeconds == nil && !opensOnStart[m.Type] {
+			e.Engine.peakEnd = int64(min(actionEndSecond(dg, m.Actor, m.Region, m.SnapshotSecond, actionFighters[m.Type]), m.SnapshotSecond+peakShown))
+		}
 		e.Result, e.UnitCount, e.Hallucinated, e.Chained = m.Result, int64(m.Count), int64(m.Hallucinated), m.Chained
 		switch m.Type {
 		case "recall":
 			e.Base, e.TargetBase, e.TargetOwner = base(m.SourceBase), base(m.Base), player(m.Target)
 			e.TargetPoint = e.Engine.Point
 		}
-		if e.Base == nil && m.Type != "first_reaver" {
+		if e.Base == nil {
 			e.Base = openFieldBase(m, metas, rec, playersBySlot, startClockByPlayerID, detail.Players)
 		}
 		for _, p := range m.Path {
@@ -258,7 +261,14 @@ func (d *Dashboard) applyEngineEvents(detail *workflowGameDetail, layout *models
 // later is not what the event shows, so the event does not say it.
 const townHallShown = 50
 
-// tellings are the fights events already show, each over the map part it frames until its killing stops.
+// peakShown is how long after an event's peak its clip still plays, and opensOnStart are the events whose clip opens
+// on their start instead, however late their peak.
+const peakShown = 45
+
+var opensOnStart = map[string]bool{moments.InsightZerglingRunby: true, moments.InsightElevator: true}
+
+// tellings are the fights events already show, each over the map part it frames until its killing stops. An event
+// that runs for minutes (a Hydra bust) shows its peak, so the fight there is told too.
 func tellings(events []workflowGameEvent) []moments.Told {
 	var out []moments.Told
 	for _, e := range events {
@@ -266,11 +276,12 @@ func tellings(events []workflowGameEvent) []moments.Told {
 			continue
 		}
 		r := e.Engine.Region
-		out = append(out, moments.Told{
-			From:   int(e.Second),
-			To:     int(max(e.Second, e.Engine.ActionEndSecond)),
-			Region: moments.Region{X: int32(r.X), Y: int32(r.Y), W: int32(r.W), H: int32(r.H)},
-		})
+		region := moments.Region{X: int32(r.X), Y: int32(r.Y), W: int32(r.W), H: int32(r.H)}
+		to := max(e.Second, e.Engine.ActionEndSecond)
+		out = append(out, moments.Told{From: int(e.Second), To: int(to), Region: region})
+		if e.Engine.peakEnd > to {
+			out = append(out, moments.Told{From: int(max(to, e.Engine.SnapshotSecond)), To: int(e.Engine.peakEnd), Region: region, Again: true})
+		}
 	}
 	return out
 }

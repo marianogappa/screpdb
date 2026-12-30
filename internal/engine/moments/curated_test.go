@@ -182,6 +182,21 @@ func TestAttacksNeedBloodAndFoldWithinAMinute(t *testing.T) {
 	}
 }
 
+func TestAnAttackCountsTheAttackersThatJustDied(t *testing.T) {
+	d := digest()
+	d.Army = append(d.Army, army(500, 1, bwgame.UnitTypesProtossZealot, 0, 350, 350), army(510, 1, bwgame.UnitTypesProtossDragoon, 3, 350, 350))
+	if got := Detect(d, testBases, zvp); len(got) != 0 {
+		t.Fatalf("three units are no attack: %v", types(got))
+	}
+	for i := range 3 {
+		d.Deaths = append(d.Deaths, engine.Death{Frame: f(505 + i), Type: ut(bwgame.UnitTypesProtossZealot), Owner: 1, X: 340, Y: 340, Reason: uint8(openbw.ReasonDamage), KillerOwner: 0})
+	}
+	got := Detect(d, testBases, zvp)
+	if len(got) != 1 || got[0].Type != "attack" || got[0].Actor != 1 || got[0].Second != 505 {
+		t.Fatalf("want one attack from its first loss at 8:25: %+v", got)
+	}
+}
+
 func TestExpansionsSkipBasesAlreadyHeldAndMacroHatcheries(t *testing.T) {
 	d := digest()
 	d.Productions = []engine.Production{

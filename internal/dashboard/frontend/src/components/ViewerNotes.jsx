@@ -3,20 +3,17 @@ import { useT } from '../lib/i18nContext';
 import { frameAt } from '../lib/hdClip';
 import { mmss } from '../lib/boStory';
 import { OBSERVER } from '../lib/autoCam';
+import { keysTaken } from '../lib/pageKeys';
 import { bySecond, newNoteId, sceneOf } from '../lib/viewerNotes';
 
 const STORAGE_KEY = 'screpdb.viewerNotes';
 const URL = '/api/custom/viewer-notes';
 
-const isTyping = (target) => {
-  const tag = String(target?.tagName || '').toLowerCase();
-  return target?.isContentEditable || tag === 'input' || tag === 'textarea' || tag === 'select';
-};
-
 const send = (note) => fetch(URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(note) })
   .then((r) => { if (!r.ok) throw new Error(`note ${r.status}`); });
 
-// ViewerNotes is the reviewer's view of the Replay Viewer, off until R turns it on: N holds the game to write a note
+// ViewerNotes is the reviewer's view of the Replay Viewer, off until R turns it on, and only in a local
+// build: N holds the game to write a note
 // on what it shows until it is saved (Enter) or dropped (Esc), and the game's notes are listed, each opening the
 // viewer where it was taken. Notes go to viewer-notes.jsonl in the app's data folder, with the view, the camera,
 // the units selected and, in Auto-cam, the camera's recent choices.
@@ -50,7 +47,7 @@ export default function ViewerNotes({ stage, mode, event, selected, fogIds, onOp
 
   useEffect(() => {
     const onKey = (e) => {
-      if (isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (keysTaken(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === 'r' || e.key === 'R') {
         e.preventDefault();
         setOn((v) => {

@@ -43,6 +43,7 @@ import { createViewerMusic } from './lib/viewerMusic';
 import { ViewerMinimap, ViewerUnit } from './components/ViewerSide';
 import { freeDetailsWindow } from './lib/freeView';
 import { OBSERVER, createAutoCam } from './lib/autoCam';
+import { keysTaken } from './lib/pageKeys';
 import { autoCamNews } from './lib/autoCamNews';
 import { unitName } from './lib/boStory';
 import { splitOpeners } from './lib/openerStops';
@@ -1084,7 +1085,6 @@ const gameEventLeadDescription = (event, registry) => {
     if (actor && target) return t('events.sentence.mannerPylonAt', { actor, target });
     return actor ? t('events.sentence.mannerPylon', { actor }) : t('events.mannerPylon');
   }
-  if (eventType === 'first_reaver') return actor ? t('events.sentence.firstReaver', { actor }) : t('events.firstReaver');
   if (eventType === 'location_inactive') return location ? t('events.locationInactive', { location }) : t('events.locationInactiveNoLocation');
   if (eventType === 'expansion') {
     if (actor && isActorAtOwnNaturalBase(event)) return t('events.sentence.expandsToNatural', { actor });
@@ -1753,7 +1753,6 @@ const renderGameEventLeadDescription = (event, registry, playerRaceByID) => {
     if (actorName && targetName) return fill('events.sentence.mannerPylonAt', { actor: actorSpan, target: targetSpan });
     return actorName ? fill('events.sentence.mannerPylon', { actor: actorSpan }) : t('events.mannerPylon');
   }
-  if (eventType === 'first_reaver') return actorName ? fill('events.sentence.firstReaver', { actor: actorSpan }) : t('events.firstReaver');
   if (eventType === 'location_inactive') return location ? t('events.locationInactive', { location }) : t('events.locationInactiveNoLocation');
   if (eventType === 'expansion') {
     if (actorName && isActorAtOwnNaturalBase(event)) return fill('events.sentence.expandsToNatural', { actor: actorSpan });
@@ -5131,6 +5130,7 @@ function App() {
     dropMainSkip();
     if (mainManual && mainStage.current.player && mainStage.current.seek?.(at)) {
       setMainClipSecond(at);
+      setMainEndedKey('');
       return;
     }
     // Asked for the second it last opened at, the viewer would stay where the game has played on to.
@@ -5251,13 +5251,11 @@ function App() {
   }, [eventsTabOpen, mainAutoplay, mainPaused, mainEventHasClip, advanceMainEvent]);
   // Left/Right step through the events; the step buttons beside the progress bar light up with them, so the keys teach
   // themselves. In Auto-cam they skip through the game instead, and in Manual they do with Command or Ctrl. P pauses. U and D,
-  // which change the speed in StarCraft, show the keys that move time. Ignored while typing in a text field.
+  // which change the speed in StarCraft, show the keys that move time. Ignored while typing in a text field or in a window.
   useEffect(() => {
     if (!eventsTabOpen) return undefined;
     const handler = (e) => {
-      const target = e.target;
-      const tag = String(target?.tagName || '').toLowerCase();
-      if (target?.isContentEditable || tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      if (keysTaken(e.target)) return;
       if (isLetterKey(e, 'P') && mainMomentsOpen) {
         e.preventDefault();
         toggleMainPaused();
@@ -6357,7 +6355,7 @@ function App() {
                                   onMute={toggleMainMuted}
                                   music={mainMusic}
                                   onMusic={toggleMainMusic}
-                                  review={(
+                                  review={currentVersion === 'dev' ? (
                                     <ViewerNotes
                                       key={mainGame.replay_id}
                                       stage={mainStage}
@@ -6375,7 +6373,7 @@ function App() {
                                       paused={mainPaused}
                                       setPaused={setMainPaused}
                                     />
-                                  )}
+                                  ) : null}
                                 />
                               </div>
                             </div>

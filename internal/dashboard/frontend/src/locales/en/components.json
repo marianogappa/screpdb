@@ -300,6 +300,7 @@
   "video.showTitles": "Titles",
   "video.overlays": "Show overlays",
   "video.titleLabel": "Title text",
+  "video.noAudio": "Browser cannot encode audio",
   "video.sound": "Game sounds",
   "video.music": "StarCraft music",
   "video.musicNote": "Played quietly under the game sounds. YouTube may block videos with it.",
