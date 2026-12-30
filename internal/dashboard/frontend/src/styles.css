@@ -9065,13 +9065,6 @@ button.skill-compare-marker:hover { color: #fff; }
   white-space: nowrap;
 }
 
-.moment-race {
-  flex: 0 0 auto;
-  width: 22px;
-  height: 22px;
-  object-fit: contain;
-}
-
 .moment--duel .moment-player {
   flex-direction: column;
   align-items: flex-start;
@@ -9083,26 +9076,6 @@ button.skill-compare-marker:hover { color: #fff; }
   align-items: flex-end;
 }
 
-.moment--duel .moment-player:last-child .moment-player-name {
-  flex-direction: row-reverse;
-}
-
-.moment-supply {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 4px;
-  font-size: 0.8rem;
-  font-variant-numeric: tabular-nums;
-  color: rgba(255, 255, 255, 0.75);
-}
-
-.moment-supply img {
-  width: 20px;
-  height: 20px;
-  object-fit: contain;
-}
-
 .moment-supply--full {
   color: #fbbf24;
 }
@@ -9112,67 +9085,56 @@ button.skill-compare-marker:hover { color: #fff; }
 }
 
 .moment-stock {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px 10px;
+  --stock-icon: 16px;
+  --stock-gap: 4px;
+  --stock-digits: 5ch;
+  display: grid;
+  grid-template-columns: repeat(2, calc(var(--stock-icon) + var(--stock-gap) + var(--stock-digits))) calc(var(--stock-icon) + var(--stock-gap) + 7.7ch);
+  gap: 4px 2px;
   font-size: 0.8rem;
+  line-height: var(--stock-icon);
   font-variant-numeric: tabular-nums;
   color: rgba(255, 255, 255, 0.85);
 }
 
-.moment-stock-line {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.moment--duel .moment-player {
-  max-width: calc(50% - 6px);
-}
-
-.moment--duel .moment-player:last-child .moment-stock {
-  justify-content: flex-end;
-}
-
 .moment-stock-item {
-  display: inline-flex;
+  display: grid;
+  grid-template-columns: var(--stock-icon) auto;
+  justify-content: start;
   align-items: center;
-  gap: 4px;
+  column-gap: var(--stock-gap);
+  white-space: nowrap;
 }
 
-.moment-stock-item img {
-  width: 16px;
-  height: 16px;
+.moment-stock-item img,
+.moment-stock-item svg {
+  width: var(--stock-icon);
+  height: var(--stock-icon);
   object-fit: contain;
 }
 
-.moment-apm-label {
-  width: 24px;
-  height: 11px;
+.moment-stock-item svg {
   fill: none;
   stroke: #fff;
-  stroke-width: 1.8;
+  stroke-width: 2.4;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
-.moment-stock-num {
-  display: inline-block;
-  text-align: left;
+@container (max-width: 430px) {
+  .moment--duel .moment-stock {
+    --stock-icon: 14px;
+    font-size: min(0.8rem, 3.2cqw);
+    column-gap: 0;
+  }
 }
 
-@container (max-width: 430px) {
-  .moment--duel .moment-stock,
-  .moment--duel .moment-supply {
-    font-size: min(0.8rem, 3.2cqw);
-  }
-
-  .moment--duel .moment-stock-line { gap: 5px; }
-  .moment--duel .moment-stock-item { gap: 2px; }
-
-  .moment--duel .moment-stock-item img {
-    width: 13px;
-    height: 13px;
+@container (max-width: 400px) {
+  .moment--duel .moment-stock {
+    --stock-icon: 12px;
+    --stock-gap: 3px;
+    --stock-digits: 4.4ch;
+    line-height: 14px;
   }
 }
 

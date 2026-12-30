@@ -16,31 +16,26 @@ const raceKey = (race) => String(race || '').toLowerCase();
 const inside = (box, p) => Boolean(box) && p.x >= box.x && p.x <= box.x + box.w && p.y >= box.y && p.y <= box.y + box.h;
 
 const ApmLabel = () => (
-  <svg className="moment-apm-label" viewBox="0 0 28 12" role="img" aria-label="APM">
-    <path d="M1.5 11L5 1.5 8.5 11M2.8 7.6h4.4M11.5 11V1.5H15a2.8 2.8 0 0 1 0 5.6h-3.5M20 11V1.5l3.3 5.7 3.3-5.7V11" />
+  <svg viewBox="0 0 30 30" role="img" aria-label="APM">
+    <path d="M1.5 22.5L5.2 7.5 8.9 22.5M2.8 17.5h4.8M12.3 22.5v-15h2.6a4 4 0 0 1 0 8.4h-2.6M20.8 22.5v-15l3.9 8.5 3.9-8.5v15" />
   </svg>
 );
 
-// Stock is what the game's top bar shows a player has: minerals, gas and supply, then workers and APM, on a
-// line of their own when the panel is narrow. The numbers have fixed widths so they do not shift as they count.
+// Stock is what the game's top bar shows a player has, minerals, gas and supply, with workers and APM under
+// them in the same columns. The columns have fixed widths so the numbers do not shift as they count.
 function Stock({ p, tip }) {
   const race = raceKey(p.race);
-  const supply = getUnitIcon(SUPPLY_UNIT[race] || 'Supply Depot');
-  const num = (value, digits) => <span className="moment-stock-num" style={{ minWidth: `${digits}ch` }}>{value}</span>;
+  const picture = (src) => (src ? <img src={src} alt="" /> : <span />);
   return (
     <span className="moment-stock">
-      <span className="moment-stock-line">
-        <span className="moment-stock-item"><img src={getResourceIcon('minerals', race)} alt="" />{num(p.minerals ?? 0, 4)}</span>
-        <span className="moment-stock-item"><img src={getResourceIcon('gas', race)} alt="" />{num(p.gas ?? 0, 4)}</span>
-        <span className={`moment-stock-item moment-supply${supplyClass(p)}`} data-tip={tip}>
-          {supply ? <img src={supply} alt="" /> : null}
-          {num(`${Math.floor(p.supply_used / 2)}/${Math.floor(p.supply_max / 2)}`, 7)}
-        </span>
+      <span className="moment-stock-item">{picture(getResourceIcon('minerals', race))}{p.minerals ?? 0}</span>
+      <span className="moment-stock-item">{picture(getResourceIcon('gas', race))}{p.gas ?? 0}</span>
+      <span className={`moment-stock-item${supplyClass(p)}`} data-tip={tip}>
+        {picture(getUnitIcon(SUPPLY_UNIT[race] || 'Supply Depot'))}
+        {Math.floor(p.supply_used / 2)}/{Math.floor(p.supply_max / 2)}
       </span>
-      <span className="moment-stock-line">
-        <span className="moment-stock-item"><img src={getUnitIcon(RACE_WORKER[race] || 'SCV')} alt="" />{num(p.workers ?? 0, 2)}</span>
-        {p.apm == null ? null : <span className="moment-stock-item"><ApmLabel />{num(p.apm, 3)}</span>}
-      </span>
+      <span className="moment-stock-item">{picture(getUnitIcon(RACE_WORKER[race] || 'SCV'))}{p.workers ?? 0}</span>
+      {p.apm == null ? null : <span className="moment-stock-item"><ApmLabel />{p.apm}</span>}
     </span>
   );
 }
@@ -191,32 +186,27 @@ export default function MomentDetails({ replayId, event, second, cameras, span, 
   return (
     <div className="moment moment--duel">
       <div className="moment-players">
-        {rows.map((p) => {
-          const worker = getUnitIcon(RACE_WORKER[raceKey(p.race)] || '');
-          return (
-            <div key={p.player_id} className="moment-player">
-              {onFog ? (
-                <button
-                  type="button"
-                  className="moment-player-name moment-player-fog"
-                  style={{ color: color(p.player_id) }}
-                  aria-pressed={Boolean(fogIds?.includes(p.player_id))}
-                  data-tip={t('viewer.fogTip')}
-                  onClick={() => onFog(p.player_id)}
-                >
-                  {worker ? <img className="moment-race" src={worker} alt="" /> : null}
-                  <span className="moment-player-label">{byId.get(p.player_id).name}</span>
-                </button>
-              ) : (
-                <span className="moment-player-name" style={{ color: color(p.player_id) }}>
-                  {worker ? <img className="moment-race" src={worker} alt="" /> : null}
-                  <span className="moment-player-label">{byId.get(p.player_id).name}</span>
-                </span>
-              )}
-              <Stock p={p} tip={`${t('details.supply')} ${Math.floor(p.supply_used / 2)}/${Math.floor(p.supply_max / 2)}${p.blocked ? ` · ${t('details.blocked')}` : ''}`} />
-            </div>
-          );
-        })}
+        {rows.map((p) => (
+          <div key={p.player_id} className="moment-player">
+            {onFog ? (
+              <button
+                type="button"
+                className="moment-player-name moment-player-fog"
+                style={{ color: color(p.player_id) }}
+                aria-pressed={Boolean(fogIds?.includes(p.player_id))}
+                data-tip={t('viewer.fogTip')}
+                onClick={() => onFog(p.player_id)}
+              >
+                <span className="moment-player-label">{byId.get(p.player_id).name}</span>
+              </button>
+            ) : (
+              <span className="moment-player-name" style={{ color: color(p.player_id) }}>
+                <span className="moment-player-label">{byId.get(p.player_id).name}</span>
+              </span>
+            )}
+            <Stock p={p} tip={`${t('details.supply')} ${Math.floor(p.supply_used / 2)}/${Math.floor(p.supply_max / 2)}${p.blocked ? ` · ${t('details.blocked')}` : ''}`} />
+          </div>
+        ))}
       </div>
       {!lost.length && rows.some((p) => p.army?.length) ? (
         <section className="moment-section">
