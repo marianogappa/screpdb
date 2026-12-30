@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"runtime"
 	"runtime/debug"
 	"slices"
 	"time"
@@ -16,52 +17,34 @@ import (
 // CheckpointFormat versions the CheckpointSet encoding.
 const CheckpointFormat = 1
 
-// parallelSpeedup is the measured wall-time speedup of a long 8-player game split into this many chunks that
-// run at once, on an 8-core laptop: past 3 chunks the cores slow each other down and the gain flattens.
-var parallelSpeedup = []float64{0, 1, 1.65, 2.2}
+// stretchesAtOnce is how many parts of one game run at once: on an 8-core laptop a long 8-player game ran 2.2
+// times faster in 3 parts, and past that the cores slow each other down and the gain flattens.
+const stretchesAtOnce = 3
 
-// CheckpointPolicy decides how many checkpoints a pass leaves behind so a later run of the same game can be
-// split into chunks that run at once.
+func stretchLimit() int { return min(stretchesAtOnce, max(1, runtime.NumCPU()/2)) }
+
+// CheckpointPolicy decides whether a pass leaves checkpoints behind, for a later jump into the game to start near
+// where it goes.
 type CheckpointPolicy struct {
-	// Target is the wall time a later run should fit in. Passes shorter than it leave no checkpoints.
+	// Target is the longest a jump should replay. Passes shorter than it leave no checkpoints.
 	Target time.Duration
-	// Cores caps the chunks: more chunks than cores run no faster.
-	Cores int
-}
-
-// Chunks is how many parts a pass that took total should run in next time: the fewest that fit in the
-// target, or as many as help when none does.
-func (p CheckpointPolicy) Chunks(total time.Duration) int {
-	most := min(max(p.Cores, 1), len(parallelSpeedup)-1)
-	for k := 1; k <= most; k++ {
-		if float64(total)/parallelSpeedup[k] <= float64(p.Target) {
-			return k
-		}
-	}
-	return most
 }
 
 // costSpacing keeps checkpoints at least this many times their own cost apart, so taking them adds at most
 // about 5% to a pass.
 const costSpacing = 20
 
-// maxProvisional bounds the checkpoints a pass holds in memory before choosing: when full, every other one is
-// dropped and the spacing doubles, so a pass of any length keeps evenly spaced candidates.
-const maxProvisional = 16
-
-type provisional struct {
-	frame   int32
-	elapsed time.Duration
-	blob    []byte
-}
+// MaxStored bounds a game's stored checkpoints, about 0.4 MB each: when a pass has more, every other one is dropped
+// and the spacing doubles, so a pass of any length keeps evenly spaced ones.
+const MaxStored = 32
 
 // checkpointCollector takes checkpoints along a pass at growing wall-time intervals, starting once the pass
-// has run half the target, and keeps the ones the policy picks when the pass ends.
+// has run half the target.
 type checkpointCollector struct {
 	policy CheckpointPolicy
 	every  time.Duration
 	next   time.Duration
-	taken  []provisional
+	taken  []Checkpoint
 }
 
 func newCheckpointCollector(p CheckpointPolicy) *checkpointCollector {
@@ -73,48 +56,67 @@ func (c *checkpointCollector) due(elapsed time.Duration) bool { return elapsed >
 
 func (c *checkpointCollector) add(frame int32, elapsed, cost time.Duration, blob []byte) {
 	c.every = max(c.every, costSpacing*cost)
-	c.taken = append(c.taken, provisional{frame: frame, elapsed: elapsed, blob: blob})
-	if len(c.taken) > maxProvisional {
-		kept := c.taken[:0]
-		for i, p := range c.taken {
-			if i%2 == 1 {
-				kept = append(kept, p)
-			}
-		}
-		clear(c.taken[len(kept):])
-		c.taken = kept
+	c.taken = append(c.taken, Checkpoint{Frame: frame, Elapsed: elapsed, Data: blob})
+	if len(c.taken) > MaxStored {
+		c.taken = everyOther(c.taken)
 		c.every *= 2
 	}
 	c.next = elapsed + c.every
 }
 
-// pick keeps, for each cut of the pass into equal-cost chunks, the checkpoint closest to it.
-func (c *checkpointCollector) pick(total time.Duration) *CheckpointSet {
-	k := c.policy.Chunks(total)
-	if k <= 1 || len(c.taken) == 0 {
+func everyOther(cps []Checkpoint) []Checkpoint {
+	kept := make([]Checkpoint, 0, len(cps)/2)
+	for i, c := range cps {
+		if i%2 == 1 {
+			kept = append(kept, c)
+		}
+	}
+	return kept
+}
+
+// set is what a pass that took total leaves behind: nil when it was short enough to need nothing.
+func (c *checkpointCollector) set(total time.Duration) *CheckpointSet {
+	if total <= c.policy.Target || len(c.taken) == 0 {
 		return nil
 	}
-	set := &CheckpointSet{SimTime: total}
-	used := map[int]bool{}
-	for i := 1; i < k; i++ {
-		cut := total * time.Duration(i) / time.Duration(k)
-		best := -1
-		for j, p := range c.taken {
-			if used[j] {
-				continue
-			}
-			if best < 0 || absDuration(p.elapsed-cut) < absDuration(c.taken[best].elapsed-cut) {
-				best = j
-			}
-		}
-		if best < 0 {
-			break
-		}
-		used[best] = true
-		set.Checkpoints = append(set.Checkpoints, Checkpoint{Frame: c.taken[best].frame, Elapsed: c.taken[best].elapsed, Data: c.taken[best].blob})
+	return &CheckpointSet{SimTime: total, Checkpoints: c.taken}
+}
+
+// FilledSet makes a set to store, thinned to MaxStored, of the checkpoints a fill took at most about every apart and
+// the starts it filled from. The starts were timed by another run, perhaps on a busier machine, so the time up to one
+// counts as what the fill leaves before it.
+func FilledSet(filled, starts []Checkpoint, every time.Duration) *CheckpointSet {
+	cps := append(slices.Clone(starts), filled...)
+	slices.SortStableFunc(cps, func(a, b Checkpoint) int { return cmp.Compare(a.Frame, b.Frame) })
+	cps = slices.CompactFunc(cps, func(a, b Checkpoint) bool { return a.Frame == b.Frame })
+	isStart := map[int32]bool{}
+	for _, c := range starts {
+		isStart[c.Frame] = true
 	}
-	slices.SortFunc(set.Checkpoints, func(a, b Checkpoint) int { return cmp.Compare(a.Frame, b.Frame) })
-	return set
+	var at, last time.Duration
+	for i, c := range cps {
+		took := max(0, c.Elapsed-last)
+		if isStart[c.Frame] {
+			took = min(took, every)
+		}
+		last = c.Elapsed
+		at += took
+		cps[i].Elapsed = at
+	}
+	for len(cps) > MaxStored {
+		cps = everyOther(cps)
+	}
+	return &CheckpointSet{SimTime: at, Checkpoints: cps}
+}
+
+// LongestJump is the most engine time a jump into the game replays when it starts from these checkpoints.
+func (s *CheckpointSet) LongestJump() time.Duration {
+	var longest, last time.Duration
+	for _, c := range s.Checkpoints {
+		longest = max(longest, c.Elapsed-last)
+		last = c.Elapsed
+	}
+	return max(longest, s.SimTime-last)
 }
 
 // LiveCheckpoints hands out a pass's checkpoints while it runs, so someone already watching the game can jump
@@ -137,17 +139,10 @@ func (l *LiveCheckpoints) add(c Checkpoint, cost time.Duration) {
 	l.Emit(c)
 }
 
-func absDuration(d time.Duration) time.Duration {
-	if d < 0 {
-		return -d
-	}
-	return d
-}
-
 // Checkpoint is the engine saved at one frame of a pass; openbw.Resume continues the game from it.
 type Checkpoint struct {
 	Frame int32
-	// Elapsed is the pass's wall time when it got here, to cut later runs into chunks of equal cost.
+	// Elapsed is the engine time it takes to get here from the start of the game.
 	Elapsed time.Duration
 	Data    []byte
 }

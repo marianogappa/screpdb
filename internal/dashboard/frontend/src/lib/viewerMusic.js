@@ -41,6 +41,7 @@ export function createViewerMusic() {
     el.crossOrigin = 'anonymous';
     el.preload = 'auto';
     out.ctx.createMediaElementSource(el).connect(out.music);
+    // The race's next theme follows, as in the game, however long the replay is and also after it ends.
     el.addEventListener('ended', () => {
       if (!playlist) return;
       playlist.track = nextTrack(playlist.tracks, playlist.track, playlist.random);

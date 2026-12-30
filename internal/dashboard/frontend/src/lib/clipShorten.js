@@ -230,6 +230,8 @@ export function shortPlan(event, clip) {
   let end;
   let held = null;
   let closing = null;
+  let lastLost = 0;
+  let fall = null;
   if (kind.budget) {
     const budget = budgetOf(kind, event);
     const last = keys[keys.length - 1];
@@ -240,6 +242,7 @@ export function shortPlan(event, clip) {
     end = until + 1;
     const halls = kind.climax ? kills.filter((d) => TOWN_HALLS.has(d.type)) : [];
     const climax = halls.length ? halls[halls.length - 1].frame : -1;
+    if (climax >= 0) fall = [Math.max(0, climax - at(KILL_BEFORE)), Math.min(count, climax + at(SETTLE) + 1)];
     const lastKill = kills[kills.length - 1].frame;
     if (climax > until) {
       windows.push([climax - at(CLIMAX_BEFORE), climax + at(SETTLE) + 1]);
@@ -256,6 +259,7 @@ export function shortPlan(event, clip) {
       const lastLoss = losses[Math.ceil(CLOSING_SHARE * losses.length) - 1].frame;
       const from = Math.max(until, lastLoss - at(CLOSING));
       closing = lastLoss + at(SETTLE) + 1;
+      lastLost = lastLoss - at(LOSS_BEFORE);
       windows.push(Object.assign([from, closing], { jump: true }));
       end = Math.max(end, closing);
     }
@@ -276,7 +280,7 @@ export function shortPlan(event, clip) {
   }
 
   const plan = planOf(windows.map((w) => ({ a: w[0], b: w[1], jump: w.jump })), end, held, count);
-  return plan && closing ? { ...plan, closes: true } : plan;
+  return plan && { ...plan, ...(closing ? { closes: lastLost } : null), ...(fall ? { fall } : null) };
 }
 
 // A cut that must lose more never leaves a part shorter than this.
@@ -288,6 +292,29 @@ const FIT_LOOK = 3;
 const FIT_OPEN = 2.5;
 const FIT_OPEN_GAP = 4;
 const FIT_BEFORE_MOMENT = 2;
+
+// apartFromFall splits the part a town hall falls in, when it plays on well past the fall, so that making the clip
+// shorter can cut between the fall and how the attack ended instead of cutting either.
+function apartFromFall(parts, fall) {
+  return parts.flatMap((p) => (p.a <= fall[0] && p.b - fall[1] >= at(LEAST_PART) ? [{ ...p, b: fall[1] }, { a: fall[1], b: p.b, held: false }] : [p]));
+}
+
+// withoutBlinks joins parts a cut left too close for a dip between them, taking what that adds from before the
+// first of them where it can.
+function withoutBlinks(parts, fall) {
+  const out = [];
+  for (const p of parts) {
+    const last = out[out.length - 1];
+    const gap = last ? p.a - last.b : Infinity;
+    if (gap >= at(LEAST_JUMP)) {
+      out.push(p);
+      continue;
+    }
+    last.b = p.b;
+    last.a = Math.max(last.a, Math.min(fall[0], last.a + gap));
+  }
+  return out;
+}
 
 // fitPlan is a cut of a clip lasting about seconds: plan (its short cut, or null when it has none) grown into
 // the rest of the fight or cut down, whichever it takes, always giving up the part with the least dying in
@@ -301,17 +328,40 @@ export function fitPlan(event, clip, plan, seconds) {
   for (const d of clip.deaths || []) if (d.frame >= 0 && d.frame < count && inFocus(f, d)) sums[d.frame + 1] += Math.max(1, d.value || 0);
   for (let i = 0; i < count; i += 1) sums[i + 1] += sums[i];
   const dying = (a, b) => sums[Math.max(0, Math.min(count, b))] - sums[Math.max(0, Math.min(count, a))];
-  const parts = plan ? plan.segments.map(([a, b]) => ({ a, b, held: plan.held?.from === a })) : fightParts(event, clip, want, dying);
+  let parts = plan ? plan.segments.map(([a, b]) => ({ a, b, held: plan.held?.from === a })) : fightParts(event, clip, want, dying);
+  const fall = plan?.fall || null;
   const length = () => parts.reduce((n, p) => n + p.b - p.a, 0);
   const step = at(FIT_STEP);
+  const cutting = length() > want;
+  if (cutting && fall && plan.closes) parts = apartFromFall(parts, fall);
+  const closing = plan?.closes ? parts[parts.length - 1] : null;
+  const falling = fall && parts.find((p) => p.a <= fall[0] && fall[1] <= p.b);
+  // spare is how much a part can lose from its start and from its end.
+  const spare = (p) => {
+    const most = Math.max(0, p.b - p.a - at(LEAST_PART));
+    const from = Math.min(p === falling ? fall[0] : Infinity, p === closing ? plan.closes : Infinity);
+    return {
+      start: Math.max(0, Math.min(most, from - p.a)),
+      end: p === closing ? 0 : Math.max(0, p === falling ? Math.min(most, p.b - fall[1]) : most),
+    };
+  };
   while (length() > want) {
-    const longest = parts.reduce((m, p) => (p.b - p.a > m.b - m.a ? p : m));
-    const by = Math.min(step, length() - want, longest.b - longest.a - at(LEAST_PART));
-    if (by <= 0) break;
-    const closes = plan?.closes && longest === parts[parts.length - 1];
-    if (closes || dying(longest.a, longest.a + by) < dying(longest.b - by, longest.b)) longest.a += by;
-    else longest.b -= by;
+    const able = parts.filter((p) => spare(p).start > 0 || spare(p).end > 0);
+    if (!able.length) {
+      // How it began gives way to the base falling and to how it ended.
+      const early = closing || falling ? parts.findIndex((p) => p !== closing && p !== falling) : -1;
+      if (early < 0) break;
+      parts.splice(early, 1);
+      continue;
+    }
+    const longest = able.reduce((m, p) => (p.b - p.a > m.b - m.a ? p : m));
+    const { start, end } = spare(longest);
+    const by = Math.min(step, length() - want);
+    const front = start > 0 && (end <= 0 || dying(longest.a, longest.a + Math.min(by, start)) < dying(longest.b - Math.min(by, end), longest.b));
+    if (front) longest.a += Math.min(by, start);
+    else longest.b -= Math.min(by, end);
   }
+  if (cutting && fall) parts = withoutBlinks(parts, fall);
   while (length() < want) {
     let best = null;
     parts.forEach((p, i) => {

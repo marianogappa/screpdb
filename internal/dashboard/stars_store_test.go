@@ -109,3 +109,21 @@ func TestHandlerSetStar(t *testing.T) {
 		}
 	}
 }
+
+func TestAStarredGameKeepsItsEngineData(t *testing.T) {
+	root := t.TempDir()
+	if err := iofacade.AllowDir(root); err != nil {
+		t.Fatal(err)
+	}
+	r := &library.Replay{Checksum: [32]byte{1}, Paths: []library.FileRef{{Path: "/replays/game.rep"}}}
+	s := newStarStore(root)
+	if _, err := s.set(r, true, ""); err != nil {
+		t.Fatal(err)
+	}
+	if !s.keeps(r.Checksum) || s.keeps([32]byte{2}) || (*starStore)(nil).keeps(r.Checksum) {
+		t.Fatal("only the starred game's data is kept")
+	}
+	if !(&starStore{unread: true}).keeps([32]byte{2}) {
+		t.Fatal("with the stars unread every game may be starred")
+	}
+}

@@ -27,7 +27,8 @@ import { loadSound, playSound, soundsBetween } from '../lib/hdSound';
 // It stays invisible until it can play; onReady, onFrame and onFail tell the caller how it goes. By default it
 // covers view in a whole-map box (GameMap children); style places it elsewhere.
 // With streamUntil (a frame) it plays on past window.to, FREE_SECONDS at a time, loading each stretch while the
-// one before plays, until that frame; onReady then says where each stretch starts.
+// one before plays, until that frame; onReady then says where each stretch starts, and onStall whether the picture is
+// waiting for one.
 // paused holds the frame on screen; unmuted, it plays the game's sounds as they happen.
 // stage, a ref, is told what plays (clip, frame, camera) and how to pick the units under a point or a box, for a minimap
 // and a unit panel beside it; the newest player that plays tells it, and shows how many air units a group has as
@@ -54,14 +55,14 @@ const UPDATED = new Set(['spire', 'hatching']);
 // A skip asked for from more than this many seconds off is about another moment than the one playing.
 const SKIP_AGREES = 1.5;
 // While a streamed game plays, the stretches around it are loaded ahead, one at a time with a rest as long as
-// each took, so jumping anywhere finds the game there and the computer stays free.
-const MOST_AHEAD = 40;
+// each took, so jumping to what comes next finds the game there and the computer stays free.
+const MOST_AHEAD = 10;
 const AHEAD_REST_MS = 300;
 const AHEAD_RETRY_MS = 5000;
 
 const rest = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
-export default function HdClipPlayer({ replayId, window: span, view, capture, focus, subject = '', framing = null, titleRoom = 0, terrain, follow = true, autoCam = null, fogPlayers = null, zoom = 1, loop = true, paused = false, muted = true, startFrame = 0, streamUntil = 0, mapWidth, mapHeight, style, stage = null, selected = NO_UNITS, buildingCounts = null, cancelledResearch = null, maxedOut = null, gamePlayers = NO_PLAYERS, overlay = null, short = null, fade = false, look = null, opener = null, onReady, onFrame, onCameras, onEnd, onFail }) {
+export default function HdClipPlayer({ replayId, window: span, view, capture, focus, subject = '', framing = null, titleRoom = 0, terrain, follow = true, autoCam = null, fogPlayers = null, zoom = 1, loop = true, paused = false, muted = true, startFrame = 0, streamUntil = 0, mapWidth, mapHeight, style, stage = null, selected = NO_UNITS, buildingCounts = null, cancelledResearch = null, maxedOut = null, gamePlayers = NO_PLAYERS, overlay = null, short = null, fade = false, look = null, opener = null, onReady, onFrame, onCameras, onEnd, onFail, onStall }) {
   const canvasRef = useRef(null);
   const overlayRef = useRef(null);
   const t = useT();
@@ -93,7 +94,7 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
   }
   const [ready, setReady] = useState(false);
   const callbacks = useRef({});
-  callbacks.current = { onReady, onFrame, onCameras, onEnd, onFail };
+  callbacks.current = { onReady, onFrame, onCameras, onEnd, onFail, onStall };
   const terrainRef = useRef(terrain);
   terrainRef.current = terrain;
   const pausedRef = useRef(paused);
@@ -139,6 +140,8 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
     if (!renderer) { fail(); return undefined; }
     let draw = null;
     let stopAhead = null;
+    let jumping = null;
+    const leaving = new AbortController();
     const resize = () => {
       fitCanvas();
       draw?.();
@@ -166,8 +169,8 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
       }
       return loading.get(id);
     };
-    const loadClip = async (fromFrame, toFrame, keepFrame) => {
-      const got = await fetchClip(replayId, { from: fromFrame, to: toFrame, keep: keepFrame, view: recorded, focus: fightIn, subject });
+    const loadClip = async (fromFrame, toFrame, keepFrame, signal = leaving.signal) => {
+      const got = await fetchClip(replayId, { from: fromFrame, to: toFrame, keep: keepFrame, view: recorded, focus: fightIn, subject }, signal);
       await Promise.all([...got.images.map(loadArt), loadCreepArt(renderer, got.creep)]);
       return got;
     };
@@ -256,12 +259,14 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
         seekID += 1;
         const id = seekID;
         seekLoading = false;
+        jumping?.abort();
         if (!holds(clip) && !holds(upcoming)) {
           seekLoading = true;
           aheadLoading?.abort();
           const start = stretchFrom(to, chunk);
           const end = Math.min(streamUntil, start + chunk);
-          loadClip(start, end, end).then((got) => {
+          jumping = new AbortController();
+          loadClip(start, end, end, jumping.signal).then((got) => {
             if (cancelled || id !== seekID) return;
             seekLoading = false;
             if (!holds(got)) return;
@@ -767,6 +772,9 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
       };
       let lastLook = null;
       let toldOf = clip;
+      let toldStalled = false;
+      // stalled is whether the picture waits for the game: a jump still loading, or a stretch that played out first.
+      const stalled = () => seekLoading || Boolean(streamUntil && !ended && !upcoming && !pausedRef.current && frame === clip.frames.length - 1 && clip.from + frame < streamUntil);
       const tick = (now) => {
         if (!pausedRef.current && !seekLoading) played += lastNow ? Math.min(now - lastNow, 100) : 0;
         lastNow = now;
@@ -782,6 +790,10 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
         jumped = -1;
         if (frame !== was || toldOf !== clip) callbacks.current.onFrame?.(frame, clip.frames.length);
         toldOf = clip;
+        if (stalled() !== toldStalled) {
+          toldStalled = !toldStalled;
+          callbacks.current.onStall?.(toldStalled);
+        }
         if (!ended) raf = requestAnimationFrame(tick);
       };
       raf = requestAnimationFrame(tick);
@@ -789,6 +801,8 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
     return () => {
       cancelled = true;
       stopAhead?.();
+      jumping?.abort();
+      leaving.abort();
       cancelAnimationFrame(raf);
       ro.disconnect();
       overlayRef.current?.replaceChildren();

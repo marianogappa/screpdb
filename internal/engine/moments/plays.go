@@ -487,18 +487,9 @@ func (g *game) mutaFaceoffs() []Event {
 		fights = append(fights, spots(b, mutaFaceoffReach)...)
 	}
 	for _, fight := range fights {
-		lost := map[int8]int{}
-		for _, d := range fight {
-			lost[d.Owner]++
-			lost[d.KillerOwner] += 0
-		}
-		if len(lost) != 2 {
+		winner, loser, lost, ok := g.faceoffSides(fight)
+		if !ok {
 			continue
-		}
-		sides := slices.Collect(maps.Keys(lost))
-		winner, loser := sides[0], sides[1]
-		if lost[winner] > lost[loser] {
-			winner, loser = loser, winner
 		}
 		if lost[loser] < mutaFaceoffLoser || lost[winner]*mutaFaceoffRatio > lost[loser] {
 			continue
@@ -509,6 +500,40 @@ func (g *game) mutaFaceoffs() []Event {
 		out = append(out, e)
 	}
 	return out
+}
+
+// faceoffSides are the two players of a Mutalisk fight, the one who lost fewer first, and what each lost. An ally's
+// stray kill makes no side; a fight whose losses are split among allies, or among three players, has none.
+func (g *game) faceoffSides(fight []engine.Death) (winner, loser int8, lost map[int8]int, ok bool) {
+	lost = map[int8]int{}
+	kills := map[int8]int{}
+	for _, d := range fight {
+		lost[d.Owner]++
+		kills[d.KillerOwner]++
+	}
+	losers := slices.Sorted(maps.Keys(lost))
+	switch len(losers) {
+	case 1:
+		loser = losers[0]
+		killers := slices.Sorted(maps.Keys(kills))
+		winner = killers[0]
+		for _, k := range killers {
+			if kills[k] > kills[winner] {
+				winner = k
+			}
+		}
+	case 2:
+		winner, loser = losers[0], losers[1]
+		if lost[winner] > lost[loser] {
+			winner, loser = loser, winner
+		}
+		if !g.enemies(winner, loser) {
+			return 0, 0, nil, false
+		}
+	default:
+		return 0, 0, nil, false
+	}
+	return winner, loser, lost, true
 }
 
 func (g *game) burstEvent(kind string, actor int8, ds []engine.Death, units []uint16) Event {

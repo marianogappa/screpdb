@@ -167,3 +167,18 @@ The first exact map request of a game starts filling dense checkpoints in memory
 | Dense fill | 71 checkpoints, 34 MB RAM, 71 s in the background |
 | Seek before fill (worst) | ~34 s |
 | Seek after fill | 1.1 to 2.2 s at 7 points across the game |
+
+## Storing more checkpoints (2026-12-30)
+
+Three stretches at once is still the most that pays for a full run. Jumping is another matter: it waits for the replay from the checkpoint before it, so it gains from every checkpoint stored. A pass over the target now stores all the checkpoints it took (at most 32), instead of 2.
+
+| | 31-min 8p | 44-min 8p |
+|---|---|---|
+| Late jump, 2 stored | 3.7 s | 9.6 s |
+| Late jump, all stored | 1.5 s | 2.1 s |
+| Stored size | 2.6 MB | 4.7 MB |
+
+- The dense fill starts with the stretch the viewer is at, and runs at most 3 at once.
+- A finished fill of a long game is stored and leaves memory, so each game is filled once.
+- At most 2 clips are made at once, plus 1 made ahead. A clip nobody waits for any more is stopped.
+- A minute after the last request, checkpoints, clips, digests and art leave memory.

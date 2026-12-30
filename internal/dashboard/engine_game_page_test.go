@@ -5,6 +5,7 @@ import (
 
 	"github.com/marianogappa/openbw-go"
 	"github.com/marianogappa/openbw-go/bwgame"
+	"github.com/marianogappa/screpdb/internal/crashreport"
 	"github.com/marianogappa/screpdb/internal/engine"
 	"github.com/marianogappa/screpdb/internal/enginepass"
 	"github.com/marianogappa/screpdb/internal/library"
@@ -104,6 +105,23 @@ func townHallTold(detail workflowGameDetail) *workflowGameEvent {
 		}
 	}
 	return nil
+}
+
+func TestAGameWhoseEngineDataPanicsIsToldFromItsCommands(t *testing.T) {
+	t.Chdir(t.TempDir())
+	crashreport.SetOpenBrowser(false)
+	d := newTestDashboard(t)
+	dg := siegeOfTheProtossMain(30)
+	engineGamePage(t, d, dg)
+	dg.Economy = append([]engine.EconomySample{{Frame: engine.FrameAt(-500), Owner: dg.Players[0].Slot, Workers: 5}}, dg.Economy...)
+	detail := engineGamePage(t, d, dg)
+	rec, _ := d.library.lib.Snapshot().ByID(detail.ReplayID)
+	if !d.enginePass.get().IsSetAside(rec.Checksum) {
+		t.Fatal("the digest panicked nothing: the test needs a worse one")
+	}
+	if len(detail.Players) != 2 || len(detail.GameEvents) == 0 || townHallTold(detail) != nil {
+		t.Fatalf("the page is not the one told from commands: %d players, %d events", len(detail.Players), len(detail.GameEvents))
+	}
 }
 
 func TestTheGamePageTellsWhatTheEngineSaw(t *testing.T) {

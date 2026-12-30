@@ -5,6 +5,10 @@
 export const SB_DOWNLOAD_COOLDOWN_MS = 30000;
 const INGEST_POLL_MS = 2000;
 const INGEST_POLL_LIMIT = 30;
+// A library still loading may take minutes to reach the game: past the limit it is asked about less often, and in the
+// end the button offers the download again.
+const INGEST_SLOW_POLL_MS = 10000;
+const INGEST_SLOW_POLL_LIMIT = 60;
 
 export const createSBDownloadStore = ({ now = () => Date.now() } = {}) => {
   const games = new Map();
@@ -63,8 +67,8 @@ export const createSBDownloadStore = ({ now = () => Date.now() } = {}) => {
   const cooldownMs = () => Math.max(0, cooldownUntil - now());
 
   const pollIngest = async (id, client, wait) => {
-    for (let i = 0; i < INGEST_POLL_LIMIT && games.get(id)?.state === 'ingesting'; i += 1) {
-      await wait(INGEST_POLL_MS);
+    for (let i = 0; i < INGEST_POLL_LIMIT + INGEST_SLOW_POLL_LIMIT && games.get(id)?.state === 'ingesting'; i += 1) {
+      await wait(i < INGEST_POLL_LIMIT ? INGEST_POLL_MS : INGEST_SLOW_POLL_MS);
       try {
         const { status, body } = await client.sbGameDownloadStatus(id);
         if (body?.state !== 'idle') apply(id, status, body);
@@ -72,6 +76,7 @@ export const createSBDownloadStore = ({ now = () => Date.now() } = {}) => {
         // A missed poll is retried on the next tick.
       }
     }
+    if (games.get(id)?.state === 'ingesting') setGame(id, { state: 'idle' });
   };
 
   const start = async (id, client, wait = (ms) => new Promise((r) => setTimeout(r, ms))) => {

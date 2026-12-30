@@ -242,3 +242,28 @@ func TestDelete(t *testing.T) {
 		t.Fatal("record after a delete reads wrong")
 	}
 }
+
+func TestPruneKeepsWhatIsAskedForAndGivesTheSpaceBack(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "c.bin")
+	c := openAt(t, path, allCurrent)
+	body := bytes.Repeat([]byte{7}, 1000)
+	for seed := byte(1); seed <= 20; seed++ {
+		if err := c.Put(key(seed, 1), Entry{Digest: body}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	full := c.size
+	pruned, err := c.Prune(func(sum [32]byte) bool { return sum[0] != 1 })
+	if err != nil || pruned != 1 || c.Has(key(1, 1)) || c.size != full {
+		t.Fatalf("pruned %d, file %d of %d, %v: one record is not worth a rewrite", pruned, c.size, full, err)
+	}
+	pruned, err = c.Prune(func(sum [32]byte) bool { return sum[0] > 4 })
+	if err != nil || pruned != 3 || c.size != full/20*16 {
+		t.Fatalf("pruned %d, file %d of %d, %v", pruned, c.size, full, err)
+	}
+	c.Close()
+	reopened := openAt(t, path, allCurrent)
+	if reopened.Len() != 16 || !bytes.Equal(mustGet(t, reopened, key(20, 1)).Digest, body) {
+		t.Fatalf("%d records after a reopen", reopened.Len())
+	}
+}

@@ -69,6 +69,10 @@ func TestOnlyOpenedGamesWithoutCheckpointsAskForThem(t *testing.T) {
 		t.Fatalf("an opened game's policy is %+v", p)
 	}
 	r.storeCheckpoints([32]byte{1}, setOf(1))
+	if r.checkpointPolicy(&job{checksum: [32]byte{1}, opened: true}) == nil {
+		t.Fatal("a game whose jumps replay 20 s asked for no more checkpoints")
+	}
+	r.storeCheckpoints([32]byte{1}, &engine.CheckpointSet{SimTime: 6 * time.Second, Checkpoints: []engine.Checkpoint{{Frame: 1, Elapsed: 3 * time.Second}}})
 	if r.checkpointPolicy(&job{checksum: [32]byte{1}, opened: true}) != nil {
 		t.Fatal("a game that has checkpoints asked for more")
 	}
@@ -123,14 +127,14 @@ func TestOpenedPassStoresCheckpoints(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.passJob(&job{checksum: rec.Checksum, id: rec.ID, path: rec.Path(), opened: true, dense: r.densePassLocked(rec.Checksum)})
-	if len(r.denseCheckpoints(rec.Checksum)) == 0 {
-		t.Fatal("an opened game's pass left its viewer no checkpoints")
-	}
 	set := r.Checkpoints(rec.Checksum)
 	if set == nil || len(set.Checkpoints) == 0 {
 		t.Fatalf("no checkpoints stored: %+v", set)
 	}
-	late := []int{int(set.Checkpoints[len(set.Checkpoints)-1].Frame)/24 + 60}
+	if r.covered(set) == (r.dense[rec.Checksum] != nil) {
+		t.Fatal("checkpoints belong in memory only until the stored ones cover the game")
+	}
+	late := []int{int(set.Checkpoints[len(set.Checkpoints)-1].Frame)/24 + 1}
 	snaps, err := r.Snapshots(context.Background(), rec.Checksum, rec.Path(), late)
 	if err != nil || len(snaps) != 1 {
 		t.Fatalf("snapshot from a checkpoint: %v, %d", err, len(snaps))
@@ -138,10 +142,7 @@ func TestOpenedPassStoresCheckpoints(t *testing.T) {
 	if r.Checkpoints(rec.Checksum) == nil {
 		t.Fatal("checkpoints dropped after they resumed")
 	}
-	if r.dense[rec.Checksum] == nil {
-		t.Fatal("viewing the map started no dense checkpoints")
-	}
-	if err := r.ckptCache.Put(r.checkpointKey(rec.Checksum), digestcache.Entry{Digest: (&engine.CheckpointSet{Checkpoints: []engine.Checkpoint{{Frame: 1, Data: []byte("x")}}}).Encode()}); err != nil {
+	if err := r.ckptCache.Put(r.checkpointKey(rec.Checksum), digestcache.Entry{Digest: (&engine.CheckpointSet{SimTime: time.Minute, Checkpoints: []engine.Checkpoint{{Frame: 1, Data: []byte("x")}}}).Encode()}); err != nil {
 		t.Fatal(err)
 	}
 	r.snapMem = map[[32]byte]map[int]engine.Snapshot{}

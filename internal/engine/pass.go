@@ -97,7 +97,7 @@ func PassWithCheckpoints(ctx context.Context, replay []byte, data *Data, policy 
 	p.finish(g.Err())
 	var set *CheckpointSet
 	if collector != nil && g.Err() == nil {
-		set = collector.pick(time.Since(start))
+		set = collector.set(time.Since(start))
 	}
 	return p.d, set, nil
 }

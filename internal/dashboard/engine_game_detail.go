@@ -58,6 +58,12 @@ func (m *digestMemo) get(checksum [32]byte, version int32, load func() (*engine.
 	return d
 }
 
+func (m *digestMemo) clear() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.order, m.byKey = nil, nil
+}
+
 // engineDigest is the full digest of a replay in engine mode with high confidence. A desynced game keeps
 // its command-inferred views: engine data after the desync is wrong, and half of each would mislead.
 func (d *Dashboard) engineDigest(replayID int64) (*engine.Digest, *library.Replay) {
@@ -66,7 +72,7 @@ func (d *Dashboard) engineDigest(replayID int64) (*engine.Digest, *library.Repla
 		return nil, nil
 	}
 	rec, ok := d.library.lib.Snapshot().ByID(replayID)
-	if !ok || rec.EngineData == nil || rec.EngineData.LowConfidence {
+	if !ok || rec.EngineData == nil || rec.EngineData.LowConfidence || runner.IsSetAside(rec.Checksum) {
 		return nil, nil
 	}
 	dg := d.digests.get(rec.Checksum, rec.EngineData.EngineVersion, func() (*engine.Digest, bool) { return runner.Digest(rec.Checksum) })

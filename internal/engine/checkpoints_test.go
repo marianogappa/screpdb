@@ -2,10 +2,13 @@ package engine
 
 import (
 	"bytes"
+	"cmp"
 	"context"
+	"math"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -13,30 +16,6 @@ import (
 	openbw "github.com/marianogappa/openbw-go"
 	"github.com/marianogappa/openbw-go/bwgame"
 )
-
-func TestChunks(t *testing.T) {
-	p := CheckpointPolicy{Target: 5 * time.Second, Cores: 8}
-	for _, c := range []struct {
-		total time.Duration
-		want  int
-	}{
-		{time.Second, 1},
-		{5 * time.Second, 1},
-		{8 * time.Second, 2},
-		{10 * time.Second, 3},
-		{100 * time.Second, 3},
-	} {
-		if got := p.Chunks(c.total); got != c.want {
-			t.Errorf("Chunks(%v) = %d, want %d", c.total, got, c.want)
-		}
-	}
-	if got := (CheckpointPolicy{Target: time.Second, Cores: 2}).Chunks(time.Minute); got != 2 {
-		t.Errorf("two cores: %d chunks", got)
-	}
-	if got := (CheckpointPolicy{Target: time.Second}).Chunks(time.Minute); got != 1 {
-		t.Errorf("no cores: %d chunks", got)
-	}
-}
 
 func collect(p CheckpointPolicy, total time.Duration) *checkpointCollector {
 	c := newCheckpointCollector(p)
@@ -48,32 +27,24 @@ func collect(p CheckpointPolicy, total time.Duration) *checkpointCollector {
 	return c
 }
 
-func TestCollectorKeepsFewEvenlySpacedCandidates(t *testing.T) {
-	p := CheckpointPolicy{Target: 4 * time.Second, Cores: 8}
-	c := collect(p, 100*time.Second)
-	if len(c.taken) > maxProvisional || len(c.taken) < maxProvisional/2 {
-		t.Fatalf("%d candidates held", len(c.taken))
-	}
-	if c.taken[0].elapsed < p.Target/2 {
-		t.Fatalf("first candidate at %v, before half the target", c.taken[0].elapsed)
-	}
-	set := c.pick(100 * time.Second)
-	if set == nil || len(set.Checkpoints) != 2 {
+func TestALongPassLeavesAFewEvenlySpacedCheckpoints(t *testing.T) {
+	set := collect(CheckpointPolicy{Target: 5 * time.Second}, 100*time.Second).set(100 * time.Second)
+	if set == nil || len(set.Checkpoints) > MaxStored || len(set.Checkpoints) < MaxStored/2 {
 		t.Fatalf("set %+v", set)
 	}
-	spacing := c.every
-	for i, cut := range []time.Duration{100 * time.Second / 3, 200 * time.Second / 3} {
-		if got := set.Checkpoints[i].Elapsed; absDuration(got-cut) > spacing {
-			t.Errorf("checkpoint %d at %v, cut at %v (spacing %v)", i, got, cut, spacing)
-		}
+	if first := set.Checkpoints[0].Elapsed; first < 2500*time.Millisecond {
+		t.Fatalf("first checkpoint at %v, before half the target", first)
 	}
-	if set.Checkpoints[0].Frame >= set.Checkpoints[1].Frame {
+	if got := set.LongestJump(); got > 8*time.Second {
+		t.Fatalf("a jump may replay %v", got)
+	}
+	if !slices.IsSortedFunc(set.Checkpoints, func(a, b Checkpoint) int { return cmp.Compare(a.Frame, b.Frame) }) {
 		t.Fatal("checkpoints not in frame order")
 	}
 }
 
 func TestCheckpointsStayFarApartWhenTheyAreSlow(t *testing.T) {
-	c := newCheckpointCollector(CheckpointPolicy{Target: 400 * time.Millisecond, Cores: 3})
+	c := newCheckpointCollector(CheckpointPolicy{Target: 400 * time.Millisecond})
 	c.add(1, 200*time.Millisecond, 100*time.Millisecond, nil)
 	if c.due(time.Second) || !c.due(2200*time.Millisecond) {
 		t.Fatalf("next checkpoint due at %v, want 20 times its cost later", c.next)
@@ -81,12 +52,59 @@ func TestCheckpointsStayFarApartWhenTheyAreSlow(t *testing.T) {
 }
 
 func TestShortPassesLeaveNoCheckpoints(t *testing.T) {
-	p := CheckpointPolicy{Target: 5 * time.Second, Cores: 8}
+	p := CheckpointPolicy{Target: 5 * time.Second}
 	if c := collect(p, 2*time.Second); len(c.taken) != 0 {
-		t.Fatalf("%d checkpoints taken in a pass shorter than half the target", len(c.taken))
+		t.Fatalf("%d checkpoints in a 2 s pass", len(c.taken))
 	}
-	if set := collect(p, 5*time.Second).pick(5 * time.Second); set != nil {
+	if set := collect(p, 5*time.Second).set(5 * time.Second); set != nil {
 		t.Fatalf("a pass within the target kept %d checkpoints", len(set.Checkpoints))
+	}
+}
+
+func TestASetOfDenseCheckpointsIsThinnedToFit(t *testing.T) {
+	var cps []Checkpoint
+	for i := 70; i > 0; i-- {
+		cps = append(cps, Checkpoint{Frame: int32(i), Elapsed: time.Duration(i) * time.Second})
+	}
+	set := FilledSet(cps, []Checkpoint{cps[3]}, time.Second)
+	if len(set.Checkpoints) != 17 || set.SimTime != 70*time.Second || set.Checkpoints[0].Frame != 4 {
+		t.Fatalf("%d checkpoints from %+v, %v", len(set.Checkpoints), set.Checkpoints[0], set.SimTime)
+	}
+	if got := set.LongestJump(); got != 4*time.Second {
+		t.Fatalf("longest jump %v", got)
+	}
+	if got := (&CheckpointSet{SimTime: 9 * time.Second}).LongestJump(); got != 9*time.Second {
+		t.Fatalf("with none a jump replays it all, not %v", got)
+	}
+}
+
+func TestAFillOfAGameTimedOnABusyMachineCoversIt(t *testing.T) {
+	starts := []Checkpoint{{Frame: 100, Elapsed: 30 * time.Second}, {Frame: 200, Elapsed: 60 * time.Second}}
+	var filled []Checkpoint
+	for i, base := range []time.Duration{0, 30 * time.Second, 60 * time.Second} {
+		for k := 1; k <= 4; k++ {
+			filled = append(filled, Checkpoint{Frame: int32(100*i + 20*k), Elapsed: base + time.Duration(k)*1500*time.Millisecond})
+		}
+	}
+	set := FilledSet(filled, starts, 1500*time.Millisecond)
+	if len(set.Checkpoints) != 14 || set.LongestJump() != 1500*time.Millisecond || set.SimTime != 21*time.Second {
+		t.Fatalf("%d checkpoints, longest jump %v, game %v", len(set.Checkpoints), set.LongestJump(), set.SimTime)
+	}
+}
+
+func TestAFillStartsWhereTheViewerIs(t *testing.T) {
+	starts := []Checkpoint{{Frame: 300}, {Frame: 100}, {Frame: 200}}
+	order := func(near int32) (from, until []int32) {
+		for _, s := range stretchesFrom(starts, near) {
+			from, until = append(from, s.start.Frame), append(until, s.until)
+		}
+		return from, until
+	}
+	if from, until := order(250); !slices.Equal(from, []int32{200, 300, 0, 100}) || !slices.Equal(until, []int32{300, math.MaxInt32, 100, 200}) {
+		t.Fatalf("from %v until %v", from, until)
+	}
+	if from, _ := order(0); !slices.Equal(from, []int32{0, 100, 200, 300}) {
+		t.Fatalf("from %v", from)
 	}
 }
 
@@ -140,7 +158,7 @@ func TestPassCheckpointsResumeToTheSameEnd(t *testing.T) {
 	}
 	plainTime := time.Since(start)
 	start = time.Now()
-	d, set, err := PassWithCheckpoints(context.Background(), replay, data, &CheckpointPolicy{Target: plainTime / 4, Cores: 3}, PassHooks{})
+	d, set, err := PassWithCheckpoints(context.Background(), replay, data, &CheckpointPolicy{Target: plainTime / 4}, PassHooks{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,8 +166,8 @@ func TestPassCheckpointsResumeToTheSameEnd(t *testing.T) {
 	if !reflect.DeepEqual(d, plain) {
 		t.Fatal("taking checkpoints changed the digest")
 	}
-	if set == nil || len(set.Checkpoints) != 2 {
-		t.Fatalf("checkpoint set %+v", set)
+	if set == nil || len(set.Checkpoints) < 3 {
+		t.Fatalf("checkpoint set %v", set != nil)
 	}
 	straight, err := openbw.Open(replay, PassOptions(data))
 	if err != nil {
@@ -159,7 +177,7 @@ func TestPassCheckpointsResumeToTheSameEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := bwgame.StateHash(straight.Engine().State())
-	for _, c := range set.Checkpoints {
+	for _, c := range []Checkpoint{set.Checkpoints[0], set.Checkpoints[len(set.Checkpoints)/2], set.Checkpoints[len(set.Checkpoints)-1]} {
 		g, err := openbw.Resume(replay, PassOptions(data), c.Data)
 		if err != nil {
 			t.Fatal(err)
@@ -200,18 +218,18 @@ func TestSnapshotsFromCheckpointsMatchPlayingThrough(t *testing.T) {
 		t.Fatal(err)
 	}
 	plainTime := time.Since(start)
-	first, err := SnapshotsFrom(context.Background(), replay, data, seconds, nil, &CheckpointPolicy{Target: plainTime / 4, Cores: 3})
+	first, err := SnapshotsFrom(context.Background(), replay, data, seconds, nil, &CheckpointPolicy{Target: plainTime / 4})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(first.Snapshots, plain) || first.Refused {
 		t.Fatal("taking checkpoints changed the snapshots")
 	}
-	if first.Checkpoints == nil || len(first.Checkpoints.Checkpoints) != 2 {
-		t.Fatalf("checkpoints %+v", first.Checkpoints)
+	if first.Checkpoints == nil || len(first.Checkpoints.Checkpoints) < 3 {
+		t.Fatalf("checkpoints %v", first.Checkpoints != nil)
 	}
 	start = time.Now()
-	resumed, err := SnapshotsFrom(context.Background(), replay, data, seconds, first.Checkpoints.Checkpoints, &CheckpointPolicy{Target: time.Millisecond, Cores: 3})
+	resumed, err := SnapshotsFrom(context.Background(), replay, data, seconds, first.Checkpoints.Checkpoints, &CheckpointPolicy{Target: time.Millisecond})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -222,11 +240,11 @@ func TestSnapshotsFromCheckpointsMatchPlayingThrough(t *testing.T) {
 	var mu sync.Mutex
 	var dense []Checkpoint
 	start = time.Now()
-	err = DenseCheckpoints(context.Background(), replay, data, first.Checkpoints.Checkpoints, plainTime/40, func(c Checkpoint) {
+	err = DenseCheckpoints(context.Background(), replay, data, first.Checkpoints.Checkpoints, DenseFill{Every: plainTime / 40, Emit: func(c Checkpoint) {
 		mu.Lock()
 		defer mu.Unlock()
 		dense = append(dense, c)
-	})
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}
