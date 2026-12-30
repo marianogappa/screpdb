@@ -9112,12 +9112,26 @@ button.skill-compare-marker:hover { color: #fff; }
 }
 
 .moment-stock {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 10px;
   font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
   color: rgba(255, 255, 255, 0.85);
+}
+
+.moment-stock-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.moment--duel .moment-player {
+  max-width: calc(50% - 6px);
+}
+
+.moment--duel .moment-player:last-child .moment-stock {
+  justify-content: flex-end;
 }
 
 .moment-stock-item {
@@ -9132,6 +9146,16 @@ button.skill-compare-marker:hover { color: #fff; }
   object-fit: contain;
 }
 
+.moment-apm-label {
+  width: 24px;
+  height: 11px;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .moment-stock-num {
   display: inline-block;
   text-align: left;
@@ -9143,7 +9167,7 @@ button.skill-compare-marker:hover { color: #fff; }
     font-size: min(0.8rem, 3.2cqw);
   }
 
-  .moment--duel .moment-stock { gap: 5px; }
+  .moment--duel .moment-stock-line { gap: 5px; }
   .moment--duel .moment-stock-item { gap: 2px; }
 
   .moment--duel .moment-stock-item img {
@@ -9336,9 +9360,25 @@ button.skill-compare-marker:hover { color: #fff; }
 .workflow-event-progress--seek {
   height: calc(var(--bar-h) + 8px);
   padding-top: 8px;
+  overflow: visible;
   cursor: pointer;
   pointer-events: auto;
   touch-action: none;
+}
+
+.workflow-event-progress-tip {
+  position: absolute;
+  bottom: calc(100% - 2px);
+  left: clamp(26px, var(--at), calc(100% - 26px));
+  transform: translateX(-50%);
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: rgba(5, 7, 10, 0.92);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
 }
 
 /* A game playing on moves right where the pointer put it. */

@@ -15,19 +15,31 @@ const LONE_BANK_SHARE = 45;
 const raceKey = (race) => String(race || '').toLowerCase();
 const inside = (box, p) => Boolean(box) && p.x >= box.x && p.x <= box.x + box.w && p.y >= box.y && p.y <= box.y + box.h;
 
-// Stock is what the game's top bar shows a player has: minerals, gas and supply, the numbers in fixed widths
-// so they do not shift as they count.
+const ApmLabel = () => (
+  <svg className="moment-apm-label" viewBox="0 0 28 12" role="img" aria-label="APM">
+    <path d="M1.5 11L5 1.5 8.5 11M2.8 7.6h4.4M11.5 11V1.5H15a2.8 2.8 0 0 1 0 5.6h-3.5M20 11V1.5l3.3 5.7 3.3-5.7V11" />
+  </svg>
+);
+
+// Stock is what the game's top bar shows a player has: minerals, gas and supply, then workers and APM, on a
+// line of their own when the panel is narrow. The numbers have fixed widths so they do not shift as they count.
 function Stock({ p, tip }) {
   const race = raceKey(p.race);
   const supply = getUnitIcon(SUPPLY_UNIT[race] || 'Supply Depot');
   const num = (value, digits) => <span className="moment-stock-num" style={{ minWidth: `${digits}ch` }}>{value}</span>;
   return (
     <span className="moment-stock">
-      <span className="moment-stock-item"><img src={getResourceIcon('minerals', race)} alt="" />{num(p.minerals ?? 0, 4)}</span>
-      <span className="moment-stock-item"><img src={getResourceIcon('gas', race)} alt="" />{num(p.gas ?? 0, 4)}</span>
-      <span className={`moment-stock-item moment-supply${supplyClass(p)}`} data-tip={tip}>
-        {supply ? <img src={supply} alt="" /> : null}
-        {num(`${Math.floor(p.supply_used / 2)}/${Math.floor(p.supply_max / 2)}`, 7)}
+      <span className="moment-stock-line">
+        <span className="moment-stock-item"><img src={getResourceIcon('minerals', race)} alt="" />{num(p.minerals ?? 0, 4)}</span>
+        <span className="moment-stock-item"><img src={getResourceIcon('gas', race)} alt="" />{num(p.gas ?? 0, 4)}</span>
+        <span className={`moment-stock-item moment-supply${supplyClass(p)}`} data-tip={tip}>
+          {supply ? <img src={supply} alt="" /> : null}
+          {num(`${Math.floor(p.supply_used / 2)}/${Math.floor(p.supply_max / 2)}`, 7)}
+        </span>
+      </span>
+      <span className="moment-stock-line">
+        <span className="moment-stock-item"><img src={getUnitIcon(RACE_WORKER[race] || 'SCV')} alt="" />{num(p.workers ?? 0, 2)}</span>
+        {p.apm == null ? null : <span className="moment-stock-item"><ApmLabel />{num(p.apm, 3)}</span>}
       </span>
     </span>
   );

@@ -52,6 +52,7 @@ func (d *Dashboard) startEnginePass() {
 		Keep:           d.library.stars.keeps,
 		Idle: func() {
 			d.clips.clear()
+			d.actions.clear()
 			d.digests.clear()
 			d.hdArt.clear()
 		},

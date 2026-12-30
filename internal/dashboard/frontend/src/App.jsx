@@ -461,12 +461,15 @@ const SUMMARY_ROW_GAPS_PX = 48;
 const SUMMARY_FIT_MARGIN = 12;
 const SUMMARY_CLIP_ASPECT = 4 / 3;
 
+const seekSecond = (second) => Math.max(0, Math.round(second));
+
 // GameProgress is how far into the game an event is, drawn as StarCraft draws progress. A playing clip's
 // stretch of the game (loop, in seconds) shows on it at scale, its playhead moved by the clip (--clip-at on its fill).
 // A game playing on (playing) has no stretch of its own: the bar is where it is. Pressing on it goes there, and
-// holding drags it, going there on release.
+// holding drags it, going there on release. The pointer shows the time it would go to.
 const GameProgress = ({ progress, duration, loop, playing = false, onSeek }) => {
   const [held, setHeld] = useState(null);
+  const [hovered, setHovered] = useState(null);
   const dragged = useRef(false);
   const at = (second) => Math.min(1, Math.max(0, second / duration)) * 100;
   const looping = loop && duration > 0 && !playing && held == null;
@@ -489,11 +492,13 @@ const GameProgress = ({ progress, duration, loop, playing = false, onSeek }) => 
     dragged.current = false;
   };
   const drag = (e) => {
+    setHovered(shareAt(e));
     if (held == null || shareAt(e) === held) return;
     dragged.current = true;
     setHeld(shareAt(e));
   };
   const shown = held ?? progress;
+  const pointed = seek ? held ?? hovered : null;
   return (
     <div
       className={`workflow-event-progress${seek ? ' workflow-event-progress--seek' : ''}${playing || held != null ? ' workflow-event-progress--playing' : ''}`}
@@ -504,7 +509,8 @@ const GameProgress = ({ progress, duration, loop, playing = false, onSeek }) => 
       onPointerDown={seek ? press : undefined}
       onPointerMove={seek ? drag : undefined}
       onPointerUp={seek ? release : undefined}
-      onPointerCancel={seek ? () => { setHeld(null); dragged.current = false; } : undefined}
+      onPointerCancel={seek ? () => { setHeld(null); setHovered(null); dragged.current = false; } : undefined}
+      onPointerLeave={seek ? () => setHovered(null) : undefined}
     >
       <div className="workflow-event-progress-fill" style={{ width: `${looping ? at(loop.from) : shown * 100}%` }} />
       {looping ? (
@@ -512,6 +518,7 @@ const GameProgress = ({ progress, duration, loop, playing = false, onSeek }) => 
           <div className="workflow-event-progress-loop-fill" />
         </div>
       ) : null}
+      {pointed != null ? <div className="workflow-event-progress-tip" style={{ '--at': `${pointed * 100}%` }}>{formatDuration(seekSecond(pointed * duration))}</div> : null}
     </div>
   );
 };
@@ -5138,7 +5145,7 @@ function App() {
   useEffect(() => dropMainSkip, [mainGame?.replay_id, mainFreeSecond, mainAutoPov, dropMainSkip]);
   // seekMain takes the viewer to a second of the game: the player that plays on goes there itself, else one opens there.
   const seekMain = useCallback((second) => {
-    const at = Math.max(0, Math.round(second));
+    const at = seekSecond(second);
     dropMainSkip();
     if (mainManual && mainStage.current.player && mainStage.current.seek?.(at)) {
       setMainClipSecond(at);
