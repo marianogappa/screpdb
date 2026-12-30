@@ -293,6 +293,7 @@ The LLM that authors each change records a dated, one-line verdict on whether it
 
 <!-- IO-AUDIT:START -->
 ```
+2026-12-30  OK. Auto-cam gives transports and armies far from the enemy a short look instead of the whole trip, and leaves shooting nobody answers for a fight with two sides, all read from the clip already rendered. No new I/O paths.
 2026-12-30  OK. Auto-cam gives a scout one short glance while it moves, and in the openings of 1v1s without their own scenes follows the first Zerglings, squads on their way and early harass, all read from the clip already rendered. No new I/O paths.
 2026-12-30  OK. Bug fixes in game events, video lengths and the Replay Viewer. Checkpoints of long games viewed go to the existing engine_checkpoints.bin, under its cap, engine files are read a record at a time instead of whole, and memory is freed a minute after viewing. At launch engine_digests.bin is rewritten without the games that left the library and are not starred. No new I/O paths.
 ```

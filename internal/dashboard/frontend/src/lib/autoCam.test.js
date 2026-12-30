@@ -427,3 +427,44 @@ test('the Observer glances at an Overlord flying in once, and never at a parked 
   const seen = secondsOnScout(overlordClip(0.8, 100));
   assert.ok(seen >= 3 && seen <= 7, `${seen}s`);
 });
+
+// A loaded Shuttle of player 0's flies from x on, 5 map pixels a frame in direction way, ordered to goal; both
+// players look at their own bases, 0's on the left and 1's on the right.
+const shuttleSeconds = (x, way, goal) => {
+  const cargo = new DataView(new ArrayBuffer(8));
+  cargo.setUint16(0, 3, true);
+  const clip = {
+    from: 24 * 500,
+    frames: Array.from({ length: 480 }, (_, f) => [{ unit: 1, x: 500, y: 500 }, { unit: 2, x: 6000, y: 500 }, { unit: 3, x: x + f * 5 * way, y: 500 }]),
+    tracks: [{ frame: 0, dots: new Uint8Array(), stats: statRows([[1, 154, 0], [2, 106, 1], [3, 69, 0]]), cargo }],
+    selections: [{ frame: 0, owner: 0, units: [3] }],
+    looks: [look(0, LOOK.SELECT, 500, 500, { owner: 0 }), look(0, LOOK.SELECT, 6000, 500), look(2, LOOK.TARGET, goal, 500, { owner: 0 })],
+    heat: [], deaths: [], slots: new Map([[10, 0], [11, 1]]),
+  };
+  const cam = createAutoCam({ pov: OBSERVER, playerIds: [10, 11] });
+  cam.centres(clip);
+  return Array.from({ length: 20 }, (_, s) => s).filter((s) => cam.shotAt(clip.from + s * 24)?.kind === 'march');
+};
+
+test('a drop setting off gets a glance, and is followed again as it nears the enemy', () => {
+  const setsOff = shuttleSeconds(1200, 1, 6000);
+  assert.ok(setsOff.length >= 4 && setsOff.length <= 7, `${setsOff}`);
+  assert.ok(setsOff.every((s) => s < 8));
+  assert.ok(shuttleSeconds(3500, 1, 6000).includes(19), 'near the enemy it is on screen');
+});
+
+test('a transport flying home from the enemy is not followed', () => {
+  assert.deepEqual(shuttleSeconds(5500, -1, 700), []);
+});
+
+test('the Observer leaves shooting nobody answers for a fight with two sides, and stays when there is none', () => {
+  const count = 24 * 30;
+  const steady = (from, x, y, shots) => Array.from({ length: 30 - from }, (_, i) => Array.from({ length: 24 }, (_, k) => ({ ...heatAt(from + i, x, y, shots), frame: (from + i) * 24 + k }))).flat();
+  const shotsOf = (heat, uncontested) => observerShots({ count, fights: engagements(fightSeconds(heat, [], count)), povs: new Map([[1, still(100, 100, count)]]), players: [1], uncontested }).shots.filter((x) => x.kind === 'fight' && !x.follow);
+  const siege = steady(0, 1000, 3000, 4);
+  const battle = steady(10, 3000, 1000, 6);
+  const oneSided = (f) => f.x < 2000;
+  assert.deepEqual(shotsOf([...siege, ...battle], oneSided).map((x) => Math.round(x.x / 1000)), [1, 3]);
+  assert.deepEqual(shotsOf([...siege, ...battle], () => false).map((x) => Math.round(x.x / 1000)), [1], 'two real fights: no cutting for a slightly bigger one');
+  assert.deepEqual(shotsOf(siege, oneSided).map((x) => Math.round(x.x / 1000)), [1]);
+});
