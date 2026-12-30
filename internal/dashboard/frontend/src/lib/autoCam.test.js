@@ -409,3 +409,21 @@ test('the Observer stays on a nuke from the laser dot to its aftermath, whatever
     assert.equal(Math.round(c.y), 1090);
   }
 });
+
+const overlordClip = (dx, fromSecond) => ({
+  from: Math.round(fromSecond * 1000 / 42),
+  frames: Array.from({ length: 714 }, (_, f) => [{ unit: 1, x: 500, y: 500 }, { unit: 2, x: 3500, y: 3500 }, { unit: 3, x: 3000 + f * dx, y: 3300 }]),
+  tracks: [{ frame: 0, dots: new Uint8Array([14, 14, 4, 3, 0, 108, 108, 4, 3, 1]), stats: statRows([[1, 131, 0], [2, 106, 1], [3, 42, 0]]) }],
+  selections: [], looks: [look(0, LOOK.SELECT, 500, 500, { owner: 0 }), look(0, LOOK.SELECT, 3500, 3500)], heat: [], deaths: [], slots: new Map([[10, 0], [11, 1]]),
+});
+const secondsOnScout = (clip) => {
+  const cam = createAutoCam({ pov: OBSERVER, playerIds: [10, 11] });
+  cam.centres(clip);
+  return Array.from({ length: 29 }, (_, s) => cam.shotAt(clip.from + s * 24)).filter((x) => String(x?.id).startsWith('scout')).length;
+};
+
+test('the Observer glances at an Overlord flying in once, and never at a parked one', () => {
+  assert.equal(secondsOnScout(overlordClip(0, 100)), 0);
+  const seen = secondsOnScout(overlordClip(0.8, 100));
+  assert.ok(seen >= 3 && seen <= 7, `${seen}s`);
+});
