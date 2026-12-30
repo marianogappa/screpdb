@@ -33,7 +33,7 @@ export function createBuildingCounts() {
         if (now >= b.to_frame || now - since >= BUILDING_COUNT_SHOWN) continue;
         if (b.x < view.x || b.x > view.x + view.w || b.y - LIFT < view.y || b.y > view.y + view.h) continue;
         track ||= trackAt(clip.tracks, frame);
-        const drawn = (clip.frames[frame] || []).find((d) => d.unit && Math.abs(d.x - b.x) <= NEAR && Math.abs(d.y - b.y) <= NEAR && statOf(track, d.unit)?.type === b.type);
+        const drawn = (clip.frames.at(frame) || []).find((d) => d.unit && Math.abs(d.x - b.x) <= NEAR && Math.abs(d.y - b.y) <= NEAR && statOf(track, d.unit)?.type === b.type);
         if (!drawn) continue;
         shownAt.set(key, since);
         out.push({ key, slot: clip.slots?.get(Number(b.player_id)), name: b.building, count: b.count, x: b.x, y: b.y - LIFT, seen: drawn.seen, age: (now - since) / BUILDING_COUNT_SHOWN });

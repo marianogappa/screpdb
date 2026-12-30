@@ -183,7 +183,10 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
         const end = clip.from + clip.frames.length - 1;
         if (!streamUntil || end >= streamUntil) return;
         const upTo = Math.min(streamUntil, stretchTo(end, chunk));
-        loadClip(end, upTo, upTo).then((got) => { if (!cancelled && clip === after && got.frames.length) upcoming = got; }).catch(() => {});
+        loadClip(end, upTo, upTo).then((got) => { if (!cancelled && clip === after && got.frames.length) upcoming = got; }).catch(async () => {
+          await rest(AHEAD_RETRY_MS);
+          if (!cancelled && clip === after && !upcoming) loadUpcoming();
+        });
       };
       let cameras = null;
       let camerasFor = null;
@@ -242,7 +245,12 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
       };
       // seek takes a streamed game to a second of it, at once when it is loaded.
       const seek = (second) => {
-        if (!streamUntil || ended || cancelled) return false;
+        if (!streamUntil || cancelled) return false;
+        if (ended) {
+          ended = false;
+          lastNow = 0;
+          raf = requestAnimationFrame(tick);
+        }
         const to = Math.max(0, Math.min(frameAt(second), streamUntil - 1));
         const holds = (c) => c && to >= c.from && to < c.from + c.frames.length;
         seekID += 1;
@@ -490,7 +498,7 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
         const now = shownCamera ? calloutsAt(clip, frame).filter((c) => !stopped.some((r) => r.name === c.name && r.slot === c.owner)) : [];
         now.push(...stopped);
         const sighting = shownCamera && autoCamRef.current?.sightingAt?.(clip.from + frame);
-        const spotted = sighting && (clip.frames[frame] || []).find((d) => d.unit === sighting.unit);
+        const spotted = sighting && (clip.frames.at(frame) || []).find((d) => d.unit === sighting.unit);
         if (spotted) now.push({ ...sighting, kind: 'sighting', x: spotted.x, y: spotted.y, seen: spotted.seen, age: 0, frame: 0 });
         for (const first of (shownCamera && autoCamRef.current?.firstsAt?.(clip.from + frame, clip, shownCamera)) || []) {
           now.push({ ...first, kind: 'first', seen: first.saw, age: 0, frame: 0 });
@@ -732,7 +740,7 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
         }
         played = (count - 1) * FRAME_MS;
         const last = clip.from + count - 1;
-        if (!ended && (!streamUntil || last >= streamUntil)) {
+        if (!ended && !seekLoading && (!streamUntil || last >= streamUntil)) {
           ended = true;
           callbacks.current.onEnd?.();
         }
@@ -790,7 +798,8 @@ export default function HdClipPlayer({ replayId, window: span, view, capture, fo
     };
   }, [replayId, key, subject, terrainUrl, follow, loop, streamUntil]);
   const autoKey = autoCam ? `${autoCam.pov}` : '';
-  useLayoutEffect(() => { redraw.current?.(); }, [viewKey, autoKey, zoom]);
+  const fogKey = (fogPlayers || []).join(',');
+  useLayoutEffect(() => { redraw.current?.(); }, [viewKey, autoKey, zoom, fogKey]);
 
   const box = style || {
     left: `${(view.x / mapWidth) * 100}%`,

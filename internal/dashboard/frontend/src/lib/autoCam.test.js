@@ -185,6 +185,33 @@ test('the Observer glances at a big fight from far out, then watches it from clo
   assert.ok(fight.slice(1).every((x) => x.w <= 1150));
 });
 
+test('the Observer stays on a fight that goes on into the next stretch', () => {
+  const count = 24 * 10;
+  const povs = new Map([[1, still(100, 100, count)]]);
+  const watch = (from, to, state, nextId) => {
+    const heat = [];
+    for (let s = from; s < to; s += 1) heat.push(heatAt(s, 2000, 2000, 600));
+    const fights = engagements(fightSeconds(heat, [], count), nextId);
+    return { nextId: fights.nextId, ...observerShots({ count, fights, povs, players: [1], state }) };
+  };
+  const first = watch(1, 10, null, 1);
+  const second = watch(1, 6, first.end, first.nextId);
+  const cuts = second.shots.filter((x) => !x.follow);
+  assert.ok(cuts[0].frame >= 6.5 * 24, 'no new shot until the fight is over');
+  const ends = watch(9, 9, first.end, first.nextId);
+  assert.ok(ends.shots.filter((x) => !x.follow)[0].frame >= 24, 'a fight that stops at the end of a stretch keeps its aftermath');
+});
+
+test('the Observer does not reframe a wide fight until its glance is over', () => {
+  const count = 24 * 10;
+  const seconds = Array.from({ length: 10 }, (_, second) => ({ second, x: second > 1 ? 2500 : 2000, y: 2000, x0: 1000, x1: 3000, y0: 1900, y1: 2100, score: 200, value: 0 }));
+  const fights = { list: [{ id: 1, seconds, peak: 200 }], nextId: 2 };
+  const { shots } = observerShots({ count, fights, povs: new Map([[1, still(100, 100, count)]]), players: [1] });
+  const fight = shots.filter((x) => x.kind === 'fight');
+  assert.ok(fight[0].w > 1800);
+  assert.ok(fight[1].frame - fight[0].frame >= 28, 'the whole glance is held');
+});
+
 test('marchesIn puts a loaded Dropship ahead of a bigger army, however it flies, until it unloads', () => {
   const stats = (rows) => {
     const v = new DataView(new ArrayBuffer(rows.length * 16));
@@ -277,7 +304,7 @@ test('the Observer keeps a unit clicked in a fight nobody is hurt in, and replac
   assert.equal(cam.pickAt(100), 1);
   assert.equal(cam.pickAt(230), 2, 'the first died');
   cam.centres({ ...clip, from: 480 });
-  assert.equal(cam.pickAt(500), 1, 'a fight that goes on into the next clip keeps its clicks');
+  assert.equal(cam.pickAt(500), 2, 'a fight that goes on into the next clip keeps its clicks');
 });
 
 test('marchesIn follows a loaded Shuttle, and not a loaded Carrier', () => {

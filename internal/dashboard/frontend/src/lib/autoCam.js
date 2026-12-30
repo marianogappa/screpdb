@@ -418,12 +418,21 @@ const spills = (f, shot) => {
   return f.x0 < shot.x - hw || f.x1 > shot.x + hw || f.y0 < shot.y - hh || f.y1 > shot.y + hh;
 };
 
+// onwards is the shot on screen as the stretch of count frames after it counts time.
+const onwards = (cur, count) => ({
+  ...cur,
+  since: cur.since - count,
+  ...(cur.glance ? { glance: { ...cur.glance, until: cur.glance.until - count } } : {}),
+  ...(cur.at ? { at: { ...cur.at, second: cur.at.second - count / FPS } } : {}),
+});
+
 // observerShots decides, second by second, what the Observer shows: the biggest fight, arriving at it LEAD
 // early, staying at least MIN_DWELL on any shot and switching fights only for a much bigger one; with no fight,
 // an army on its way to the enemy (marchAt(frame)), followed as it goes, for that is how fights start; with
 // neither, each player in turn: what spots(slot, frame) picks, or where that player is looking. povs maps each
 // player's slot to their centre per frame. What sightAt(frame) gives comes before all of it, unless the fight on
-// screen shows it already; when it holds, even then. Returns the shots and the state to go on from.
+// screen shows it already; when it holds, even then. Returns the shots and the state to go on from: a fight on screen
+// goes on in the next stretch, whose engagements are numbered anew, as the one nearest where it was.
 export function observerShots({ count, fights, povs, players, state = null, spots = null, widen = null, marchAt = null, sightAt = null, pending = null }) {
   const seconds = Math.ceil(count / FPS);
   const { list } = fights;
@@ -436,9 +445,24 @@ export function observerShots({ count, fights, povs, players, state = null, spot
     shots.push({ frame, ...shot });
     if (shot.kind === 'fight' && shot.w > FIGHT_W_CLOSE) {
       cur.w = FIGHT_W_CLOSE;
-      shots.push({ ...shot, frame: Math.min(count - 1, frame + FIGHT_OVERVIEW), w: FIGHT_W_CLOSE, follow: true });
+      cur.glance = { until: frame + FIGHT_OVERVIEW, w: shot.w };
+      if (cur.glance.until < count) shots.push({ ...shot, frame: cur.glance.until, w: FIGHT_W_CLOSE, follow: true });
     }
   };
+  if (state && cur?.kind === 'fight') {
+    const carried = { kind: 'fight', id: cur.id, x: cur.x, y: cur.y, w: cur.w, follow: true };
+    if (cur.glance?.until > 0) shots.push({ ...carried, frame: 0, w: cur.glance.w });
+    shots.push({ ...carried, frame: Math.max(0, cur.glance?.until || 0) });
+    let nearest = FIGHT_TRACK;
+    let id = null;
+    for (const e of cur.at ? list : []) {
+      const gap = Math.hypot(e.seconds[0].x - cur.at.x, e.seconds[0].y - cur.at.y);
+      if (e.seconds[0].second > 2 || gap >= nearest) continue;
+      nearest = gap;
+      id = e.id;
+    }
+    cur = { ...cur, id };
+  }
   const bestFight = (s) => {
     let best = null;
     let bestScore = 0;
@@ -483,17 +507,19 @@ export function observerShots({ count, fights, povs, players, state = null, spot
     }
     if (cur?.kind === 'fight') {
       const e = engagementOf(cur.id);
-      const lastActive = e ? Math.max(...e.seconds.filter((f) => f.second <= s + 1).map((f) => f.second), -Infinity) : -Infinity;
+      const seen = e?.seconds.findLast((f) => f.second <= s + 1);
+      if (seen) cur = { ...cur, at: { x: seen.x, y: seen.y, second: seen.second } };
+      const lastActive = cur.at?.second ?? -Infinity;
       const mine = e ? Math.max(scoreAt(e, s), scoreAt(e, s + 1)) : 0;
-      const over = !e || (s - lastActive) * FPS >= AFTERMATH;
+      const over = (s - lastActive) * FPS >= AFTERMATH;
       if (best && best.e.id !== cur.id && ((dwell >= MIN_DWELL && best.score > SWITCH_RATIO * Math.max(mine, FIGHT_MIN)) || (dwell >= URGENT_DWELL && best.score > URGENT_RATIO * Math.max(mine, FIGHT_MIN)))) {
         const f = framing(best.e, s, widen);
         begin(frame, { kind: 'fight', id: best.e.id, x: f.x, y: f.y, w: f.w, score: Math.round(best.score), value: f.value });
         continue;
       }
       if (!over) {
-        const f = fightAt(e, s);
-        if (f && spills(f, cur)) {
+        const f = e && fightAt(e, s);
+        if (f && frame >= (cur.glance?.until ?? 0) && spills(f, cur)) {
           const shot = framing(e, s, widen);
           cur = { ...cur, x: shot.x, y: shot.y, w: Math.min(FIGHT_W_CLOSE, Math.max(shot.w, cur.w)) };
           shots.push({ frame, kind: 'fight', id: e.id, x: cur.x, y: cur.y, w: cur.w, score: Math.round(f.score), value: f.value, follow: true });
@@ -548,7 +574,7 @@ export function observerShots({ count, fights, povs, players, state = null, spot
     }
   }
   shots.sort((a, b) => a.frame - b.frame);
-  return { shots, end: { cur: cur ? { ...cur, since: cur.since - count } : null, turn } };
+  return { shots, end: { cur: cur ? onwards(cur, count) : null, turn } };
 }
 
 // createAutoCam is the camera for one way of watching (pov: OBSERVER or a player's id) over one game, whose
@@ -702,9 +728,9 @@ export function createAutoCam({ pov, playerIds, mapWidth = 0, mapHeight = 0, sig
   // framed on its target with some of the way to the Ghost, or null.
   const nukesIn = (clip) => {
     if (NUKE_IMAGES.some((id) => clip.images?.includes(id))) {
-      clip.frames.forEach((draws, f) => {
+      for (let f = 0; f < clip.frames.length; f += 1) {
         const now = clip.from + f;
-        for (const d of draws) {
+        for (const d of clip.frames.at(f)) {
           if (!NUKE_IMAGES.includes(d.image)) continue;
           const nuke = nukes.find((n) => now <= n.last + NUKE_HOLD && (d.image === NUKE_DOT
             ? d.owner === n.slot && d.x === n.x && d.y === n.y
@@ -721,7 +747,7 @@ export function createAutoCam({ pov, playerIds, mapWidth = 0, mapHeight = 0, sig
           }
           nukes.push({ slot: d.owner, x: d.x, y: d.y, from: now, last: now, unit: ghost?.unit || 0, view: ghost ? { x: d.x + (ghost.x - d.x) * SIGHT_LEAN, y: d.y + (ghost.y - d.y) * SIGHT_LEAN } : { x: d.x, y: d.y } });
         }
-      });
+      }
     }
     return (frame) => {
       const now = clip.from + frame;
@@ -834,7 +860,7 @@ export function createAutoCam({ pov, playerIds, mapWidth = 0, mapHeight = 0, sig
   // that are a player's first, to label from when each is first in view ({ x, y, w, h }, map pixels).
   const firstsAt = (frame, clip, view) => [...firsts.values()].flatMap((x) => {
     if (frame < x.from || frame >= x.from + FIRST_WAITS + FIRST_LABELLED) return [];
-    const d = clip.frames[frame - clip.from]?.find((o) => o.unit === x.unit);
+    const d = clip.frames.at(frame - clip.from)?.find((o) => o.unit === x.unit);
     if (!d || d.x < view.x || d.x > view.x + view.w || d.y < view.y || d.y > view.y + view.h) return [];
     if (x.seen == null) x.seen = frame;
     return frame < x.seen + FIRST_LABELLED ? [{ ...x, x: d.x, y: d.y, saw: d.seen }] : [];
@@ -982,7 +1008,7 @@ const middleOf = (points) => ({ x: points.reduce((a, p) => a + p.x, 0) / points.
 // unitsDrawn maps each unit drawn on a clip's frame to its first draw, where it stands.
 function unitsDrawn(clip, frame) {
   const at = new Map();
-  for (const d of clip.frames[frame] || []) if (d.unit && !at.has(d.unit)) at.set(d.unit, d);
+  for (const d of clip.frames.at(frame) || []) if (d.unit && !at.has(d.unit)) at.set(d.unit, d);
   return at;
 }
 

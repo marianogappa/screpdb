@@ -255,8 +255,6 @@
   "events.sentence.mannerPylonAt": "{actor} manner pylons at {target}'s main",
   "events.sentence.mannerPylon": "{actor} manner pylons",
   "events.mannerPylon": "Manner pylon",
-  "events.sentence.firstReaver": "{actor} trains their first Reaver",
-  "events.firstReaver": "First Reaver",
   "events.sentence.forgeSnipe": "{actor} kills {target}'s Forge while it researches +{level}",
   "events.forgeSnipe": "Forge killed mid upgrade",
   "events.delaysUpgrade": "Delays +{level}",

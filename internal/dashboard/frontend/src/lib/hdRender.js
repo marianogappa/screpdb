@@ -181,9 +181,8 @@ export function healthBars(bars, cx, top) {
 }
 
 function linksAt(clip, frameIndex) {
-  clip.links = clip.links || [];
-  if (!clip.links[frameIndex]) clip.links[frameIndex] = frameLinks(clip.frames[frameIndex] || [], clip.frames[frameIndex + 1] || []);
-  return clip.links[frameIndex];
+  if (clip.links?.at !== frameIndex) clip.links = { at: frameIndex, to: frameLinks(clip.frames.at(frameIndex) || [], clip.frames.at(frameIndex + 1) || []) };
+  return clip.links.to;
 }
 
 // createFogTexture is where a player's fog of war goes on the GPU: a texel a map tile, sampled smoothly so
@@ -243,8 +242,8 @@ export function drawFrame(r, clip, frameIndex, along, view, art, terrain, select
     pushQuad(r, n, q.x0, q.y0, q.x1, q.y1, q.u0, q.v0, q.u1, q.v1, NO_TINT, MODE.NORMAL);
     n += 1;
   }
-  const draws = clip.frames[frameIndex] || [];
-  const next = along > 0 ? clip.frames[frameIndex + 1] : null;
+  const draws = clip.frames.at(frameIndex) || [];
+  const next = along > 0 ? clip.frames.at(frameIndex + 1) : null;
   const links = next ? linksAt(clip, frameIndex) : null;
   const at = (i) => {
     const d = draws[i];
@@ -327,7 +326,7 @@ export function drawFrame(r, clip, frameIndex, along, view, art, terrain, select
 export function unitBoxes(clip, frameIndex, art) {
   const boxes = new Map();
   const spells = spellsIn(trackAt(clip?.tracks, frameIndex));
-  for (const d of clip?.frames[frameIndex] || []) {
+  for (const d of clip?.frames.at(frameIndex) || []) {
     if (!d.unit || spells.has(d.unit)) continue;
     const mode = drawMode(d.modifier);
     const a = art.get(d.image);
@@ -437,24 +436,25 @@ export function creepQuads(shown, art, view) {
   return quads;
 }
 
-export function loadTerrain(gl, crop) {
-  return new Promise((resolve) => {
-    if (!crop) { resolve(null); return; }
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => {
-      const tex = gl.createTexture();
-      gl.bindTexture(gl.TEXTURE_2D, tex);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-      // Zoomed out, the camera samples the ground far apart; without smaller copies that is slow and shimmers.
-      gl.generateMipmap(gl.TEXTURE_2D);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      resolve({ ...crop, tex: { diffuse: tex, team: null } });
-    };
-    img.onerror = () => resolve(null);
-    img.src = crop.url;
-  });
+export async function loadTerrain(gl, crop) {
+  if (!crop) return null;
+  try {
+    const r = await fetch(crop.url);
+    if (!r.ok) return null;
+    // An image element would be decoded as it goes to the GPU, holding the page still for a third of a second.
+    const picture = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none' });
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture);
+    picture.close();
+    // Zoomed out, the camera samples the ground far apart; without smaller copies that is slow and shimmers.
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return { ...crop, tex: { diffuse: tex, team: null } };
+  } catch {
+    return null;
+  }
 }
 

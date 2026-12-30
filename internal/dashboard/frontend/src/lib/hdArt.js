@@ -1,21 +1,22 @@
 // Reads the HD2 anims the dashboard serves (internal/hdart Encode) and turns them into WebGL textures.
 // The DXT blocks go to the GPU as they are where the browser supports S3TC, and are decoded here otherwise.
 
+import { createByteCache } from './byteCache.js';
+
 const DXT1 = 1;
 
 // ART_VERSION tells the browser's cache an image's art is now picked differently.
 const ART_VERSION = '2';
 
-const animRequests = new Map();
+// Enough for what one clip after another shares; a long game's art is about 70 MB, and the browser's cache has it all.
+const ART_KEPT_BYTES = 48e6;
+const anims = createByteCache(ART_KEPT_BYTES, (anim) => anim?.bytes || 0);
 
 export function fetchAnim(imageId) {
-  if (!animRequests.has(imageId)) {
-    animRequests.set(imageId, fetch(`/api/custom/hd/anim/${imageId}?v=${ART_VERSION}`)
-      .then((r) => (r.ok ? r.arrayBuffer() : null))
-      .then((buf) => (buf ? parseAnim(buf) : null))
-      .catch(() => null));
-  }
-  return animRequests.get(imageId);
+  return anims.load(imageId, () => fetch(`/api/custom/hd/anim/${imageId}?v=${ART_VERSION}`)
+    .then((r) => (r.ok ? r.arrayBuffer() : null))
+    .then((buf) => (buf ? parseAnim(buf) : null))
+    .catch(() => null));
 }
 
 export function parseAnim(buf) {
@@ -42,7 +43,7 @@ export function parseAnim(buf) {
   o += 4 + diffuseLen;
   const teamLen = v.getUint32(o, true);
   const team = teamLen ? new Uint8Array(buf, o + 4, teamLen) : null;
-  return { grpW, grpH, texW, texH, frames, diffuse, diffuseFormat, team, teamFormat };
+  return { bytes: buf.byteLength, grpW, grpH, texW, texH, frames, diffuse, diffuseFormat, team, teamFormat };
 }
 
 export function uploadAnim(gl, anim) {

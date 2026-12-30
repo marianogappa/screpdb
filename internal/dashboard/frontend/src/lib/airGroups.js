@@ -129,7 +129,7 @@ export function createAirGroups() {
       }
       groups = groups.filter((g) => g.units.length >= AIR.get(g.type));
       const drawn = new Map();
-      for (const d of clip.frames[frame] || []) {
+      for (const d of clip.frames.at(frame) || []) {
         if (d.unit) drawn.set(d.unit, d);
       }
       if (track && track !== sampled) {

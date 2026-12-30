@@ -191,6 +191,19 @@ func TestWithChokesResolvesWhereEachLeads(t *testing.T) {
 	}
 }
 
+func TestTellingsCoverALongEventsPeak(t *testing.T) {
+	region := &workflowEngineRegion{X: 10, Y: 20, W: 300, H: 200}
+	event := func(second, snapshot, actionEnd, peakEnd int64) workflowGameEvent {
+		return workflowGameEvent{Second: second, Outcome: &workflowGameEventOutcome{Killed: 1}, Engine: &workflowEngineEvent{SnapshotSecond: snapshot, ActionEndSecond: actionEnd, Region: region, peakEnd: peakEnd}}
+	}
+	where := moments.Region{X: 10, Y: 20, W: 300, H: 200}
+	got := tellings([]workflowGameEvent{event(384, 476, 0, 508), event(600, 605, 620, 620)})
+	want := []moments.Told{{From: 384, To: 384, Region: where}, {From: 476, To: 508, Region: where, Again: true}, {From: 600, To: 620, Region: where}}
+	if !slices.Equal(got, want) {
+		t.Fatalf("tellings %+v, want %+v", got, want)
+	}
+}
+
 func TestEventsToldByAFoldedPartKeepTheCombinedEvent(t *testing.T) {
 	actor := &workflowGameEventPlayer{PlayerID: 7}
 	at := &workflowGameEventBase{Name: "natural"}

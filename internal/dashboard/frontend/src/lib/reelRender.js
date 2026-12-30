@@ -30,12 +30,6 @@ const TITLE_ROOM = 0.1;
 
 export const canExport = () => typeof window !== 'undefined' && 'VideoEncoder' in window && 'OfflineAudioContext' in window;
 
-const clipData = new Map();
-
-const sourceKey = (src) => `${src.replayId}:${src.event.type}:${src.event.second}:${src.event.actor?.player_id ?? ''}`;
-
-// loadClipData is what a clip needs that is the same at any size: its frames, sounds and camera. Kept for
-// the page's life, so the preview and the export, or a second export, do not fetch it again.
 // loadTollImage is the picture a play's total is counted with in exports, or null for the skull (also when
 // it fails to load: the total still shows).
 function loadTollImage(spec) {
@@ -49,53 +43,48 @@ function loadTollImage(spec) {
   });
 }
 
-export function loadClipData(src) {
-  const key = sourceKey(src);
-  if (!clipData.has(key)) {
-    clipData.set(key, (async () => {
-      const { replayId, event, mapW, mapH } = src;
-      const region = eventRegion(event, mapW, mapH, true);
-      const span = clipWindow(event);
-      if (!region || !span) throw new Error('no clip');
-      const side = Math.max(region.w, region.h);
-      const square = { x: region.x + region.w / 2 - side / 2, y: region.y + region.h / 2 - side / 2, w: side, h: side };
-      // Square, so a tall camera can step back as far around the fighting as a wide one.
-      const capture = captureView(square, mapW, mapH, CLIP_CAPTURE);
-      const clip = await fetchClip(replayId, { ...span, view: capture, focus: fightFocus(event) || region, subject: clipSubject(event) });
-      if (!clip.frames.length) throw new Error('no clip');
-      const framing = clipFraming(event);
-      const actions = framedActions(clip.actions, clip.from, framing, fallOf(event, clip));
-      const cameras = {};
-      const narrowest = {};
-      for (const shape of Object.keys(ASPECTS)) {
-        const shown = shapedView(region, ASPECTS[shape], mapW, mapH);
-        const closest = Math.max(CLOSEST[shape], framing?.closest || 0);
-        const plain = cameraTrack(actions, shown, capture, 0, closest);
-        cameras[shape] = { plain, titled: cameraTrack(actions, shown, capture, TITLE_ROOM, closest) };
-        narrowest[shape] = Math.min(...plain.map((v) => v.w));
-      }
-      const plan = shortPlan(event, clip);
-      const seconds = (clip.frames.length * FRAME_MS) / 1000;
-      return {
-        clip,
-        frames: clip.frames.length,
-        seconds,
-        crop: terrainCrop(replayId, capture, mapW, mapH),
-        cameras,
-        narrowest,
-        plan,
-        cut: (plan?.seconds ?? seconds) > CLIP_SECONDS ? fitPlan(event, clip, plan, CLIP_SECONDS) : plan,
-        capture,
-        tollImage: await loadTollImage(overlaySpec(event)),
-        calloutImages: await loadCalloutImages(clip),
-        stock: await loadStock(replayId, clip),
-        stockImages: await loadStockImages(src.players),
-        opener: src.opener ? { ...src.opener, spot: openerSpot(clip, src.opener.point), image: await loadImage(src.opener.icon) } : null,
-      };
-    })());
-    clipData.get(key).catch(() => clipData.delete(key));
+// loadClipData is what a clip needs that is the same at any size: its frames, sounds and camera. It is big, so
+// nothing but the video window that asked for it keeps it; the browser's cache has it for the next one.
+export async function loadClipData(src, signal) {
+  const { replayId, event, mapW, mapH } = src;
+  const region = eventRegion(event, mapW, mapH, true);
+  const span = clipWindow(event);
+  if (!region || !span) throw new Error('no clip');
+  const side = Math.max(region.w, region.h);
+  const square = { x: region.x + region.w / 2 - side / 2, y: region.y + region.h / 2 - side / 2, w: side, h: side };
+  // Square, so a tall camera can step back as far around the fighting as a wide one.
+  const capture = captureView(square, mapW, mapH, CLIP_CAPTURE);
+  const clip = await fetchClip(replayId, { ...span, view: capture, focus: fightFocus(event) || region, subject: clipSubject(event) }, signal);
+  if (!clip.frames.length) throw new Error('no clip');
+  const framing = clipFraming(event);
+  const actions = framedActions(clip.actions, clip.from, framing, fallOf(event, clip));
+  const cameras = {};
+  const narrowest = {};
+  for (const shape of Object.keys(ASPECTS)) {
+    const shown = shapedView(region, ASPECTS[shape], mapW, mapH);
+    const closest = Math.max(CLOSEST[shape], framing?.closest || 0);
+    const plain = cameraTrack(actions, shown, capture, 0, closest);
+    cameras[shape] = { plain, titled: cameraTrack(actions, shown, capture, TITLE_ROOM, closest) };
+    narrowest[shape] = Math.min(...plain.map((v) => v.w));
   }
-  return clipData.get(key);
+  const plan = shortPlan(event, clip);
+  const seconds = (clip.frames.length * FRAME_MS) / 1000;
+  return {
+    clip,
+    frames: clip.frames.length,
+    seconds,
+    crop: terrainCrop(replayId, capture, mapW, mapH),
+    cameras,
+    narrowest,
+    plan,
+    cut: (plan?.seconds ?? seconds) > CLIP_SECONDS ? fitPlan(event, clip, plan, CLIP_SECONDS) : plan,
+    capture,
+    tollImage: await loadTollImage(overlaySpec(event)),
+    calloutImages: await loadCalloutImages(clip),
+    stock: await loadStock(replayId, clip),
+    stockImages: await loadStockImages(src.players),
+    opener: src.opener ? { ...src.opener, spot: openerSpot(clip, src.opener.point), image: await loadImage(src.opener.icon) } : null,
+  };
 }
 
 const loadImage = (url) => new Promise((resolve) => {
@@ -615,6 +604,9 @@ export function drawReel(stage, items, line, t, opts) {
   drawWatermark(stage, opts.notice, opts.brand);
 }
 
+// reelReady says whether everything on screen at second t is ready to draw on the stage.
+export const reelReady = (stage, items, line, t) => layersAt(line, t).every((l) => stage.ground(items[l.index].data) !== undefined);
+
 // bindAll readies every item on the stage; drawReel then draws them without waiting.
 export const bindAll = (stage, items) => Promise.all(items.map((item) => stage.bind(item.data)));
 
@@ -629,6 +621,9 @@ function loadMusic(track) {
   }
   return musicBuffers.get(track);
 }
+
+// forgetMusic lets go of the music loaded, which takes tens of MB a track.
+export const forgetMusic = () => musicBuffers.clear();
 
 // addInto adds buffer, mono, to the left and right channels from sample at on, at the given level and
 // equal power pan, reading it at the mix's own rate.
@@ -755,6 +750,9 @@ async function audioCodec() {
   }
   return null;
 }
+
+// canEncodeAudio says whether this browser can put sound in a video.
+export const canEncodeAudio = async () => 'AudioEncoder' in window && Boolean(await audioCodec());
 
 const nextTask = () => new Promise((resolve) => { setTimeout(resolve, 0); });
 

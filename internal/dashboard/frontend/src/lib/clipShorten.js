@@ -82,6 +82,12 @@ const AFTER_LAST_KILL = 2;
 // the budget.
 const TOLL_GAP = 2;
 const TOLL_BEFORE = 1;
+// A battle its attacker lost ends on how: up to CLOSING seconds of its losses, when CLOSING_LOSSES or more
+// come after the budget, until CLOSING_SHARE of them have died. Stragglers after that are not the end.
+const CLOSING = 12;
+const CLOSING_LOSSES = 2;
+const CLOSING_SHARE = 0.9;
+const OVERLORD = 42;
 // The crossing is shown only when it comes this soon before the event's moment; earlier, the trip is cut.
 const ARRIVAL_NEAR = 3;
 // A play arrives from a little before its units cross into the base it hits or, with no base, come this near
@@ -129,7 +135,7 @@ function arrival(event, clip, slot, types) {
   const point = event.engine?.point || event.target_point;
   const reach2 = ARRIVAL_REACH * ARRIVAL_REACH;
   for (let f = 0; f < clip.frames.length; f += 1) {
-    for (const d of clip.frames[f]) {
+    for (const d of clip.frames.at(f)) {
       if (!units.has(d.unit)) continue;
       if (polygon ? pointInPolygon(polygon, d.x, d.y) : point && (d.x - point.x) ** 2 + (d.y - point.y) ** 2 <= reach2) return f;
     }
@@ -143,6 +149,14 @@ const inFocus = (f, d) => !f || (d.x >= f.x - FOCUS_MARGIN && d.x <= f.x + f.w +
 export function playKills(event, clip, slot) {
   const f = event.engine?.focus;
   return (clip.deaths || []).filter((d) => d.killer === slot && d.owner !== slot && d.frame < clip.frames.length && inFocus(f, d));
+}
+
+// wentWrong says whether an event's attacker lost more than it killed.
+export const wentWrong = (event) => (Number(event?.outcome?.lost) || 0) > (Number(event?.outcome?.killed) || 0);
+
+function lossesOf(event, clip, slot) {
+  const f = event.engine?.focus;
+  return (clip.deaths || []).filter((d) => d.owner === slot && d.killer !== slot && d.type !== OVERLORD && d.frame < clip.frames.length && inFocus(f, d));
 }
 
 const FALL_BOX = 320;
@@ -215,6 +229,7 @@ export function shortPlan(event, clip) {
   else if (entry < 0 && kind.open) windows.push([0, at(kind.open)]);
   let end;
   let held = null;
+  let closing = null;
   if (kind.budget) {
     const budget = budgetOf(kind, event);
     const last = keys[keys.length - 1];
@@ -236,6 +251,14 @@ export function shortPlan(event, clip) {
       held = { from, x: near.reduce((s, d) => s + d.x, 0) / near.length, y: near.reduce((s, d) => s + d.y, 0) / near.length };
       end = lastKill + at(SETTLE) + 1;
     }
+    const losses = kind.battle && wentWrong(event) ? lossesOf(event, clip, slot).filter((d) => d.frame > until) : [];
+    if (losses.length >= CLOSING_LOSSES) {
+      const lastLoss = losses[Math.ceil(CLOSING_SHARE * losses.length) - 1].frame;
+      const from = Math.max(until, lastLoss - at(CLOSING));
+      closing = lastLoss + at(SETTLE) + 1;
+      windows.push(Object.assign([from, closing], { jump: true }));
+      end = Math.max(end, closing);
+    }
     end = Math.min(count, end);
   } else {
     const total = kills.reduce((sum, d) => sum + d.value, 0);
@@ -252,7 +275,8 @@ export function shortPlan(event, clip) {
     windows.push([enough - at(KILL_BEFORE), end]);
   }
 
-  return planOf(windows.map((w) => ({ a: w[0], b: w[1], jump: w.jump })), end, held, count);
+  const plan = planOf(windows.map((w) => ({ a: w[0], b: w[1], jump: w.jump })), end, held, count);
+  return plan && closing ? { ...plan, closes: true } : plan;
 }
 
 // A cut that must lose more never leaves a part shorter than this.
@@ -284,7 +308,8 @@ export function fitPlan(event, clip, plan, seconds) {
     const longest = parts.reduce((m, p) => (p.b - p.a > m.b - m.a ? p : m));
     const by = Math.min(step, length() - want, longest.b - longest.a - at(LEAST_PART));
     if (by <= 0) break;
-    if (dying(longest.a, longest.a + by) < dying(longest.b - by, longest.b)) longest.a += by;
+    const closes = plan?.closes && longest === parts[parts.length - 1];
+    if (closes || dying(longest.a, longest.a + by) < dying(longest.b - by, longest.b)) longest.a += by;
     else longest.b -= by;
   }
   while (length() < want) {

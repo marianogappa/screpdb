@@ -255,8 +255,6 @@
   "events.sentence.mannerPylonAt": "{actor}, {target} 본진에 매너 파일런",
   "events.sentence.mannerPylon": "{actor} 매너 파일런",
   "events.mannerPylon": "매너 파일런",
-  "events.sentence.firstReaver": "{actor}, 첫 리버 생산",
-  "events.firstReaver": "첫 리버",
   "events.sentence.forgeSnipe": "{actor}, +{level} 연구 중인 {target}의 포지 파괴",
   "events.forgeSnipe": "업그레이드 중 포지 파괴",
   "events.delaysUpgrade": "+{level} 지연",

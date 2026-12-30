@@ -414,8 +414,6 @@ func (e *Engine) Finalize() {
 	// emits guard on base lookups returning -1.
 	e.runRushPass(ownership)
 
-	e.emitFirstReaverEvents()
-
 	if len(e.bases) > 0 {
 		e.emitOwnershipTransitions(ownership)
 		e.emitRecallEvents(ownership, candidates)
@@ -1334,48 +1332,6 @@ func (e *Engine) tryEmitMannerPylonEvent(command *models.Command, pid byte, sec 
 		enemyStart,
 		[]string{*command.UnitType},
 	)
-}
-
-// Only a first Reaver before 10:00 is a meaningful opener signal worth a
-// timeline item.
-const firstReaverWindowSec = 10 * 60
-
-func (e *Engine) opponentRace(pid byte) string {
-	if len(e.humanPlayerIDs) != 2 {
-		return ""
-	}
-	other := e.humanPlayerIDs[0]
-	if other == pid {
-		other = e.humanPlayerIDs[1]
-	}
-	if p, ok := e.players[other]; ok && p != nil {
-		return p.Race
-	}
-	return ""
-}
-
-// The timeline counterpart of the First Reaver pill.
-func (e *Engine) emitFirstReaverEvents() {
-	if !e.isTwoHumanGame() {
-		return
-	}
-	seen := map[byte]bool{}
-	for i, ec := range e.stream {
-		if ec.Kind != cmdenrich.KindMakeUnit || ec.Subject != models.GeneralUnitReaver || ec.Second >= firstReaverWindowSec {
-			continue
-		}
-		pid, ok := e.playerIDFromCommand(e.streamCommands[i])
-		if !ok || seen[pid] {
-			continue
-		}
-		seen[pid] = true
-		player := e.players[pid]
-		opp := e.opponentRace(pid)
-		if player == nil || !strings.EqualFold(player.Race, "Protoss") || (!strings.EqualFold(opp, "Protoss") && !strings.EqualFold(opp, "Terran")) {
-			continue
-		}
-		e.emitEvent("first_reaver", ec.Second, fmt.Sprintf("%s trains their first Reaver", e.playerName(pid)), e.playerRef(pid), nil, -1, []string{models.GeneralUnitReaver})
-	}
 }
 
 func (e *Engine) hasKnownEnemyTeam(a byte, b byte) bool {

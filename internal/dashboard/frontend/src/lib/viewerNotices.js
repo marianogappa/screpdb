@@ -55,7 +55,7 @@ export function createDepletions() {
     const bases = [];
     const fields = [];
     const placed = new Set();
-    for (const d of sample.clip.frames[sample.track.frame] || []) {
+    for (const d of sample.clip.frames.at(sample.track.frame) || []) {
       if (!d.unit || placed.has(d.unit)) continue;
       placed.add(d.unit);
       const st = statOf(sample.track, d.unit);

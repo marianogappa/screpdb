@@ -251,8 +251,11 @@ func (g *game) scourged(victim uint16, kind string) []Event {
 		if d.Type != victim {
 			continue
 		}
-		owner := d.KillerOwner
-		if d.KillerType != scourge {
+		owner := NoPlayer
+		switch {
+		case d.KillerType == scourge:
+			owner = d.KillerOwner
+		case d.KillerOwner == NoPlayer:
 			owner = g.suicideHit(d, scourge)
 		}
 		if owner != NoPlayer && g.enemies(owner, d.Owner) {
@@ -487,6 +490,7 @@ func (g *game) mutaFaceoffs() []Event {
 		lost := map[int8]int{}
 		for _, d := range fight {
 			lost[d.Owner]++
+			lost[d.KillerOwner] += 0
 		}
 		if len(lost) != 2 {
 			continue

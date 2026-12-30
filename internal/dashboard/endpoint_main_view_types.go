@@ -743,6 +743,8 @@ type workflowEngineEvent struct {
 	StartSecond int64 `json:"start_second,omitempty"`
 	// ClipSeconds is the clip's span when the event sets it outright, as from and to seconds.
 	ClipSeconds []int64 `json:"clip_seconds,omitempty"`
+	// peakEnd is when the killing around SnapshotSecond stops, 0 when the clip does not play that moment.
+	peakEnd int64
 }
 
 // workflowEngineSubject is the slot's units of Types and the units with IDs Units.

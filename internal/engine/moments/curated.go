@@ -42,7 +42,6 @@ const (
 	proxyEarlyBy      = 240
 	proxyLateBy       = 300
 	mannerPylonBy     = 480
-	firstReaverBefore = 600
 	// Drops: unloads by one player at one base within 20 s are one drop.
 	dropGapSeconds   = 20
 	dropFollowUp     = 30
@@ -236,7 +235,6 @@ func Detect(d *engine.Digest, bases []Base, players []Player) []Event {
 	out = append(out, g.proxies()...)
 	out = append(out, g.mannerPylons()...)
 	out = append(out, g.gasSteals()...)
-	out = append(out, g.firstReavers()...)
 	out = append(out, g.becameRace()...)
 	out = append(out, g.drops()...)
 	out = append(out, g.teleports()...)
@@ -385,41 +383,48 @@ func (g *game) enemyUntakenNatural(actor int8, x, y int32, sec int) (int, int8) 
 	if b == NoBase || g.bases[b].Kind != BaseNatural || g.holder(b, sec) != NoPlayer {
 		return NoBase, NoPlayer
 	}
-	if owner := g.baseOwner(b, sec); g.enemies(actor, owner) {
-		return b, owner
+	for _, owner := range g.baseOwners(b, sec) {
+		if g.enemies(actor, owner) {
+			return b, owner
+		}
 	}
 	return NoBase, NoPlayer
 }
 
-// baseOwner is whose base b is: its holder, or while a main or natural is empty the player it belongs to.
-func (g *game) baseOwner(b, sec int) int8 {
-	if owner := g.holder(b, sec); owner != NoPlayer || g.bases[b].Kind == BaseExpansion {
-		return owner
+// baseOwners is whose base b is: its holder, or while a main or natural is empty the players it belongs to. Two
+// mains may share a natural.
+func (g *game) baseOwners(b, sec int) []int8 {
+	if owner := g.holder(b, sec); owner != NoPlayer {
+		return []int8{owner}
+	}
+	if g.bases[b].Kind == BaseExpansion {
+		return nil
 	}
 	mains := []int{b}
 	if g.bases[b].Kind == BaseNatural {
 		mains = g.mainsOf(b)
 	}
+	var owners []int8
 	for _, p := range g.humans() {
 		if main, ok := g.mains[p.Slot]; ok && slices.Contains(mains, main) {
-			return p.Slot
+			owners = append(owners, p.Slot)
 		}
 	}
-	return NoPlayer
+	return owners
 }
 
 // friendlyGround tells whether a building near an enemy base really stands at home: in a base of the actor's
 // side, or in nobody's base and closer to one of those than to the enemy base.
 func (g *game) friendlyGround(actor int8, x, y int32, sec, enemyBase int) bool {
-	friendly := func(owner int8) bool { return owner != NoPlayer && g.teamOf(owner) == g.teamOf(actor) }
+	friendly := func(owner int8) bool { return g.teamOf(owner) == g.teamOf(actor) }
 	if here := g.baseOf(x, y); here != NoBase {
-		if owner := g.baseOwner(here, sec); owner != NoPlayer {
-			return friendly(owner)
+		if owners := g.baseOwners(here, sec); len(owners) > 0 {
+			return slices.ContainsFunc(owners, friendly)
 		}
 	}
 	toEnemy := dist2(g.bases[enemyBase].X, g.bases[enemyBase].Y, x, y)
 	for i, b := range g.bases {
-		if dist2(b.X, b.Y, x, y) < toEnemy && friendly(g.baseOwner(i, sec)) {
+		if dist2(b.X, b.Y, x, y) < toEnemy && slices.ContainsFunc(g.baseOwners(i, sec), friendly) {
 			return true
 		}
 	}
@@ -827,34 +832,6 @@ func (g *game) mannerPylons() []Event {
 			e := g.event("manner_pylon", sec, pr.Owner, enemy.Slot, b, pr.X, pr.Y, []uint16{pr.Type}).shownAt(sec + placedLead + 4)
 			e.Region = around(pr.X, pr.Y, buildingFocus)
 			out = append(out, e)
-		}
-	}
-	return out
-}
-
-// firstReavers marks a Protoss player's first Reaver against Protoss or Terran the moment it is out, before 10:00.
-func (g *game) firstReavers() []Event {
-	hs := g.humans()
-	if len(hs) != 2 {
-		return nil
-	}
-	var out []Event
-	for _, p := range hs {
-		if p.Race != openbw.RaceProtoss {
-			continue
-		}
-		enemy := hs[0]
-		if enemy.Slot == p.Slot {
-			enemy = hs[1]
-		}
-		if enemy.Race == openbw.RaceZerg {
-			continue
-		}
-		for _, pr := range g.d.Productions {
-			if pr.Owner == p.Slot && pr.Type == ut(bwgame.UnitTypesProtossReaver) && pr.Complete != engine.NoFrame && second(pr.Complete) < firstReaverBefore {
-				out = append(out, g.event("first_reaver", second(pr.Complete), p.Slot, NoPlayer, NoBase, pr.X, pr.Y, []uint16{pr.Type}).shownAt(second(pr.Complete)+arrivalLead))
-				break
-			}
 		}
 	}
 	return out
@@ -1436,6 +1413,26 @@ type attackWindow struct {
 	units         []uint16
 }
 
+// addFallenAttackers counts, into the armies seen at sec, their units that died there since the last look at
+// the map: a small attack may have lost some before it was ever seen whole.
+func (g *game) addFallenAttackers(groups map[[2]int64]*attackWindow, since, sec int) {
+	if len(groups) == 0 {
+		return
+	}
+	for _, x := range g.deaths {
+		at := second(x.Frame)
+		if at <= since || at > sec || !combatUnit(x.Type) {
+			continue
+		}
+		w := groups[[2]int64{int64(x.Owner), int64(g.baseOf(x.X, x.Y))}]
+		if w == nil || x.KillerOwner != w.target {
+			continue
+		}
+		w.units = append(w.units, x.Type)
+		w.first = min(w.first, at)
+	}
+}
+
 // attacks finds armies of 4+ combat units standing in a base the enemy holds, merged while they stay
 // (gaps of 30 s or less), and keeps one only if blood was drawn there (300 resources or 3 deaths on either
 // side) and the moment matters: the attacker's first attack on that player, a unit type they had not
@@ -1444,8 +1441,11 @@ type attackWindow struct {
 // A rush, drop, recall or nydus at that base during the window already tells that moment.
 func (g *game) attacks(special []Event) []Event {
 	var windows []*attackWindow
+	before := 0
 	for _, snap := range g.d.Army {
 		sec := second(snap.Frame)
+		since := before
+		before = sec
 		groups := map[[2]int64]*attackWindow{}
 		var order [][2]int64
 		for _, u := range snap.Units {
@@ -1467,6 +1467,7 @@ func (g *game) attacks(special []Event) []Event {
 			}
 			w.units = append(w.units, u.Type)
 		}
+		g.addFallenAttackers(groups, since, sec)
 		for _, k := range order {
 			w := groups[k]
 			if len(w.units) < attackMinUnits {

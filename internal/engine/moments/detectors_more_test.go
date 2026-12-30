@@ -278,6 +278,26 @@ func TestCannonRushNextToAnEnemyNatural(t *testing.T) {
 	}
 }
 
+func TestACannonInANaturalBothMainsShareIsNoRush(t *testing.T) {
+	shared := slices.Clone(testBases)
+	natural := slices.IndexFunc(shared, func(b Base) bool { return b.Kind == BaseNatural })
+	var mains []int
+	for i, b := range shared {
+		if b.Kind == BaseStart {
+			mains = append(mains, i)
+		}
+	}
+	d := digest()
+	d.Productions = []engine.Production{building(1, bwgame.UnitTypesProtossPhotonCannon, 11, shared[natural].X, shared[natural].Y, f(200), f(240), engine.NoFrame)}
+	if got := ofType(Detect(d, shared, zvp), "cannon_rush"); len(got) != 1 {
+		t.Fatalf("in the enemy's own natural it is one: %+v", got)
+	}
+	shared[natural].Mains = mains
+	if got := ofType(Detect(d, shared, zvp), "cannon_rush"); len(got) != 0 {
+		t.Fatalf("it defends the builder's natural: %+v", got)
+	}
+}
+
 func TestBunkerRushNeedsMarines(t *testing.T) {
 	zvt := []Player{{Slot: 0, Race: openbw.RaceZerg, Human: true}, {Slot: 1, Race: openbw.RaceTerran, Human: true}}
 	d := digest()

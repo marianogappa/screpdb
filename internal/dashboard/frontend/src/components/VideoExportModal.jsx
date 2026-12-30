@@ -1,15 +1,16 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '../lib/i18nContext';
 import { formatDuration } from '../lib/formatters';
 import { MUSIC_TRACKS, TITLE_MAX, TRANSITIONS, TRANSITION_SECONDS, bitrate, clampTrim, clipAt, clipSeconds, fileName, timeline, titleSpan, titledSecond, videoSize } from '../lib/reel';
 import { calloutLabel } from '../lib/calloutText';
 import { budgetReel, reelLimit } from '../lib/reelBudget';
-import { bindAll, canExport, createStage, cutTo, drawReel, encodeMp4, itemSeconds, loadClipData, mixAudio, otherSeconds } from '../lib/reelRender';
+import { bindAll, canEncodeAudio, canExport, createStage, cutTo, drawReel, encodeMp4, forgetMusic, itemSeconds, loadClipData, mixAudio, otherSeconds, reelReady } from '../lib/reelRender';
 
 const PREVIEW = { landscape: [960, 540], portrait: [540, 960] };
 const BLIZZARD_NOTICE = 'StarCraft © Blizzard Entertainment, Inc. All rights reserved.';
 const MIX_DELAY_MS = 450;
 const CLOCK_MS = 100;
+const CLIPS_AT_ONCE = 2;
 // How far inside a clip's end its last frame is held while its end is trimmed.
 const EDGE_SECONDS = 0.05;
 const AUDIO_BITRATE = 192000;
@@ -142,25 +143,47 @@ export default function VideoExportModal({ sources, summary = false, gameSeconds
   const [clock, setClock] = useState(0);
   const [job, setJob] = useState(null);
   const supported = canExport();
+  const [audible, setAudible] = useState(true);
+  useEffect(() => {
+    canEncodeAudio().then((can) => {
+      setAudible(can);
+      if (!can) { setSound(false); setMusic(false); }
+    });
+  }, []);
+  const noAudio = audible ? {} : { 'data-tip': t('video.noAudio') };
+  useEffect(() => forgetMusic, []);
   const busy = Boolean(job?.controller);
 
   const sourceKeys = sources.map((s) => s.key).join('|');
   useEffect(() => {
     setItems((current) => sources.map((s) => current.find((c) => c.key === s.key) || { ...s, trimIn: s.trimIn || 0, trimOut: s.trimOut || 0, data: null, failed: false }));
   }, [sourceKeys]); // eslint-disable-line react-hooks/exhaustive-deps
-  const asked = useRef(new Set());
+  const live = useRef({});
+  // The first clip loads alone, art and all, to play as soon as it can, and the rest behind it.
+  const loaded = useRef(new Set());
   useEffect(() => {
-    items.forEach((item) => {
-      if (item.data || item.failed || asked.current.has(item.key)) return;
-      asked.current.add(item.key);
-      loadClipData(item)
-        .then((data) => setItems((current) => current.map((c) => (c.key === item.key ? { ...c, data } : c))))
-        .catch(() => setItems((current) => current.map((c) => (c.key === item.key ? { ...c, failed: true } : c))));
-    });
-  }, [items]);
+    const stop = new AbortController();
+    const queue = sources.filter((s) => !loaded.current.has(s.key));
+    const loadNext = async () => {
+      const source = queue.shift();
+      if (!source || stop.signal.aborted) return false;
+      const got = await loadClipData(source, stop.signal).then((data) => ({ data }), () => ({ failed: true }));
+      if (got.data) await live.current.stage?.bind(got.data).catch(() => {});
+      if (stop.signal.aborted) return false;
+      loaded.current.add(source.key);
+      setItems((current) => current.map((c) => (c.key === source.key ? { ...c, ...got } : c)));
+      return true;
+    };
+    const loadRest = async () => { while (await loadNext()); }; // eslint-disable-line no-await-in-loop
+    loadNext().then(() => { for (let i = 0; i < CLIPS_AT_ONCE; i += 1) loadRest(); });
+    return () => stop.abort();
+  }, [sourceKeys]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const timeRef = useRef(0);
+  const resume = useRef(null);
   const loading = items.some((i) => !i.data && !i.failed);
-  // The reel is fitted once, when every clip's length is known; from then on it is the user's to change.
+  // The reel is fitted once, when every clip's length is known; from then on it is the user's to change. Until then
+  // the clips loaded so far play, and it goes on from the same moment of the same clip.
   const [fitted, setFitted] = useState(!summary);
   useEffect(() => {
     if (fitted || loading) return;
@@ -169,8 +192,13 @@ export default function VideoExportModal({ sources, summary = false, gameSeconds
     const cuts = new Map(used.map((i, at) => [i.key, { skip: plan[at].skip, ...(plan[at].skip || i.longer ? {} : { cut: cutTo(i, plan[at].seconds) }) }]));
     setItems((current) => current.map((i) => ({ ...i, ...cuts.get(i.key) })));
     setFitted(true);
+    const at = playable.length ? clipAt(line, timeRef.current) : -1;
+    resume.current = at >= 0 ? { key: playable[at].key, local: timeRef.current - line.starts[at] } : null;
   }, [fitted, loading]); // eslint-disable-line react-hooks/exhaustive-deps
-  const playable = useMemo(() => (fitted ? items.filter((i) => i.data && !i.skip) : []), [items, fitted]);
+  const playable = useMemo(() => {
+    const waiting = items.findIndex((i) => !i.data && !i.failed);
+    return (waiting < 0 ? items : items.slice(0, waiting)).filter((i) => i.data && !i.skip);
+  }, [items]);
   const line = useMemo(() => timeline(playable.map((i) => clipSeconds(itemSeconds(i), i.trimIn, i.trimOut)), transition), [playable, transition]);
   const opts = useMemo(() => ({ titles, overlays, calloutLabel: (c) => calloutLabel(t, c), notice: BLIZZARD_NOTICE, brand: /^v?\d/.test(String(version || '')) ? `screpdb v${String(version).replace(/^v/, '')}` : 'screpdb' }), [titles, overlays, version, t]);
   const narrowest = useMemo(() => Math.min(...playable.map((i) => i.data.narrowest[shape])), [playable, shape]);
@@ -184,7 +212,8 @@ export default function VideoExportModal({ sources, summary = false, gameSeconds
     setStage(s);
     return () => s?.dispose();
   }, [shape]);
-  const [bound, setBound] = useState(0);
+  // A clip bound renders again, so a paused preview is drawn with it.
+  const [, setBound] = useState(0);
   useEffect(() => {
     if (!stage || !playable.length) return undefined;
     let cancelled = false;
@@ -193,9 +222,7 @@ export default function VideoExportModal({ sources, summary = false, gameSeconds
   }, [stage, playable]);
 
   const canvasRef = useRef(null);
-  const live = useRef({});
-  live.current = { stage, playable, line, opts, playing: playing && !busy, busy, version: (live.current.version || 0) + 1 };
-  const timeRef = useRef(0);
+  live.current = { stage, playable, line, opts, playing: playing && !busy, busy, more: loading || !fitted, version: (live.current.version || 0) + 1 };
   const audio = useRef({ ctx: null, buffer: null, source: null, startedAt: 0 });
 
   const stopAudio = () => {
@@ -220,25 +247,44 @@ export default function VideoExportModal({ sources, summary = false, gameSeconds
     startAudio(timeRef.current);
   };
 
+  useLayoutEffect(() => {
+    if (!fitted || !resume.current) return;
+    const { key, local } = resume.current;
+    resume.current = null;
+    const from = items.findIndex((i) => i.key === key);
+    const at = playable.findIndex((i) => items.indexOf(i) >= from);
+    if (at < 0) return;
+    seek(line.starts[at] + (playable[at].key === key ? Math.min(local, line.durations[at] - EDGE_SECONDS) : 0));
+  }, [fitted, line]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     let raf = 0;
     let last = 0;
+    let held = false;
     let shown = 0;
     let drawn = null;
     const tick = (now) => {
-      const { stage: s, playable: list, line: l, opts: o, playing: on, busy: exporting, version } = live.current;
+      const { stage: s, playable: list, line: l, opts: o, playing: on, busy: exporting, more, version } = live.current;
       // A still preview is not drawn again, and none while exporting, which needs the GPU to itself.
       const still = drawn && drawn.version === version && drawn.at === timeRef.current;
       if (s && l.total > 0 && !exporting && (on || !still)) {
-        if (on && last) {
+        // The picture holds while what comes next still loads.
+        const holds = !reelReady(s, list, l, timeRef.current);
+        if (held && !holds) startAudio(timeRef.current);
+        held = holds;
+        if (on && last && !holds) {
           timeRef.current += (now - last) / 1000;
-          if (timeRef.current >= l.total) {
+          if (timeRef.current >= l.total && more) {
+            timeRef.current = Math.max(0, l.total - 0.001);
+          } else if (timeRef.current >= l.total) {
             timeRef.current = 0;
             startAudio(0);
           }
         }
-        drawReel(s, list, l, timeRef.current, o);
-        drawn = { version, at: timeRef.current };
+        if (reelReady(s, list, l, timeRef.current)) {
+          drawReel(s, list, l, timeRef.current, o);
+          drawn = { version, at: timeRef.current };
+        }
         const c = canvasRef.current;
         if (c) {
           if (c.width !== s.width || c.height !== s.height) { c.width = s.width; c.height = s.height; }
@@ -251,7 +297,7 @@ export default function VideoExportModal({ sources, summary = false, gameSeconds
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [bound]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const mixKey = `${sound}|${music}|${track}|${titles}|${shape}|${transition}|${playable.map((i) => `${i.key}:${itemSeconds(i)}:${i.trimIn}:${i.trimOut}`).join(',')}`;
   useEffect(() => {
@@ -432,7 +478,7 @@ export default function VideoExportModal({ sources, summary = false, gameSeconds
                 ))}
               </ol>
             ) : null}
-            {current?.data && !current.skip ? (
+            {current?.data && !current.skip && fitted ? (
               <TrimBar
                 item={current}
                 playhead={playhead}
@@ -477,13 +523,13 @@ export default function VideoExportModal({ sources, summary = false, gameSeconds
               <input type="checkbox" checked={overlays} disabled={busy} onChange={(e) => setOverlays(e.target.checked)} />
               <span>{t('video.overlays')}</span>
             </label>
-            <label className="video-check">
-              <input type="checkbox" checked={sound} disabled={busy} onChange={(e) => setSound(e.target.checked)} />
+            <label className={`video-check${audible ? '' : ' is-off tip-hint'}`} {...noAudio}>
+              <input type="checkbox" checked={sound} disabled={busy || !audible} onChange={(e) => setSound(e.target.checked)} />
               <span>{t('video.sound')}</span>
             </label>
             <div className="video-field">
-              <label className="video-check">
-                <input type="checkbox" checked={music} disabled={busy} onChange={(e) => setMusic(e.target.checked)} />
+              <label className={`video-check${audible ? '' : ' is-off tip-hint'}`} {...noAudio}>
+                <input type="checkbox" checked={music} disabled={busy || !audible} onChange={(e) => setMusic(e.target.checked)} />
                 <span>{t('video.music')}</span>
               </label>
               {music ? (

@@ -97,6 +97,20 @@ func TestScourgedCorsairsCountsScourgeThatDiedWithTheirHit(t *testing.T) {
 	}
 }
 
+func TestScourgeDyingBesideAShotDownCorsairDidNotKillIt(t *testing.T) {
+	d := zvpDigest()
+	for i, s := range []int{600, 601, 602} {
+		x := 2000 + int32(i)*20
+		d.Deaths = append(d.Deaths,
+			engine.Death{Frame: f(s), Unit: uint32(700 + i), Type: scourge, Owner: 0, X: x + 8, Y: 2000, Reason: 8, KillerType: ut(bwgame.UnitTypesNone), KillerOwner: NoPlayer},
+			killed(s, uint32(500+i), bwgame.UnitTypesProtossCorsair, 1, x, 2000, bwgame.UnitTypesZergHydralisk, 0),
+		)
+	}
+	if es := insightsOf(t, d, InsightScourgedCorsairs); len(es) != 0 {
+		t.Fatalf("Hydralisks shot them down: %+v", es)
+	}
+}
+
 func TestScourgedVesselsAreScourgeTakingDownThreeVessels(t *testing.T) {
 	d := tvzDigest()
 	for i, s := range []int{600, 602, 604} {
@@ -167,6 +181,17 @@ func TestMutaFaceoffIsWonThreeToOne(t *testing.T) {
 	d.Deaths[slices.IndexFunc(d.Deaths, func(x engine.Death) bool { return x.Unit == 700 })].X = 2400
 	if es := insightsOf(t, d, InsightMutaFaceoff); len(es) != 1 || es[0].Count != 9 {
 		t.Fatalf("a Mutalisk lost a screen away is another scene: %+v", es)
+	}
+}
+
+func TestAMutaFaceoffWonWithoutALossCounts(t *testing.T) {
+	d := zvpDigest()
+	d.Initial[1].Type = ut(bwgame.UnitTypesZergHatchery)
+	for i := range 9 {
+		d.Deaths = append(d.Deaths, killed(900+i, uint32(500+i), bwgame.UnitTypesZergMutalisk, 1, 2000, 2000, bwgame.UnitTypesZergMutalisk, 0))
+	}
+	if es := insightsOf(t, d, InsightMutaFaceoff); len(es) != 1 || es[0].Actor != 0 || es[0].Target != 1 || es[0].Count != 9 {
+		t.Fatalf("faceoff %+v", es)
 	}
 }
 

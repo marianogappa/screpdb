@@ -36,7 +36,7 @@ export function openerSpot(clip, point) {
 
 function hallNear(clip, track, point) {
   let best = null;
-  for (const d of clip?.frames?.[0] || []) {
+  for (const d of clip?.frames?.at(0) || []) {
     if (!d.unit || !TOWN_HALLS.has(statOf(track, d.unit)?.type)) continue;
     const dist = Math.hypot(d.x - point.x, d.y - point.y);
     if (dist < RESOURCE_REACH && (!best || dist < best.dist)) best = { x: d.x, y: d.y, dist };

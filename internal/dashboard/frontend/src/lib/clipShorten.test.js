@@ -105,6 +105,19 @@ test('the fight that broke a ZvZ plays from the armies meeting to its last death
   assert.equal(shortPlan(attack, clipOf(10, [lost(5), lost(9)])), null, 'a fight without a lull plays in full');
 });
 
+test('an attack that went wrong ends on its last losses, however short its cut', () => {
+  const lost = (s) => ({ ...kill(s), owner: 2, killer: 1 });
+  const clip = clipOf(60, [kill(5), kill(9), ...[20, 24, 28, 32, 36, 38, 40].map(lost)]);
+  const attack = (outcome) => ({ type: 'attack', second: 1005, actor: { player_id: 7 }, outcome });
+  const failed = attack({ killed: 200, lost: 700 });
+  const plan = shortPlan(failed, clip);
+  assert.ok(plays(plan, 5) && plays(plan, 36) && plays(plan, 40) && !plays(plan, 25));
+  const tight = fitPlan(failed, clip, plan, 6);
+  assert.equal(lasts(tight), 6);
+  assert.ok(plays(tight, 40));
+  assert.ok(!plays(shortPlan(attack({ killed: 700, lost: 200 }), clip), 40), 'one that went well does not');
+});
+
 const lasts = (plan) => Math.round(plan.seconds);
 const plays = (plan, s) => shortSecond(plan, at(s)) != null;
 

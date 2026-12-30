@@ -1,3 +1,5 @@
+import { wentWrong } from './clipShorten.js';
+
 // A game reel is a summary, so it is held to a length: each clip has a place by how much it tells of the game,
 // repeats of the same kind of play give way first, and what room is left goes to the plays worth seeing longer.
 
@@ -45,13 +47,29 @@ const REPEAT = 0.65;
 
 const traded = (event) => (Number(event.outcome?.killed) || 0) + (Number(event.outcome?.lost) || 0);
 
-// clipWeights is how much each event tells of the game. Where the players start, the turning point and the
-// ending always stay (KEPT); a base falling comes before any fight, a fight counts by what died in it.
+// An attack that went wrong this soon before its player left is why they left.
+const LAST_STAND_SECONDS = 120;
+
+// lastStand is the attack that cost the last player to leave the most, still at its peak shortly before
+// leaving, or null.
+function lastStand(events) {
+  const left = events.filter((e) => e.type === 'leave_game').pop();
+  if (!left?.actor) return null;
+  const failed = events.filter((e) => {
+    const before = left.second - Math.max(e.second, Number(e.engine?.action_end_second) || 0, Number(e.engine?.snapshot_second) || 0);
+    return e.actor?.player_id === left.actor.player_id && traded(e) > 0 && wentWrong(e) && e.second <= left.second && before <= LAST_STAND_SECONDS;
+  });
+  return failed.reduce((worst, e) => (!worst || e.outcome.lost >= worst.outcome.lost ? e : worst), null);
+}
+
+// clipWeights is how much each event tells of the game. Where the players start, the turning point, the
+// attack whose failure made a player leave and the ending always stay (KEPT); a base falling comes before any fight, a fight counts by what died in it.
 export function clipWeights(events) {
   const most = Math.max(1, ...events.map(traded));
   const expanded = new Set();
+  const stand = lastStand(events);
   const weights = events.map((event) => {
-    if (event.type === 'player_start' || event.type === 'leave_game' || event.why) return KEPT;
+    if (event.type === 'player_start' || event.type === 'leave_game' || event.why || event === stand) return KEPT;
     if (event.type === 'expansion') {
       const player = event.actor?.player_id;
       const first = !expanded.has(player);

@@ -2,6 +2,8 @@
 
 export const FRAME_MS = 42;
 const DRAW_BYTES = 15;
+// A frame starts with its count of images and where the action is.
+const FRAME_HEAD_BYTES = 10;
 // CLIP_VERSION tells the browser's cache a clip of the same frames is now recorded differently.
 const CLIP_VERSION = '21';
 
@@ -32,10 +34,59 @@ export async function prefetchClip(replayId, what, signal) {
   return !String(r.headers.get('Cache-Control') || '').includes('no-store');
 }
 
-export async function fetchClip(replayId, what) {
-  const r = await fetch(clipUrl(replayId, what));
+export async function fetchClip(replayId, what, signal) {
+  const r = await fetch(clipUrl(replayId, what), { signal });
   if (!r.ok) throw new Error((await r.text()) || 'clip unavailable');
   return parseClip(await r.arrayBuffer());
+}
+
+// What is drawn is kept as the bytes it came in, a tenth of what it takes decoded, and only the frames last looked
+// at stay decoded, across all clips.
+const DECODED_FRAMES = 96;
+const decoded = [];
+
+class ClipFrames {
+  constructor(view, offsets) {
+    this.view = view;
+    this.offsets = offsets;
+    this.length = offsets.length;
+    this.ready = new Map();
+  }
+
+  // at is what a frame draws, back to front, or undefined outside the clip.
+  at(i) {
+    if (!(i >= 0 && i < this.length)) return undefined;
+    let draws = this.ready.get(i);
+    if (draws) return draws;
+    draws = decodeDraws(this.view, this.offsets[i]);
+    this.ready.set(i, draws);
+    decoded.push([this, i]);
+    if (decoded.length > DECODED_FRAMES) {
+      const [clip, oldest] = decoded.shift();
+      clip.ready.delete(oldest);
+    }
+    return draws;
+  }
+}
+
+function decodeDraws(v, at) {
+  const draws = new Array(v.getUint16(at, true));
+  let o = at + FRAME_HEAD_BYTES;
+  for (let i = 0; i < draws.length; i += 1, o += DRAW_BYTES) {
+    draws[i] = {
+      image: v.getUint16(o, true),
+      frame: v.getUint16(o + 2, true),
+      x: v.getInt16(o + 4, true),
+      y: v.getInt16(o + 6, true),
+      flipped: (v.getUint8(o + 8) & 1) !== 0,
+      modifier: v.getUint8(o + 9),
+      modData: v.getUint8(o + 10),
+      owner: v.getUint8(o + 11),
+      unit: v.getUint16(o + 12, true),
+      seen: v.getUint8(o + 14),
+    };
+  }
+  return draws;
 }
 
 export function parseClip(buf) {
@@ -50,33 +101,19 @@ export function parseClip(buf) {
     const c = v.getUint32(o, true);
     colors.push([((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255]);
   }
-  const frames = [];
+  const offsets = new Uint32Array(count);
   const actions = [];
   const images = new Set();
   for (let f = 0; f < count; f += 1) {
+    offsets[f] = o;
     const n = v.getUint16(o, true);
     const [x0, y0, x1, y1] = [2, 4, 6, 8].map((d) => v.getInt16(o + d, true));
     actions.push(x1 > x0 && y1 > y0 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null);
-    o += 10;
-    const draws = new Array(n);
+    o += FRAME_HEAD_BYTES;
     for (let i = 0; i < n; i += 1, o += DRAW_BYTES) {
-      const image = v.getUint16(o, true);
-      images.add(image);
-      draws[i] = {
-        image,
-        frame: v.getUint16(o + 2, true),
-        x: v.getInt16(o + 4, true),
-        y: v.getInt16(o + 6, true),
-        flipped: (v.getUint8(o + 8) & 1) !== 0,
-        modifier: v.getUint8(o + 9),
-        modData: v.getUint8(o + 10),
-        owner: v.getUint8(o + 11),
-        unit: v.getUint16(o + 12, true),
-        seen: v.getUint8(o + 14),
-      };
-      if (draws[i].modifier === WARP_MODIFIER) images.add(WARP_TEXTURE);
+      images.add(v.getUint16(o, true));
+      if (v.getUint8(o + 9) === WARP_MODIFIER) images.add(WARP_TEXTURE);
     }
-    frames.push(draws);
   }
   const sounds = [];
   const soundCount = o + 4 <= buf.byteLength ? v.getUint32(o, true) : 0;
@@ -87,7 +124,7 @@ export function parseClip(buf) {
   }
   const cues = parseCameraCues(v, o);
   const { end, ...camera } = cues;
-  return { from, frames, actions, colors, images: [...images], sounds, ...camera, ...parseUnitTracks(v, end) };
+  return { from, bytes: buf.byteLength, frames: new ClipFrames(v, offsets), actions, colors, images: [...images], sounds, ...camera, ...parseUnitTracks(v, end) };
 }
 
 const DOT_BYTES = 5;
